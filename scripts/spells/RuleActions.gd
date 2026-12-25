@@ -370,6 +370,12 @@ static func _commit(engine, root: Dictionary, rid: int, r: Dictionary, e: Dictio
 	var target: int = ctx.target
 	if r.policy != "event": root.policies[_policy(rid, r, e, target)] = engine.tick
 	if r.select.get("order") == "unvisited": root.visits[target] = true
+	# A delayed feedback edge advances the lineage for receipts too. Newly
+	# created bodies already hold this generation from the atomic plan.
+	var emitted := e
+	if not Graph.named(r.tests, "generation").is_empty():
+		emitted = e.duplicate()
+		emitted.gen += 1
 	var spawn := []
 	for op in ctx.ops:
 		if engine.stopped or not engine.world.valid(): return
@@ -390,10 +396,10 @@ static func _commit(engine, root: Dictionary, rid: int, r: Dictionary, e: Dictio
 					engine.bodies[e.source].pips = op.value
 				if a.kind == "add":
 					engine.record("charge", {"id": e.source, "value": op.value, "pos": e.pos})
-					var next: Dictionary = e.duplicate()
+					var next: Dictionary = emitted.duplicate()
 					next.name = "threshold"
 					engine.publish(next)
-			"apply": Effects.apply(engine, root, e, target, a.payload, op.origin, rid)
+			"apply": Effects.apply(engine, root, emitted, target, a.payload, op.origin, rid)
 			"retire": engine.retire(op.h)
 			"role", "phase":
 				if not engine.exists(op.h): continue

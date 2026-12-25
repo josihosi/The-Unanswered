@@ -75,6 +75,10 @@ static func _producer(r: Dictionary, d: Dictionary) -> String:
 		var b: Dictionary = d.bodies[r.source - 1]
 		var mode: String = b.get("path", {}).get("kind", "")
 		if r.event == "transfer" and b.kind != "shot": return "SHOT_ONLY"
+		if b.kind == "point" and r.event in ["contact","enter","stay","exit","distance"]: return "SENSOR_REQUIRED"
+		if b.kind == "blade" and r.event in ["enter","stay","exit","coverage","catch","arena_birth","arena_death"]:
+			return "SECTOR_EVENT"
+		if r.event == "distance" and b.kind == "link": return "PATH_REQUIRED"
 		if r.event == "cross" and b.kind != "link" and b.get("shape", {}).get("kind") != "annulus":
 			return "CROSS_SHAPE"
 		if r.event in ["turn", "return"] and mode not in ["return", "sortie", "seek", "rebound", "line"]: return "NO_RETURN"
@@ -91,6 +95,11 @@ static func _producer(r: Dictionary, d: Dictionary) -> String:
 		if r.event == "tick" and named(list, "burn").is_empty(): return "NO_TICK"
 		if r.event == "threshold" and named(list, "streak").is_empty() and named(list, "consume").is_empty():
 			return "NO_THRESHOLD"
+	if r.event == "threshold" and r.source >= 0:
+		var count := named(r.tests, "amount")
+		var spent := named(r.actions, "consume")
+		if count.is_empty() or spent.is_empty() or spent.channel != count.channel or spent.amount != count.min:
+			return "THRESHOLD_SPEND"
 	if r.event == "timer":
 		if r.at == 0: return "TIMER_AGE"
 	elif r.event == "distance":
@@ -112,6 +121,11 @@ static func _producer(r: Dictionary, d: Dictionary) -> String:
 	for test in r.tests:
 		if test.kind == "mark" and not _channel(d, test.channel, "mark"): return "MARK"
 		if test.kind == "amount" and not _channel(d, test.channel, "count"): return "COUNT"
+		if test.kind in ["mark","amount"] and test.min > d.channels[test.channel-1].cap: return "COUNT_CAP"
+		if test.kind == "shot" and r.event != "catch": return "SHOT_CLAIM"
+		if test.kind == "coverage" and r.event != "coverage": return "COVERAGE_COUNT"
+		if test.kind == "exists" and test.ref.begins_with("slot") and not _channel(d,int(test.ref.right(1)),"handle"):
+			return "HANDLE"
 		if test.kind == "leg" and r.event not in ["contact", "hit", "enter", "cross"]: return "LEG"
 		if test.kind == "generation" and r.delay == 0: return "FEEDBACK_DELAY"
 		if test.kind == "credit" and r.event != "arena_death": return "CREDIT"
@@ -161,15 +175,19 @@ static func _action(a: Dictionary, r: Dictionary, d: Dictionary, i: int) -> Stri
 			if not _channel(d, a.channel, "handle") and not _channel(d, a.channel, "point"): return "HANDLE"
 		"travel":
 			if r.select.kind not in ["members", "self", "near"]: return "NEED_SEED"
+			var seed: int = r.select.get("body",r.source)
+			if seed <= 0 or seed > d.bodies.size(): return "NEED_SEED"
+			if d.bodies[seed-1].get("group",a.group) != a.group: return "SEED_GROUP"
 		"transfer":
 			if r.source <= 0 or r.source > d.bodies.size() or r.event != "contact" or d.bodies[r.source-1].kind != "shot" or r.delay or r.repeat > 1:
 				return "TRANSIT"
 		"depart":
 			if r.event != "return" or r.delay == 0 or r.each > 3: return "TRIPS"
 		"turn":
-			if r.source <= 0 or r.event not in ["contact", "timer", "threshold"]: return "TURN"
+			if r.source <= 0 or r.source > d.bodies.size() or r.event not in ["contact", "timer", "threshold"]: return "TURN"
+			if not d.bodies[r.source-1].get("path",{}).has("speed"): return "TURN"
 		"anchor":
-			if r.source <= 0 or a.frame == "source": return "ANCHOR_CYCLE"
+			if r.source <= 0 or r.source > d.bodies.size() or a.frame == "source": return "ANCHOR_CYCLE"
 	return ""
 
 static func check(d: Dictionary, final: bool, upgraded: bool) -> Dictionary:
@@ -218,4 +236,100 @@ static func check(d: Dictionary, final: bool, upgraded: bool) -> Dictionary:
 	if not children.has(0): open.append("root")
 	if d.payloads.is_empty() and d.rules.all(func(r): return r.event != "catch"): open.append("effect")
 	if final and not open.is_empty(): return {"code": "INCOMPLETE", "open": open}
+	if final:
+		var dependency := _validate_emissions(d,children)
+		if not dependency.is_empty(): return dependency
 	return {"children": children, "open": open, "tracks": chart}
+
+# The resource proof covers all potential movement and timer events. These
+# additional edges capture synchronous reactions that have no clock of their
+# own, e.g. a count threshold reached by an interception and the phase it sets.
+static func _causes(d: Dictionary, r: Dictionary, a: Dictionary, listeners: Dictionary) -> Array:
+	var targets := []
+	match a.kind:
+		"create","convert","link":
+			var b: Dictionary = d.bodies[a.body-1]
+			for event in listeners.get(a.body,{}):
+				if event in ["phase","transfer","arrival","release","threshold"]: continue
+				if event in ["return","turn"] and b.get("path",{}).get("kind") not in ["return","sortie"]: continue
+				targets.append([a.body,event,event=="spawn"])
+		"apply":
+			var p: Dictionary = d.payloads[a.payload-1]
+			for event in listeners.get(-a.payload,{}):
+				targets.append([-a.payload,event,event!="tick"])
+			if not named(p.effects,"hold").is_empty(): targets.append([r.source,"release",false])
+			if not named(p.effects,"damage").is_empty() or not named(p.effects,"burn").is_empty():
+				# A lethal packet may be observed by another live arena listener.
+				for rule in d.rules:
+					if rule.event=="arena_death" and named(rule.tests,"credit").get("value","any")!="gun":
+						targets.append([rule.source,"arena_death",true])
+		"turn":
+			targets.append([r.source,"turn",true])
+			targets.append([r.source,"return",false])
+		"transfer": targets.append([r.source,"transfer",true])
+		"travel": targets.append([r.select.get("body",r.source),"arrival",true])
+		"add": targets.append([r.source,"threshold",true])
+		"phase":
+			var kind := 0
+			if a.ref == "source" or a.ref == "target" and r.select.kind == "self":
+				kind = r.source
+			elif a.ref == "target": kind = r.select.get("body",0)
+			elif a.ref.begins_with("out"): kind = r.actions[int(a.ref.right(1))-1].body
+			# A stored reference can name different types over its lifetime.
+			for type in listeners:
+				if type>0 and type!=100 and (kind<=0 or type==kind):
+					targets.append([type,"phase",true])
+	return targets
+
+static func _cyclic(id: int, edges: Dictionary, active: Dictionary, done: Dictionary) -> bool:
+	if active.has(id): return true
+	if done.has(id): return false
+	active[id] = true
+	for other in edges[id]:
+		if _cyclic(other,edges,active,done): return true
+	active.erase(id)
+	done[id] = true
+	return false
+
+static func _validate_emissions(d: Dictionary, listeners: Dictionary) -> Dictionary:
+	var edges := {}
+	var sources := {}
+	var reachable := {}
+	var paired := {}
+	for b in d.bodies:
+		if b.get("relation")=="pair": paired[b.group] = true
+	for i in d.rules.size():
+		var r: Dictionary = d.rules[i]
+		var id: int = i+1
+		edges[id] = {}
+		sources[id] = {}
+		if r.source in [0,100] and r.event in ["cast","timer"]: reachable[id] = true
+		for a in r.actions:
+			if a.kind=="transfer" and not paired.has(a.group): return {"code":"NO_GATE_PAIR","rule":id}
+			for event in _causes(d,r,a,listeners):
+				for child in listeners.get(event[0],{}).get(event[1],[]):
+					var dest: Dictionary = d.rules[child-1]
+					if a.kind=="add" and named(dest.tests,"amount").get("channel")!=a.channel: continue
+					if a.kind=="phase" and named(dest.tests,"phase").get("value",a.value)!=a.value: continue
+					# An arena defeat cannot conjure its own inactive listener.
+					if event[1]!="arena_death" or a.kind!="apply": sources[id][child] = true
+					if event[2]:
+						# A source's own timed spawn may feed back only through a
+						# decreasing generation edge. Other immediate reactions
+						# inherit the same source, even if a delay was specified.
+						var inherits: bool = a.has("body") or a.kind in ["apply","add"] and event[1]!="arena_death"
+						if inherits and not named(r.tests,"generation").is_empty(): continue
+						edges[id][child] = true
+	var done := {}
+	for id in edges:
+		if _cyclic(id,edges,{},done): return {"code":"CYCLE","rule":id}
+	var todo := reachable.keys()
+	while not todo.is_empty():
+		var source: int = todo.pop_back()
+		for id in sources[source]:
+			if not reachable.has(id):
+				reachable[id] = true
+				todo.append(id)
+	for id in sources:
+		if not reachable.has(id): return {"code":"NO_PRODUCER","rule":id}
+	return {}

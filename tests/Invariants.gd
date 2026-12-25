@@ -50,6 +50,34 @@ func _bounds(t) -> void:
 	t.check(not A.compile(loop).ok,"unbounded recursion rejected")
 	loop.rules[1].delay = 1
 	t.check(not A.compile(loop).ok,"delay alone does not prove termination")
+	var changed := F.tortoise()
+	changed.rules[2].actions[0].amount = 2
+	t.check(not A.compile(changed).ok,"one threshold consumes its full price")
+	changed = F.lantern()
+	changed.rules[2].actions = [F.make(2)]
+	t.check(not A.compile(changed).ok,"phase listener needs a reachable phase writer")
+	changed = F.lantern()
+	changed.rules[3].actions.append({"kind":"phase","ref":"source","value":2})
+	t.check(not A.compile(changed).ok,"phase changes cannot feed an unbounded reaction")
+	changed = F.tortoise()
+	changed.rules[1].tests[2] = {"kind":"exists","ref":"slot8"}
+	t.check(not A.compile(changed).ok,"an existence guard cannot read an undeclared channel")
+	changed = F.portal()
+	changed.rules[4].actions[0].group = 2
+	t.check(not A.compile(changed).ok,"transit needs a pair in its own group")
+	var chain := F.lightning()
+	chain.rules[1].quota = 4
+	chain.rules[1].each = 4
+	chain.rules[1].tests[0].max = 0
+	var limited := A.compile(chain)
+	t.check(limited.ok,"a charged delayed edge is finite")
+	if limited.ok:
+		var world := World.new()
+		for i in 5: world.add(i+1,world.caster+Vector2(50+i*40,0))
+		var rt := Runtime.new(limited.spell,world)
+		for step in 32: rt.step(step==0)
+		t.check(rt.fault=="" and rt.stats.hits==2 and rt.stats.peak_links==1,
+			"payload receipt carries the spent generation even when unused quota remains")
 	var expensive := F.definition([F.ACTOR],[F.packet([F.damage(8)],{"scale":150})],
 		[F.cast([F.make(1)]),F.rule(1,"timer",F.near(140,5),[F.apply()],10,{"at":1,"repeat":2,"gap":8,"each":10})],
 		{"cooldown":360})

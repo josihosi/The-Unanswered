@@ -249,6 +249,7 @@ static func route(engine, root: Dictionary, b: Dictionary, entry: int, group: in
 		if exit <= 0 or not engine.exists(exit): continue
 		var a: Dictionary = engine.bodies[entry]
 		var k: Dictionary = engine.bodies[exit]
+		if not a.def.get("shape",{}).has("radius") or not k.def.get("shape",{}).has("radius"): continue
 		if a.phase != k.phase or a.pos.distance_to(k.pos) > link.def.span: continue
 		var dir: Vector2 = b.dir.rotated(k.base-a.base)
 		var distance: float = k.def.shape.radius + b.def.shape.get("radius", 0)+1
