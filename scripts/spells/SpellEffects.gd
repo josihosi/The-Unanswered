@@ -6,6 +6,7 @@ const Graph := preload("res://scripts/spells/SpellGraph.gd")
 const C := preload("res://scripts/spells/SpellContract.gd")
 const Options := preload("res://scripts/spells/SpellOptions.gd")
 const Motion := preload("res://scripts/spells/SpellMotion.gd")
+const Evidence := preload("res://scripts/spells/SpellEvidence.gd")
 
 static func _key(engine, root: int, source: int, target: int, channel: int) -> Vector4i:
 	var split: bool = engine.d.channels[channel-1].stack == "source"
@@ -152,6 +153,11 @@ static func apply(engine, root: Dictionary, e: Dictionary, target: int, payload:
 	if accepted:
 		receipt.loss = total
 		var body: Dictionary = engine.bodies.get(e.source,{})
+		if not body.is_empty() and Evidence.piercing(body.def,engine.d.rules[rid-1]):
+			# A volley hitting different foes is not one piercing projectile.
+			var first: int = body.get("pierced",target)
+			if first!=target: engine.observe(body.type,"pierce")
+			body.pierced = first
 		if not body.is_empty() and not engine.rules(-payload,"hit").is_empty():
 			body.paid_hits = body.get("paid_hits",0)+1
 			receipt.hit_number = body.paid_hits
@@ -262,7 +268,9 @@ static func settle(engine, root: Dictionary, e: Dictionary, channel: int) -> voi
 	banks.erase(channel)
 	var previous: float = engine.stats.healing
 	_recover(engine, root, e, entry.get("amount", 0) if entry.get("end", 0) > engine.tick else 0)
-	if engine.stats.healing>previous: engine.observe(engine.bodies[e.source].type,"settle")
+	if engine.stats.healing>previous:
+		engine.observe(engine.bodies[e.source].type,"settle")
+		engine.observe(engine.bodies[e.source].type,"settle_"+str(channel))
 
 static func periodic(engine) -> void:
 	for key in engine.statuses.keys():

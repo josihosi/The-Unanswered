@@ -24,6 +24,18 @@ static func category(key: String) -> String:
 static func _has(tags: Dictionary, enabled: bool, key: String) -> void:
 	if enabled: tags[key] = true
 
+static func payoff(proof: Dictionary) -> bool:
+	if not proof.get("ok",false) or proof.get("casts",0)<=0: return false
+	for key in ["damage","control","slow","displacement","healing","blocked","travel","swaps","retrieved"]:
+		if proof.get(key,0)>0: return true
+	return false
+
+static func piercing(body: Dictionary, rule: Dictionary) -> bool:
+	return body.kind=="shot" and rule.event=="contact" and rule.select.kind=="subject" and \
+		rule.each>1 and rule.quota>1 and rule.policy=="once" and body.path.kind!="rebound" and \
+		not body.get("only_victim",false) and body.get("guidance",{}).get("contact")!="locked" and \
+		not rule.actions.any(func(a):return a.kind=="retire" and a.ref=="source")
+
 static func features(d: Dictionary) -> Dictionary:
 	var tags := {}
 	_has(tags,d.cast.trigger=="auto","automatic")
@@ -51,7 +63,6 @@ static func features(d: Dictionary) -> Dictionary:
 		for e in p.effects:
 			tags["capture" if e.kind=="hold" else e.kind] = true
 			if e.kind in ["burn","charm"]: tags.damage = true
-		if p.leech: tags.heal = true
 		if p.share: tags.share = true
 	for r in d.rules:
 		if r.has("branch"): tags[{"manual":"manual_modes","sequence":"sequence","seeded":"random"}[r.branch.mode]] = true
@@ -63,10 +74,10 @@ static func features(d: Dictionary) -> Dictionary:
 		_has(tags,r.event=="destroyed","destroyed")
 		for a in r.actions:
 			if a.kind=="travel": tags.pulse = true
-			if a.kind=="apply" and r.source>0:
+			if a.kind=="settle" and r.event=="return": tags.heal = true
+			if a.kind=="apply" and r.source>0 and r.source!=100:
 				var source: Dictionary = d.bodies[r.source-1]
-				if source.kind=="shot" and r.each>1 and source.path.kind!="rebound" and r.policy=="once":
-					tags.pierce = true
+				if piercing(source,r): tags.pierce = true
 				if r.policy=="interval" and r.each>1: tags.repeat_victim = true
 			if a.kind!="create": continue
 			if r.source!=0:
@@ -113,8 +124,11 @@ static func unobserved(d: Dictionary, proof: Dictionary) -> Array:
 			_check(out,seen,-i-1,effect.kind,"capture" if effect.kind=="hold" else effect.kind)
 		if p.share: _check(out,seen,-i-1,"share","share")
 	for rule in d.rules:
-		if rule.actions.any(func(a):return a.kind=="settle"):
-			_check(out,seen,rule.source,"settle","heal")
+		if rule.source>0 and rule.source!=100 and piercing(d.bodies[rule.source-1],rule) and \
+				rule.actions.any(func(a):return a.kind=="apply"):
+			_check(out,seen,rule.source,"pierce","pierce")
+		for a in rule.actions:
+			if a.kind=="settle": _check(out,seen,rule.source,"settle_"+str(a.channel),"heal")
 		if rule.event=="catch": _check(out,seen,rule.source,"catch","intercept")
 		if rule.policy=="interval" and rule.each>1: _check(out,seen,rule.source,"repeat","repeat_victim")
 		if rule.event=="arrival": _check(out,seen,rule.source,"arrival","pulse")

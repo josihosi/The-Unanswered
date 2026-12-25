@@ -10,6 +10,7 @@ const Effects := preload("res://scripts/spells/SpellEffects.gd")
 const Upgrades := preload("res://scripts/spells/UpgradeDraft.gd")
 const Art := preload("res://scripts/spells/SpriteCompiler.gd")
 const Draft := preload("res://scripts/spells/Grimoire.gd")
+const Balance := preload("res://scripts/spells/SpellBalancer.gd")
 
 func _bounds(t) -> void:
 	for pair in [[59,60,61,359,360,361],[0,1,2,39,40,41],[0,1,2,7,8,9]]:
@@ -104,7 +105,9 @@ func _authority(t) -> void:
 	book.enter(3)
 	var c := A.compile(F.bell())
 	t.check(book.issue(c.spell,1,{"ok":true,"id":"other"}).is_empty(),"reject proof for another spell")
-	var offer := book.issue(c.spell,1,{"ok":true,"id":c.spell.data.mechanics})
+	t.check(book.issue(c.spell,1,{"ok":true,"id":c.spell.data.mechanics,"samples":12,"casts":3}).is_empty(),
+		"an empty proof cannot authorize a binding")
+	var offer := book.issue(c.spell,1,Balance.new().evaluate(c.spell))
 	t.check(offer.is_read_only() and c.spell.data.effective.rules[1].actions.is_read_only(),"deeply immutable quote and graph")
 	t.check(not book.bind(offer.id,2,false) and not book.bind("other",1,false),"forged and stale quote")
 	book.close()

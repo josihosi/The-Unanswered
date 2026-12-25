@@ -501,12 +501,17 @@ func _balanced(proof: Dictionary) -> void:
 	var call: Dictionary = _verdict.call
 	var edit: Dictionary = _verdict.edit
 	_verdict = {}
-	if proof.get("ok",false) and call.name in Design.REVIEW:
-		var witnessed: bool = proof.damage>0 or proof.control>0 or proof.displacement>0 or proof.healing>0 or proof.slow>0 or \
-			proof.blocked>0 or proof.travel>0 or proof.swaps>0 or proof.retrieved>0
-		if not witnessed:
+	if proof.get("ok",false) and (call.name in Design.REVIEW or not _balance_only):
+		if not Evidence.payoff(proof):
 			_feedback(call,{"ok":false,"feedback":{"ok":false,"code":"NO_PAYOFF",
 				"hint":"No effect in twelve combat checks. Try longer reach, nearest aim, wider contact or an earlier reaction. Preserve the closest playable interaction and disclose changes."}})
+			return
+		var verified = edit.review if _balance_only else edit.spell
+		var data: Dictionary = verified.data.effective
+		var absent := Evidence.unobserved(data,proof)
+		if data.payloads.any(func(p):return p.leech>0) and absent.any(func(m):return m[0]>0 and m[1]=="heal"):
+			_feedback(call,{"ok":false,"feedback":{"ok":false,"code":"UNPAID_BANK",
+				"hint":"No healing was paid from a promised return. Check the matching channel, return time, lifetime and a successful hit before return."}})
 			return
 	if not proof.get("ok",false):
 		_feedback(call,{"ok":false,"feedback":{"ok":false,"code":proof.get("code","SIMULATION"),

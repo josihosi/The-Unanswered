@@ -1,6 +1,8 @@
 extends RefCounted
 const A := preload("res://tests/ArenaCase.gd")
 const F := preload("res://tests/Fixtures.gd")
+const World := preload("res://scripts/spells/Battlefield.gd")
+const Runtime := preload("res://scripts/spells/SpellRuntime.gd")
 
 func run(t):
 	var a := A.new(t)
@@ -35,13 +37,28 @@ func run(t):
 	await t.process_frame
 
 	for variant in ["trio","single","late"]:
-		if not await a.begin("P23/"+variant,F.choir(variant)): return false
+		var spec := F.choir(variant)
+		if variant!="trio":
+			# The original negative controls have no usable effect at all.
+			# Check them unchanged in isolation, then add a separate paid
+			# pulse so the same negative cases can enter a real arena too.
+			var w := World.new()
+			w.add(1,w.caster)
+			w.add(2,w.caster+Vector2(0,130))
+			var rt := Runtime.new(A.compile(spec).spell,w)
+			for tick in 126: rt.step(tick==0)
+			t.check(rt.stats.control==0 and rt.stats.casts==1 and rt.fault=="" and rt.roots.is_empty(),
+				"no overlap payoff from unbound negative control "+variant)
+			spec.payloads.append(F.packet([F.damage(1)]))
+			spec.rules.append(F.rule(0,"timer",F.near(180),[F.apply(2,"cast")],1,{"at":112}))
+		if not await a.begin("P23/"+variant,spec): return false
 		a.unit(1,Vector2.ZERO)
 		a.unit(2,Vector2(0,130))
 		for tick in 115: await a.step()
 		t.check(a.ticks("stun").size()==int(variant=="trio") and a.rt.stats.control==(18 if variant=="trio" else 0),
 			"coverage counts distinct overlapping emitters "+variant)
 		if variant=="trio": t.check(a.events("stun")[0].target==a.units[1].serial,"only the common subject")
+		else: t.check(a.rt.stats.damage==1 and a.ticks("hit")==[112],"only the independent pulse paid")
 		await a.finish()
 		await t.process_frame
 	return true

@@ -2,6 +2,7 @@ extends RefCounted
 ## Run-local authority. An editor, a model or a preview cannot install a cast.
 const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
 const C := preload("res://scripts/spells/SpellContract.gd")
+const Evidence := preload("res://scripts/spells/SpellEvidence.gd")
 
 var equipped: Compiler.Compiled
 var design := {} # Compact typed choices only. No conversation or tool transcript.
@@ -57,7 +58,8 @@ func _stamp() -> Array:
 	return [run, visit, revision, identity(), history.get("id", ""), C.VERSION, C.RULES]
 
 func issue(spell: Compiler.Compiled, edit: int, report: Dictionary) -> Dictionary:
-	if not open or settled or not report.get("ok", false) or report.get("id") != spell.data.mechanics: return {}
+	if not open or settled or report.get("id") != spell.data.mechanics: return {}
+	if report.get("samples",0)!=12 or not Evidence.payoff(report): return {}
 	if spell.data.copy_id != "" and spell.data.copy_id != history.get("id",""): return {}
 	var key := C.fingerprint([_stamp(), spell.data.id, spell.data.bounds, edit, report])
 	var receipt := {"id": key, "edit": edit, "spell": spell, "stamp": _stamp(),

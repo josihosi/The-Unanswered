@@ -92,7 +92,9 @@ static func _producer(r: Dictionary, d: Dictionary) -> String:
 		if r.event == "release" and b.kind != "actor": return "NO_CARRIER"
 		if r.event in ["arena_birth", "arena_death", "catch", "coverage"] and not b.has("shape"):
 			return "SENSOR_REQUIRED"
-		if r.event == "timer" and r.at + (r.repeat - 1)*r.gap > b.life: return "TIMER_LIFE"
+		if r.event in ["timer","spawn"] and r.at + r.delay + (r.repeat - 1)*r.gap > b.life: return "TIMER_LIFE"
+		if r.event not in ["expire","destroyed","arrival","contact","release","transfer"] and r.delay>b.life:
+			return "TIMER_LIFE"
 	else:
 		if -r.source > d.payloads.size() or not r.event in ["hit", "death", "threshold", "tick"]:
 			return "RECEIPT_EVENT"
@@ -263,11 +265,53 @@ static func check(d: Dictionary, final: bool, upgraded: bool) -> Dictionary:
 			d.bodies.all(func(b):return not b.has("utility") and not b.has("vitality")): open.append("effect")
 	if final and not open.is_empty(): return {"code": "INCOMPLETE", "open": open}
 	if final:
+		var obligations := _payoffs(d)
+		if not obligations.is_empty(): return obligations
 		var dependency := _validate_emissions(d,children)
 		if not dependency.is_empty(): return dependency
 	var choice := Choices.inspect(d)
 	if choice.has("code"): return choice
 	return {"children": children, "open": open, "tracks": chart, "choice":choice}
+
+# A receipt inherits its emitting body. Follow the finite producer graph
+# back to physical instances before matching bank deposits with returns.
+static func _carriers(d: Dictionary, source: int) -> Array:
+	var found := {}
+	var visited := {}
+	var todo := [source]
+	while not todo.is_empty():
+		var id: int = todo.pop_back()
+		if visited.has(id): continue
+		visited[id] = true
+		if id>=0:
+			found[id] = true
+			continue
+		for r in d.rules:
+			for a in r.actions:
+				if a.get("payload",0)==-id: todo.append(r.source)
+	return found.keys()
+
+static func _payoffs(d: Dictionary) -> Dictionary:
+	var deposits := {}
+	var settlements := {}
+	var practical: bool = d.bodies.any(func(b):return b.has("utility") or b.has("vitality"))
+	for i in d.rules.size():
+		var r: Dictionary = d.rules[i]
+		if r.event=="catch": practical = true
+		for a in r.actions:
+			if a.kind=="settle": settlements[Vector2i(r.source,a.channel)] = i+1
+			if a.kind!="apply": continue
+			var packet: Dictionary = d.payloads[a.payload-1]
+			if packet.effects.any(func(e):return e.kind not in ["mark","consume","streak"]): practical = true
+			if not packet.leech: continue
+			for body in _carriers(d,r.source):
+				deposits[Vector2i(body,packet.bank)] = i+1
+	for pair in deposits:
+		if not settlements.has(pair): return {"code":"BANK_SETTLEMENT","rule":deposits[pair],"channel":pair.y}
+	for pair in settlements:
+		if not deposits.has(pair): return {"code":"BANK_DEPOSIT","rule":settlements[pair],"channel":pair.y}
+	if not practical: return {"code":"NO_PAYOFF"}
+	return {}
 
 # A traversal stays in the segment graph or the endpoint graph. Other
 # compatible types can receive an arrival even when they are not the seed.

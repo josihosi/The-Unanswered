@@ -33,7 +33,11 @@ func run(t):
 			def.payloads[0].bank = 2
 			def.payloads[0].leech = 50
 			def.cast.cooldown = 300
+			t.check(A.compile(def).feedback.get("code")=="BANK_SETTLEMENT","a shared payment alone cannot promise healing")
+			def.bodies[0] = F.mobile(F.ACTOR,120,{"kind":"return","age":26,"speed":120})
+			def.rules.append(F.rule(1,"return",F.SELF,[{"kind":"settle","channel":2}]))
 		if not await a.begin("P21/"+variant,def): return false
+		if variant=="lethal": a.game.player_stats.hp -= 10
 		a.unit(1,Vector2(60,0),5 if variant=="lethal" else 100)
 		a.unit(2,Vector2(96,80),2 if variant=="lethal" else 100)
 		a.unit(3,Vector2(96,-80))
@@ -54,5 +58,6 @@ func run(t):
 			t.check(a.events("bank").size()==1 and a.events("bank")[0].value==50 and a.rt.stats.kills==2,
 				"one bank on combined applied loss")
 		await a.finish()
+		if variant=="lethal": t.check(a.rt.stats.healing==5,"shared damage settles once on the same returning actor")
 		await t.process_frame
 	return true
