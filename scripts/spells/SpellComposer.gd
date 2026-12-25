@@ -13,7 +13,7 @@ const RADII := {"small":48,"medium":76,"large":108}
 const SPEED := {"slow":210,"normal":390,"fast":600}
 const ROTATION := {"slow":120,"normal":210,"fast":330}
 const TYPES := {"projectile":"shot","companion":"actor","field":"zone","ring":"zone",
-	"trail":"zone","sweep":"blade","thrust":"blade","pin":"point"}
+	"trail":"zone","sweep":"blade","thrust":"blade","pin":"point","retrace":"shot"}
 var _d := Compiler.blank()
 var _nodes := []
 var _art := {"reuse":1}
@@ -21,6 +21,7 @@ var _problem := {}
 var _part := "main"
 var _used := {}
 var _origins := {}
+var _tracks := 0
 
 func _fail(code: String, field: String, hint: String) -> void:
 	if _problem.is_empty(): _problem = {"code":code,"field":_part+"."+field,"hint":hint}
@@ -62,12 +63,12 @@ func _body(part: Dictionary, art: int) -> Dictionary:
 			"angle":120 if form.kind=="sweep" else 15,"active":active,"windup":4,"recovery":6}
 		motion = {"kind":"swing" if form.kind=="sweep" else "thrust"}
 	else:
-		motion = _path(form,tier,life,part.contact.get("hits",1))
+		motion = {"kind":"playback","track":_tracks} if form.kind=="retrace" else _path(form,tier,life,part.contact.get("hits",1))
 		match form.kind:
 			"ring": shape = {"kind":"annulus","start":6,"end":{"small":80,"medium":128,"large":168}[tier],"width":12}
 			"trail": shape = {"kind":"strip","points":8,"width":{"small":6,"medium":12,"large":20}[tier]}
 			"field": shape = {"kind":"disk","radius":RADII[tier]}
-			"projectile": shape = {"kind":"disk","radius":{"small":5,"medium":9,"large":15}[tier]}
+			"projectile","retrace": shape = {"kind":"disk","radius":{"small":5,"medium":9,"large":15}[tier]}
 			"companion": shape = {"kind":"disk","radius":{"small":9,"medium":15,"large":22}[tier]}
 	return {"kind":type,"life":life,"art":art,"shape":shape,"path":motion,"loss":"expire","track":0}
 
@@ -131,7 +132,7 @@ func _contact(node: Dictionary, spec: Dictionary) -> void:
 		return
 	var hits: int = spec.get("hits",1)
 	var uses: int = node.count*hits
-	var packet := _payload(spec.get("effects",["hold"]),spec.get("element","neutral"),uses)
+	var packet := _payload(spec.get("effects",["damage"] if spec.kind=="drain" else ["hold"]),spec.get("element","neutral"),uses)
 	if not _problem.is_empty(): return
 	node.packet = packet
 	node.hits = hits
@@ -140,6 +141,15 @@ func _contact(node: Dictionary, spec: Dictionary) -> void:
 		opts.policy = "interval"
 		opts.rehit = 12
 	if spec.kind=="capture": opts.tests = [{"kind":"ordinary"}]
+	if spec.kind=="drain":
+		if b.get("path",{}).get("kind") not in ["return","sortie"]:
+			_fail("NO_RETURN","contact","Drain requires a return or seek_return path to bring healing back.")
+			return
+		_d.channels.append({"scope":"instance","type":"bank","cap":40,"life":b.life,"stack":"target","loss":"time"})
+		_d.payloads[packet-1].bank = _d.channels.size()
+		_d.payloads[packet-1].leech = 25
+		_rule(node.id,"return",SELF,[{"kind":"settle","channel":_d.channels.size()}],node.count)
+		opts.tests = [{"kind":"leg","value":"out"}]
 	if b.get("path",{}).get("kind")=="rebound" and hits<2:
 		_fail("BOUNCE_COUNT","contact.hits","Choose at least two hits for a bounce, or choose homing for one target.")
 		return
@@ -147,6 +157,16 @@ func _contact(node: Dictionary, spec: Dictionary) -> void:
 
 func _emit(part: Dictionary, look: String, parent: Dictionary, when: String) -> void:
 	var form: Dictionary = part.form
+	if form.kind=="retrace":
+		if when!="on_expiry" or parent.is_empty() or parent.count!=1 or part.copies!=1 or _tracks>=2:
+			_fail("RETRACE_SOURCE","form","Retrace one body at its expiry with one copy. At most two tracks.")
+			return
+		var writer: Dictionary = _d.bodies[parent.id-1]
+		if writer.get("track",-1)!=0 or writer.path.kind=="playback" or writer.life>120:
+			_fail("RETRACE_LENGTH","form","Choose one brief or medium moving source without another recording.")
+			return
+		_tracks += 1
+		writer.track = _tracks
 	var body := _body(part,_art_id(look))
 	_d.bodies.append(body)
 	var id: int = _d.bodies.size()
@@ -187,16 +207,33 @@ func _emit(part: Dictionary, look: String, parent: Dictionary, when: String) -> 
 					action.frame = "subject"
 					action.exclude = true
 				elif form.kind=="projectile": action.exclude = true
-			"on_defeat":
+			"on_defeat","convert_defeat":
 				if not parent.get("packet",0) or not parent.damaging:
 					_fail("NO_DAMAGE","when","A defeat needs damage or burn on the parent. Use on_touch for contact alone.")
 					return
 				event = "death"
 				source = -parent.packet
 				calls *= parent.hits
+				opts.each = parent.hits
 				last += owner.life+parent.tail
+				if when=="convert_defeat":
+					if body.kind!="actor" or part.copies!=1:
+						_fail("CONVERSION","form","Convert a defeat into one companion per defeated foe.")
+						return
+					action = {"kind":"convert","body":id}
 			"on_expiry":
 				event = "expire"
+				last += owner.life
+				if form.kind=="retrace":
+					body.life = owner.life
+					action.heading = "tangent"
+					opts.delay = 6
+					last += opts.delay
+			"on_first_block":
+				if parent.contact!="intercept":
+					_fail("NO_BLOCK","when","Only a body with intercept can react to a blocked shot.")
+					return
+				event = "phase"
 				last += owner.life
 			"on_release":
 				if parent.contact!="capture":
@@ -226,7 +263,8 @@ func _emit(part: Dictionary, look: String, parent: Dictionary, when: String) -> 
 	_rule(source,event,SELF,[action],calls,opts)
 	var effects: Array = part.contact.get("effects",[])
 	var node := {"id":id,"last":last,"origin_end":origin_end,"count":calls*part.copies,"field":_part,
-		"contact":part.contact.kind,"damaging":"damage" in effects or "burn" in effects,"tail":36 if "burn" in effects else 0}
+		"contact":part.contact.kind,"damaging":"damage" in effects or "burn" in effects or part.contact.kind=="drain",
+		"tail":36 if "burn" in effects else 0}
 	_nodes.append(node)
 	_contact(node,part.contact)
 

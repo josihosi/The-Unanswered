@@ -26,10 +26,11 @@ func _run() -> void:
 	root.add_child(main)
 	current_scene = main
 	await process_frame
-	var selected := ["Clock", "Boundary", "Art", "FirstSpells", "MovingShots", "Fields", "Control", "Descendants", "Links", "History", "Invariants", "Audience"]
+	var selected := ["Clock", "Boundary", "Art", "FirstSpells", "MovingShots", "Fields", "Control", "Descendants", "Links", "History", "Invariants", "Audience", "Compact"]
 	var only := OS.get_cmdline_user_args()
 	if not only.is_empty():
 		if "Crowd" in only: selected.append("Crowd")
+		if "Variety" in only: selected.append("Variety")
 		selected = selected.filter(func(name): return name in only)
 	for suite in selected:
 		var before := checks

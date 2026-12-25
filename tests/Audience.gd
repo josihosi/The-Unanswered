@@ -235,11 +235,15 @@ func _replace() -> bool:
 	surface = prayer.audience
 	await _key(KEY_F4)
 	var old: String = book.identity()
+	var brief: Dictionary = s._previous_launch(true)
+	t.check(brief.eligible and not brief.has("rules") and brief.forms.size()==book.equipped.data.effective.bodies.size()
+		and brief.effects.size()==book.equipped.data.effective.payloads.size(),"compact context omits redundant graph and IDs")
 	prayer.modes.reshape.pressed.emit()
 	speaker.delayed = true
 	speaker.script_calls = [["ask",{"axis":"appearance"}]]
 	await _submit("rework the timing")
-	t.check(speaker.context.mode=="reshape" and speaker.context.editing==book.equipped.data.source,"reshape sees equipped graph")
+	t.check(speaker.context.mode=="reshape" and speaker.context.editing==book.equipped.data.source and
+		speaker.context.previous_launch.rules==book.equipped.data.effective.rules,"precision reshape sees the full launch")
 	await _key(KEY_ESCAPE)
 	speaker.replay()
 	t.check(book.identity()==old and book.equipped.data.upgrades.size()==1 and history==book.history,"cancel reshape, preserve cast")

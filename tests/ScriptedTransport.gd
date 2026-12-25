@@ -15,6 +15,7 @@ var outcome := ""
 var malformed := false
 var pretty_echo := false
 var largest_echo := 0
+var transmitted := 0
 var handled := false
 var rejected := []
 var shapes := []
@@ -45,6 +46,7 @@ func submit(ticket: Dictionary, snapshot: Dictionary, legal_tools: Array) -> voi
 		return
 	requests += 1
 	var native := Wire.request(snapshot,legal_tools)
+	transmitted += JSON.stringify(native,"",false).to_utf8_buffer().size()
 	# Validate serial correlation, legal schemas and storage options at the
 	# last point before HTTPRequest would otherwise handle these bytes.
 	valid_request = valid_request and enabled and native.tool_choice=="required" and not native.parallel_tool_calls \

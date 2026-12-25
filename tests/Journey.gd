@@ -9,6 +9,8 @@ const Lines := preload("res://scripts/prayer/DeityLines.gd")
 const LIVE_LIMIT := 16
 const SINGLE_LIMIT := 12
 const QUESTION_LIMIT := 2
+const OBSERVED := ["arrival","rebound","transfer","turn","depart","copy","jump","swap","hold","release",
+	"catch","bank","return","recovery","burn","stun","slow","push","pull","mark","consume","threshold","overlap"]
 @export var record_run := false
 const WISH := "When I press the cast key, a little clockwork spider should circle me, pin a branching web that slows enemies crossing it, then disappear. Ignite the oldest thread first. I want to see small damaging blasts spread from thread to thread after the spider has gone."
 const COUNTER := "Keep the same web, but start the chain from the newest thread, so the last part to be built bursts first."
@@ -184,6 +186,8 @@ func _finish(ok: bool) -> void:
 	_note("END %s | %s visits=%d cleanup=%d bosses=%s purchases=%d casts=%d physics_errors=%d peak_MB=%.1f elapsed_ms=%d audience_ms=%d reason=%s"%[
 		route,"PASS" if ok else "INCOMPLETE",visits,cleanup,str(bosses),pilot.purchases,casts,errors,peak_memory/1048576.0,elapsed,wait_ms,abort])
 	if live:
+		if open_prayer and answered_offer:
+			_note("REVIEW Technical result only. Check the intended behavior, artwork, and any omissions independently.")
 		var nominal: float = (session.totals.input_tokens*0.10+session.totals.output_tokens*0.50)/1000000.0
 		_note("LIVE requests=%d limit=%d model=%s proxy=%s input_tokens=%d output_tokens=%d metered_requests=%d missing_usage=%d known_list_usd=%.7f phase=%s status=%s cause=%s"%[
 			session.provider.requests,request_cap,session.provider.observed_model,str(session.provider.used_proxy),
@@ -235,6 +239,8 @@ func _wave() -> void:
 		return
 	if badge!=null: badge.show()
 	var samples := []
+	var events := {}
+	var spawned := {}
 	var render := []
 	var max_units := 0
 	var max_objects := 0
@@ -270,6 +276,9 @@ func _wave() -> void:
 				crossings = runtime.stats.slow
 				web_links = maxi(web_links,runtime.stats.peak_links)
 				for event in runtime.events:
+					if open_prayer:
+						if event.kind=="spawn": spawned[event.type] = spawned.get(event.type,0)+1
+						elif event.kind in OBSERVED: events[event.kind] = events.get(event.kind,0)+1
 					if event.kind=="arrival":
 						web_trips += 1
 						if record_run and web_trips in [1,7,13,19]:
@@ -290,6 +299,7 @@ func _wave() -> void:
 		_note("EVIDENCE casts=%d active=%d links=%d hits=%d damage=%.1f slow=%.1f displacement=%.1f control=%d blocked=%.1f healing=%.1f"%[
 			summary.casts,summary.peak_live,summary.peak_links,summary.hits,summary.damage,summary.slow,
 			summary.displacement,summary.control,summary.blocked,summary.healing])
+		_note("EVIDENCE spawned_by_type=%s events=%s"%[JSON.stringify(spawned),JSON.stringify(events)])
 		if not combat_evidence: _note("EVIDENCE no measured combat payoff in this wave. Review the card and launch.")
 	casts += int(summary.get("casts",0))
 	samples.sort()
@@ -413,6 +423,17 @@ func _evidence(spell: Dictionary) -> void:
 		spell.style.fit,spell.trigger,spell.cooldown,spell.effective.bodies.size(),spell.effective.rules.size(),
 		spell.bounds.power,spell.bounds.budget])
 	_note("CARD "+Lines.summary(spell))
+	_note("CARD "+Lines.brief(spell))
+	for fact in Lines.timeline(spell): _note("RULE "+fact)
+	var trial: Dictionary = session.current_offer().report
+	_note("TRIAL samples=%d seen_types=%d/%d events=%s"%[trial.samples,trial.seen.size(),
+		spell.effective.bodies.size(),JSON.stringify(trial.cues)])
+	for i in spell.art.size():
+		var drawing: Dictionary = spell.art[i]
+		var shapes := PackedStringArray()
+		for p in drawing.parts:
+			shapes.append(p.role+"-"+p.shape+("*2" if p.mirror!="none" else ""))
+		_note("FIGURE %d %s %s %s"%[i+1,drawing.palette,drawing.motion," ".join(shapes)])
 	if spell.style.fit!="direct": _note("CARD "+Lines.omission(spell))
 
 func _replace() -> bool:

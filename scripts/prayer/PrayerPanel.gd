@@ -357,6 +357,9 @@ func _card(s: Dictionary, proposal: bool) -> void:
 	if summary!="": Ui.label(column,summary,17,INK,true)
 	var omitted := Lines.omission(s)
 	if omitted!="": Ui.label(column,omitted,17,Ui.WARN,true)
+	if proposal and session.current_offer().report.get("seen",{}).size()<s.effective.bodies.size():
+		Ui.label(column,Ui.lang("Some parts didn't appear in the trial fights. Check their triggers in Details.",
+			"В испытаниях сработали не все части. Проверь условия в разделе «Подробнее»."),16,Ui.WARN,true)
 	if proposal and session.book.equipped!=null:
 		Ui.label(column,Lines.replacement(session.book.equipped.data),16,Ui.WARN,true)
 		if confirm_id!="":

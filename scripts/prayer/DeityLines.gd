@@ -72,6 +72,8 @@ const WORDS := {
 	"shot":["Bolt","Снаряд"],"blade":["Blade","Клинок"],"link":["Thread","Нить"],
 	"actor":["Familiar","Спутник"],"zone":["Field","Поле"],"point":["Pin","Узел"],
 	"fixed":["stationary","покой"],"line":["straight","прямая"],"seek":["homing","наведение"],
+	"with_owner":["follows you","следует за тобой"],"with_subject":["follows the target","следует за целью"],
+	"anchored":["anchored","привязано"],
 	"sortie":["sortie","вылазка"],"orbit":["orbit","орбита"],"spiral":["spiral","спираль"],
 	"rebound":["rebound","отскок"],"follow":["follow","следование"],"return":["return","возврат"],
 	"swing":["swing","замах"],"thrust":["thrust","выпад"],"playback":["replayed path","повтор пути"],
@@ -113,9 +115,24 @@ static func term(key: String) -> String:
 	if not WORDS.has(key): return Ui.word(key)
 	return WORDS[key][int(Ui.language=="ru")]
 
+static func _motion(d: Dictionary, id: int) -> String:
+	var path: String = d.bodies[id-1].get("path",{}).get("kind","fixed")
+	if path!="fixed": return path
+	# Fixed motion is relative to the reference frame, which can move.
+	var frames := {}
+	for r in d.rules:
+		for a in r.actions:
+			if a.kind=="create" and a.body==id: frames[a.frame] = true
+			if a.kind=="anchor" and r.source==id: frames[a.frame] = true
+	if frames.size()>1: return "anchored"
+	if frames.has("owner"): return "with_owner"
+	if frames.has("subject") or frames.has("target"): return "with_subject"
+	if frames.has("source"): return "anchored"
+	return "fixed"
+
 static func spell_name(s: Dictionary) -> String:
 	var first: Dictionary = s.effective.bodies[0]
-	var path: String = first.get("path",{}).get("kind","fixed")
+	var path := _motion(s.effective,1)
 	var main: String = s.effective.payloads[0].element if not s.effective.payloads.is_empty() else s.art[0].palette
 	return "%s  ·  %s  ·  %s" % [term(first.kind),term(path),term(main)]
 
@@ -132,6 +149,7 @@ static func brief(s: Dictionary) -> String:
 	for p in s.effective.payloads:
 		for e in p.effects:
 			if verbs.has(e.kind) and not actions.has(verbs[e.kind]): actions.append(verbs[e.kind])
+		if p.leech and not actions.has(verbs.heal): actions.append(verbs.heal)
 		if p.share>0 and not actions.has(say("split damage","делить урон")):
 			actions.append(say("split damage","делить урон"))
 	var description := ""
@@ -149,8 +167,45 @@ static func brief(s: Dictionary) -> String:
 				description = description.trim_suffix(".")+say(", newest first." if newest else ", oldest first.",
 					", начиная с новых." if newest else ", начиная со старых.")
 				break
+	elif s.copy_id=="": description += _reaction(s.effective)
 	if s.copy_id!="": description += say(" Echoes your last cast."," Повторяет прошлое заклинание.")
 	return description.strip_edges()
+
+# One memorable consequence from the admitted graph. The full ordered
+# timeline, including all prerequisite conditions, stays under Details.
+static func _reaction(d: Dictionary) -> String:
+	var intercept: bool = d.rules.any(func(r):return r.event=="catch")
+	for r in d.rules:
+		for a in r.actions:
+			if a.kind=="convert":
+				return say(" A fallen foe can return as an ally."," Павший враг может стать союзником.")
+			if a.kind!="create" or not r.source: continue
+			var body: Dictionary = d.bodies[a.body-1]
+			if body.get("path",{}).get("kind")=="playback":
+				return say(" An echo retraces the path in reverse."," Эхо повторяет путь в обратном порядке.")
+			var causes := {"contact":say("On contact","При касании"),"death":say("After a kill","После убийства"),
+				"expire":say("On expiry","При исчезновении"),"return":say("On return","При возврате"),
+				"release":say("On release","При освобождении")}
+			if r.event=="timer" and not r.delay:
+				causes.timer = say("After ","Через ")+Ui.seconds(r.at)
+				if r.repeat>1: causes.timer += say(", up to %d times",", до %d раз")%r.repeat
+			if r.event=="phase" and intercept and d.rules.any(func(rule):return rule.source==r.source and rule.event=="catch" \
+					and rule.actions.any(func(act):return act.kind=="phase")):
+				causes.phase = say("After a block","После перехвата")
+			if not causes.has(r.event): continue
+			var event: String = causes[r.event]
+			var object := term(body.kind)
+			if body.get("shape",{}).get("kind")=="strip": object = say("Trail","След")
+			if body.get("shape",{}).get("kind")=="annulus": object = say("Ring","Кольцо")
+			return " "+event+" · "+str(a.count)+" × "+object.to_lower()+"."
+	var first_cast := 0
+	for r in d.rules:
+		if r.source==0 and r.event=="cast" and not r.delay and r.tests.is_empty() and r.select.kind=="self":
+			for a in r.actions:
+				if a.kind=="create": first_cast += a.count
+	if first_cast>1:
+		return say(" Starts with %d at once."," В начале их сразу %d.")%first_cast
+	return ""
 
 static func cadence(s: Dictionary) -> String:
 	var result := Ui.trigger(s.trigger)+"   ·   "+Ui.seconds(s.cooldown)+say(" cooldown"," перезарядки")
@@ -176,15 +231,18 @@ static func when(s: Dictionary) -> String:
 
 static func summary(s: Dictionary) -> String:
 	var entities := PackedStringArray()
-	for b in s.effective.bodies:
+	for i in s.effective.bodies.size():
+		var b: Dictionary = s.effective.bodies[i]
 		var item := term(b.kind)
-		if b.has("path") and b.path.kind!="fixed": item += " ("+term(b.path.kind)+")"
+		var path := _motion(s.effective,i+1)
+		if b.has("path") and path!="fixed": item += " ("+term(path)+")"
 		if not entities.has(item): entities.append(item)
 	var effects := PackedStringArray()
 	for p in s.effective.payloads:
 		for e in p.effects:
 			var item := term(e.kind).to_lower()
 			if not effects.has(item): effects.append(item)
+		if p.leech and not effects.has(term("settle")): effects.append(term("settle"))
 	if s.bounds.catches: effects.append(say("shot interception","перехват снарядов"))
 	if s.bounds.arrivals: effects.append(say("chain signals","цепная реакция"))
 	if s.copy_id!="": entities.append(say("echo of last cast","эхо прошлого заклинания"))
@@ -332,7 +390,7 @@ static func _body(d: Dictionary, id: int) -> String:
 	if b.has("path"):
 		var path: Dictionary = b.path
 		var shape: Dictionary = b.shape
-		parts.append(term(path.kind))
+		parts.append(term(_motion(d,id)))
 		if path.has("speed"): parts.append(say("%d px/s","%d пкс/с")%path.speed)
 		if path.has("angular"): parts.append(say("%d°/s","%d°/с")%path.angular)
 		if path.has("legs"): parts.append(say("up to %d legs","до %d отрезков")%path.legs)

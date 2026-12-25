@@ -15,12 +15,15 @@ func _initialize() -> void:
 		var lower: String = path.to_lower()
 		for forbidden in ["res://tests/", "res://tools/", "res://docs/", "res://.local/", "res://.env",
 				".sh", ".pem", ".key", ".log", "scriptedtransport", "fixtures.gd", "journey.gd", "showcase.gd",
+				"compositionsamples.gd", "variety.gd",
 				"spell-synthesis-prototype", "arena-replay", "override.cfg", "export_presets.cfg"]:
 			if lower.contains(forbidden):
 				printerr("Unexpected resource ",path)
 				bad = true
 	file.close()
 	for required in ["scenes/Main.tscn","scenes/PrayerPanel.tscn","scripts/prayer/LunaAdapter.gd",
+			"scripts/prayer/LunaWire.gd","scripts/prayer/DesignTools.gd","scripts/spells/SpellComposer.gd",
+			"scripts/spells/SpriteLayout.gd",
 			"scripts/spells/SpellRuntime.gd","assets/sprites/player.png","assets/ui/deity.png"]:
 		if not entries.any(func(path):return path.begins_with("res://"+required)):
 			printerr("Missing game resource ",required)

@@ -32,6 +32,17 @@ Invoke a manual cast with **Q**. Pause with **Esc**.
 * `scripts/prayer/` manages the audience, strict Responses function calls,
   cancellation, deadlines, stale replies and English/Russian offer cards.
   The game writes the displayed dialogue from validated information.
+* The usual route in `DesignTools.gd` is three decisions. `sketch` selects
+  activation, recharge and an animated figure. `compose` references that
+  drawing and supplies a main body, relative reactions and optional links.
+  `offer` references a tested proposal and declares any omissions. A timing
+  change can reuse the whole design. `precision_cast` opens the detailed
+  editor for custom channels, gates, shared damage and previous launches.
+* `SpriteLayout.gd` fits geometric parts to sockets. `SpellComposer.gd`
+  derives valid paths, references, recipients and finite execution limits
+  from each group. Neither reads player words or selects named recipes.
+  A group commits together or returns a diagnostic without changing the draft.
+  An affordable, complete graph still needs a measured effect in combat trials.
 * `scripts/spells/SpellContract.gd` defines closed data types. The compiler
   checks drawing geometry, handles and event producers. The budget prices all
   branches, bounds concurrent work and rejects feedback without finite progress.
@@ -83,6 +94,7 @@ network requirement.
 tools/test.sh
 tools/arena-check.sh ../checks
 tools/test.sh -- Crowd
+tools/test.sh -- Variety
 godot --headless --path . --fixed-fps 60 res://tests/Journey.tscn -- --two-waves
 godot --headless --path . --fixed-fps 60 res://tests/Journey.tscn -- --two-waves-open
 ```
@@ -90,6 +102,12 @@ godot --headless --path . --fixed-fps 60 res://tests/Journey.tscn -- --two-waves
 The second command runs the ordinary suite at 30 and 120 simulated presentation
 rates and compares the ordered combat digests for all 23 cases and their controls.
 The isolated crowd check pairs identical late-wave lanes with and without a spell.
+The separate Variety suite submits twenty distinct sets of scripted tool calls
+through the prayer UI. It binds each resulting spell and measures its effects
+in a controlled wave using the normal arena. The Compact suite compares request
+counts and encoded bytes for the same spell in both editors. These offline
+controls measure the interface and the game. They cannot measure language
+understanding or provider cost.
 The two short routes use synthetic tool responses. One exercises a question and
 a counter that changes a chain reaction. The other exercises the general
 offer, revision and cast path with a change of trigger. Both require a measured
@@ -125,6 +143,15 @@ It deliberately excludes entered text, raw provider output and authorization
 data. Review the first result, including refusals, partial offers, timing and
 actual combat effects. A technical pass alone cannot establish whether the
 spell matched the player's idea. Default offline tests make zero provider calls.
+
+For an independent review, have a writer who knows only the arena premise
+prepare varied informal fictional wishes before seeing the editor or results.
+Keep the wishes outside the build. Require twenty different successful live
+creations. Check each requested appearance, action, condition and consequence
+against the issued card and actual gameplay. Count partial fits, untriggered
+conditions, refusals and failures separately. A change of color or damage
+alone is insufficient variety. The runner reports simulated observations
+under `TRIAL` separately from the actual next wave under `EVIDENCE`.
 
 ## Credits
 

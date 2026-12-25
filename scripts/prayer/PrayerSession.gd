@@ -223,20 +223,30 @@ func _base() -> Dictionary:
 	if mode in ["continue","reply"] and not _resume.is_empty(): return _resume.draft.duplicate(true)
 	return Compiler.blank()
 
+func _previous_launch(compact: bool) -> Dictionary:
+	if book.history.is_empty(): return {}
+	var previous: Dictionary = book.history.spell.data
+	var info := {"handle":1,"eligible":previous.copy_id=="","art_count":previous.art.size()}
+	# A new composition needs the prior result, not a second graph with
+	# overlapping IDs. Only a precision edit can transform that graph.
+	if compact:
+		info.forms = previous.effective.bodies.map(func(b):return [b.kind,b.get("path",{}).get("kind","fixed")])
+		info.effects = previous.effective.payloads.map(func(p):return [p.element,p.effects.map(func(e):return e.kind)])
+		info.trigger = previous.trigger
+		info.cooldown = previous.cooldown
+	else:
+		for key in ["bodies","payloads","rules","channels"]: info[key] = previous.effective[key]
+	return info
+
 func _snapshot() -> Dictionary:
 	var current := {}
 	if book.equipped!=null:
 		var equipped := book.equipped.data
 		current = {"trigger":equipped.trigger,"cooldown":equipped.cooldown,"upgrades":equipped.upgrades,
 			"power":equipped.bounds.power,"budget":equipped.bounds.budget}
-	var remembered := {}
-	if not book.history.is_empty():
-		var previous: Dictionary = book.history.spell.data
-		remembered = {"handle":1,"eligible":previous.copy_id=="","bodies":previous.effective.bodies,
-			"payloads":previous.effective.payloads,"rules":previous.effective.rules,
-			"channels":previous.effective.channels,"art_count":previous.art.size()}
 	return {"wish":initial,"latest":latest,"mode":mode,"clarification_axis":axis,"language":_language,
-		"editing":_plan if _page=="design" else draft,"equipped":current,"previous_launch":remembered,"last_wave":book.last_wave,
+		"editing":_plan if _page=="design" else draft,"equipped":current,"previous_launch":_previous_launch(_page=="design"),
+		"last_wave":book.last_wave,
 		"next_wave":_next_wave,"boss":_next_wave%5==0,"rules":C.RULES,"decision_limit":turn_limit,
 		"pending_change":_pending_change if mode in ["reply","continue"] else "",
 		"answered_axes":_answered.duplicate(),"previous_answers":_answers.duplicate()}
@@ -321,7 +331,8 @@ func _make_ticket() -> Dictionary:
 
 func _surface(left: int) -> Dictionary:
 	if _page=="design":
-		return Design.surface(_plan,_start_draft!=draft,left)
+		var revising := mode in ["reply","continue"] and accepted==0
+		return Design.surface(_plan,_start_draft!=draft and _limitation!="UNCHANGED",left,_limitation,revising)
 	var legal := Compiler.legal(draft,book.history)
 	if not _start_draft.cast.is_empty() and _start_draft==draft: legal.erase("present")
 	if "present" in legal:
@@ -433,6 +444,7 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 			if reply.name=="define_bodies" and reply.args.bodies.size()==4 and draft.bodies.size()<C.LIMITS.bodies:
 				_page = "parts"
 			if reply.name=="replace_node": _page = "edit"
+			if reply.name=="precision_cast": _context.previous_launch = _previous_launch(false)
 			if result.has("plan"):
 				_plan = result.plan
 				_page = "design"
@@ -499,6 +511,14 @@ func _balanced(proof: Dictionary) -> void:
 	if _balance_only:
 		edit.feedback.simulation = {"ok":true,"samples":proof.samples,"peak":proof.peak,"review":proof.review,
 			"damage":proof.damage,"avoided":proof.avoided,"heal":proof.healing}
+		if call.name in ["compose","adjust_cast"]:
+			edit.feedback.simulation.observed_events = proof.cues.keys()
+			var unseen := []
+			for i in edit.draft.bodies.size():
+				if not proof.seen.has(i+1): unseen.append(i+1)
+			if not unseen.is_empty():
+				edit.feedback.simulation.unobserved_conditional_forms = unseen
+				edit.feedback.next = "Some conditional forms did not appear in testing. Review fit and disclose limitations or decline."
 		_feedback(call,edit)
 		return
 	revision += 1

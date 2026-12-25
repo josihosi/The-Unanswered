@@ -39,7 +39,10 @@ pressing **Send**. Your draft stays available while you switch shop tabs.
 
 Read the card for the trigger, cooldown, effects and any parts left out. Select
 **Details** for the timeline, limits and comparison. An upper damage limit
-assumes successful hits. A spell can still miss. To change an offer, describe
+assumes successful hits. A spell can still miss. By default, the game picks
+an affordable recharge between 1.5 and 6 seconds for a new simple design.
+If a conditional effect never appeared in trial fights, the card warns you.
+To change an offer, describe
 the change and press **Send**. Use **Earlier** and **Latest** to compare.
 Choose **Accept spell** to equip one. Use **Options** to begin a new prayer,
 reshape an equipped spell or go offline. Replacing a spell needs a second
@@ -62,6 +65,7 @@ a prayer or a command line. The only service destination is
 through `HTTPS_PROXY` with an HTTP host and port. TLS verification stays enabled.
 
 Open **Pray**, select **Enable Luna**, then **Send**. Enable alone sends nothing.
+The short design route takes three calls when it works on the first try.
 One submitted message can use up to 20 billable API calls. Your prayer, replies
 for the current draft, relevant spell details and recent combat totals go to
 OpenAI. Keep personal information out. Closing the visit clears the conversation.
