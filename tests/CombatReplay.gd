@@ -53,6 +53,10 @@ class Review extends "res://tests/Journey.gd":
 
 	func _run_control():
 		game = get_tree().root.get_node("GameManager")
+		# This expedited PNG-only review has no audio track. At hundreds
+		# of physics ticks per second the real-time audio mixer could
+		# otherwise still hold active voices on exit.
+		if directory!="": get_tree().root.get_node("AudioBus")._streams.clear()
 		main = load("res://scenes/Main.tscn").instantiate()
 		get_tree().root.add_child(main)
 		get_tree().current_scene = main
