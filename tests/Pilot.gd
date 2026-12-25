@@ -37,7 +37,10 @@ func move(main, state) -> void:
 	if absf(offset.x)>515: steer.x -= signf(offset.x)*(absf(offset.x)-515)/35.0
 	if absf(offset.y)>515: steer.y -= signf(offset.y)*(absf(offset.y)-515)/35.0
 	if main.wave_manager.age<guard_until and state.wave==2: steer = Vector2.ZERO
-	steer = steer.normalized()
+	steer_toward(main,steer,target)
+
+func steer_toward(main, heading: Vector2, target: Vector2) -> void:
+	var steer := heading.normalized()
 	var axes := [-steer.x,steer.x,-steer.y,steer.y]
 	for i in 4:
 		if axes[i]>0.054: Input.action_press(MOTION[i],axes[i])

@@ -7,12 +7,15 @@ const F := preload("res://tests/Fixtures.gd")
 const Samples := preload("res://tests/CompositionSamples.gd")
 const Lines := preload("res://scripts/prayer/DeityLines.gd")
 const Evidence := preload("res://scripts/spells/SpellEvidence.gd")
+const CombatLog := preload("res://tests/CombatLog.gd")
+const Goals := preload("res://scripts/spells/SpellIntent.gd")
 const LIVE_LIMIT := 16
 const SINGLE_LIMIT := 12
 const QUESTION_LIMIT := 2
 const OBSERVED := ["acquire","arrival","rebound","transfer","turn","depart","copy","jump","swap","hold","release",
 	"catch","bank","return","recovery","burn","stun","slow","push","pull","mark","consume","threshold","overlap",
-	"stage","wall","blocked","reset_speed","retrieve","absorb","dash","exchange","wound","destroyed","fear","panic","charm","ally_hit"]
+	"stage","wall","slam","blocked","reset_speed","retrieve","absorb","dash","backtrack","exchange","grow","accelerate",
+	"wound","destroyed","fear","panic","charm","ally_hit"]
 @export var record_run := false
 const WISH := "When I press the cast key, a little clockwork spider should circle me, pin a branching web that slows enemies crossing it, then disappear. Ignite the oldest thread first. I want to see small damaging blasts spread from thread to thread after the spider has gone."
 const COUNTER := "Keep the same web, but start the chain from the newest thread, so the last part to be built bursts first."
@@ -53,6 +56,7 @@ var custom_change := ""
 var request_cap := LIVE_LIMIT
 var combat_evidence := false
 var answered_offer := false
+var recorder: CombatLog
 
 func _post_draw() -> void:
 	var now := Time.get_ticks_usec()
@@ -79,6 +83,13 @@ func _run() -> void:
 	if not early and not args.is_empty():
 		get_tree().quit(2)
 		return
+	var label := OS.get_environment("UNANSWERED_COMBAT_LABEL")
+	if label!="" and early and not record_run:
+		recorder = CombatLog.new()
+		if not recorder.open(label):
+			_note("BLOCKED invalid or occupied combat label | requests=0")
+			get_tree().quit(2)
+			return
 	screenshot = DisplayServer.get_name()!="headless" and not live
 	if screenshot:
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
@@ -239,6 +250,15 @@ func _wave() -> void:
 	if runtime!=null and runtime.spell.id!=promise:
 		abort = "wrong binding"
 		return
+	var log_wave := recorder!=null and wave==2 and runtime!=null
+	if log_wave:
+		if recorder.destination!="":
+			var api = session.provider
+			if not recorder.start(route,api.observed_model if live else "OFFLINE",api.requests if live else 0,
+					live and api.capabilities().verified,game.book.run_seed,runtime.spell):
+				abort = "unverified record"
+				return
+		recorder.sample(runtime)
 	if badge!=null: badge.show()
 	var samples := []
 	var events := {}
@@ -273,6 +293,7 @@ func _wave() -> void:
 		max_units = maxi(max_units,game.enemies.size())
 		max_objects = maxi(max_objects,main.get_node("GameObjects").get_child_count())
 		if runtime!=null:
+			if log_wave: recorder.sample(runtime)
 			if runtime.fault!="":
 				abort = runtime.fault
 				errors += 1
@@ -300,6 +321,10 @@ func _wave() -> void:
 			var capture: bool = wave in [2,19] and wm.age>=600 and wm.age<=841 and wm.age%6==0
 			if first_boss>0 and wm.age-first_boss<=180 and wm.age%9==0: capture = true
 			if capture or wm.age in [360,750,1200]: _frame("w%02d-%05d"%[wave,wm.age])
+	if log_wave and recorder.destination!="":
+		if recorder.save(runtime):
+			_note("CAPTURE id=%s mechanics=%s sampled_ticks=%d"%[promise,runtime.spell.mechanics,recorder.last+1])
+		else: abort = "record unavailable"
 	var summary: Dictionary = runtime.stats if runtime!=null else {}
 	if open_prayer and wave==2 and not summary.is_empty():
 		combat_evidence = summary.damage>0 or summary.blocked>0 or summary.slow>0 or summary.control>0 or summary.displacement>0 or summary.healing>0
@@ -315,6 +340,10 @@ func _wave() -> void:
 		var unobserved := Evidence.unobserved(runtime.spell.effective,{"seen":spawned,"evidence":runtime.evidence})
 		_note("EVIDENCE branches=%s paid_or_observed=%s unconfirmed=%s"%[
 			JSON.stringify(slots),JSON.stringify(runtime.evidence.keys()),JSON.stringify(unobserved)])
+		var plan: Dictionary = game.book.design
+		if not plan.get("interactions",[]).is_empty():
+			var gaps := Goals.missing(runtime.spell.effective,plan,{"seen":spawned,"evidence":runtime.evidence})
+			_note("EVIDENCE requested_interactions=%s unverified_in_wave=%s"%[JSON.stringify(plan.interactions),JSON.stringify(gaps)])
 		if not combat_evidence: _note("EVIDENCE no measured combat payoff in this wave. Review the card and launch.")
 	casts += int(summary.get("casts",0))
 	samples.sort()
