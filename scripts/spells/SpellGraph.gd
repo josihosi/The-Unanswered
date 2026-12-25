@@ -7,7 +7,7 @@ const C := preload("res://scripts/spells/SpellContract.gd")
 const BODY_EVENTS := ["spawn", "timer", "distance", "contact", "enter", "stay", "exit", "cross",
 	"phase", "turn", "return", "release", "transfer", "arrival", "expire", "arena_death",
 	"arena_birth", "coverage", "catch", "threshold"] + Options.EXTRA_EVENTS
-const VICTIM_EVENTS := ["hit", "tick", "death", "contact", "enter", "stay", "exit", "cross",
+const VICTIM_EVENTS := ["hit", "tick", "death", "slam", "contact", "enter", "stay", "exit", "cross",
 	"arena_death", "arena_birth", "coverage", "release", "threshold"]
 
 static func named(items: Array, kind: String) -> Dictionary:
@@ -79,6 +79,8 @@ static func _producer(r: Dictionary, d: Dictionary) -> String:
 		var b: Dictionary = d.bodies[r.source - 1]
 		var mode: String = b.get("path", {}).get("kind", "")
 		if r.event=="wall" and not b.has("walls"): return "NO_WALL"
+		if r.event=="slam": return "RECEIPT_EVENT"
+		if r.event=="absorb" and b.get("utility",{}).get("kind")!="barrier": return "NO_BARRIER"
 		if r.event=="blocked" and b.get("utility",{}).get("kind")!="dash": return "NO_DASH"
 		if r.event=="destroyed" and not b.has("vitality"): return "NO_HEALTH"
 		if r.event == "transfer" and b.kind != "shot": return "SHOT_ONLY"
@@ -96,9 +98,10 @@ static func _producer(r: Dictionary, d: Dictionary) -> String:
 		if r.event not in ["expire","destroyed","arrival","contact","release","transfer"] and r.delay>b.life:
 			return "TIMER_LIFE"
 	else:
-		if -r.source > d.payloads.size() or not r.event in ["hit", "death", "threshold", "tick"]:
+		if -r.source > d.payloads.size() or not r.event in ["hit", "death", "threshold", "tick","slam"]:
 			return "RECEIPT_EVENT"
 		var list: Array = d.payloads[-r.source - 1].effects
+		if r.event=="slam" and named(list,"push").is_empty() and named(list,"pull").is_empty(): return "NO_FORCE"
 		if r.event == "death" and named(list, "damage").is_empty() and named(list, "burn").is_empty():
 			return "NO_DAMAGE"
 		if r.event == "tick" and named(list, "burn").is_empty(): return "NO_TICK"

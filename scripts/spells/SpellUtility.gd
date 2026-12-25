@@ -154,5 +154,8 @@ static func absorb(engine, amount: float) -> float:
 		amount -= used
 		engine.stats.blocked += used
 		engine.record("absorb",{"id":b.id,"pos":engine.world.caster,"amount":used,"left":b.barrier})
+		if not b.get("absorbed",false):
+			b.absorbed = true
+			engine.publish(engine.event(b,"absorb",0,engine.world.caster))
 		if amount<=0: break
 	return amount

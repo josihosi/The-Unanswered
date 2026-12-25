@@ -138,6 +138,9 @@ func _contact(node: Dictionary, spec: Dictionary) -> void:
 	if not _problem.is_empty(): return
 	node.packet = packet
 	node.hits = hits
+	if node.has("force"):
+		for effect in _d.payloads[packet-1].effects:
+			if effect.kind in ["push","pull"]: effect.amount = node.force
 	var opts := {"each":hits,"policy":"once"}
 	if node.has("condition"): opts.condition = node.condition
 	if spec.kind=="repeat":
@@ -266,6 +269,15 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 					action.frame = "subject"
 					action.exclude = true
 				elif form.kind=="projectile": action.exclude = true
+			"on_slam":
+				if not parent.get("impulse",false):
+					_fail("NO_FORCE","when","A slam needs a push or pull on the parent. Use on_wall when the body itself touches the boundary.")
+					return
+				event = "slam"
+				source = -parent.packet
+				opts.each = parent.hits
+				calls *= parent.hits
+				last += owner.life
 			"on_second_hit","on_third_hit","on_fourth_hit":
 				var index: int = {"on_second_hit":2,"on_third_hit":3,"on_fourth_hit":4}[when]
 				if parent.get("hits",0)<index or not parent.get("packet",0):
@@ -318,10 +330,11 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 				calls *= opts.each
 				last += owner.life
 			"on_first_block":
-				if parent.contact!="intercept":
-					_fail("NO_BLOCK","when","Only a body with intercept can react to a blocked shot.")
+				if owner.get("utility",{}).get("kind")=="barrier": event = "absorb"
+				elif parent.contact=="intercept": event = "phase"
+				else:
+					_fail("NO_BLOCK","when","Use a barrier to absorb an incoming hit or intercept to catch a shot.")
 					return
-				event = "phase"
 				last += owner.life
 			"on_release":
 				if parent.contact!="capture":
@@ -363,7 +376,7 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 				select = {"kind":"near","body":0,"order":"strongest" if part.aim=="strongest" else "nearest","radius":480,"limit":1}
 				action.frame = "target"
 				_d.cast.requires_target = true
-			elif event in ["contact","hit"]:
+			elif event in ["contact","hit","slam"]:
 				action.frame = "subject"
 			else:
 				_fail("ATTACH_VICTIM","options","Attach to a victim on_cast or on_touch, while the target is alive.")
@@ -397,8 +410,14 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 		return
 	var effects: Array = part.contact.get("effects",[])
 	var node := {"id":id,"slot":_slot,"last":last,"origin_end":origin_end,"count":calls*part.copies,"field":_part,
+		"impulse":"push" in effects or "pull" in effects,
 		"contact":part.contact.kind,"damaging":"damage" in effects or "burn" in effects or part.contact.kind=="drain",
 		"tail":36 if "burn" in effects else 0}
+	if extra.has("force"):
+		if not node.impulse:
+			_fail("NO_FORCE","options","Force tunes an existing push or pull. Add one to the contact effects or remove force.")
+			return
+		node.force = extra.force.distance
 	if extra.has("only_if"):
 		var guard: Dictionary = extra.only_if
 		if guard.on=="hit":
@@ -407,7 +426,7 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 				return
 			node.condition = guard.test
 		else:
-			if guard.test in Choices.FOE and event not in ["contact","hit"] and select.kind!="near":
+			if guard.test in Choices.FOE and event not in ["contact","hit","slam"] and select.kind!="near":
 				_fail("NEED_VICTIM","options","A foe condition needs a hit, on_touch or an attached victim. Player and area conditions can guard any creation.")
 				return
 			opts.condition = guard.test

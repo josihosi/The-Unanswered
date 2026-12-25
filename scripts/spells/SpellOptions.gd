@@ -8,7 +8,7 @@ const AGES := [6,12,18,24,30,36,45,60,75,90,120]
 const PHASES := ["straight","homing","dwell","return"]
 const ORDERS := ["nearest","strongest","weakest","farthest"]
 const MARKERS := ["spawn","hit","catch","turn","return","retire","wall","absorb","blocked","retrieve","destroyed","acquire"]
-const EXTRA_EVENTS := ["wall","blocked","destroyed"]
+const EXTRA_EVENTS := ["wall","blocked","destroyed","absorb","slam"]
 const LIFE := [8,16,24]
 # Durations in ticks for up to two, three, or four or more applications.
 # The shortest panic still includes at least two changes of direction.
@@ -32,6 +32,7 @@ static func schema(avoid := []) -> Dictionary:
 	var variants := {
 		"delay":{"ticks":C._enum(AGES)},
 		"placement":{"offset":C._enum([0,36,60,96,144,180]),"spacing":C._enum(["normal","wide","circle"])},
+		"force":{"distance":C._enum([10,15,20,25,30])},
 		"attach":{"to":C._enum(["ground","owner","source","victim","victim_only"])},
 		"then":phase(),
 		"guidance":guidance(),

@@ -71,6 +71,8 @@ static func system_error(code: String) -> String:
 
 const WORDS := {
 	"wall":["at a wall","у стены"],"blocked":["when a dash is blocked","при прерванном рывке"],
+	"slam":["when a displaced foe reaches a wall","когда враг врезается в стену"],
+	"absorb":["on first absorption","при первом поглощении"],
 	"destroyed":["on destruction","при уничтожении"],
 	"shot":["Bolt","Снаряд"],"blade":["Blade","Клинок"],"link":["Thread","Нить"],
 	"actor":["Familiar","Спутник"],"zone":["Field","Поле"],"point":["Pin","Узел"],
@@ -229,6 +231,8 @@ static func _reaction(d: Dictionary) -> String:
 			var causes := {"contact":say("On contact","При касании"),"death":say("After a kill","После убийства"),
 				"expire":say("On expiry","При исчезновении"),"return":say("On return","При возврате"),
 				"wall":say("At a wall","У стены"),"blocked":say("On a blocked dash","При прерванном рывке"),
+				"slam":say("When a foe is forced into a wall","При ударе врага о стену"),
+				"absorb":say("When the shield first absorbs damage","Когда щит поглощает первый удар"),
 				"destroyed":say("When destroyed","При уничтожении"),
 				"release":say("On release","При освобождении")}
 			if r.has("hit_number"):
@@ -272,6 +276,7 @@ static func _feature(key: String) -> String:
 		"world_change":["changing the world","изменение мира"],"inventory_change":["inventory changes","изменение инвентаря"],
 		"other_effect":["a requested ability","запрошенная способность"],"homing":["homing","наведение"],
 		"wall_bounce":["wall rebound","отскок от стены"],"enemy_bounce":["enemy rebound","отскок от врага"],
+		"slam":["pushing a foe into a wall","удар врага о стену"],
 		"wall_impact":["a wall impact","удар о стену"],"victim_only":["one locked target","одна закреплённая цель"],
 		"repeat_victim":["repeat hits on the same foe","повторные попадания по одной цели"],
 		"follow_source":["following its maker","движение за источником"],"follow_owner":["following you","следование за тобой"],

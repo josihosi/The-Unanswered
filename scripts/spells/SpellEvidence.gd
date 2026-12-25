@@ -7,7 +7,7 @@ const MOTION := ["homing","enemy_bounce","wall_bounce","orbit","spiral","return"
 	"moving_field","trail","follow_owner","follow_source","follow_victim","dash","backtrack","exchange"]
 const EFFECT := ["damage","slow","burn","stun","push","pull","capture","fear","panic","charm",
 	"barrier","intercept","heal","retrieve","companion","destructible","split","pierce","chain",
-	"link","pulse","manual_modes","sequence","random","conditional","defeat","destroyed","wall_impact","mark","share"]
+	"link","pulse","manual_modes","sequence","random","conditional","defeat","destroyed","wall_impact","slam","mark","share"]
 const SPECIAL := ["repeat_victim","victim_only","delay","hit_count","custom_audio",
 	"permanent","freehand","world_change","inventory_change","other_effect"]
 const AVOID := ["damage","heal","movement","companion","random","automatic"]
@@ -72,6 +72,7 @@ static func features(d: Dictionary) -> Dictionary:
 		_has(tags,r.event=="catch","intercept")
 		_has(tags,r.event=="death","defeat")
 		_has(tags,r.event=="destroyed","destroyed")
+		_has(tags,r.event=="slam","slam")
 		for a in r.actions:
 			if a.kind=="travel": tags.pulse = true
 			if a.kind=="settle" and r.event=="return": tags.heal = true
@@ -130,6 +131,7 @@ static func unobserved(d: Dictionary, proof: Dictionary) -> Array:
 		for a in rule.actions:
 			if a.kind=="settle": _check(out,seen,rule.source,"settle_"+str(a.channel),"heal")
 		if rule.event=="catch": _check(out,seen,rule.source,"catch","intercept")
+		if rule.event=="slam": _check(out,seen,rule.source,"slam","slam")
 		if rule.policy=="interval" and rule.each>1: _check(out,seen,rule.source,"repeat","repeat_victim")
 		if rule.event=="arrival": _check(out,seen,rule.source,"arrival","pulse")
 		if rule.event=="destroyed": _check(out,seen,rule.source,"destroyed","destroyed")

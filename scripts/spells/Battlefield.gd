@@ -113,6 +113,17 @@ func displace(id: int, delta: Vector2) -> float:
 	foes[id].pos = (old + delta).clamp(ARENA.position + Vector2(16, 16), ARENA.end - Vector2(16, 16))
 	return old.distance_to(foes[id].pos)
 
+# Only a newly reached boundary counts. An enemy pressed against a wall
+# cannot repeatedly generate impacts by standing there or sliding along it.
+func struck_boundary(id: int, old: Vector2, requested: Vector2) -> bool:
+	if not foes.has(id) or foes[id].boss or requested.is_zero_approx(): return false
+	var current: Vector2 = foes[id].pos
+	var safe := ARENA.grow(-16.0)
+	for axis in 2:
+		if old[axis]>safe.position[axis] and current[axis]<=safe.position[axis] and requested[axis]<0: return true
+		if old[axis]<safe.end[axis] and current[axis]>=safe.end[axis] and requested[axis]>0: return true
+	return false
+
 func hold(id: int, held: bool, pos: Vector2) -> bool:
 	if not foes.has(id) or foes[id].boss or foes[id].held == held:
 		return false

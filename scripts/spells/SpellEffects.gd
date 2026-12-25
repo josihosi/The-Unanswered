@@ -192,11 +192,20 @@ static func _apply_status(engine, root: Dictionary, e: Dictionary, target: int, 
 			if delta.is_zero_approx(): delta = Vector2.RIGHT
 		var distance := minf(effect.amount, 30.0-engine.forced.get(id, 0.0))
 		if kind == "pull": distance = -minf(distance, delta.length())
-		var amount: float = engine.world.displace(id, delta.normalized() * distance)
+		var before: Vector2 = engine.pos(target)
+		var requested := delta.normalized()*distance
+		var amount: float = engine.world.displace(id, requested)
 		if amount <= 0: return 0
 		engine.forced[id] = engine.forced.get(id, 0.0)+amount
 		engine.stats.displacement += amount
 		engine.record(kind, {"target": id, "pos": engine.pos(target), "from": origin, "amount": amount})
+		if engine.world.struck_boundary(id,before,requested):
+			var impact: Dictionary = engine.receipt(e,"slam",-payload,target)
+			impact.pos = engine.pos(target)
+			impact.dir = requested.normalized()
+			engine.observe(-payload,"slam")
+			engine.record("slam",{"id":e.source,"payload":payload,"target":id,"pos":impact.pos,"from":before})
+			engine.publish(impact)
 		return 1
 	if not engine.reserve(root, "statuses"): return 0
 	if kind in ["stun", "hold","fear","panic","charm"]:
