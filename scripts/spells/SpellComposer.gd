@@ -225,10 +225,17 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 	if body.has("vitality"): _used[id] = true
 	var path: String = form.get("path","")
 	var action := {"kind":"create","body":id,"at":"impact","frame":"world",
-		"heading":{"cursor":"aim","movement":"move","forward":"tangent"}.get(part.aim,part.aim),
-		"angle":0,"offset":0,"count":part.copies,"spread":0,"exclude":false}
+		"heading":{"cursor":"aim","movement":"move","backward":"move","away":"nearest","forward":"tangent"}.get(part.aim,part.aim),
+		"angle":8 if part.aim in ["away","backward"] else 0,"offset":0,"count":part.copies,"spread":0,"exclude":false}
 	if part.copies>1 and part.aim!="radial": action.spread = 40
 	if part.copies>1 and (path in ["fixed","follow_owner"] or body.kind=="point"): action.offset = 36
+	if extra.has("placement"):
+		if when=="convert_defeat" or form.kind=="retrace":
+			_fail("FIXED_ORIGIN","options","A conversion and a retrace already have a fixed starting point. Remove placement.")
+			return
+		action.offset = extra.placement.offset
+		if part.copies>1:
+			action.spread = {"circle":0,"wide":120,"normal":action.spread}[extra.placement.spacing]
 	if path in ["follow_owner","orbit","reverse_orbit","spiral"] or body.kind=="blade":
 		action.frame = "owner"
 	if path=="follow_owner": action.at = "owner"

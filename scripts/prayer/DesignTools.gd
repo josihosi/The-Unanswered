@@ -33,7 +33,7 @@ static func instructions(names: Array) -> String:
 		result += "\nNormally sketch, compose, offer. auto fires by itself, invoke uses the cast key, hurt reacts to surviving damage. Choose adaptive unless timing is specified. In essentials list the player's defining requests, including infeasible ones, before designing. Put explicit negatives in avoid. Use [] when unspecified. Reserve precision_cast for custom channels, gate pairs, shared damage or prior abilities."
 		result += "\nCompose supports blades, projectiles, vulnerable companions, fields, links, signals, delayed chains, staged movement, wall impacts, triggered reactions, conditions, alternate modes, fear, charm, shields, healing, dashes, swaps and loot retrieval. Scale scope or duration before giving up. Effects are separate from appearance."
 	if "compose" in names:
-		result += "\nAim sets launch direction. On homing (including then homing), guidance chooses a live target when pursuit begins. strongest and weakest use current HP. contact=locked passes harmlessly through others, including before pursuit. Use movement, radial or cursor for an untargeted launch. An acquire cue marks selection. Plain bounce redirects once at impact, homing_bounce tracks."
+		result += "\nAim: away points opposite the nearest foe, backward opposes player heading. Placement offsets the starting point and fans or circles copies. Approaching and retreating compare actual player motion to the nearest foe. On homing (including then homing), guidance chooses a live target. strongest and weakest use current HP. contact=locked passes through others. Use movement, radial or cursor without a target. Plain bounce redirects once at impact, homing_bounce tracks."
 		result += "\nA simple attack needs one body, nearest aim and touch. A bounce needs 2+ hits. Capture needs a companion, intercept needs a companion or field. Drain deals damage on the way out and heals on physical return. A fixed trail on touch follows the foe. A retrace starts on_expiry of a single brief or medium body. Convert_defeat raises a companion on a kill. Pins are passive. A passive body must cause a reaction or form links. Use drop_three or drop_five to leave nodes along a path. For pulses, spread starts once nodes are placed, source_expires waits for their maker to expire."
 		result += "\noptions=[] by default. Times are ticks (60/s), durations 48/90/150 except blades. delay waits before creation. attach sets the center: ground stays at impact, owner follows player, source follows live parent, victim follows a foe on_cast or on_touch, victim_only excludes all others. Use fixed + repeat to keep hitting that foe. Start straight or homing then change motion up to twice at increasing ages below life, return last. The sketch is the main art. For each reaction choose reuse, a tint, a simple accent shape, or its own complete figure. Cue is a visual only."
 		result += "\nwalls on a straight disk or projectile is distinct from bouncing between enemies. Stop at a wall (0 bounces) or gain a percent of base speed per reflection up to 900px/s, reset on hit or new cast. on_wall fires at each wall. A fast lasting shot can reach walls from the center."
@@ -71,7 +71,7 @@ static func _composition(handle: int, wire: bool, avoid := []) -> Dictionary:
 	var forms := {"projectile":motion,"companion":motion,"field":motion,"ring":motion,"trail":motion,
 		"sweep":{},"thrust":{},"pin":{},"retrace":{}}
 	if "companion" in avoid: forms.erase("companion")
-	var part := C._object({"form":C._kind(forms),"aim":C._enum(["nearest","strongest","cursor","movement","forward","radial"]),
+	var part := C._object({"form":C._kind(forms),"aim":C._enum(["nearest","strongest","away","cursor","movement","backward","forward","radial"]),
 		"copies":C._enum([1,2,3]),"size":C._enum(["small","medium","large"]),
 		"duration":C._enum(["brief","medium","lasting"]),"contact":C._kind(contacts),"options":Options.schema(avoid)})
 	var reference := {"$ref":"#/$defs/part"} if wire else part
@@ -198,6 +198,9 @@ static func facts(d: Dictionary) -> Dictionary:
 				summary.at_point = a.at
 				summary.frame = a.frame
 				summary.aim = a.heading
+				if a.angle: summary.rotate_degrees = a.angle*22.5
+				if a.offset: summary.start_offset = a.offset
+				if a.count>1: summary.arc_degrees = a.spread if a.spread else 360
 				if a.exclude: summary.skip_trigger = true
 			elif a.kind=="apply":
 				var p: Dictionary = d.payloads[a.payload-1]

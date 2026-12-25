@@ -59,6 +59,7 @@ var last_launch := {}
 var manual := 1
 var still_ticks := 0
 var close_count := -1
+var approach: Variant = null
 
 func _init(compiled: Compiler.Compiled, field: World) -> void:
 	spell = compiled.data
@@ -206,6 +207,7 @@ func stage(previous: Vector2, contacts: Array) -> void:
 	world.prepare()
 	still_ticks = mini(480,still_ticks+1) if world.caster.distance_squared_to(previous)<=0.0001 else 0
 	close_count = -1
+	approach = null
 	if not world.valid():
 		stop()
 		return

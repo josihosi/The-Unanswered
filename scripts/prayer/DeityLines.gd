@@ -458,7 +458,13 @@ static func _action(d: Dictionary, a: Dictionary) -> String:
 		"create":
 			var loc: String = term(a.at)
 			if a.at.begins_with("out") or a.at.begins_with("slot"): loc = say("saved position","сохранённое место")
-			return "%d × "%a.count+_entity(d,a.body)+" · "+loc+" · "+term(a.heading)
+			var heading := term(a.heading)
+			if a.angle==8 and a.heading=="nearest": heading = say("away from nearest foe","от ближайшего врага")
+			elif a.angle==8 and a.heading=="move": heading = say("backward","назад")
+			elif a.angle: heading += " +%s°"%str(a.angle*22.5)
+			if a.offset: heading += say(" · start %d px out"," · отступ %d пкс")%a.offset
+			if a.count>1: heading += " · %d°"%(a.spread if a.spread else 360)
+			return "%d × "%a.count+_entity(d,a.body)+" · "+loc+" · "+heading
 		"convert": return say("raise an ally","вызвать союзника")+" · "+_entity(d,a.body)
 		"link": return say("connect","связать")+" · "+_entity(d,a.body)
 		"apply": return _entity(d,-a.payload)+" · "+_effects(d.payloads[a.payload-1])
@@ -478,6 +484,8 @@ static func _guard(test: String) -> String:
 		"distant":["a foe beyond 128 px","враг дальше 128 пкс"],"injured":["missing health","потеря здоровья"],
 		"half_hp":["half health or less","половина здоровья или меньше"],"healthy":["full health","полное здоровье"],
 		"still":["standing still for 0.3s","стоять 0,3 с"],"moving":["movement","движение"],
+		"approaching":["moving toward the nearest foe","движение к ближайшему врагу"],
+		"retreating":["moving away from the nearest foe","движение от ближайшего врага"],
 		"near_wall":["a wall within 96 px","стена ближе 96 пкс"],"crowded":["3+ foes within 128 px","3+ врага в радиусе 128 пкс"],
 		"isolated":["at most 1 foe within 128 px","не более 1 врага в радиусе 128 пкс"],
 		"foe_near":["a foe within 128 px","враг в радиусе 128 пкс"]}

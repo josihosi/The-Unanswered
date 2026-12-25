@@ -5,7 +5,7 @@ const C := preload("res://scripts/spells/SpellContract.gd")
 const Arena := preload("res://scripts/spells/Battlefield.gd")
 const MODES := ["seeded","sequence","manual"]
 const FOE := ["ordinary","boss","wounded","ahead","behind","close","distant"]
-const GENERAL := ["injured","half_hp","healthy","still","moving","near_wall","crowded","isolated","foe_near"]
+const GENERAL := ["injured","half_hp","healthy","still","moving","approaching","retreating","near_wall","crowded","isolated","foe_near"]
 
 static func inspect(d: Dictionary) -> Dictionary:
 	var mode := ""
@@ -53,6 +53,18 @@ static func permits(engine, test: String, h: int) -> bool:
 		"healthy": return w.hp>=w.max_hp
 		"still": return engine.still_ticks>=18
 		"moving": return engine.still_ticks==0
+		"approaching","retreating":
+			# Isolate the player's actual movement from an enemy's own
+			# pursuit. Facing, idle and strafing don't count as charging.
+			if engine.approach==null:
+				engine.approach = 0.0
+				var step := w.caster-w.before
+				if step.length_squared()>0.0001:
+					var nearest := w.pick(w.caster,480,1)
+					if not nearest.is_empty() and not w.dense:
+						var toward: Vector2 = w.before.direction_to(engine.pos(nearest[0]))
+						engine.approach = step.normalized().dot(toward)
+			return engine.approach>0.25 if test=="approaching" else engine.approach< -0.25
 		"near_wall": return not Arena.ARENA.grow(-96).has_point(w.caster)
 		"crowded","isolated","foe_near":
 			if engine.close_count<0:

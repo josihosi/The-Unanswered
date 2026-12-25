@@ -31,6 +31,7 @@ static func walls() -> Dictionary:
 static func schema(avoid := []) -> Dictionary:
 	var variants := {
 		"delay":{"ticks":C._enum(AGES)},
+		"placement":{"offset":C._enum([0,36,60,96,144,180]),"spacing":C._enum(["normal","wide","circle"])},
 		"attach":{"to":C._enum(["ground","owner","source","victim","victim_only"])},
 		"then":phase(),
 		"guidance":guidance(),
