@@ -130,6 +130,7 @@ func _physics_process(delta: float) -> void:
 	var before: Vector2 = player.global_position
 	if magic != null: magic.before_movement()
 	player.advance(delta)
+	for drop in get_tree().get_nodes_in_group("drops"): drop.advance(delta,player)
 	GameManager.grid.clear()
 	for enemy in GameManager.enemies.values():
 		if not GameManager.live(_wave_id): return

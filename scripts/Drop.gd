@@ -1,32 +1,32 @@
-# Drop.gd — Material drop that attracts to player
-extends RigidBody2D
+extends Node2D
+## Materials use the same 60 Hz clock as their producing defeat. Neither
+## idle rendering nor the number of displayed frames changes collection.
 
 const ATTRACT_RADIUS := 140.0
 const ATTRACT_FORCE := 350.0
-var lifetime: float = 9.0
+var remaining := 540
+var velocity := Vector2.ZERO
 
 var generation := -1
 
 func _ready() -> void:
 	generation = GameManager.wave_id
 
-func _physics_process(delta: float) -> void:
+func advance(delta: float, player: Node2D) -> void:
 	if not GameManager.live(generation) or is_queued_for_deletion():
 		return
-	lifetime -= delta
-	if lifetime <= 0:
+	remaining -= 1
+	if remaining <= 0:
 		queue_free()
-		return
-
-	var player: Node2D = get_tree().get_first_node_in_group("player") as Node2D
-	if player == null:
 		return
 
 	var dist: float = global_position.distance_to(player.global_position)
 
 	if dist < ATTRACT_RADIUS:
 		var dir: Vector2 = (player.global_position - global_position).normalized()
-		apply_central_force(dir * ATTRACT_FORCE)
+		velocity += dir * (ATTRACT_FORCE*delta)
+	velocity *= 1.0-2.0*delta
+	global_position += velocity*delta
 
 	if dist < 22.0:
 		GameManager.player_stats["materials"] += 1

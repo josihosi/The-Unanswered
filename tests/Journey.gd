@@ -1,0 +1,307 @@
+extends Node
+## One ordinary run under scripted player input. Offline by default. Live mode
+## uses only the production adapter and stops after the first upgraded wave.
+const Pilot := preload("res://tests/Pilot.gd")
+const Scripted := preload("res://tests/ScriptedTransport.gd")
+const F := preload("res://tests/Fixtures.gd")
+const LIVE_LIMIT := 16
+const WISH := "When I press the cast key, a little clockwork spider should circle me, pin a branching web that slows enemies crossing it, then disappear. Ignite the oldest thread first. I want to see small damaging blasts spread from thread to thread after the spider has gone."
+const COUNTER := "Keep the same web, but start the chain from the newest thread, so the last part to be built bursts first."
+const DIR := "res://.godot/journey/"
+var pilot := Pilot.new()
+var game
+var main
+var wm
+var session
+var panel
+var live := false
+var early := false
+var route := "offline-scripted"
+var promise := ""
+var screenshot := false
+var report: FileAccess
+var started := 0
+var wait_ms := 0
+var visits := 0
+var bosses := []
+var abort := ""
+var peak_memory := 0
+var cleanup := 0
+var casts := 0
+var errors := 0
+var badge: Label
+var web_links := 0
+var web_trips := 0
+var web_seed := false
+var web_damage := 0.0
+var crossings := 0
+
+func _ready() -> void:
+	_run.call_deferred()
+
+func _note(line: String) -> void:
+	print(line)
+	if report!=null:
+		report.store_line(line)
+		report.flush()
+
+func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	live = args==PackedStringArray(["--live-smoke"])
+	early = live or args==PackedStringArray(["--two-waves"])
+	if not early and not args.is_empty():
+		get_tree().quit(2)
+		return
+	screenshot = DisplayServer.get_name()!="headless" and not live
+	if screenshot:
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
+		report = FileAccess.open(DIR+"journey.txt",FileAccess.WRITE)
+	game = get_tree().root.get_node("GameManager")
+	main = load("res://scenes/Main.tscn").instantiate()
+	get_tree().root.add_child(main)
+	get_tree().current_scene = main
+	wm = main.wave_manager
+	panel = main.shop.prayer
+	session = panel.session
+	if live:
+		route = "live-smoke"
+		if not session.provider.capabilities().configured:
+			_note("BLOCKED no configured credential | requests=0")
+			_finish(false)
+			return
+		session.provider.request_limit = LIVE_LIMIT
+	else:
+		session.configure(Scripted.new())
+		if screenshot:
+			var layer := CanvasLayer.new()
+			layer.layer = 30
+			add_child(layer)
+			badge = Label.new()
+			layer.add_child(badge)
+			badge.position = Vector2(27,79)
+			badge.text = "OFFLINE TEST   /   Scripted input and spell tools"
+			badge.add_theme_font_size_override("font_size",16)
+			badge.add_theme_color_override("font_color",Color("b8d7ee"))
+			badge.add_theme_constant_override("outline_size",5)
+	await get_tree().process_frame
+	_note("ROUTE %s | Godot %s | %s | %s | viewport=%s | 60 Hz"%[route,Engine.get_version_info().string,
+		RenderingServer.get_video_adapter_name(),RenderingServer.get_current_rendering_method(),str(get_viewport().get_visible_rect().size)])
+	if session.provider.requests!=0 or session.provider.enabled:
+		_finish(false)
+		return
+	seed(1)
+	main.front.cards.get_node("CharCard_tank").pressed.emit()
+	main.front.start.pressed.emit()
+	started = Time.get_ticks_msec()
+	game.boss_killed.connect(_boss)
+	while game.game_state=="fight" and abort=="":
+		await _wave()
+		pilot.release()
+		if abort!="": break
+		if game.game_state=="shop":
+			await get_tree().process_frame
+			await get_tree().process_frame
+			if wm.magic==null and game.enemies.is_empty() and main.get_node("GameObjects").get_child_count()==1:
+				cleanup += 1
+			else:
+				abort = "uncleared arena"
+				break
+			if early and game.wave==2: break
+			if not await _shop():
+				abort = "audience "+session.phase+" "+session.notice
+				break
+		elif game.game_state!="win": abort = "defeat"
+	pilot.release()
+	await get_tree().process_frame
+	if screenshot: await _frame("result")
+	_note("WEB links=%d arrivals=%d slow_units=%d applied=%.1f"%[web_links,web_trips,crossings,web_damage])
+	var success: bool = game.game_state=="win" and visits==19 and cleanup==19 and bosses==[5,10,15,20] and pilot.purchases>0 and casts>0
+	if early:
+		success = game.game_state=="shop" and game.wave==2 and visits==1 and (not live or session.provider.capabilities().verified) \
+			and web_seed and web_links>=3 and web_trips>=2 and casts>0 and web_damage>0
+	_finish(success and abort=="" and errors==0)
+
+func _finish(ok: bool) -> void:
+	var elapsed := Time.get_ticks_msec()-started if started else 0
+	_note("END %s | %s visits=%d cleanup=%d bosses=%s purchases=%d casts=%d physics_errors=%d peak_MB=%.1f elapsed_ms=%d audience_ms=%d reason=%s"%[
+		route,"PASS" if ok else "INCOMPLETE",visits,cleanup,str(bosses),pilot.purchases,casts,errors,peak_memory/1048576.0,elapsed,wait_ms,abort])
+	if live:
+		_note("LIVE requests=%d limit=%d model=%s proxy=%s input_tokens=%d output_tokens=%d phase=%s status=%s"%[
+			session.provider.requests,LIVE_LIMIT,session.provider.observed_model,str(session.provider.used_proxy),
+			session.totals.input_tokens,session.totals.output_tokens,session.phase,session.notice])
+	if report!=null: report.close()
+	get_tree().quit(0 if ok else 1)
+
+func _boss(_kind: String) -> void:
+	bosses.append(game.wave)
+	_note("BOSS wave=%d tick=%d kills=%d"%[game.wave,wm.age,game.player_stats.total_kills])
+
+func _frame(name_id: String) -> void:
+	if not screenshot: return
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	if img.save_jpg(DIR+name_id+".jpg",0.94)!=OK: errors += 1
+
+func _wave() -> void:
+	var wave: int = game.wave
+	var runtime = wm.magic
+	if runtime!=null and runtime.spell.id!=promise:
+		abort = "wrong binding"
+		return
+	if badge!=null: badge.show()
+	var samples := []
+	var render := []
+	var max_units := 0
+	var max_objects := 0
+	var first_boss := 0
+	var next := 140 if wave==2 else 0
+	var logged := -1
+	var st := Time.get_ticks_msec()
+	while game.game_state=="fight":
+		if wm.age>14400:
+			abort = "wave stalled"
+			break
+		if wm.age%5==0: pilot.move(main,game)
+		if runtime!=null and runtime.spell.trigger=="invoke" and runtime.tick+1>=runtime.ready_at and wm.age>=next and (wave!=2 or pilot.sturdy<164 or pilot.closest_dist<84):
+			pilot.cast(main)
+			next = wm.age+30
+		await get_tree().physics_frame
+		if wm.age==logged: continue
+		logged = wm.age
+		if wm.age>0: samples.append(wm.last_step_usec)
+		if is_instance_valid(wm.spell_view): render.append(wm.spell_view.last_usec)
+		peak_memory = maxi(peak_memory,OS.get_static_memory_usage())
+		max_units = maxi(max_units,game.enemies.size())
+		max_objects = maxi(max_objects,main.get_node("GameObjects").get_child_count())
+		if runtime!=null:
+			if runtime.fault!="":
+				abort = runtime.fault
+				errors += 1
+				break
+			if wave==2:
+				web_damage = runtime.stats.damage
+				crossings = runtime.stats.slow
+				web_links = maxi(web_links,runtime.stats.peak_links)
+				for event in runtime.events:
+					if event.kind=="arrival": web_trips += 1
+		if wave%5==0 and first_boss==0 and not get_tree().get_nodes_in_group("bosses").is_empty():
+			first_boss = wm.age
+			_note("SPAWN wave=%d boss_at=%d"%[wave,first_boss])
+		if screenshot and game.game_state=="fight" and wave in [1,2,5,10,15,19,20]:
+			var capture: bool = wave in [2,19] and wm.age>=600 and wm.age<=841 and wm.age%6==0
+			if first_boss>0 and wm.age-first_boss<=180 and wm.age%9==0: capture = true
+			if capture or wm.age in [360,750,1200]: _frame("w%02d-%05d"%[wave,wm.age])
+	var summary: Dictionary = runtime.stats if runtime!=null else {}
+	casts += int(summary.get("casts",0))
+	samples.sort()
+	render.sort()
+	_note("WAVE %02d ticks=%d ms=%d hp=%.1f kills=%d balance=%d guns=%d enemies=%d nodes=%d casts=%d spell_hp=%.1f active=%d links=%d queue=%d p95_us=%d p99_us=%d max_us=%d view95_us=%d"%[
+		wave,wm.age,Time.get_ticks_msec()-st,game.player_stats.hp,game.player_stats.total_kills,game.player_stats.materials,
+		game.player_weapons.size(),max_units,max_objects,summary.get("casts",0),summary.get("damage",0.0),summary.get("peak_live",0),
+		summary.get("peak_links",0),summary.get("peak_queue",0),percentile(samples,0.95),percentile(samples,0.99),
+		percentile(samples,1.0),percentile(render,0.95)])
+
+static func percentile(samples: Array, part: float) -> int:
+	return 0 if samples.is_empty() else samples[maxi(0,ceili(part*samples.size())-1)]
+
+func _send(text: String) -> bool:
+	panel.editor.text = text
+	panel.editor.text_changed.emit()
+	if panel.send_btn.disabled: return false
+	panel.send_btn.pressed.emit()
+	await get_tree().process_frame
+	var deadline := Time.get_ticks_msec()+245000
+	while panel.waiting() and Time.get_ticks_msec()<deadline:
+		if DisplayServer.get_name()=="headless": OS.delay_msec(4)
+		await get_tree().process_frame
+	_note("OFFER %s phase=%s decisions=%d repairs=%d status=%s"%[route,session.phase,session.decisions,session.repairs,session.notice])
+	return session.phase=="offered"
+
+func _click(name_id: String) -> bool:
+	var b := panel.audience.find_child(name_id,true,false) as Button
+	if b==null or b.disabled or not b.is_visible_in_tree(): return false
+	b.pressed.emit()
+	return true
+
+func _web_order(spell: Dictionary) -> String:
+	var links := []
+	for i in spell.effective.bodies.size():
+		var b: Dictionary = spell.effective.bodies[i]
+		if b.kind=="link" and b.degree>=3: links.append(i+1)
+	for rule in spell.effective.rules:
+		if rule.select.get("body",0) in links and rule.actions.any(func(a):return a.kind=="travel"):
+			return rule.select.get("order","")
+	return ""
+
+func _negotiate() -> bool:
+	if session.provider.requests!=0 or session.provider.enabled or panel.connect_btn.disabled: return false
+	panel.connect_btn.pressed.emit()
+	if not live: session.provider.plan(F.mesh())
+	if not await _send(WISH): return false
+	var original: Dictionary = session.current_offer().spell.data
+	if live and not session.provider.capabilities().verified: return false
+	if _web_order(original)!="first" or original.style.fit!="direct": return false
+	if not live:
+		var change := {"id":6,"kind":"rule","record":F.mesh("last").rules[5]}
+		session.provider.script_calls = [["replace_node",{"changes":[change]}],["quote",{}],["present",F.STYLE]]
+	if not await _send(COUNTER): return false
+	var altered: Dictionary = session.current_offer().spell.data
+	web_seed = _web_order(altered)=="last" and altered.mechanics!=original.mechanics and altered.style.fit=="direct"
+	if not web_seed or session.offers.size()!=2: return false
+	_note("COUNTER source=first revised=last power=%d -> %d"%[original.bounds.power,altered.bounds.power])
+	await get_tree().process_frame
+	await _frame("counter")
+	return _click("Bind")
+
+func _replace() -> bool:
+	# No speculative live calls. This visit exists only on the offline route.
+	var old: String = game.book.identity()
+	session.provider.plan(F.carrier())
+	if not await _send("A moving familiar that captures one foe and leaves a poisonous mist."): return false
+	if not _click("Bind"): return false
+	if not _click("NeverMind") or game.book.identity()!=old: return false
+	if not _click("Bind"): return false
+	await get_tree().process_frame
+	if not _click("Replace"): return false
+	return game.book.identity()!=old
+
+func _shop() -> bool:
+	if badge!=null: badge.hide()
+	visits += 1
+	var before := Time.get_ticks_msec()
+	if visits>=2: pilot.shop_for_wave(main.shop,game)
+	main.shop.tab_prayer_btn.pressed.emit()
+	if visits==1:
+		if not await _negotiate(): return false
+	elif not live and visits==4:
+		if not await _replace(): return false
+	elif visits in [2,5,10,15,18]:
+		panel.pass_btn.pressed.emit()
+	if session.phase in ["upgrading","choosing"]:
+		var deadline := Time.get_ticks_msec()+60000
+		while session.phase=="upgrading" and Time.get_ticks_msec()<deadline:
+			if DisplayServer.get_name()=="headless": OS.delay_msec(6)
+			await get_tree().process_frame
+		if session.phase!="choosing" or game.book.choices.size()!=3: return false
+		var pick := 0
+		var was: int = game.book.equipped.data.bounds.power
+		for i in 3:
+			if game.book.choices[i].change.field=="damage":
+				pick = i
+				break
+		var selected: Dictionary = game.book.choices[pick]
+		if visits in [1,4]:
+			await get_tree().process_frame
+			await _frame("upgrade-"+str(visits))
+		if not _click("Choose"+str(pick)) or session.phase!="settled": return false
+		_note("UPGRADE visit=%d field=%s before=%d after=%d"%[visits,selected.change.field,was,game.book.equipped.data.bounds.power])
+		if visits==1 and selected.change.id<0: return false
+	if not live and visits==5:
+		session.enable(false)
+		_note("DISCONNECTED retaining the equipped spell")
+	promise = game.book.identity()
+	if promise=="": return false
+	main.shop.continue_btn.pressed.emit()
+	await get_tree().process_frame
+	wait_ms += Time.get_ticks_msec()-before
+	return game.game_state=="fight" and game.wave==visits+1 and not game.book.open

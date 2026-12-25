@@ -26,6 +26,7 @@ var initial := ""
 var latest := ""
 var draft := {}
 var offers := []
+var _offer_origins := []
 var selected := -1
 var attempt := 0
 var turn := 0
@@ -116,6 +117,7 @@ func close() -> void:
 	latest = ""
 	draft = {}
 	offers.clear()
+	_offer_origins.clear()
 	selected = -1
 	notice = ""
 	axis = ""
@@ -231,6 +233,7 @@ func submit(raw: String) -> bool:
 	accepted = 0
 	repairs = 0
 	last_edit = ""
+	if mode=="counter" and selected>=0: initial = _offer_origins[selected]
 	if mode in ["new","reshape"] or initial=="":
 		initial = text
 		latest = ""
@@ -361,8 +364,12 @@ func _balanced(proof: Dictionary) -> void:
 	accepted += 1
 	draft = edit.draft
 	_last_valid = draft.duplicate(true)
+	provider.accepted_offer(_transcript,call)
 	offers.append(offer)
-	if offers.size()>2: offers.pop_front()
+	_offer_origins.append(initial)
+	if offers.size()>2:
+		offers.pop_front()
+		_offer_origins.pop_front()
 	selected = offers.size()-1
 	phase = "offered"
 	mode = "counter"

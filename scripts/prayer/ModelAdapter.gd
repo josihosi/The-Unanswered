@@ -20,3 +20,7 @@ func submit(_ticket: Dictionary, _snapshot: Dictionary, _legal_tools: Array) -> 
 
 func cancel(_ticket: Dictionary) -> void:
 	pass
+
+# Fired only after the host issues an immutable, measured offer.
+func accepted_offer(_history: Array, _terminal: Dictionary) -> void:
+	pass

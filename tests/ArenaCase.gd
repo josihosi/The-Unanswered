@@ -145,7 +145,14 @@ func finish() -> void:
 	t.check(rt.roots.is_empty() and rt.bodies.is_empty() and rt.queue.is_empty() and rt.holds.is_empty()
 		and rt.statuses.is_empty() and rt._todo.is_empty(),name+" complete cleanup")
 	var stats: Dictionary = game.player_stats
-	var digest := C.fingerprint([log,sequence,rt.stats,stats.total_damage,stats.total_kills,stats.level,stats.xp,stats.materials])
+	# Session identifiers intentionally include the run number. Check them
+	# against the exact launch, then compare the copied mechanics between runs.
+	var receipts := log.duplicate(true)
+	for receipt in receipts:
+		if receipt.kind=="copy":
+			t.check(receipt.snapshot==rt.spell.copy_id and not receipt.snapshot.is_empty(),name+" copied exact paid launch")
+			receipt.snapshot = rt.spell.mechanics
+	var digest := C.fingerprint([receipts,sequence,rt.stats,stats.total_damage,stats.total_kills,stats.level,stats.xp,stats.materials])
 	if t.has_method("witness"): t.witness(name,digest)
 	print("TRACE ",name," ",digest.left(16)," hp=",rt.stats.damage," bodies=",rt.stats.peak_live,
 		" queue=",rt.stats.peak_queue," work=",rt.stats.peak_work," links=",rt.stats.peak_links,

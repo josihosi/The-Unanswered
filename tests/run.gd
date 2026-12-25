@@ -29,6 +29,7 @@ func _run() -> void:
 	var selected := ["Clock", "Boundary", "Art", "FirstSpells", "MovingShots", "Fields", "Control", "Descendants", "Links", "History", "Invariants", "Audience"]
 	var only := OS.get_cmdline_user_args()
 	if not only.is_empty():
+		if "Crowd" in only: selected.append("Crowd")
 		selected = selected.filter(func(name): return name in only)
 	for suite in selected:
 		var before := checks

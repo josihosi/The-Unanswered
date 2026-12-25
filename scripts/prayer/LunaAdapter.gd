@@ -14,6 +14,18 @@ var _verified := false
 var _retry_at := 0
 var request_seconds := 40.0
 var used_proxy := false
+var request_limit := 0 # Private verification harness may impose a lower bound.
+var observed_model := ""
+
+func set_enabled(value: bool) -> void:
+	if enabled!=value:
+		_verified = false
+		observed_model = ""
+	super.set_enabled(value)
+
+func accepted_offer(history: Array, terminal: Dictionary) -> void:
+	if enabled and observed_model!="" and Wire.used_handles(history,terminal):
+		_verified = true
 
 func capabilities() -> Dictionary:
 	return {"configured": OS.has_environment(_variable),
@@ -40,6 +52,9 @@ static func configure_client(client: HTTPRequest, seconds: float) -> Dictionary:
 	return {"ok": true, "proxy": true}
 
 func submit(ticket: Dictionary, snapshot: Dictionary, legal_tools: Array) -> void:
+	if request_limit>0 and requests>=request_limit:
+		completed.emit.call_deferred(ticket, {"status":"ALLOWANCE"})
+		return
 	if _active != null or Time.get_ticks_msec() < _retry_at:
 		completed.emit.call_deferred(ticket, {"status": "BUSY", "retry_at": _retry_at})
 		return
@@ -82,8 +97,9 @@ func _receive(result: int, code: int, headers: PackedStringArray, body: PackedBy
 		match code:
 			200:
 				reply = Wire.decode(body, legal_tools)
-				if reply.status == "CALL" and not _verified:
-					_verified = ticket.round >= 3 and reply.name in ["define_bodies","add_rules","replace_node"]
+				if reply.status=="CALL":
+					if reply.model!=observed_model: _verified = false
+					observed_model = reply.model
 			429:
 				var wait_seconds := 60
 				for header in headers:
@@ -94,7 +110,9 @@ func _receive(result: int, code: int, headers: PackedStringArray, body: PackedBy
 				reply = {"status": "BUSY", "retry_at": _retry_at}
 			400, 404, 422: reply.status = "INCOMPATIBLE"
 			401, 403: reply.status = "UNAUTHORIZED"
-	if reply.status != "CALL": _verified = false
+	if reply.status!="CALL":
+		_verified = false
+		observed_model = ""
 	completed.emit(ticket, reply)
 
 func cancel(ticket: Dictionary) -> void:

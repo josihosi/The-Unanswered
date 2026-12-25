@@ -386,8 +386,9 @@ static func _commit(engine, root: Dictionary, rid: int, r: Dictionary, e: Dictio
 					spawn.append(instance)
 			"store", "add", "consume":
 				write(engine, root, e, a.channel, target, op.value)
+				if a.kind in ["add","consume"] and engine.exists(e.source):
+					engine.bodies[e.source].pips = op.value
 				if a.kind == "add":
-					if engine.exists(e.source): engine.bodies[e.source].pips = op.value
 					engine.record("charge", {"id": e.source, "value": op.value, "pos": e.pos})
 					var next: Dictionary = e.duplicate()
 					next.name = "threshold"

@@ -2,9 +2,5 @@
 
 [ext_resource type="Script" uid="uid://wwbje3mlvva" path="res://scripts/Drop.gd" id="1"]
 
-[node name="Drop" type="RigidBody2D" groups=["drops"]]
+[node name="Drop" type="Node2D" groups=["drops"]]
 script = ExtResource("1")
-gravity_scale = 0.0
-linear_damp = 2.0
-
-[node name="Collision" type="CollisionShape2D" parent="."]

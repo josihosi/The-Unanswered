@@ -39,6 +39,18 @@ static func _identifier(value: Variant) -> bool:
 			return false
 	return true
 
+static func _model(value: Variant) -> bool:
+	if not value is String: return false
+	if value == MODEL: return true
+	# A fixed dated snapshot of this model may be reported by its alias.
+	if not value.begins_with(MODEL+"-") or value.length()!=MODEL.length()+11: return false
+	var suffix: String = value.right(10)
+	for i in suffix.length():
+		if i in [4,7]:
+			if suffix[i]!="-": return false
+		elif suffix.unicode_at(i)<48 or suffix.unicode_at(i)>57: return false
+	return true
+
 static func decode(body: PackedByteArray, legal: Array) -> Dictionary:
 	var decoded := Decoder.decode(body, Decoder.BODY_BYTES, true)
 	if not decoded.ok or not decoded.value is Dictionary: return BAD
@@ -47,7 +59,7 @@ static func decode(body: PackedByteArray, legal: Array) -> Dictionary:
 		return BAD
 	if obj.get("status") != "completed" or obj.get("error") != null or obj.get("incomplete_details") != null:
 		return BAD
-	if not obj.get("model") is String or not (obj.model == MODEL or obj.model.begins_with(MODEL + "-")):
+	if not _model(obj.get("model")):
 		return {"status": "INCOMPATIBLE"}
 	if not obj.get("output") is Array or obj.get("output_text", "") != "": return BAD
 	var call := {}
@@ -77,4 +89,33 @@ static func decode(body: PackedByteArray, legal: Array) -> Dictionary:
 		for key in ["input_tokens", "output_tokens"]:
 			if obj.usage.get(key) is int and obj.usage[key] >= 0:
 				usage[key] = obj.usage[key]
-	return {"status": "CALL", "id": call.call_id, "name": call.name, "args": args.value, "usage": usage}
+	return {"status": "CALL", "model":obj.model, "id": call.call_id, "name": call.name, "args": args.value, "usage": usage}
+
+# Check the ordinary handshake on a real completed offer. A listing, HTTP 200,
+# a tool-shaped message or a valid but unused integer cannot establish it.
+static func used_handles(history: Array, terminal: Dictionary) -> bool:
+	if terminal.get("name")!="present" or not _identifier(terminal.get("id")): return false
+	var seen := {terminal.id:true}
+	var drawings := {}
+	var types := {}
+	var opened := false
+	var referenced := false
+	for item in history:
+		if not _identifier(item.get("id")) or seen.has(item.id): return false
+		seen[item.id] = true
+		if not item.feedback.get("ok",false): continue
+		match item.name:
+			"set_cast": opened = true
+			"draw_sprite":
+				if opened and item.feedback.has("drawing") and item.feedback.has("silhouette"):
+					drawings[item.feedback.drawing] = true
+			"define_bodies":
+				var ids: Array = item.feedback.get("bodies",[])
+				if ids.size()!=item.args.bodies.size(): return false
+				for i in ids.size():
+					if drawings.has(item.args.bodies[i].art): types[ids[i]] = true
+			"add_rules":
+				for rule in item.args.rules:
+					for action in rule.actions:
+						if types.has(action.get("body",0)): referenced = true
+	return referenced

@@ -101,7 +101,7 @@ func frame_for(b: Dictionary) -> Dictionary:
 	elif art.motion != "still" and b.get("speed",0.0)>0.01:
 		track = art.motion
 		if track in ["walk","crawl"]: frame = floori(b.travelled*4.0/art.stride)%4
-	if reduced: frame = 1 if track == "action" else 0
+	if reduced: frame = 1 if track in ["action","impact"] else 0
 	var tile: Dictionary = sheets[b.def.art-1][track][frame]
 	var angle := 0.0
 	var flip := 1.0
@@ -109,12 +109,21 @@ func frame_for(b: Dictionary) -> Dictionary:
 		angle = b.dir.angle() if b.def.kind != "blade" else (b.pos-b.center).angle()
 	elif b.dir.x < -0.01: flip = -1.0
 	var scale_factor: float = art.scale/100.0
+	var at: Vector2 = b.pos
+	# Lift a familiar's portrait out from behind its owner. Only the drawing
+	# and its sockets move. The foot, field and contacts remain at b.pos.
+	if b.def.kind == "actor":
+		var separation := game.world.caster.distance_to(at)
+		var overlap := clampf((22.0+art.size*scale_factor*0.5-separation)/18.0,0,1)
+		if overlap>0:
+			var lift: float = 36.0+art.size*scale_factor*0.5
+			at.y += overlap*lift*(1 if at.y<-160 else -1)
 	var sockets := {}
 	for key in tile.sockets:
 		var xy: Array = tile.sockets[key]
 		var local: Vector2 = (Vector2(xy[0],xy[1])-Vector2.ONE*art.size*0.5)*Vector2(flip,1)*scale_factor
-		sockets[key] = b.pos+local.rotated(angle)
-	return {"texture":tile.texture,"track":track,"frame":frame,"flip":flip,"angle":angle,
+		sockets[key] = at+local.rotated(angle)
+	return {"at":at,"texture":tile.texture,"track":track,"frame":frame,"flip":flip,"angle":angle,
 		"sockets":sockets,"extent":art.size*scale_factor,"color":Art.PALETTES[art.palette][2]}
 
 func _draw() -> void:
@@ -134,11 +143,17 @@ func _draw() -> void:
 	peak_usec = maxi(peak_usec,last_usec)
 
 func _sprite(b: Dictionary, frame: Dictionary) -> void:
-	var at: Vector2 = b.pos
+	var at: Vector2 = frame.at
+	if b.def.kind=="zone" and game.exists(b.parent) and game.pos(b.parent).distance_to(at)<6:
+		# A ring is already represented by the visible, moving boundary.
+		if b.def.shape.kind=="annulus": return
 	var side: float = frame.extent
 	var tint := Color.WHITE
 	if b.def.get("path",{}).get("kind") == "playback": tint = Color(0.72,0.93,1,0.78)
 	if b.def.kind == "actor":
+		if at.distance_squared_to(b.pos)>4:
+			draw_dashed_line(at,b.pos,Color(FRIEND,0.85),1.5,4,true)
+			draw_circle(b.pos,3,FRIEND)
 		var foot := at + Vector2(0,side*0.42)
 		draw_line(foot+Vector2(-10,0),foot+Vector2(10,0),INK,5)
 		draw_line(foot+Vector2(-9,0),foot+Vector2(9,0),FRIEND,2)
@@ -199,11 +214,14 @@ func _shape(b: Dictionary) -> void:
 			var inner := maxf(0,r-s.width)
 			draw_arc(b.pos,(outer+inner)*0.5,0,TAU,72,Color(color,0.19),outer-inner)
 			draw_arc(b.pos,outer,0,TAU,72,color,1.5)
+			draw_arc(b.pos,outer,-PI/2,-PI/2+TAU*remaining,72,Color.WHITE,1)
 			if inner>0: draw_arc(b.pos,inner,0,TAU,72,Color(color,0.7),1)
 		"strip":
 			for i in range(1,b.trail.size()):
 				draw_line(b.trail[i-1],b.trail[i],Color(color,0.2),2*s.width)
 				draw_line(b.trail[i-1],b.trail[i],color,2)
+				if i%2 and b.trail[i-1]!=b.trail[i]:
+					draw_circle(b.trail[i-1],minf(3,s.width),Color.WHITE)
 		"sector":
 			var active: bool = game.tick-b.born > s.windup and game.tick-b.born <= s.windup+s.active
 			var angle := deg_to_rad(s.angle)
@@ -239,9 +257,17 @@ func _hop(job: Dictionary) -> void:
 		a = joint if progress>=0.5 else a
 	else: at = a.lerp(k,progress)
 	var dir := a.direction_to(at)
-	draw_line(at-dir*9,at,WARM,5)
+	if dir.is_zero_approx(): dir = a.direction_to(k)
+	draw_line(at-dir*12,at,INK,8)
+	draw_line(at-dir*12,at,WARM,5)
 	draw_circle(at,3,Color.WHITE)
-	for i in ceili((1.0-progress)*3): draw_circle(k+Vector2((i-1)*5,-7),1.8,WARM)
+	if not dir.is_zero_approx():
+		var edge := dir.orthogonal()*5
+		draw_colored_polygon(PackedVector2Array([at+dir*7,at-dir*2+edge,at-dir*2-edge]),WARM)
+	for i in ceili((1.0-progress)*3):
+		var pip := k+Vector2((i-1)*6,-8)
+		draw_circle(pip,3.4,INK)
+		draw_circle(pip,2.2,WARM)
 
 func _draw_cue(cue: Dictionary) -> void:
 	var at: Vector2 = cue.pos
@@ -254,14 +280,17 @@ func _draw_cue(cue: Dictionary) -> void:
 			draw_circle(socket,2,WARM)
 		"burst":
 			draw_circle(at,cue.radius,Color(WARM,0.25*life))
-			draw_arc(at,cue.radius,0,TAU,40,Color(WARM,life),2)
+			draw_arc(at,cue.radius,0,TAU,40,Color(WARM,0.4+0.6*life),2)
 		"heal": _label(at+Vector2(-12,-30-(0 if reduced else 18*(1.0-life))),"+%.1f" % cue.amount,FRIEND)
 		"flash","rim":
 			var radius := 14.0 if reduced else 6.0+(1-life)*14
 			draw_arc(at,radius,0,TAU,16,Color(Color.WHITE,life),2)
 		"pull","push":
 			var dir: Vector2 = cue.from.direction_to(at)*(1 if cue.kind=="push" else -1)
-			draw_line(at-dir*16,at,Color(WARM,life),2)
+			var tip := at+dir*20
+			draw_line(at+dir*5,tip,Color(WARM,life),2)
+			for signum in [1,-1]:
+				draw_line(tip-dir*6+dir.orthogonal()*4*signum,tip,Color(WARM,life),2)
 
 func _pips(point: Vector2, count: int, color: Color) -> void:
 	for i in mini(count,5):
