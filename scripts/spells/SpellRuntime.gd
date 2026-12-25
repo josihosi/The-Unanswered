@@ -13,6 +13,7 @@ const Actions := preload("res://scripts/spells/RuleActions.gd")
 const Effects := preload("res://scripts/spells/SpellEffects.gd")
 const Dynamics := preload("res://scripts/spells/SpellDynamics.gd")
 const Choices := preload("res://scripts/spells/SpellChoices.gd")
+const Utility := preload("res://scripts/spells/SpellUtility.gd")
 const OWNER := -2000000000
 const INVALID := 2000000000
 
@@ -60,6 +61,8 @@ func _init(compiled: Compiler.Compiled, field: World) -> void:
 	spell = compiled.data
 	d = spell.effective
 	world = field
+	if d.bodies.any(func(b):return b.has("utility")):
+		stats.merge({"travel":0.0,"swaps":0,"retrieved":0})
 
 func next_id() -> int:
 	_id += 1
@@ -144,6 +147,12 @@ func _ready(slot: int) -> bool:
 
 func hurt() -> void:
 	_hurt = tick + 1
+
+func absorb(amount: float) -> float:
+	return Utility.absorb(self,amount) if spell.bounds.get("barrier",0)>0 else amount
+
+func move_player() -> void:
+	if not stopped and spell.bounds.get("travel",0)>0: Utility.move(self)
 
 func clear_input() -> void:
 	_invoked = false
@@ -248,6 +257,7 @@ func finish() -> void:
 	for b in bodies.values():
 		if b.gone or b.born >= tick: continue
 		Dynamics.sample(self, b)
+		if b.get("capacity",0)>0 and (tick-b.born)%12==0: Utility.collect(self,roots[b.root],b)
 		_timers(b)
 	for root in roots.values():
 		_root_timer(root, 0)
@@ -296,6 +306,7 @@ func step(press := false, damaged := false, hostiles := []) -> void:
 	if press: invoke()
 	if damaged: hurt()
 	before_movement()
+	move_player()
 	var contacts := []
 	stage(world.before, contacts)
 	for shot in hostiles:
@@ -307,7 +318,7 @@ func step(press := false, damaged := false, hostiles := []) -> void:
 	contacts.sort_custom(Grid.order)
 	for item in contacts:
 		if item.kind == "hostile":
-			if item.shot.claim(): world.hp -= item.shot.damage
+			if item.shot.claim(): world.hp -= absorb(item.shot.damage)
 		else: resolve(item)
 	finish()
 	world.facts.clear()

@@ -43,6 +43,12 @@ yourself. A choice lasts for the entire cast, including delayed effects. A proje
 can rebound off an arena wall or seek a new enemy after impact. These are separate
 behaviors. Check **Details** for timing, conditions and the effects of each mode.
 
+Utility spells can be useful without dealing damage. A barrier pays the remaining
+incoming damage after dodge and armor until its capacity runs out or its source
+expires. Spell healing shares an eight HP limit over three seconds. A dash takes
+six physics ticks and leaves you vulnerable. Exchanges skip bosses. Collectors
+take existing loose crystals, and each crystal can pay out only once.
+
 Read the card for the trigger, cooldown, effects and any parts left out. Select
 **Details** for the timeline, limits and comparison. An upper damage limit
 assumes successful hits. A spell can still miss. By default, the game picks

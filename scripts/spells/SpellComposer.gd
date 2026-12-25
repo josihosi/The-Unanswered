@@ -7,6 +7,7 @@ const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
 const Layout := preload("res://scripts/spells/SpriteLayout.gd")
 const Options := preload("res://scripts/spells/SpellOptions.gd")
 const Choices := preload("res://scripts/spells/SpellChoices.gd")
+const Utility := preload("res://scripts/spells/SpellUtility.gd")
 const SELF := {"kind":"self"}
 const SUBJECT := {"kind":"subject"}
 const TEMP_STYLE := {"trail":"none","sound":"quiet","emphasis":"motion","fit":"direct","omissions":[]}
@@ -218,6 +219,11 @@ func _emit(part: Dictionary, look: String, parent: Dictionary, when: String) -> 
 	if extra.has("cue"): body.cue = extra.cue
 	_d.bodies.append(body)
 	var id: int = _d.bodies.size()
+	var utility := Utility.assign(body,extra)
+	if utility.has("code"):
+		_fail(utility.code,"options",utility.hint)
+		return
+	if body.has("utility"): _used[id] = true
 	var path: String = form.get("path","")
 	var action := {"kind":"create","body":id,"at":"impact","frame":"world",
 		"heading":{"cursor":"aim","movement":"move","forward":"tangent"}.get(part.aim,part.aim),
@@ -285,6 +291,12 @@ func _emit(part: Dictionary, look: String, parent: Dictionary, when: String) -> 
 					action.heading = "tangent"
 					opts.delay = 6
 					last += opts.delay
+			"on_blocked":
+				if owner.get("utility",{}).get("kind")!="dash":
+					_fail("NO_DASH","when","Use on_blocked after a dash. For a projectile hitting the arena wall use on_wall.")
+					return
+				event = "blocked"
+				last += Utility.STEPS
 			"on_wall":
 				if not owner.has("walls"):
 					_fail("NO_WALL","when","Give the parent walls on a straight path. Enemy bounce does not reflect off walls.")
@@ -356,6 +368,10 @@ func _emit(part: Dictionary, look: String, parent: Dictionary, when: String) -> 
 		return
 	if extra.has("cue"):
 		var marker: String = extra.cue.when
+		var applies := {"absorb":"barrier","blocked":"dash","retrieve":"retrieve"}
+		if applies.has(marker) and body.get("utility",{}).get("kind")!=applies[marker]:
+			_fail("CUE_EVENT","options","Choose "+applies[marker]+" to use this cue, or react to spawn instead.")
+			return
 		if (marker in ["turn","return"] and not Options.returns(body)) or \
 				(marker=="wall" and not body.has("walls")) or \
 				(marker=="catch" and part.contact.kind!="intercept") or \

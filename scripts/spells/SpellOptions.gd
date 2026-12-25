@@ -3,10 +3,11 @@ extends RefCounted
 ## revalidated separately, including when it is upgraded or loaded for replay.
 const C := preload("res://scripts/spells/SpellContract.gd")
 const Choices := preload("res://scripts/spells/SpellChoices.gd")
+const Utility := preload("res://scripts/spells/SpellUtility.gd")
 const AGES := [6,12,18,24,30,36,45,60,75,90,120]
 const PHASES := ["straight","homing","dwell","return"]
-const MARKERS := ["spawn","hit","catch","turn","return","retire","wall"]
-const EXTRA_EVENTS := ["wall"]
+const MARKERS := ["spawn","hit","catch","turn","return","retire","wall","absorb","blocked","retrieve"]
+const EXTRA_EVENTS := ["wall","blocked"]
 const PATTERNS := ["rain","rays","confetti","ripples"]
 
 static func phase() -> Dictionary:
@@ -29,7 +30,7 @@ static func schema(motif: Dictionary) -> Dictionary:
 		"tint":{"palette":motif.properties.palette},
 		"figure":motif.properties,
 		"cue":cue()
-	}),6,0)
+	}.merged(Utility.options())),6,0)
 
 static func group(items: Array) -> Dictionary:
 	var result := {}
@@ -72,7 +73,7 @@ static func validate(record: Variant, base: Dictionary, key: String) -> Dictiona
 	if key=="rules" and record is Dictionary: return _rule(record,base)
 	if not record is Dictionary or key!="bodies": return C._check(base,record,key)
 	var plain: Dictionary = record.duplicate()
-	for field in ["steps","cue","only_victim","walls"]: plain.erase(field)
+	for field in ["steps","cue","only_victim","walls","utility"]: plain.erase(field)
 	var error := C._check(base,plain,key)
 	if not error.is_empty(): return error
 	if record.has("only_victim"):
@@ -81,6 +82,10 @@ static func validate(record: Variant, base: Dictionary, key: String) -> Dictiona
 	if record.has("cue"):
 		error = C._check(C._object(cue()),record.cue,"cue")
 		if not error.is_empty(): return error
+	if record.has("utility"):
+		error = C._check(C._kind(Utility.options()),record.utility,"utility")
+		if not error.is_empty(): return error
+		if plain.kind=="link": return {"code":"UTILITY_BODY"}
 	if record.has("walls"):
 		error = C._check(C._object(walls()),record.walls,"walls")
 		if not error.is_empty(): return error

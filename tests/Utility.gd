@@ -1,0 +1,151 @@
+extends RefCounted
+const A := preload("res://tests/ArenaCase.gd")
+const V := preload("res://tests/CompositionSamples.gd")
+const X := preload("res://tests/Expressions.gd")
+const Branch := preload("res://tests/Choices.gd")
+const Runtime := preload("res://scripts/spells/SpellRuntime.gd")
+const World := preload("res://scripts/spells/Battlefield.gd")
+const Lines := preload("res://scripts/prayer/DeityLines.gd")
+const Bullet := preload("res://scenes/EnemyBullet.tscn")
+const Drop := preload("res://scenes/Drop.tscn")
+
+static func part(action: Dictionary, extra := []) -> Dictionary:
+	return V.piece("field","follow_owner",V.PASSIVE,{"options":[action]+extra,"aim":"radial","duration":"brief"})
+
+static func shoot(a, amount: float) -> void:
+	var b := Bullet.instantiate()
+	a.main.player.get_parent().add_child(b)
+	b.global_position = a.main.player.global_position+Vector2(30,0)
+	b.setup(Vector2.LEFT,600,amount)
+
+static func drop(a, x: int):
+	var item := Drop.instantiate()
+	item.position = a.origin+Vector2(x,0)
+	a.main.player.get_parent().add_child(item)
+	return item
+
+func _bounds(t) -> void:
+	for distance in [60,90,120,150]:
+		var plan := X.compose(part({"kind":"dash","distance":distance}))
+		t.check(plan.ok and plan.review.data.cooldown*35>=distance*60,"bounded average travel "+str(distance))
+	for option in [{"kind":"dash","distance":160},{"kind":"barrier","hp":13},
+			{"kind":"exchange","reach":10000},{"kind":"restore","hp":10},
+			{"kind":"retrieve","limit":4,"radius":240}]:
+		t.check(not X.compose(part(option)).ok,"bounded option "+option.kind)
+	for option in [{"kind":"dash","distance":120},{"kind":"barrier","hp":12},{"kind":"exchange","reach":180},{"kind":"restore","hp":6}]:
+		var too_many := part(option)
+		too_many.copies = 2
+		t.check(not X.compose(too_many).ok,"copy count charges "+option.kind)
+	var offer := X.compose(part({"kind":"restore","hp":6}))
+	var w := World.new()
+	w.hp = 12
+	var rt := Runtime.new(offer.review,w)
+	for i in offer.review.data.cooldown+2: rt.step(true)
+	t.check(rt.stats.casts==2 and rt.stats.healing==8 and w.hp==20,"second root shares rolling recovery cap")
+	rt.stop()
+	var check := X.compose(part({"kind":"exchange","reach":180}))
+	w = World.new()
+	w.add(1,w.caster+Vector2(25,0),100,true)
+	w.add(2,w.caster+Vector2(220,0),100)
+	rt = Runtime.new(check.review,w)
+	rt.step(true)
+	t.check(rt.stats.swaps==0 and w.caster==World.ARENA.get_center(),"no exchange with boss or distant foe")
+	rt.stop()
+	var ward := X.compose(part({"kind":"barrier","hp":8}))
+	w = World.new()
+	rt = Runtime.new(ward.review,w)
+	for i in 50: rt.step(i==0)
+	t.check(rt.absorb(6.0)==6.0 and rt.stats.blocked==0,"unspent barrier expires")
+	rt.stop()
+
+func run(t):
+	_bounds(t)
+	var a := A.new(t)
+	var ward := part({"kind":"barrier","hp":8},[X.cue("absorb","rays")])
+	if not await a.begin("X07/barrier",X.request(ward)): return false
+	var stats: Dictionary = a.game.player_stats
+	stats.dodge = 0
+	stats.armor = 2
+	var start: float = stats.hp
+	await a.step()
+	shoot(a,7)
+	await a.step()
+	t.check(stats.hp==start and a.rt.stats.blocked==5 and a.rt._hurt<0,"shield pays post-armor loss before HP or hurt event")
+	shoot(a,10)
+	await a.step()
+	t.check(stats.hp==start-5 and a.rt.stats.blocked==8 and a.ticks("absorb")==[1,2] and a.rt._hurt>0,
+		"partial block lets remaining damage through")
+	shoot(a,6)
+	await a.step()
+	t.check(stats.hp==start-9 and a.rt.stats.healing==0 and a.rt.stats.damage==0,"no invulnerability, healing or substitute damage")
+	await a.finish()
+	await t.process_frame
+	var first := Branch.pulse(["damage"],[Branch.mode("manual")])
+	var aid := part({"kind":"restore","hp":6})
+	if not await a.begin("X08/restore",X.request(first,[V.child("on_cast",aid,"ellipse")])): return false
+	a.unit(1,Vector2(35,0))
+	stats = a.game.player_stats
+	stats.hp = stats.max_hp-3.0
+	a.press(KEY_E)
+	await a.step()
+	t.check(stats.hp==stats.max_hp and a.rt.stats.healing==3 and a.units[1].hp==100 and
+		a.rt.spell.bounds.branch_power==[13,25] and a.rt.spell.bounds.power==25,"mode B restores only missing HP and pays worst branch")
+	t.check("8 HP" in Lines.limits(a.rt.spell) and "successful return" not in Lines.limits(a.rt.spell),"healing condition is accurate")
+	a.press(KEY_E)
+	a.press()
+	await a.step()
+	t.check(a.rt.manual==1 and a.rt.stats.casts==1 and a.units[1].hp==100,"switching cannot spend the heal cooldown twice")
+	await a.finish()
+	await t.process_frame
+	var dash := part({"kind":"dash","distance":120})
+	var collision := V.child("on_blocked",Branch.pulse(["push"]))
+	for blocked in [true,false]:
+		if not await a.begin("X09/dash-"+str(blocked),X.request(dash,[collision])): return false
+		a.origin = Vector2(1240,390) if blocked else Vector2(640,390)
+		a.main.player.global_position = a.origin
+		a.game.player_stats.dodge = 0.0
+		a.unit(1,Vector2(0,36))
+		start = a.game.player_stats.hp
+		for j in 10:
+			if j==1: shoot(a,5)
+			await a.step()
+		var distance := 32 if blocked else 120
+		t.check(a.rt.stats.travel==distance and a.main.player.global_position==a.origin+Vector2.RIGHT*distance,
+			"actual bounded player dash "+str(a.main.player.global_position))
+		t.check(a.ticks("blocked").size()==int(blocked) and a.ticks("push").size()==int(blocked) and
+			a.ticks("dash").size()==(2 if blocked else 6),"one real blocking event or full unobstructed path")
+		t.check(a.game.player_stats.hp==start-5,"dash grants no bullet immunity")
+		await a.finish()
+		await t.process_frame
+	if not await a.begin("X10/exchange",X.request(part({"kind":"exchange","reach":180}))): return false
+	a.unit(1,Vector2(50,0),100,true)
+	a.unit(2,Vector2(140,0))
+	a.unit(3,Vector2(-160,0))
+	await a.step()
+	t.check(a.rt.stats.swaps==1 and a.main.player.global_position==a.origin+Vector2(140,0) and
+		a.units[2].global_position==a.origin and a.units[2].previous==a.origin,"exchange two existing positions with no phantom path")
+	t.check(a.units[1].global_position==a.origin+Vector2(50,0) and a.units[3].global_position==a.origin-Vector2(160,0) and
+		a.rt.stats.damage==0,"nearest ordinary foe only, preserving HP and boss")
+	await a.finish()
+	await t.process_frame
+	var collector := part({"kind":"retrieve","limit":2,"radius":240})
+	collector.copies = 2
+	if not await a.begin("X11/collect",X.request(collector)): return false
+	var wallet: int = a.game.player_stats.materials
+	var items := [drop(a,4),drop(a,165),drop(a,175),drop(a,200),drop(a,420)]
+	var old: int = items[1].serial
+	await a.step()
+	var serials := a.events("retrieve").map(func(e):return e.serial)
+	t.check(a.game.player_stats.materials==wallet+4 and a.rt.stats.retrieved==3 and
+		serials.size()==3 and serials.has(old) and not serials.has(items[0].serial),"ordinary pickup and two overlapping collectors pay each crystal once")
+	t.check(not items[1].claim() and a.rt.world.claim_material(old,a.origin,240).is_empty(),"cannot claim removed serial")
+	drop(a,180)
+	for tick in 13: await a.step()
+	t.check(a.rt.stats.retrieved==4 and a.game.player_stats.materials==wallet+5 and
+		a.game.material_positions.size()==1,"later sample retrieves one more, excludes distant crystal")
+	await a.finish()
+	a.main._on_wave_ended()
+	t.check(a.game.material_drops.is_empty() and a.game.material_positions.is_empty() and
+		a.main.player.defense==null and a.rt.stopped,"wave transition revokes owner effects and serials")
+	a.main.shop.continue_btn.pressed.emit()
+	return true

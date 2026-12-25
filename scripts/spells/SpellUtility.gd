@@ -1,0 +1,113 @@
+extends RefCounted
+## Owner effects spend only the allowance of their existing paid body. All
+## aftermath is revoked by body loss or the generation boundary.
+const C := preload("res://scripts/spells/SpellContract.gd")
+const World := preload("res://scripts/spells/Battlefield.gd")
+const ACTIONS := ["barrier","restore","dash","exchange","retrieve"]
+const LIMITS := {"barrier":16,"travel":180,"swaps":1,"retrievals":6,"collectors":2}
+const STEPS := 6
+
+static func options() -> Dictionary:
+	return {"barrier":{"hp":C._enum([4,8,12])},"restore":{"hp":C._enum([2,4,6,8])},
+		"dash":{"distance":C._enum([60,90,120,150])},"exchange":{"reach":C._enum([120,180,240])},
+		"retrieve":{"radius":C._enum([96,160,240]),"limit":C._enum([1,2,3])}}
+
+static func assign(b: Dictionary, extra: Dictionary) -> Dictionary:
+	for key in ACTIONS:
+		if not extra.has(key): continue
+		if b.has("utility"):
+			return {"code":"UTILITY_LIMIT","hint":"Choose one utility per part. Use on_cast for another simultaneous part."}
+		b.utility = {"kind":key}.merged(extra[key])
+	return {}
+
+static func price(total: Dictionary, u: Dictionary, count: int) -> void:
+	match u.kind:
+		"barrier":
+			total.barrier += u.hp*count
+			total.power += u.hp*count*2
+		"restore":
+			total.heal10 += 10*u.hp*count
+			total.power += C.WEIGHTS.heal*u.hp*count
+		"dash":
+			total.travel += u.distance*count
+			# At the base rate a dash adds at most 35 px/s on average.
+			# Repeated travel can otherwise outrun an entire pack unaided.
+			total.power += count*C.ceil_div(u.distance*2,5)
+		"exchange":
+			total.swaps += count
+			total.requests += count
+			total.power += count*(4+C.ceil_div(u.reach,12))
+		"retrieve":
+			total.collectors += count
+			total.retrievals += count*u.limit
+			total.power += count*u.limit*(3+C.ceil_div(u.radius,80))
+
+static func start(engine, root: Dictionary, b: Dictionary) -> void:
+	var u: Dictionary = b.def.utility
+	match u.kind:
+		"barrier":
+			if not engine.reserve(root,"barrier",u.hp): return
+			b.barrier = float(u.hp)
+			engine.record("barrier",{"id":b.id,"pos":engine.world.caster,"hp":u.hp})
+		"restore":
+			if not engine.reserve(root,"heal10",10*u.hp): return
+			var actual: float = engine.world.rolling_heal(10*u.hp)
+			engine.stats.healing += actual
+			engine.record("recovery",{"id":b.id,"pos":engine.world.caster,"amount":actual,"bank":0})
+		"dash":
+			if not engine.reserve(root,"travel",u.distance): return
+			b.dash = {"left":STEPS,"step":b.dir*(u.distance/float(STEPS))}
+		"exchange":
+			if not engine.reserve(root,"swaps"): return
+			var choices: Array = engine.world.pick(engine.world.caster,u.reach,1,"nearest",{},true)
+			if choices.is_empty(): return
+			var prior: Vector2 = engine.world.caster
+			var id: int = -choices[0]
+			if engine.world.exchange(id):
+				engine.stats.swaps += 1
+				engine.record("exchange",{"id":b.id,"target":id,"pos":engine.world.caster,"from":prior})
+		"retrieve":
+			b.capacity = u.limit
+			collect(engine,root,b)
+
+static func collect(engine, root: Dictionary, b: Dictionary) -> void:
+	if b.capacity<=0: return
+	var u: Dictionary = b.def.utility
+	var picks: Array = engine.world.materials_in(b.pos,u.radius,b.capacity)
+	for serial in picks:
+		if b.capacity<=0 or not engine.world.valid(): return
+		if root.used.get("retrievals",0)>=engine.spell.bounds.retrievals: return
+		var payment: Dictionary = engine.world.claim_material(serial,b.pos,u.radius)
+		if payment.is_empty(): continue
+		if not engine.reserve(root,"retrievals"): return
+		engine.stats.retrieved += 1
+		b.capacity -= 1
+		engine.record("retrieve",{"id":b.id,"serial":serial,"from":payment.pos,"pos":engine.world.caster})
+
+static func move(engine) -> void:
+	for b in engine.bodies.values():
+		if not b.has("dash") or b.dash.left<=0 or b.born>=engine.tick or b.gone: continue
+		var start_pos: Vector2 = engine.world.caster
+		var offset: Vector2 = b.dash.step
+		engine.world.move_owner(start_pos+offset)
+		var actual: float = start_pos.distance_to(engine.world.caster)
+		engine.stats.travel += actual
+		b.dash.left -= 1
+		if actual>0.0001:
+			engine.record("dash",{"id":b.id,"pos":engine.world.caster,"from":start_pos})
+		if not engine.world.caster.is_equal_approx(start_pos+offset):
+			b.dash.left = 0
+			engine.record("blocked",{"id":b.id,"pos":engine.world.caster,"dir":offset.normalized()})
+			engine.publish(engine.event(b,"blocked",0,engine.world.caster))
+
+static func absorb(engine, amount: float) -> float:
+	if engine.stopped or amount<=0 or not engine.world.valid(): return amount
+	for b in engine.bodies.values():
+		if b.get("barrier",0.0)<=0 or b.gone or b.end<engine.tick: continue
+		var used: float = minf(amount,b.barrier)
+		b.barrier -= used
+		amount -= used
+		engine.stats.blocked += used
+		engine.record("absorb",{"id":b.id,"pos":engine.world.caster,"amount":used,"left":b.barrier})
+		if amount<=0: break
+	return amount

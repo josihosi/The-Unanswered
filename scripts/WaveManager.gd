@@ -100,6 +100,7 @@ func start_wave(rect: Rect2) -> void:
 	arena_rect = rect
 	if GameManager.book.equipped != null:
 		magic = Runtime.new(GameManager.book.equipped, Bridge.new(player, _wave_id))
+		player.defense = magic
 		spell_view = View.new()
 		spell_view.name = "SpellView"
 		player.get_parent().add_child(spell_view)
@@ -115,6 +116,7 @@ func start_wave(rect: Rect2) -> void:
 
 func stop_wave() -> void:
 	_wave_id = -1
+	player.defense = null
 	deadlines.clear()
 	if magic != null:
 		if GameManager.game_state in ["fight","shop"]:
@@ -133,6 +135,9 @@ func _physics_process(delta: float) -> void:
 	var before: Vector2 = player.global_position
 	if magic != null: magic.before_movement()
 	player.advance(delta)
+	if magic!=null:
+		magic.world.caster = player.global_position
+		magic.move_player()
 	for drop in get_tree().get_nodes_in_group("drops"): drop.advance(delta,player)
 	GameManager.grid.clear()
 	for enemy in GameManager.enemies.values():

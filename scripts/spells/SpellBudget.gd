@@ -1,5 +1,6 @@
 extends RefCounted
 const Options := preload("res://scripts/spells/SpellOptions.gd")
+const Utility := preload("res://scripts/spells/SpellUtility.gd")
 ## Upper bounds over typed production edges. The runtime spends the same
 ## per-rule reservations even when a selected action later loses its target.
 const C := preload("res://scripts/spells/SpellContract.gd")
@@ -95,6 +96,7 @@ func _visit(source: int, when: String, time: int, generation: int, trail: Array,
 					for event in graph.children.get(a.body, {}):
 						if event == "arrival": continue
 						var time_bound := due if event in ["timer", "spawn"] else end
+						if event=="blocked": time_bound = due+Utility.STEPS
 						if event == "cross" and b.get("sense_until", 0):
 							time_bound = mini(time_bound, b.sense_until - 1)
 						_visit(a.body, event, time_bound, gen, next, height if time_bound == due else 0, links)
@@ -160,6 +162,7 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 		"last": last, "rate": C.RATE + mini(10, upgrades), "rules": [], "uses": {}, "costs": []}
 	for key in C.ROOT: total[key] = 0
 	for key in C.AGGREGATE: total[key] = 0
+	for key in Utility.LIMITS: total[key] = 0
 	var counts := {}
 	var routes := {}
 	var live_types := {}
@@ -216,6 +219,7 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 					var b: Dictionary = d.bodies[a.body-1]
 					var count: int = quota * a.get("count", 1)
 					usage.created += count
+					if b.has("utility"): Utility.price(total,b.utility,count)
 					if b.kind in ["point", "link", "actor", "zone"]: total.power += count
 					if b.kind == "link":
 						total.links += count
@@ -282,6 +286,8 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 		if usage.power: total.costs.append([id, usage.power])
 		for key in C.ROOT:
 			if total[key] > C.ROOT[key]: return _over(key, total[key], C.ROOT[key], id)
+		for key in Utility.LIMITS:
+			if total[key]>Utility.LIMITS[key]: return _over(key,total[key],Utility.LIMITS[key],id)
 	for type in shots_by_type:
 		total.power += maxi(0, shots_by_type[type] - counts.get(type, 0))
 	total.costs.sort_custom(func(a, b): return a[1] > b[1] or (a[1] == b[1] and a[0] < b[0]))

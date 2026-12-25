@@ -8,6 +8,7 @@ func _init(player: CharacterBody2D, generation: int) -> void:
 	_generation = generation
 	run_seed = GameManager.run_seed
 	grid = GameManager.grid
+	materials = GameManager.material_positions
 	recovery = GameManager.recovery
 	facts = GameManager.arena_facts
 	caster = player.global_position
@@ -68,6 +69,26 @@ func heal(amount: float) -> float:
 	_player.heal(amount)
 	hp = GameManager.player_stats.hp
 	return hp - before
+
+func move_owner(at: Vector2) -> void:
+	if not valid(): return
+	super.move_owner(at)
+	_player.global_position = caster
+
+func exchange(id: int) -> bool:
+	if not super.exchange(id): return false
+	var enemy = GameManager.enemies[id]
+	enemy.global_position = foes[id].pos
+	enemy.previous = enemy.global_position
+	return true
+
+func claim_material(id: int, at: Vector2, radius: int) -> Dictionary:
+	if not valid() or not materials.has(id) or at.distance_to(materials[id])>radius: return {}
+	var drop = GameManager.material_drops.get(id)
+	if not is_instance_valid(drop) or drop.serial!=id or drop.generation!=_generation: return {}
+	var position: Vector2 = drop.global_position
+	if at.distance_to(position)>radius or not drop.claim(): return {}
+	return {"pos":position}
 
 func displace(id: int, delta: Vector2) -> float:
 	if not targetable(id): return 0.0

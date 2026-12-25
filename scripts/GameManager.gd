@@ -229,6 +229,21 @@ var visit_id := 0
 var visit_open := false
 var visual_rng := RandomNumberGenerator.new()
 var enemies: Dictionary = {}
+var material_drops := {}
+var material_positions := {}
+var _drop_serial := 0
+
+func track_material(drop: Node2D) -> int:
+	_drop_serial += 1
+	material_drops[_drop_serial] = drop
+	material_positions[_drop_serial] = drop.global_position
+	return _drop_serial
+
+func forget_material(id: int, drop: Node2D) -> void:
+	if material_drops.get(id)!=drop: return
+	material_drops.erase(id)
+	material_positions.erase(id)
+
 var _serial := 0
 var active_tick := 0
 var arena_facts := []
@@ -241,6 +256,9 @@ func next_serial() -> int:
 
 func _clear_wave() -> void:
 	grid.clear()
+	material_drops.clear()
+	material_positions.clear()
+	_drop_serial = 0
 	arena_facts.clear()
 	enemies.clear()
 

@@ -139,6 +139,8 @@ static func spell_name(s: Dictionary) -> String:
 static func brief(s: Dictionary) -> String:
 	# Describe verified components, never the user's wish or a suggested name.
 	var actions := PackedStringArray()
+	for b in s.effective.bodies:
+		if b.has("utility"): actions.append(_utility(b.utility))
 	if s.bounds.catches>0: actions.append(say("intercept shots","перехватывать снаряды"))
 	var verbs := {
 		"slow":say("slow foes","замедлять врагов"),"hold":say("capture foes","ловить врагов"),
@@ -195,7 +197,8 @@ static func _reaction(d: Dictionary) -> String:
 				return say(" An echo retraces the path in reverse."," Эхо повторяет путь в обратном порядке.")
 			var causes := {"contact":say("On contact","При касании"),"death":say("After a kill","После убийства"),
 				"expire":say("On expiry","При исчезновении"),"return":say("On return","При возврате"),
-				"wall":say("At a wall","У стены"),"release":say("On release","При освобождении")}
+				"wall":say("At a wall","У стены"),"blocked":say("On a blocked dash","При прерванном рывке"),
+				"release":say("On release","При освобождении")}
 			if r.has("hit_number"):
 				causes.hit = say("On hit %d","На ударе %d")%r.hit_number
 			if r.event=="timer" and not r.delay:
@@ -269,7 +272,12 @@ static func limits(s: Dictionary) -> String:
 	if b.control:
 		text += say(" Bosses cannot be held or stunned."," Босса нельзя пленить или оглушить.")
 	if b.heal10:
-		text += say(" Healing needs a successful return."," Для лечения нужен успешный возврат.")
+		if s.effective.bodies.any(func(item):return item.get("utility",{}).get("kind")=="restore"):
+			text += say(" Spell healing shares an 8 HP limit every 3 seconds."," От заклинаний можно получить до 8 HP за 3 секунды.")
+		else: text += say(" Healing needs a successful return."," Для лечения нужен успешный возврат.")
+	if b.get("barrier",0)>0: text += say(" Unused protection fades with its source."," Защита исчезает вместе с источником.")
+	if b.get("travel",0)>0: text += say(" Dashing does not prevent damage."," Во время рывка ты уязвим.")
+	if b.get("retrievals",0)>0: text += say(" Only loose crystals can be collected."," Можно собрать только выпавшие кристаллы.")
 	if s.copy_id!="":
 		text += say(" Uses your previous launch."," Использует предыдущий запуск.")
 	return text
@@ -406,9 +414,19 @@ static func _condition(f: Dictionary) -> String:
 		"before": return term(f.kind)+" "+Ui.seconds(f.age)
 	return term(f.kind)
 
+static func _utility(u: Dictionary) -> String:
+	match u.kind:
+		"barrier": return say("absorb up to %d damage","поглотить до %d урона")%u.hp
+		"restore": return say("restore up to %d HP","восстановить до %d HP")%u.hp
+		"dash": return say("dash up to %d px","сделать рывок до %d пкс")%u.distance
+		"exchange": return say("swap with a non-boss within %d px","поменяться местами с обычным врагом в %d пкс")%u.reach
+		"retrieve": return say("collect up to %d materials within %d px","собрать до %d кристаллов в %d пкс")%[u.limit,u.radius]
+	return ""
+
 static func _body(d: Dictionary, id: int) -> String:
 	var b: Dictionary = d.bodies[id-1]
 	var parts := PackedStringArray([_entity(d,id),Ui.seconds(b.life)])
+	if b.has("utility"): parts.append(_utility(b.utility))
 	if b.kind=="link":
 		parts.append(say("span ≤ %d px, width %d px","длина ≤ %d пкс, ширина %d пкс") % [b.span,b.width])
 		if b.sense_until>0: parts.append(say("senses until ","ощущает до ")+Ui.seconds(b.sense_until))

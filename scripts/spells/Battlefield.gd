@@ -22,6 +22,10 @@ var active := true
 var foes: Dictionary = {}
 var considered := 0
 var enemy_count := 0
+var materials := {}
+var wallet := 0
+const OWNER_HALF := Vector2(18,18)
+const MATERIAL_SCAN := 128
 
 func valid() -> bool:
 	return active
@@ -53,6 +57,45 @@ func heal(amount: float) -> float:
 	var actual := minf(max_hp - hp, amount)
 	hp += actual
 	return actual
+
+func move_owner(at: Vector2) -> void:
+	caster = at.clamp(ARENA.position+OWNER_HALF,ARENA.end-OWNER_HALF)
+
+func exchange(id: int) -> bool:
+	if not valid() or not targetable(id) or foes[id].boss: return false
+	var old := caster
+	var target: Vector2 = foes[id].pos
+	if target.distance_squared_to(old)<1: return false
+	move_owner(target)
+	before = caster
+	foes[id].pos = old
+	foes[id].previous = old
+	return true
+
+# At most two collectors per cast. Bound the scan and break ties by the
+# original wave-local serial, regardless of dictionary removal order.
+func materials_in(at: Vector2, radius: int, limit: int) -> Array:
+	var picks := []
+	var read := 0
+	for id in materials:
+		if read>=MATERIAL_SCAN: break
+		read += 1
+		var distance := at.distance_squared_to(materials[id])
+		if distance>radius*radius: continue
+		var pos := 0
+		while pos<picks.size() and (picks[pos].d<distance or (picks[pos].d==distance and picks[pos].serial<id)):
+			pos += 1
+		if pos<limit:
+			picks.insert(pos,{"serial":id,"d":distance})
+			if picks.size()>limit: picks.pop_back()
+	return picks.map(func(p):return p.serial)
+
+func claim_material(id: int, at: Vector2, radius: int) -> Dictionary:
+	if not valid() or not materials.has(id) or at.distance_to(materials[id])>radius: return {}
+	var entry := {"pos":materials[id]}
+	materials.erase(id)
+	wallet += 1
+	return entry
 
 func displace(id: int, delta: Vector2) -> float:
 	if not targetable(id) or foes[id].boss: return 0.0

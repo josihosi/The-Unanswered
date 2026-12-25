@@ -4,6 +4,7 @@ extends CharacterBody2D
 signal survived_hit
 var last_direction := Vector2.RIGHT
 var pointer := Vector2.INF
+var defense
 
 @onready var sprite: Sprite2D            = $Sprite
 @onready var collision: CollisionShape2D = $Collision
@@ -149,6 +150,9 @@ func take_damage(amount: float) -> void:
 		return
 	var armor: int = int(GameManager.player_stats.get("armor", 0))
 	var actual: float = maxf(amount - float(armor), 1.0)
+	if defense!=null:
+		actual = defense.absorb(actual)
+		if actual<=0: return
 	GameManager.player_stats["hp"] = float(GameManager.player_stats["hp"]) - actual
 	GameManager.request_shake.emit(3.0)
 	AudioBus.play("player_hurt")

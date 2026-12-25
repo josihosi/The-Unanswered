@@ -80,6 +80,9 @@ func consume() -> void:
 			"recovery":
 				if e.amount > 0: _cue("heal",e,32,{"amount":e.amount})
 			"pull","push": _cue(e.kind,e,10,{"from":e.from})
+			"absorb","blocked":
+				if not accents.has(h) or e.kind!=accents[h].when: _cue("rim",e,12)
+			"exchange","dash","retrieve": _cue("beam",e,10,{"from":e.from})
 	frames.clear()
 	for b in game.bodies.values():
 		if b.def.kind != "link": frames[b.id] = frame_for(b)
@@ -147,6 +150,10 @@ func _draw() -> void:
 		if job.kind == "hop" and job.from: _hop(job)
 	for b in game.bodies.values():
 		if frames.has(b.id): _sprite(b,frames[b.id])
+		if b.get("barrier",0.0)>0:
+			var ratio: float = b.barrier/b.def.utility.hp
+			draw_arc(game.world.caster,28,-PI/2,TAU*ratio-PI/2,38,Color(FRIEND,0.84),3)
+			_label(game.world.caster+Vector2(22,-22),str(ceili(b.barrier)),FRIEND)
 	for cue in cues: _draw_cue(cue)
 	_state()
 	last_usec += Time.get_ticks_usec()-start
@@ -283,6 +290,9 @@ func _draw_cue(cue: Dictionary) -> void:
 	var at: Vector2 = cue.pos
 	var life: float = (cue.until-game.tick)/float(cue.length)
 	match cue.kind:
+		"beam":
+			draw_line(cue.from,at,Color(FRIEND,0.65*life),2)
+			draw_circle(at,5,Color(WARM,life))
 		"rain","rays","confetti","ripples":
 			var age := 0.42 if reduced else 1.0-life
 			if cue.kind=="ripples":

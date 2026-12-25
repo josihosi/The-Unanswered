@@ -49,14 +49,16 @@ static func value(s: Dictionary, change: Dictionary) -> int:
 static func _useful(change: Dictionary, base: Dictionary, result: Dictionary) -> bool:
 	if not result.ok or result.casts==0: return false
 	match change.field:
-		"cadence": return result.casts>1 and result.get("useful",0)+result.slow+result.control+result.displacement>0
+		"cadence": return result.casts>1 and result.get("useful",0)+result.slow+result.control+result.displacement+ \
+			result.get("travel",0)+result.get("swaps",0)+result.get("retrieved",0)+result.get("blocked",0)>0
 		"damage": return result.damage > base.damage
 		"slow": return result.slow > base.slow
 		"pull","push": return result.displacement > base.displacement
 		"hop": return result.cues.get("arrival",0)>result.casts
 		"life","reach","radius":
 			return result.seen.has(change.id) and (result.useful>base.useful or result.control>base.control \
-				or result.slow>base.slow or result.displacement>base.displacement or result.damage>base.damage)
+				or result.slow>base.slow or result.displacement>base.displacement or result.damage>base.damage \
+				or result.get("retrieved",0)>base.get("retrieved",0) or result.get("blocked",0)>base.get("blocked",0))
 	return false
 
 static func generate(context: Dictionary, balance: Balance) -> Dictionary:

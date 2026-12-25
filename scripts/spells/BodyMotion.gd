@@ -6,6 +6,7 @@ const World := preload("res://scripts/spells/Battlefield.gd")
 const Links := preload("res://scripts/spells/InstanceLinks.gd")
 const Grid := preload("res://scripts/spells/SpatialIndex.gd")
 const C := preload("res://scripts/spells/SpellContract.gd")
+const Utility := preload("res://scripts/spells/SpellUtility.gd")
 
 static func build(engine, root: Dictionary, type: int, e: Dictionary, at: Vector2,
 		dir: Vector2, frame: int, gen: int) -> Dictionary:
@@ -48,6 +49,7 @@ static func install(engine, root: Dictionary, b: Dictionary) -> void:
 			"fraction": 0, "jump": false}], "sealed": false}
 	engine.record("spawn", {"id": b.id, "pos": b.pos, "type": b.type, "gen": b.gen,
 		"parent": b.parent, "ordinal": b.ordinal, "credit": b.credit, "dir": b.dir})
+	if b.def.has("utility"): Utility.start(engine,root,b)
 
 static func legal_frame(engine, b: Dictionary, frame: int) -> bool:
 	for depth in range(5):

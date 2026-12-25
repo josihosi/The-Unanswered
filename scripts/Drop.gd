@@ -8,15 +8,31 @@ var remaining := 540
 var velocity := Vector2.ZERO
 
 var generation := -1
+var serial := 0
+var claimed := false
 
 func _ready() -> void:
 	generation = GameManager.wave_id
+	serial = GameManager.track_material(self)
+
+func _exit_tree() -> void:
+	GameManager.forget_material(serial,self)
+
+func claim() -> bool:
+	if claimed or is_queued_for_deletion() or not GameManager.live(generation) or remaining<=0: return false
+	if GameManager.material_drops.get(serial)!=self: return false
+	claimed = true
+	GameManager.forget_material(serial,self)
+	GameManager.player_stats["materials"] += 1
+	queue_free()
+	return true
 
 func advance(delta: float, player: Node2D) -> void:
 	if not GameManager.live(generation) or is_queued_for_deletion():
 		return
 	remaining -= 1
 	if remaining <= 0:
+		GameManager.forget_material(serial,self)
 		queue_free()
 		return
 
@@ -27,10 +43,9 @@ func advance(delta: float, player: Node2D) -> void:
 		velocity += dir * (ATTRACT_FORCE*delta)
 	velocity *= 1.0-2.0*delta
 	global_position += velocity*delta
+	GameManager.material_positions[serial] = global_position
 
-	if dist < 22.0:
-		GameManager.player_stats["materials"] += 1
-		queue_free()
+	if dist < 22.0: claim()
 
 func _draw() -> void:
 	draw_rect(Rect2(-5,6,10,3),Color("0d1223a0"))

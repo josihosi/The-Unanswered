@@ -499,7 +499,8 @@ func _balanced(proof: Dictionary) -> void:
 	var edit: Dictionary = _verdict.edit
 	_verdict = {}
 	if proof.get("ok",false) and call.name in ["compose","adjust_cast"]:
-		var witnessed: bool = proof.damage>0 or proof.control>0 or proof.displacement>0 or proof.healing>0 or proof.slow>0 or proof.cues.has("catch")
+		var witnessed: bool = proof.damage>0 or proof.control>0 or proof.displacement>0 or proof.healing>0 or proof.slow>0 or \
+			proof.blocked>0 or proof.travel>0 or proof.swaps>0 or proof.retrieved>0
 		if not witnessed:
 			_feedback(call,{"ok":false,"feedback":{"ok":false,"code":"NO_PAYOFF",
 				"hint":"No effect in twelve combat checks. Try longer reach, nearest aim, wider contact or an earlier reaction. Preserve the closest playable interaction and disclose changes."}})
@@ -513,6 +514,8 @@ func _balanced(proof: Dictionary) -> void:
 			"damage":proof.damage,"avoided":proof.avoided,"heal":proof.healing}
 		if call.name in ["compose","adjust_cast"]:
 			edit.feedback.simulation.observed_events = proof.cues.keys()
+			for key in ["control","displacement","slow","blocked","travel","swaps","retrieved"]:
+				if proof[key]>0: edit.feedback.simulation[key] = proof[key]
 			var unseen := []
 			for i in edit.draft.bodies.size():
 				if not proof.seen.has(i+1): unseen.append(i+1)

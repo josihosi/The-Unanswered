@@ -186,6 +186,7 @@ func _spawn_drops() -> void:
 		var drop := DROP_SCENE.instantiate()
 		get_tree().current_scene.get_node("GameObjects").add_child(drop)
 		drop.global_position = global_position + Vector2(randf_range(-20, 20), randf_range(-20, 20))
+		GameManager.material_positions[drop.serial] = drop.global_position
 
 func _show_damage_number(dmg: float, spell: bool) -> void:
 	var ft = _numbers.get(spell)

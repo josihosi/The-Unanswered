@@ -89,6 +89,10 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 	w.max_hp = 100.0
 	w.hp = 20.0 if layout=="wounded" else 85.0
 	if setting=="healthy": w.hp = w.max_hp
+	var path := ORIGIN
+	# Fixed loose materials are present in both halves of the comparison.
+	# A collector can never create currency, even in the simulated field.
+	for i in 3: w.materials[i+1] = ORIGIN+Vector2(72+i*52,12*i)
 	for clock in horizon:
 		if clock % 24 == 0 and token.requested(): return {"code":"CANCELLED"}
 		var before_loss := losses
@@ -108,10 +112,15 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 			w.facts.append({"kind":"birth","enemy":next_id,"pos":at,"boss":boss})
 		var age := clock/60.0
 		w.before = w.caster
+		var last_path := path
 		var reach := 128.0 if layout=="returns" else 26.0
 		w.caster = ORIGIN + Vector2(reach*sin(age*2.25),24*sin(age*1.3))
 		if setting=="still": w.caster = ORIGIN
 		if setting=="near_wall": w.caster = Vector2(Arena.ARENA.end.x-64,w.caster.y)
+		path = w.caster
+		if runtime and (spell.data.bounds.travel or spell.data.bounds.swaps):
+			w.move_owner(w.before+(path-last_path))
+			runtime.move_player()
 		w.heading = w.before.direction_to(w.caster)
 		if w.heading.is_zero_approx(): w.heading = Vector2.RIGHT
 		var aim := Vector2.RIGHT
@@ -132,7 +141,7 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 				aim = w.caster.direction_to(f.pos)
 			if not denied and d < f.radius+12 and contact.get(id,-1)<=clock:
 				contact[id] = clock+60
-				losses += 4
+				losses += runtime.absorb(4.0) if runtime else 4.0
 		w.aim = aim if not aim.is_zero_approx() else Vector2.RIGHT
 		if layout in ["boss","wounded"] and clock%180==12:
 			for ray in 3:
@@ -165,7 +174,7 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 		contacts.sort_custom(Arena.Grid.order)
 		for item in contacts:
 			if item.kind == "hostile":
-				if item.shot.claim(): losses += item.shot.damage
+				if item.shot.claim(): losses += runtime.absorb(item.shot.damage) if runtime else item.shot.damage
 			elif runtime: runtime.resolve(item)
 		shots = shots.filter(func(s):return not s.done and s.remaining>0)
 		hurt = losses>before_loss
@@ -182,7 +191,7 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 				if e.kind == "payment" and e.target==1 and layout=="boss":
 					boss_damage += e.amount
 					boss_hits += 1
-				if e.kind in ["arrival","spawn","hit","threshold","recovery","catch","slow","stun","push","pull","stage","turn","return","release","rebound","wall","reset_speed"]:
+				if e.kind in ["arrival","spawn","hit","threshold","recovery","catch","slow","stun","push","pull","stage","turn","return","release","rebound","wall","reset_speed","absorb","dash","blocked","exchange","retrieve"]:
 					cues[e.kind] = cues.get(e.kind,0)+1
 				if e.kind == "spawn":
 					appearance[e.type] = appearance.get(e.type,0)+1
@@ -227,7 +236,8 @@ func evaluate(spell: Compiler.Compiled) -> Dictionary:
 	var report := {"id":spell.data.mechanics,"version":VERSION,"ok":true,"samples":0,"layouts":[],
 		"damage":0.0,"avoided":0.0,"healing":0.0,"control":0,"slow":0.0,"displacement":0.0,
 		"casts":0,"gun_gain":0.0,"useful":0.0,"peak":0.0,"review":false,"max_denial":0,
-		"boss_hits":0,"boss_damage":0.0,"cues":{},"seen":{},"work":{}}
+		"boss_hits":0,"boss_damage":0.0,"cues":{},"seen":{},"work":{},
+		"blocked":0.0,"travel":0.0,"swaps":0,"retrieved":0}
 	for layout in LAYOUTS:
 		var warnings := 0
 		var setting: String = {"lone":"healthy","line":"still","pack":"near_wall"}.get(layout,"")
@@ -267,6 +277,7 @@ func evaluate(spell: Compiler.Compiled) -> Dictionary:
 			report.useful += useful
 			for field in ["casts","damage","healing","displacement","slow","control","boss_damage","boss_hits"]:
 				report[field] += result[field]
+			for field in ["blocked","travel","swaps","retrieved"]: report[field] += result.get(field,0)
 			for field in ["cues","seen"]:
 				for k in result[field]: report[field][k] = report[field].get(k,0)+result[field][k]
 			for field in result:

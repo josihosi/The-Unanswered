@@ -296,6 +296,9 @@ func _wave() -> void:
 	var summary: Dictionary = runtime.stats if runtime!=null else {}
 	if open_prayer and wave==2 and not summary.is_empty():
 		combat_evidence = summary.damage>0 or summary.blocked>0 or summary.slow>0 or summary.control>0 or summary.displacement>0 or summary.healing>0
+		if summary.has("travel"):
+			combat_evidence = combat_evidence or summary.travel>0 or summary.swaps>0 or summary.retrieved>0
+			_note("EVIDENCE owner_travel_px=%.1f swaps=%d materials_retrieved=%d"%[summary.travel,summary.swaps,summary.retrieved])
 		_note("EVIDENCE casts=%d active=%d links=%d hits=%d damage=%.1f slow=%.1f displacement=%.1f control=%d blocked=%.1f healing=%.1f"%[
 			summary.casts,summary.peak_live,summary.peak_links,summary.hits,summary.damage,summary.slow,
 			summary.displacement,summary.control,summary.blocked,summary.healing])

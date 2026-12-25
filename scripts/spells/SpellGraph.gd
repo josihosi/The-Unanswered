@@ -78,6 +78,7 @@ static func _producer(r: Dictionary, d: Dictionary) -> String:
 		var b: Dictionary = d.bodies[r.source - 1]
 		var mode: String = b.get("path", {}).get("kind", "")
 		if r.event=="wall" and not b.has("walls"): return "NO_WALL"
+		if r.event=="blocked" and b.get("utility",{}).get("kind")!="dash": return "NO_DASH"
 		if r.event == "transfer" and b.kind != "shot": return "SHOT_ONLY"
 		if b.kind == "point" and r.event in ["contact","enter","stay","exit","distance"]: return "SENSOR_REQUIRED"
 		if b.kind == "blade" and r.event in ["enter","stay","exit","coverage","catch","arena_birth","arena_death"]:
@@ -240,7 +241,8 @@ static func check(d: Dictionary, final: bool, upgraded: bool) -> Dictionary:
 		if not made.has(-i-1): open.append("payload_%d" % (i+1))
 	if used.size() != d.drawings.size(): open.append("art")
 	if not children.has(0): open.append("root")
-	if d.payloads.is_empty() and d.rules.all(func(r): return r.event != "catch"): open.append("effect")
+	if d.payloads.is_empty() and d.rules.all(func(r): return r.event != "catch") and \
+			d.bodies.all(func(b):return not b.has("utility")): open.append("effect")
 	if final and not open.is_empty(): return {"code": "INCOMPLETE", "open": open}
 	if final:
 		var dependency := _validate_emissions(d,children)
