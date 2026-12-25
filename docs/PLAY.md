@@ -47,6 +47,10 @@ yourself. A choice lasts for the entire cast, including delayed effects. A proje
 can rebound off an arena wall or seek a new enemy after impact. These are separate
 behaviors. Check **Details** for timing, conditions and the effects of each mode.
 
+Homing can start after a delay or midair pause. Ask for the nearest, farthest,
+healthiest or weakest foe when pursuit starts. With a target lock, the spell
+passes through bystanders. A short ring marks the foe it picks.
+
 Utility spells can be useful without dealing damage. A barrier pays the remaining
 incoming damage after dodge and armor until its capacity runs out or its source
 expires. Spell healing shares an eight HP limit over three seconds. A dash takes

@@ -216,6 +216,9 @@ func _emit(part: Dictionary, look: String, parent: Dictionary, when: String) -> 
 	var body := _body(part,_drawing(look,extra,parent.is_empty()))
 	if not _problem.is_empty(): return
 	if extra.has("then"): body.steps = extra.then
+	if extra.has("guidance"): body.guidance = extra.guidance
+	elif Options.seeks(body) and part.aim=="strongest" and extra.get("attach",{}).get("to")!="victim_only":
+		body.guidance = {"order":"strongest","contact":"any"}
 	if extra.has("walls"): body.walls = extra.walls
 	if extra.has("vitality"): body.vitality = extra.vitality.hp
 	if extra.has("cue"): body.cue = extra.cue
@@ -384,6 +387,7 @@ func _emit(part: Dictionary, look: String, parent: Dictionary, when: String) -> 
 		if (marker in ["turn","return"] and not Options.returns(body)) or \
 				(marker=="wall" and not body.has("walls")) or \
 				(marker=="destroyed" and not body.has("vitality")) or \
+				(marker=="acquire" and not Options.seeks(body)) or \
 				(marker=="catch" and part.contact.kind!="intercept") or \
 				(marker=="hit" and part.contact.kind in ["passive","intercept"]):
 			_fail("CUE_EVENT","options","Choose an event this body can produce. Spawn and retire work for any body.")

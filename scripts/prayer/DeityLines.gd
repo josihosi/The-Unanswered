@@ -511,6 +511,11 @@ static func _body(d: Dictionary, id: int) -> String:
 		var shape: Dictionary = b.shape
 		parts.append(term(_motion(d,id)))
 		if b.get("only_victim",false): parts.append(say("only the attached foe","только выбранный враг"))
+		if b.has("guidance"):
+			var order := {"nearest":term("nearest"),"strongest":say("highest HP","больше всего HP"),
+				"weakest":say("lowest HP","меньше всего HP"),"farthest":say("farthest","самый дальний")}
+			parts.append(say("when pursuit starts · ","при начале погони · ")+order[b.guidance.order])
+			if b.guidance.contact=="locked": parts.append(say("hits only its chosen foe","бьёт только выбранную цель"))
 		for step in b.get("steps",[]):
 			var label: String = {"dwell":say("pause","пауза"),"straight":term("line"),
 				"homing":term("seek"),"return":term("return")}[step.motion]

@@ -6,7 +6,8 @@ const Choices := preload("res://scripts/spells/SpellChoices.gd")
 const Utility := preload("res://scripts/spells/SpellUtility.gd")
 const AGES := [6,12,18,24,30,36,45,60,75,90,120]
 const PHASES := ["straight","homing","dwell","return"]
-const MARKERS := ["spawn","hit","catch","turn","return","retire","wall","absorb","blocked","retrieve","destroyed"]
+const ORDERS := ["nearest","strongest","weakest","farthest"]
+const MARKERS := ["spawn","hit","catch","turn","return","retire","wall","absorb","blocked","retrieve","destroyed","acquire"]
 const EXTRA_EVENTS := ["wall","blocked","destroyed"]
 const LIFE := [8,16,24]
 const INFLUENCE := {"fear":36,"panic":42,"charm":54}
@@ -15,6 +16,9 @@ const PATTERNS := ["rain","rays","confetti","ripples"]
 
 static func phase() -> Dictionary:
 	return {"age":C._enum(AGES),"motion":C._enum(PHASES)}
+
+static func guidance() -> Dictionary:
+	return {"order":C._enum(ORDERS),"contact":C._enum(["any","locked"])}
 
 static func cue() -> Dictionary:
 	return {"when":C._enum(MARKERS),"pattern":C._enum(PATTERNS),"pose":C._enum(["action","impact"])}
@@ -27,6 +31,7 @@ static func schema(motif: Dictionary) -> Dictionary:
 		"delay":{"ticks":C._enum(AGES)},
 		"attach":{"to":C._enum(["ground","owner","source","victim","victim_only"])},
 		"then":phase(),
+		"guidance":guidance(),
 		"walls":walls(),
 		"vitality":{"hp":C._enum(LIFE)},
 		"choice":{"mode":C._enum(Choices.MODES)},
@@ -62,6 +67,10 @@ static func guided(b: Dictionary) -> bool:
 		if step.motion=="homing": return true
 	return false
 
+static func seeks(b: Dictionary) -> bool:
+	var motion: Dictionary = b.get("path",{})
+	return motion.get("kind") in ["seek","sortie"] or (motion.get("kind")=="rebound" and motion.turn>0) or guided(b)
+
 # These fields have no direct writable counterpart in the precision tools.
 # Validate the original record without them too. Unknown keys always fail.
 static func _rule(record: Dictionary, base: Dictionary) -> Dictionary:
@@ -84,7 +93,7 @@ static func validate(record: Variant, base: Dictionary, key: String) -> Dictiona
 		return C._check(C._object(spec),record,key)
 	if not record is Dictionary or key!="bodies": return C._check(base,record,key)
 	var plain: Dictionary = record.duplicate()
-	for field in ["steps","cue","only_victim","walls","utility","vitality"]: plain.erase(field)
+	for field in ["steps","cue","only_victim","walls","utility","vitality","guidance"]: plain.erase(field)
 	var error := C._check(base,plain,key)
 	if not error.is_empty(): return error
 	if record.has("only_victim"):
@@ -120,4 +129,9 @@ static func validate(record: Variant, base: Dictionary, key: String) -> Dictiona
 				return {"code":"STAGE_ORDER","hint":"Change motion at increasing ages below %d ticks. Return must be last."%plain.life}
 			motion = step.motion
 			last = step.age
+	if record.has("guidance"):
+		error = C._check(C._object(guidance()),record.guidance,"guidance")
+		if not error.is_empty(): return error
+		if not seeks(record) or record.has("only_victim"):
+			return {"code":"GUIDANCE","hint":"Use guidance on homing, seek_return, homing_bounce or a then homing step. Remove victim_only attachment."}
 	return {}

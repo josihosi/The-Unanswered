@@ -44,6 +44,9 @@ Pause with **Esc**.
   its first victim and ignore bystanders. A shot can fly, dwell and seek home.
   A child can carry an independent figure or palette. Combat events can change
   a pose and emit a visual cue without changing the price or collision shape.
+* Guided bodies can select by current distance or HP when pursuit starts.
+  An optional lock ignores every other collision with enemies, including on the
+  way out. Plain rebounds redirect once, guided rebounds continue steering.
 * A single cast can select a branch by seeded draw, cycle or player input. The
   compiler prices the most expensive full branch, limits each resource by its
   worst case, and rechecks the entire set after an upgrade. Pending actions

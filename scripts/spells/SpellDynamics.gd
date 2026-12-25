@@ -174,6 +174,7 @@ static func _sense(engine, b: Dictionary, contacts: Array, groups: Dictionary) -
 	var tested := {}
 	for id in engine.world.candidates(low-pad,high+pad,false):
 		if b.def.get("only_victim",false) and b.frame!=-id: continue
+		if b.def.get("guidance",{}).get("contact")=="locked" and b.lock!=-id: continue
 		if b.exclude.has(-id) or b.visited.has(-id) or not engine.world.targetable(id): continue
 		tested[id] = true
 		var f: Dictionary = engine.world.foes[id]

@@ -87,6 +87,9 @@ func consume() -> void:
 			"destroyed":
 				if not accents.has(h) or e.kind!=accents[h].when: _cue("rays",e,15)
 			"ally_hit": _cue("flash",e,9)
+			"acquire":
+				if not reduced: _cue("beam",{"pos":e.at},7,{"from":e.pos})
+				_cue("rim",{"pos":e.at},12)
 	frames.clear()
 	for b in game.bodies.values():
 		if b.def.kind != "link": frames[b.id] = frame_for(b)

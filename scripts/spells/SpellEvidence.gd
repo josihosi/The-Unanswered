@@ -33,14 +33,14 @@ static func features(d: Dictionary) -> Dictionary:
 		if u!="":
 			tags["heal" if u=="restore" else u] = true
 			_has(tags,u in ["dash","exchange"],"movement")
-		_has(tags,m=="seek" or m=="sortie" or (m=="rebound" and b.path.turn>0) or Options.guided(b),"homing")
+		_has(tags,Options.seeks(b),"homing")
 		_has(tags,m=="rebound","enemy_bounce")
 		_has(tags,b.has("walls"),"wall_impact")
 		_has(tags,b.get("walls",{}).get("bounces",0)>0,"wall_bounce")
 		_has(tags,b.kind=="actor","companion")
 		_has(tags,b.has("vitality"),"destructible")
 		_has(tags,b.kind=="link","link")
-		_has(tags,b.get("only_victim",false),"victim_only")
+		_has(tags,b.get("only_victim",false) or b.get("guidance",{}).get("contact")=="locked","victim_only")
 		_has(tags,b.get("shape",{}).get("kind")=="strip","trail")
 		_has(tags,b.kind=="zone" and m!="fixed","moving_field")
 		_has(tags,m=="playback","retrace")
@@ -101,6 +101,7 @@ static func unobserved(d: Dictionary, proof: Dictionary) -> Array:
 		if b.has("walls"):
 			_check(out,seen,i+1,"reflection" if b.walls.bounces else "wall","wall_bounce" if b.walls.bounces else "wall_impact")
 		if Options.returns(b): _check(out,seen,i+1,"return","return")
+		if Options.seeks(b): _check(out,seen,i+1,"homing","homing")
 		if b.get("path",{}).get("kind")=="rebound": _check(out,seen,i+1,"rebound","enemy_bounce")
 		if b.has("utility"):
 			var u: String = b.utility.kind

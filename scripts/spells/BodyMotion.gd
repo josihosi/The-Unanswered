@@ -86,10 +86,17 @@ static func _seek(engine, b: Dictionary, m: Dictionary, immediate := false) -> v
 		if b.retargets > 4: return
 		var skip: Dictionary = b.exclude.duplicate()
 		skip.merge(b.visited)
-		var picks: Array = engine.world.pick(b.pos, m.reach, 1, "nearest", skip)
+		var guidance: Dictionary = b.def.get("guidance",{})
+		var picks: Array = engine.world.pick(b.pos,m.reach,1,guidance.get("order","nearest"),skip)
 		if not picks.is_empty():
 			b.lock = picks[0]
 			b.retargets += 1
+			if m.turn>0:
+				engine.observe(b.type,"homing")
+				if not guidance.is_empty() or b.def.get("cue",{}).get("when")=="acquire":
+					engine.record("acquire",{"id":b.id,"pos":b.pos,"target":-b.lock,"at":engine.pos(b.lock)})
+				# A locked attack first commits to the selected target, then steers.
+				if guidance.get("contact")=="locked": immediate = true
 	if b.lock:
 		var desired := Motion.direction(engine.pos(b.lock) - b.pos, b.dir)
 		b.dir = desired if immediate else Motion.steer(b.dir, desired, m.turn)
@@ -139,7 +146,8 @@ static func _path(engine, b: Dictionary, m: Dictionary, age: int) -> void:
 		"fixed": b.pos = b.center
 		"line", "return": b.pos += carry + b.dir * speed
 		"seek", "sortie", "rebound":
-			_seek(engine, b, m)
+			# A plain bounce redirects once at impact. Only guided legs track.
+			if m.turn>0: _seek(engine, b, m)
 			b.pos += carry + b.dir * speed
 		"follow":
 			var behind: Vector2 = engine.world.heading * m.distance * maxi(1, b.formation)

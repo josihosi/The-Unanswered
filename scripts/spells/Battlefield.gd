@@ -153,7 +153,11 @@ func pick(at: Vector2, reach: float, limit: int, mode := "nearest", skip := {}, 
 		var f: Dictionary = foes[id]
 		var d := at.distance_squared_to(f.pos)
 		if d > reach*reach or ordinary and f.boss: continue
-		var weight: float = f.hp if mode == "strongest" else 0.0
+		var weight := 0.0
+		match mode:
+			"strongest": weight = f.hp
+			"weakest": weight = -f.hp
+			"farthest": weight = d
 		var i := 0
 		while i < scores.size():
 			var best: Dictionary = scores[i]
