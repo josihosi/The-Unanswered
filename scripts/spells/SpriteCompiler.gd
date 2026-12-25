@@ -2,7 +2,7 @@ extends RefCounted
 ## Pixel art is independent of every gameplay radius and damage calculation.
 ## Frames store ink indices 1..4. Zero is transparent.
 const Contract := preload("res://scripts/spells/SpellContract.gd")
-const VERSION := "joint-4"
+const VERSION := "joint-5"
 const X := [1024, 946, 724, 392, 0, -392, -724, -946, -1024, -946, -724, -392, 0, 392, 724, 946]
 const WAVE := [0, 1, 0, -1]
 const PALETTES := {
@@ -60,9 +60,15 @@ static func _inside(shape: String, u: float, v: float, w: int, h: int) -> bool:
 	if absf(u) >= 1.0 or absf(v) >= 1.0: return false
 	var r := u*u + v*v
 	match shape:
-		"rectangle", "line": return true
+		"rectangle": return true
+		"line":
+			# Keep a thin stroke along the longer axis. Tiny accents still
+			# need a complete row of pixels on a half-pixel center.
+			if mini(w,h) <= 2: return true
+			return absf(v if w>=h else u) <= 0.45
 		"diamond": return absf(u) + absf(v) <= 1.01
-		"wedge", "triangle": return absf(v) * 2.0 <= 1.0 - u
+		"wedge": return absf(v) * 2.0 <= 1.0 - u
+		"triangle": return absf(u) * 2.0 <= 1.0 + v
 		"taper": return absf(v) <= 0.65 - u * 0.35
 		"ellipse": return r <= 1.0
 		"crescent": return r <= 1.0 and (u - 0.5) * (u - 0.5) + v*v > 0.58

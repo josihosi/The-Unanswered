@@ -5,8 +5,32 @@ const A := preload("res://tests/ArenaCase.gd")
 const D := preload("res://tests/Drawings.gd")
 const F := preload("res://tests/Fixtures.gd")
 const Art := preload("res://scripts/spells/SpriteCompiler.gd")
+const Layout := preload("res://scripts/spells/SpriteLayout.gd")
+const V := preload("res://tests/CompositionSamples.gd")
+
+func _silhouettes(t) -> void:
+	for aspect in ["wide","round","tall"]:
+		var seen := {}
+		for shape in Layout.SHAPES:
+			var motif: Dictionary = V.sketch("auto",shape,"fly").figure
+			motif.aspect = aspect
+			var fitted := Layout.layout(motif)
+			if not fitted.has("drawing"):
+				t.check(false,"render "+aspect+" "+shape)
+				continue
+			var drawing: Dictionary = fitted.drawing
+			var tracks: Dictionary = Art.raster(drawing).tracks
+			var signature := PackedByteArray()
+			for track in ["idle","action","impact","fly"]:
+				for frame in tracks[track]:
+					signature.append_array(Art.image(drawing,frame.pixels).get_data())
+			var hash_bytes := signature.hex_encode().sha256_text()
+			t.check(signature.size()==16*4*24*24 and not seen.has(hash_bytes),
+				"distinct RGBA atlas "+aspect+" "+shape+" vs "+seen.get(hash_bytes,""))
+			seen[hash_bytes] = shape
 
 func run(t):
+	_silhouettes(t)
 	var mesh := D.silk()
 	var result := Art.raster(mesh)
 	t.check(not result.has("code") and result.metrics.parts==23,"jointed subtree expansion")

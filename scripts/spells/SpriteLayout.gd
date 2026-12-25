@@ -42,6 +42,9 @@ static func _positions(details: Array) -> Array:
 
 static func _figure(sketch: Dictionary, slots: Array, compact: bool) -> Dictionary:
 	var span: Vector2i = {"round":Vector2i(12,12),"wide":Vector2i(14,9),"tall":Vector2i(9,14)}[sketch.aspect]
+	# A square capsule degenerates to a circle. Retain a short flat span
+	# so it remains distinguishable even in the round aspect.
+	if sketch.silhouette=="capsule" and sketch.aspect=="round": span = Vector2i(13,11)
 	var base := _part("body",sketch.silhouette,span.x,span.y,Vector2i.ZERO,1)
 	base.pose = "breathe"
 	base.travel = 1
