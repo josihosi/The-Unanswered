@@ -66,6 +66,7 @@ static func turn(engine, b: Dictionary, depart: bool, at: Vector2) -> void:
 		b.dir = engine.world.heading
 		b.visited.clear()
 		b.retargets = 0
+		if b.def.path.kind == "sortie": _seek(engine, b, b.def.path, true)
 	else: b.dir = Motion.direction(engine.world.caster - b.pos, -b.dir)
 	b.inside.clear()
 	engine.record("depart" if depart else "turn", {"id": b.id, "pos": at, "pass": b.pass_id})
@@ -117,7 +118,7 @@ static func _path(engine, b: Dictionary, m: Dictionary, age: int) -> void:
 	match m.kind:
 		"fixed": b.pos = b.center
 		"line", "return": b.pos += carry + b.dir * speed
-		"seek", "rebound":
+		"seek", "sortie", "rebound":
 			_seek(engine, b, m)
 			b.pos += carry + b.dir * speed
 		"follow":
@@ -232,6 +233,10 @@ static func sample(engine, b: Dictionary) -> void:
 	if b.def.track and not b.recorded:
 		var points: Array = engine.roots[b.root].tracks[b.def.track].points
 		points.append({"pos": b.pos, "dir": b.dir, "at": engine.tick-b.born, "fraction": 65536, "jump": false})
+	if b.def.path.kind == "sortie":
+		if b.leg == "back" and engine.tick-b.trip_at >= b.def.path.back:
+			engine.retire(b.id)
+		elif b.leg == "out" and engine.tick-b.trip_at >= b.def.path.out: turn(engine, b, false, b.pos)
 	if b.def.path.kind == "return" and b.leg == "out" and engine.tick - b.trip_at == b.def.path.age:
 		turn(engine, b, false, b.pos)
 

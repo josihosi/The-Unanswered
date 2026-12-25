@@ -94,6 +94,7 @@ static func _body() -> Dictionary:
 	var angular := _integer(-540, 540)
 	var path := _kind({"fixed": {}, "line": {"speed": speed},
 		"seek": {"speed": speed, "turn": turn, "reach": reach},
+		"sortie": {"speed": speed, "turn": turn, "reach": reach, "out": _integer(1, 180), "back": _integer(1, 180)},
 		"orbit": {"radius": _integer(8, 160), "angular": angular, "approach": _integer(0, 900)},
 		"spiral": {"radius": _integer(0, 64), "growth": _integer(1, 240), "angular": angular},
 		"rebound": {"speed": speed, "turn": _integer(0, 720), "reach": reach, "legs": _integer(1, 4)},

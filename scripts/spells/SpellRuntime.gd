@@ -427,7 +427,7 @@ func _drain() -> void:
 					if job.handle and not exists(job.handle): continue
 					root.copy_at = tick
 					root.copy_origin = pos(job.handle) if job.handle else job.point
-					record("copy", {"pos": root.copy_origin, "id": spell.copy_id})
+					record("copy", {"pos": root.copy_origin, "snapshot": spell.copy_id})
 					publish(_cast_event(root, 100, "cast"))
 		_clean_links()
 		_facts()

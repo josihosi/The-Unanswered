@@ -21,15 +21,23 @@ func _run() -> void:
 	root.add_child(main)
 	current_scene = main
 	await process_frame
-	for suite in ["Clock", "Boundary", "FirstSpells"]:
+	var selected := ["Clock", "Boundary", "FirstSpells", "MovingShots", "Fields", "Control", "Descendants", "Links", "History"]
+	var only := OS.get_cmdline_user_args()
+	if not only.is_empty():
+		selected = selected.filter(func(name): return name in only)
+	for suite in selected:
 		var before := checks
-		var test = load("res://tests/" + suite + ".gd").new()
+		var script = load("res://tests/" + suite + ".gd")
+		if not script or not script.can_instantiate():
+			check(false, suite + " failed to load")
+			continue
+		var test = script.new()
 		if await test.run(self):
 			suites += 1
 			print("PASS " if failed == 0 else "DONE ", suite, " · ", checks - before, " checks")
 		else:
 			check(false, suite + " aborted")
-	check(suites == 3, "Every suite returned")
+	check(suites > 0 and suites == selected.size(), "Every suite returned")
 	main.queue_free()
 	await process_frame
 	await process_frame

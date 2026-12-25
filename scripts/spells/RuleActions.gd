@@ -139,7 +139,7 @@ static func _available(engine, root: Dictionary, rid: int, e: Dictionary) -> boo
 	var r: Dictionary = engine.d.rules[rid-1]
 	var key := Vector2i(rid, e.source)
 	var per_source: int = root.per_source.get(key, 0)
-	return per_source < r.each * (r.repeat if e.name == "timer" else 1)
+	return per_source < r.each * r.repeat
 
 static func schedule(engine, root: Dictionary, rid: int, e: Dictionary) -> void:
 	if not _available(engine, root, rid, e): return
@@ -292,6 +292,8 @@ static func _prepare(engine, root: Dictionary, r: Dictionary, e: Dictionary, tar
 					var dir := heading.rotated(angle)
 					var center: Vector2 = at + dir * a.get("offset", 0)
 					var b := Dynamics.build(engine, root, a.body, e, center, dir, frame, gen)
+					if a.get("heading") == "toward" and target < 0 and target != engine.OWNER:
+						b.lock = target
 					if a.kind == "link":
 						b.a = h
 						b.b = k

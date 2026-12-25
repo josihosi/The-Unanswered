@@ -15,7 +15,7 @@ var _hops := 0
 static func _over(key: String, actual: int, allowed: int, rule := 0) -> Dictionary:
 	return {"code": "OVER_" + key.to_upper(), "used": actual, "allowed": allowed, "rule": rule}
 
-static func payload(p: Dictionary) -> Dictionary:
+static func payload(p: Dictionary, cap := 80) -> Dictionary:
 	var result := {"damage": 0, "power": 0, "slow": 0, "forced": 0, "control": 0, "heal10": 0,
 		"applications": 1 + p.neighbors, "statuses": 0, "tail": 0, "payments": 0}
 	var stacks: int = Graph.named(p.effects, "consume").get("amount", 0)
@@ -24,7 +24,7 @@ static func payload(p: Dictionary) -> Dictionary:
 			"damage":
 				var hp := C.ceil_div(e.amount * (p.scale + p.extra * stacks), 100)
 				result.damage += hp
-				result.heal10 += floori(hp * p.leech / 10.0)
+				result.heal10 += mini(cap, floori(hp * p.leech / 10.0))
 			"slow":
 				result.slow += e.amount * e.duration
 				result.power += C.ceil_div(e.amount * e.duration, C.WEIGHTS.slow)
@@ -153,7 +153,7 @@ func price(d: Dictionary, links: Dictionary, cooldown: int, upgrades: int, final
 		var r: Dictionary = d.rules[i]
 		var quota: int = r.quota
 		var selects: int = r.select.get("limit", 2 if r.select.kind == "endpoints" else 1)
-		var source: Dictionary = d.bodies[r.source-1] if r.source > 0 else {}
+		var source: Dictionary = d.bodies[r.source-1] if r.source > 0 and r.source != 100 else {}
 		var per_source: int = r.each * r.repeat * selects
 		if r.source == 0 or r.source == 100:
 			quota = mini(quota, r.repeat * selects)
@@ -201,7 +201,7 @@ func price(d: Dictionary, links: Dictionary, cooldown: int, upgrades: int, final
 					var pieces := 4 if path.get("kind") in ["spiral", "orbit"] else 1
 					if shape.get("kind") == "strip": pieces = shape.points
 					total.pieces += count * pieces
-					if path.get("kind") in ["seek", "rebound"]: total.requests += count
+					if path.get("kind") in ["seek", "sortie", "rebound"]: total.requests += count
 					if b.get("track", 0):
 						var samples: int = b.life + 1 + mini(2, routes.get(a.body, 0))
 						if samples > 121: return _over("track", samples, 121, id)
@@ -213,7 +213,7 @@ func price(d: Dictionary, links: Dictionary, cooldown: int, upgrades: int, final
 					if a.get("heading") == "strongest": live_types[a.body] = true
 				"apply":
 					var p: Dictionary = d.payloads[a.payload-1]
-					var price_info := payload(p)
+					var price_info := payload(p, d.channels[p.bank-1].cap if p.bank and p.bank<=d.channels.size() else 80)
 					usage.applications += quota * price_info.applications
 					for key in ["damage", "power", "slow", "forced", "control", "statuses", "applications", "heal10"]:
 						total[key] += quota * price_info[key]
@@ -221,7 +221,7 @@ func price(d: Dictionary, links: Dictionary, cooldown: int, upgrades: int, final
 					if r.select.get("radius", 0) > 300: total.power += quota
 					if r.select.get("order") == "strongest" or live_types.has(r.source): total.power += quota
 					var m: String = source.get("path", {}).get("kind", "")
-					if r.event == "contact" and (m in ["seek", "rebound", "return"] \
+					if r.event == "contact" and (m in ["seek", "sortie", "rebound", "return"] \
 							or source.get("path", {}).get("approach", 0) > 0 or action_flags.has(r.source)):
 						total.power += quota
 					if source_kind == "shot" and r.event == "contact":

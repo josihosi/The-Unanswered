@@ -125,3 +125,216 @@ static func bell() -> Dictionary:
 		rule(2, "enter", SUBJECT, [apply(1)], 6, {"each": 2, "policy": "pulse"}),
 		rule(-1, "threshold", SUBJECT, [apply(2)], 2)],
 		{"channels": [channel("streak", 3, 48, "victim")], "cooldown": 180})
+
+static func launch(id := 1, opts := {}) -> Dictionary:
+	return make(id,{"heading":"radial"}.merged(opts,true))
+
+static func mobile(prototype: Dictionary, life: int, path: Dictionary, opts := {}) -> Dictionary:
+	return prototype.merged({"life":life,"path":path}.merged(opts,true),true)
+
+static func disk(r: int) -> Dictionary:
+	return {"kind":"disk","radius":r}
+
+static func ring(life: int, start: int, end: int, width: int) -> Dictionary:
+	return ZONE.merged({"life":life,"shape":{"kind":"annulus","start":start,"end":end,"width":width}},true)
+
+static func repeat_at(age: int, count := 1, gap := 0, opts := {}) -> Dictionary:
+	return {"at":age,"repeat":count,"gap":gap}.merged(opts,true)
+
+static func spiral() -> Dictionary:
+	return definition([mobile(SHOT,90,{"kind":"spiral","radius":0,"growth":120,"angular":180})],
+		[packet([damage(6)])],[cast([launch(1,{"frame":"owner"})]),
+		rule(1,"contact",SUBJECT,[apply()],2,{"each":2,"policy":"once"})])
+
+static func carrier() -> Dictionary:
+	return definition([mobile(ACTOR,96,{"kind":"seek","speed":240,"turn":360,"reach":240}),
+		ZONE.merged({"life":54,"art":2,"shape":disk(48)},true)],
+		[packet([{"kind":"hold","duration":36}]),packet([damage(2)],{"element":"venom"}),packet([damage(3)])],
+		[cast([launch()]),rule(1,"contact",SUBJECT,[apply(),make(2,{"at":"impact"})],1,{"tests":[{"kind":"ordinary"}]}),
+		rule(2,"stay",SUBJECT,[apply(2)],6,{"each":6,"policy":"interval","rehit":12}),
+		rule(1,"release",SUBJECT,[apply(3)])],
+		{"drawings":[art("walk"),art("still","jade")]})
+
+static func trail() -> Dictionary:
+	return definition([SHOT, mobile(ZONE,66,{"kind":"fixed"},{"art":2,"shape":{"kind":"strip","points":8,"width":5}})],
+		[packet([damage(2),{"kind":"burn","amount":2,"ticks":2,"interval":12,"channel":1}],{"element":"ember"}),
+		packet([{"kind":"burn","amount":1,"ticks":3,"interval":12,"channel":1}],{"element":"ember"})],
+		[cast([launch()]),rule(1,"contact",SUBJECT,[apply(),RETIRE]),
+		rule(-1,"hit",SELF,[make(2,{"at":"subject","frame":"subject","exclude":true})]),
+		rule(2,"enter",SUBJECT,[apply(2)],3,{"policy":"once","each":3})],
+		{"drawings":[art(),art("still","amber")],"channels":[channel("status",1,48,"victim")]})
+
+static func fragments() -> Dictionary:
+	return definition([SHOT,mobile(SHOT,32,{"kind":"line","speed":540})],
+		[packet([damage(3)]),packet([damage(4),{"kind":"slow","duration":24,"amount":25}],{"element":"frost"})],
+		[cast([launch()]),rule(1,"contact",SUBJECT,[apply(),RETIRE]),
+		rule(-1,"hit",SELF,[make(2,{"at":"impact","heading":"tangent","count":2,"spread":30,"exclude":true})]),
+		rule(2,"contact",SUBJECT,[apply(2),RETIRE],2)])
+
+static func bats() -> Dictionary:
+	return definition([mobile(SHOT,84,{"kind":"rebound","speed":360,"turn":480,"reach":300,"legs":2})],
+		[packet([damage(3)])],[cast([launch()]),rule(1,"contact",SUBJECT,[apply()],2,{"each":2,"policy":"once"})],
+		{"drawings":[art("fly","violet")]})
+
+static func blade() -> Dictionary:
+	var sector := {"kind":"sector","reach":110,"windup":10,"active":12,"recovery":8,"angle":120}
+	return definition([mobile(ACTOR,30,{"kind":"swing"},{"kind":"blade","shape":sector})],
+		[packet([damage(4),{"kind":"push","amount":25}])],
+		[cast([launch(1,{"frame":"owner"})]),rule(1,"contact",SUBJECT,[apply(1,"owner")],3,{"each":3,"policy":"once"})])
+
+static func garden() -> Dictionary:
+	return definition([ZONE.merged({"shape":disk(160)},true),ACTOR.merged({"life":84,"art":2},true),
+		mobile(SHOT,30,{"kind":"line","speed":600})],
+		[packet([damage(4)]),packet([damage(2)])],[
+		cast([launch()]),
+		rule(1,"arena_death",SELF,[make(2,{"at":"impact"})],2,{"each":2,"tests":[{"kind":"credit","value":"gun"}]}),
+		rule(2,"timer",near(180),[make(3,{"heading":"toward"})],6,repeat_at(18)),
+		rule(3,"contact",SUBJECT,[apply(),RETIRE],6),
+		rule(-1,"hit",SELF,[make(2,{"at":"impact"})],4,{"delay":1,"tests":[{"kind":"generation","max":1}]}),
+		rule(2,"contact",SUBJECT,[apply(2)],6,{"policy":"once"})],
+		{"drawings":[art(),art("walk","jade")]})
+
+static func lantern() -> Dictionary:
+	return definition([ACTOR.merged({"life":108},true),ring(36,8,170,6)],
+		[packet([{"kind":"pull","amount":10}]),packet([{"kind":"push","amount":15}])],[
+		cast([launch()]),rule(1,"timer",near(150,2),[apply()],4,repeat_at(12,2,12)),
+		rule(1,"timer",SELF,[{"kind":"phase","ref":"source","value":1}],1,repeat_at(30)),
+		rule(1,"phase",SELF,[make(2)],2,{"repeat":2,"gap":36}),
+		rule(2,"enter",SUBJECT,[apply(2)],6,{"each":3,"policy":"pulse"})])
+
+static func frost() -> Dictionary:
+	return definition([mobile(SHOT,30,{"kind":"line","speed":480})],
+		[packet([damage(8),{"kind":"slow","amount":20,"duration":30}],{"element":"frost"})],
+		[cast([launch()]), rule(1,"contact",SUBJECT,[apply(),RETIRE])])
+
+static func mirror() -> Dictionary:
+	return definition([mobile(ACTOR,150,{"kind":"orbit","radius":64,"angular":180,"approach":0})],[],
+		[cast([launch()]),rule(1,"spawn",SELF,[{"kind":"role","ref":"source","value":1}])],
+		{"drawings":[art("bank","violet")],"cooldown":240,
+		"copy":{"source":1,"rule":2,"delay":120,"origin":"source",
+		"transform":{"kind":"ember","payload":1,"amount":2,"ticks":2,"interval":12}}})
+
+static func boomerang() -> Dictionary:
+	return definition([mobile(SHOT,90,{"kind":"return","age":30,"speed":360})],
+		[packet([{"kind":"mark","amount":1,"channel":1}]),packet([{"kind":"consume","amount":1,"channel":1},damage(6)])],
+		[cast([launch()]),
+		rule(1,"contact",SUBJECT,[apply()],3,{"each":3,"policy":"pass","tests":[{"kind":"leg","value":"out"}]}),
+		rule(1,"contact",SUBJECT,[apply(2)],3,{"each":3,"policy":"pass","tests":[{"kind":"leg","value":"back"},
+			{"kind":"mark","min":1,"channel":1}]})],{"channels":[channel("mark",1,120,"victim")]})
+
+static func moons() -> Dictionary:
+	return definition([mobile(ACTOR,60,{"kind":"orbit","radius":72,"angular":180,"approach":0}),
+		mobile(ACTOR,90,{"kind":"orbit","radius":32,"angular":180,"approach":360},{"art":2})],
+		[packet([damage(3)])],[cast([launch(1,{"frame":"owner"})]),
+		rule(1,"timer",near(300,1,"unvisited"),[make(2,{"frame":"target"})],2,repeat_at(24,2,24)),
+		rule(2,"contact",SUBJECT,[apply()],4,{"each":2,"policy":"once"})],
+		{"drawings":[art("bank","violet"),art()]})
+
+static func flock() -> Dictionary:
+	return definition([mobile(ACTOR,180,{"kind":"sortie","speed":360,"turn":720,"reach":300,"out":30,"back":36})],
+		[packet([damage(4)],{"leech":50,"bank":1})],[rule(0,"cast",near(200,2,"unvisited"),[make(1,{"heading":"toward"})],2),
+		rule(1,"contact",SUBJECT,[apply(),{"kind":"turn"}],4,{"each":2,"policy":"pass","tests":[{"kind":"leg","value":"out"}]}),
+		rule(1,"return",SELF,[{"kind":"settle","channel":1}],4,{"each":2}),
+		rule(1,"return",SELF,[{"kind":"depart"}],2,{"delay":6})],
+		{"drawings":[art("fly","jade")],"cooldown":240,"channels":[channel("bank",20,60,"instance")]})
+
+static func procession() -> Dictionary:
+	return definition([ZONE.merged({"life":120,"shape":disk(180)},true),
+		mobile(ACTOR,144,{"kind":"follow","speed":450,"distance":36},{"art":2})],
+		[packet([damage(4)])],[cast([launch()]),rule(1,"arena_death",SELF,[{"kind":"convert","body":2}],2,{"each":2}),
+		rule(2,"timer",near(240),[apply()],4,repeat_at(42,2,60))],
+		{"drawings":[art(),art("walk","violet")]})
+
+static func lightning() -> Dictionary:
+	return definition([EDGE],[packet([damage(3)]),packet([damage(2)])],[
+		rule(0,"cast",near(180,1,"unvisited"),[apply()]),
+		rule(-1,"hit",near(160,1,"unvisited"),[edge(1,"subject","target"),apply(1,"impact")],2,
+			{"each":2,"delay":6,"tests":[{"kind":"generation","max":1}]}),
+		rule(1,"cross",SUBJECT,[apply(2)],4,{"each":2,"policy":"once"})],{"cooldown":180})
+
+static func portal(split := true, history := false) -> Dictionary:
+	var def := definition([mobile(ACTOR,19,{"kind":"line","speed":720}),
+		ZONE.merged({"shape":disk(14),"art":2},true),EDGE.merged({"relation":"pair","degree":1,"art":2},true),
+		mobile(SHOT,60,{"kind":"line","speed":600},{"art":2,"track":1 if history else 0})],
+		[packet([damage(4)])],[cast([launch()]),rule(1,"spawn",SELF,[store(1,"source")]),
+		rule(1,"timer",SELF,[launch(2),store(2,"out1")],1,repeat_at(4)),
+		rule(1,"timer",SELF,[launch(2),edge(3,"slot2","out1"),launch(4,{"at":"slot1"})],1,repeat_at(19)),
+		rule(4,"contact",SELF,[{"kind":"transfer","group":1}]),
+		rule(4,"contact",SUBJECT,[apply()] if history else [apply(),RETIRE])],
+		{"cooldown":180,"drawings":[art("crawl","jade"),art()],"channels":[channel("point"),channel("handle")]})
+	if split:
+		def.bodies.append(SHOT.merged({"life":36,"art":2},true))
+		def.rules.append(rule(4,"transfer",SELF,[make(5,{"heading":"tangent","count":2,"spread":25}),RETIRE]))
+		def.rules.append(rule(5,"contact",SUBJECT,[apply(),RETIRE],2))
+	if history:
+		def.bodies[3].path.speed = 360
+		def.bodies.append(mobile(SHOT,60,{"kind":"playback","track":1},{"art":2}))
+		def.rules.append(rule(4,"expire",SELF,[make(5,{"at":"impact"})],1,{"delay":6}))
+		def.rules.append(rule(5,"contact",SUBJECT,[apply()]))
+	return def
+
+static func tortoise() -> Dictionary:
+	return definition([ACTOR.merged({"life":240,"shape":disk(60)},true),SHOT.merged({"life":36,"art":2},true)],
+		[packet([damage(4)])],[cast([launch(1,{"offset":100})]),
+		rule(1,"catch",SELF,[{"kind":"add","channel":1,"amount":1}],3,{"each":3,"tests":[
+			{"kind":"shot","max_hp":16},{"kind":"phase","value":0},{"kind":"before","age":234}]}),
+		rule(1,"threshold",SELF,[{"kind":"consume","channel":1,"amount":3},{"kind":"phase","ref":"source","value":1}],
+			1,{"tests":[{"kind":"amount","channel":1,"min":3}]}),
+		rule(1,"phase",SELF,[launch(2,{"count":3,"spread":40}),RETIRE],1,{"delay":6}),
+		rule(2,"contact",SUBJECT,[apply(),RETIRE],3)],
+		{"channels":[channel("count",3,240,"instance")],"drawings":[art("walk","jade"),art()]})
+
+static func heron() -> Dictionary:
+	return definition([mobile(ACTOR,64,{"kind":"line","speed":240}),
+		ZONE.merged({"shape":disk(9),"art":2},true),mobile(ACTOR,90,{"kind":"seek","reach":240,"speed":300,"turn":540},{"art":3})],
+		[packet([damage(4)])],[cast([launch()]),rule(1,"timer",SELF,[make(2)],3,repeat_at(20,3,20)),
+		rule(2,"enter",SUBJECT,[make(3,{"heading":"toward"}),RETIRE],3),rule(3,"contact",SUBJECT,[apply(),RETIRE],3)],
+		{"drawings":[art("fly","violet"),art(),art("fly")]})
+
+static func twins() -> Dictionary:
+	return definition([ACTOR.merged({"life":150},true)],[packet([{"kind":"pull","amount":10}]),
+		packet([{"kind":"stun","duration":12}])],
+		[cast([launch(1,{"angle":8,"offset":90}),store(1,"out1"),launch(1,{"offset":90}),store(2,"out3")]),
+		rule(0,"timer",SELF,[{"kind":"role","ref":"slot2","value":1}],1,repeat_at(1)),
+		rule(0,"timer",SELF,[{"kind":"swap","a":"slot1","b":"slot2"}],2,repeat_at(60,2,60)),
+		rule(1,"timer",near(70),[apply()],3,repeat_at(12,3,60,{"tests":[{"kind":"role","value":0}]})),
+		rule(1,"timer",near(70),[apply(2)],3,repeat_at(12,3,60,{"tests":[{"kind":"role","value":1}]}))],
+		{"drawings":[art("walk","amber")],"channels":[channel("handle"),channel("handle")]})
+
+static func network(triangle := false) -> Dictionary:
+	var d := definition([ACTOR,EDGE],[packet([damage(20)],{"share":30,"neighbors":2,"group":1})],
+		[cast([launch()]),rule(1,"spawn",near(180,1,"unvisited"),[store(1,"target")]),
+		rule(1,"timer",near(180,2,"unvisited"),[edge(2,"slot1","target")],2,repeat_at(1)),
+		rule(1,"timer",{"kind":"stored","channel":1},[apply()],1,repeat_at(24))],
+		{"cooldown":180,"drawings":[art("bank","violet")],"channels":[channel("handle")]})
+	if triangle:
+		d.channels.append(channel("handle"))
+		d.rules[2].select.limit = 1
+		d.rules[2].quota = 1
+		d.rules[2].actions.append(store(2,"target"))
+		d.rules.append(rule(1,"timer",near(180,1,"unvisited"),[edge(2,"slot1","target"),edge(2,"slot2","target")],1,repeat_at(2)))
+	return d
+
+static func hourglass() -> Dictionary:
+	return definition([mobile(SHOT,60,{"kind":"orbit","radius":100,"angular":180,"approach":0},{"track":1}),
+		mobile(SHOT,60,{"kind":"playback","track":1},{"art":2})],
+		[packet([damage(5)])],[cast([launch()]),rule(1,"contact",SUBJECT,[apply()]),
+		rule(1,"expire",SELF,[make(2,{"at":"impact"})],1,{"delay":6}),rule(2,"contact",SUBJECT,[apply()])],
+		{"drawings":[art("still","amber"),art()]})
+
+static func choir(variant := "") -> Dictionary:
+	var d := definition([ACTOR,ring(36,8,152,8).merged({"art":2},true)],
+		[packet([{"kind":"stun","duration":18}])],[cast([launch(1,{"count":3,"offset":60})]),
+		rule(1,"timer",SELF,[make(2)],3,repeat_at(12)),
+		rule(2,"coverage",SUBJECT,[apply()],2,{"each":2,"policy":"once","tests":[{"kind":"coverage","count":3,"rearm":12}]})],
+		{"cooldown":180,"drawings":[art("walk","jade"),art()]})
+	if variant == "single":
+		d.rules[0].actions[0].count = 1
+		d.rules[1].actions[0].count = 3
+	if variant == "late":
+		d.rules[0].actions = [launch(1,{"offset":60}),launch(1,{"angle":5,"offset":60}),
+			launch(1,{"angle":11,"offset":60}),{"kind":"role","ref":"out3","value":1}]
+		d.rules[1].tests = [{"kind":"role","value":0}]
+		d.rules[1].quota = 2
+		d.rules.append(rule(1,"timer",SELF,[make(2)],1,repeat_at(66,1,0,{"tests":[{"kind":"role","value":1}]})))
+	return d

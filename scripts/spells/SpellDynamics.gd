@@ -166,7 +166,19 @@ static func _sense(engine, b: Dictionary, contacts: Array, groups: Dictionary) -
 		tested[id] = true
 		var f: Dictionary = engine.world.foes[id]
 		var spans := _spans(engine,b,f)
-		if spans.is_empty() and not b.inside.has(id): continue
+		if spans.is_empty() and not b.inside.has(id):
+			# An exact end-point hit has no positive occupancy interval.
+			# Physical contact is inclusive, entry/crossing remain strict.
+			if listeners.has("contact") and shape.kind in ["disk","point"]:
+				for piece in b.pieces:
+					var t := Grid.impact(piece.a-f.previous.lerp(f.pos,piece.t0),
+						piece.b-f.previous.lerp(f.pos,piece.t1),reach+f.radius)
+					if t == INF: continue
+					engine.roots[b.root].encounters += 1
+					_item(contacts,b,-id,"contact",lerpf(piece.t0,piece.t1,t),
+						piece.a.lerp(piece.b,t),b.dir,engine.roots[b.root].encounters)
+					break
+			continue
 		_occupancy(engine,b,id,spans,listeners,contacts,groups)
 	for id in b.inside.keys():
 		if not tested.has(id):

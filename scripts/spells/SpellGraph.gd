@@ -77,7 +77,7 @@ static func _producer(r: Dictionary, d: Dictionary) -> String:
 		if r.event == "transfer" and b.kind != "shot": return "SHOT_ONLY"
 		if r.event == "cross" and b.kind != "link" and b.get("shape", {}).get("kind") != "annulus":
 			return "CROSS_SHAPE"
-		if r.event in ["turn", "return"] and mode not in ["return", "seek", "rebound", "line"]: return "NO_RETURN"
+		if r.event in ["turn", "return"] and mode not in ["return", "sortie", "seek", "rebound", "line"]: return "NO_RETURN"
 		if r.event == "release" and b.kind != "actor": return "NO_CARRIER"
 		if r.event in ["arena_birth", "arena_death", "catch", "coverage"] and not b.has("shape"):
 			return "SENSOR_REQUIRED"
