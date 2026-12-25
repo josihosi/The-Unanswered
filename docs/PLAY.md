@@ -72,7 +72,9 @@ take existing loose crystals, and each crystal can pay out only once.
 Fear sends a foe away from you. Panic makes it change direction repeatedly.
 Charm temporarily recruits one living enemy per application for up to one
 six-damage attack against another ordinary foe. Your weapons skip allies until
-they turn back. Bosses resist all three effects. A vulnerable companion has a
+they turn back. Bosses resist all three effects. Spreading a spell across
+more targets or copies shortens these effects. Check **Details** for the
+duration of each one. A vulnerable companion has a
 visible HP bar and can be destroyed by ordinary enemies or incoming shots of
 up to 16 damage. Reaching the end of its lifetime is a separate trigger.
 

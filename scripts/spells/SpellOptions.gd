@@ -10,7 +10,9 @@ const ORDERS := ["nearest","strongest","weakest","farthest"]
 const MARKERS := ["spawn","hit","catch","turn","return","retire","wall","absorb","blocked","retrieve","destroyed","acquire"]
 const EXTRA_EVENTS := ["wall","blocked","destroyed"]
 const LIFE := [8,16,24]
-const INFLUENCE := {"fear":36,"panic":42,"charm":54}
+# Durations in ticks for up to two, three, or four or more applications.
+# The shortest panic still includes at least two changes of direction.
+const INFLUENCE := {"fear":[36,30,24],"panic":[42,33,24],"charm":[54,42,30]}
 const ALLY_DAMAGE := 6
 const PATTERNS := ["rain","rays","confetti","ripples"]
 
@@ -86,7 +88,7 @@ static func validate(record: Variant, base: Dictionary, key: String) -> Dictiona
 	if key=="rules" and record is Dictionary: return _rule(record,base)
 	if key=="payloads":
 		var extra := {}
-		for kind in INFLUENCE: extra[kind] = {"duration":C._enum([INFLUENCE[kind]])}
+		for kind in INFLUENCE: extra[kind] = {"duration":C._enum(INFLUENCE[kind])}
 		var spec: Dictionary = base.properties.duplicate()
 		var old: Dictionary = spec.effects
 		spec.effects = C._list({"anyOf":old.items.anyOf+C._kind(extra).anyOf},old.maxItems)

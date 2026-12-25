@@ -6,9 +6,11 @@ const Modes := preload("res://tests/Choices.gd")
 const World := preload("res://scripts/spells/Battlefield.gd")
 const Runtime := preload("res://scripts/spells/SpellRuntime.gd")
 const Bullet := preload("res://scenes/EnemyBullet.tscn")
+const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
 
 func _negative(t) -> void:
-	t.check(X.compose(Modes.pulse(["fear","stun"])).feedback.code=="HARD_CONTROL_CONFLICT","do not combine incompatible orders")
+	var conflict: Dictionary = X.compose(Modes.pulse(["fear","stun"])).feedback
+	t.check(conflict.code=="HARD_CONTROL_CONFLICT" and "only one" in conflict.get("hint",""),"explain incompatible orders")
 	t.check(not X.compose(Modes.pulse(["damage"],[{"kind":"vitality","hp":8}])).ok,"HP requires an actor")
 	t.check(X.compose(Modes.pulse(["damage"]),[V.child("on_destroyed",Modes.pulse(["damage"]))]).feedback.code=="NO_HEALTH",
 		"a timeout cannot stand in for a kill")
@@ -30,6 +32,38 @@ func _negative(t) -> void:
 		t.check(w.foes[1].order==kind and not w.foes[1].stagger,"genuine steering in trial "+kind)
 		rt.stop()
 		t.check(w.foes[1].order=="" and w.foes[1].hp==100 and w.foes[1].direction==Vector2.ZERO,"stop restores order and original HP")
+
+func _groups(t) -> bool:
+	for n in [1,2,3,4]:
+		var control := V.piece("field","fixed",V.touch(n,["charm"]),{"aim":"radial"})
+		var plan := X.compose(control)
+		if not plan.ok:
+			t.check(false,"group control failed "+str(plan.feedback))
+			return false
+		var duration: int = [54,54,42,30][n-1]
+		var budget: Dictionary = plan.review.data.bounds
+		t.check(plan.feedback.compiled.triggers[1].effects[0].duration==duration and
+			budget.control==duration*n and budget.damage==6*n and budget.power==[25,49,61,65][n-1],
+			"pay full group exposure and all possible ally strikes "+str(n))
+		var tamper: Dictionary = plan.draft.duplicate(true)
+		tamper.payloads[0].effects[0].duration = duration+1
+		t.check(Compiler.compile(tamper,false).has("code"),"reject duration outside deterministic tiers")
+	var a := A.new(t)
+	var four := V.piece("field","fixed",V.touch(4,["charm"]),{"aim":"radial"})
+	if not await a.begin("X13/group",X.request(four)): return false
+	for id in range(1,6): a.unit(id,Vector2(25+id*4,0),100)
+	for tick in 36:
+		await a.step()
+		if tick==5:
+			t.check(a.units.values().filter(func(foe):return foe.order=="charm").size()==4 and
+				a.units.values().filter(func(foe):return foe.targetable()).size()==1,
+				"only four of five nearby foes change sides")
+	t.check(a.rt.stats.control==120 and a.ticks("ally_hit").size()==4 and a.rt.stats.damage==24 and
+		a.units.values().all(func(foe):return foe.targetable() and foe.order==""),
+		"four shorter effects restore allegiance, one paid strike each")
+	await a.finish()
+	await t.process_frame
+	return true
 
 func _orders(t) -> bool:
 	var a := A.new(t)
@@ -122,5 +156,6 @@ func _vitality(t) -> bool:
 
 func run(t):
 	_negative(t)
+	if not await _groups(t): return false
 	if not await _orders(t): return false
 	return await _vitality(t)

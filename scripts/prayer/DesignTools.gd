@@ -39,7 +39,7 @@ static func instructions(names: Array) -> String:
 		result += "\nwalls on a straight disk or projectile is distinct from bouncing between enemies. Stop at a wall (0 bounces) or gain a percent of base speed per reflection up to 900px/s, reset on hit or new cast. on_wall fires at each wall. A fast lasting shot can reach walls from the center."
 		result += "\nchoice on main only makes each on_cast part an alternative. Pick one per cast: sequence cycles, seeded varies reproducibly (2-4 total), manual switches A/B with a shared cooldown. Reactions follow their parent's choice. only_if checks creation or contact. still is 18 ticks, near_wall within 96px, crowded 3+ nearby foes, isolated up to one, close within 128px. Hit numbers count actual paid hits per parent."
 		result += "\nOne utility option per part, including passive. On spawn: barrier protects owner while body lives, restore heals now (8 HP/3s shared cap), dash moves owner over 6 ticks along aim, exchange swaps with nearest ordinary enemy. retrieve collects existing materials near the body. Use movement, cursor or radial aim to work without a foe. on_blocked reacts to dash collision."
-		result += "\nOrdinary foes only: fear flees from player, panic turns erratically, charm temporarily joins your side and can strike another foe once. Choose one of these or stun per hit. vitality gives companions real HP; only lethal damage triggers on_destroyed, not expiry."
+		result += "\nOrdinary foes only: fear flees from player, panic turns erratically, charm temporarily joins your side and can strike another foe once. Choose one of these or stun per hit. More copies or hits shorten control. vitality gives companions real HP; only lethal damage triggers on_destroyed, not expiry."
 	if "adjust_cast" in names:
 		result += "\nChange activation or recharge with adjust_cast. Preserve other choices. Use the latest returned proposal number or editing.handle."
 	if "refine" in names:
@@ -151,6 +151,8 @@ static func _reject(error: Dictionary) -> Dictionary:
 				reason.hint += " If slower recharge is acceptable, restart with adaptive and disclose timing."
 		"OVER_HORIZON":
 			reason.hint = "Use briefer durations or earlier reactions. All effects must end by 8 seconds."
+		"HARD_CONTROL_CONFLICT":
+			reason.hint = "Choose only one of fear, panic, charm, capture or stun for each hit. A separate later reaction can use a different order after immunity ends."
 	if not reason.has("hint") and reason.code.begins_with("OVER_"):
 		reason.hint = "Reduce multiplicity in this branch. No part of this group was saved."
 	return {"ok":false,"feedback":reason.merged({"ok":false})}
