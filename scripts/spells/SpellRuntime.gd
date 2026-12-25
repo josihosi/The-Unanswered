@@ -60,6 +60,9 @@ var manual := 1
 var still_ticks := 0
 var close_count := -1
 var approach: Variant = null
+var tracks_owner := false
+var owner_path := PackedVector2Array()
+var has_route := false
 
 func _init(compiled: Compiler.Compiled, field: World) -> void:
 	spell = compiled.data
@@ -67,6 +70,7 @@ func _init(compiled: Compiler.Compiled, field: World) -> void:
 	world = field
 	if d.bodies.any(func(b):return b.has("utility")):
 		stats.merge({"travel":0.0,"swaps":0,"retrieved":0})
+		tracks_owner = d.bodies.any(func(b):return b.get("utility",{}).get("kind","")=="backtrack")
 
 func next_id() -> int:
 	_id += 1
@@ -136,6 +140,8 @@ func stop() -> void:
 	immunity.clear()
 	_retiring.clear()
 	_seen_packets.clear()
+	owner_path.clear()
+	has_route = false
 	world.active = false
 
 func invoke() -> void:
@@ -175,6 +181,7 @@ func exchange(id: int) -> bool:
 	var here := world.caster
 	var there := pos(-id)
 	if not world.exchange(id): return false
+	if tracks_owner: Utility.interrupt(self)
 	Dynamics.shift_frames(self, {OWNER: world.caster-here, -id: pos(-id)-there})
 	return true
 
@@ -205,6 +212,7 @@ func stage(previous: Vector2, contacts: Array) -> void:
 	if stopped: return
 	world.before = previous
 	world.prepare()
+	if tracks_owner: Utility.remember(self,previous)
 	still_ticks = mini(480,still_ticks+1) if world.caster.distance_squared_to(previous)<=0.0001 else 0
 	close_count = -1
 	approach = null
@@ -225,7 +233,9 @@ func stage(previous: Vector2, contacts: Array) -> void:
 			for rid in rules(0,"cast"):
 				var rule: Dictionary = d.rules[rid-1]
 				if not root.slot or rule.branch.slot==root.slot: conditions.append(rule.get("condition","target"))
-			record("waiting",{"condition":conditions[0] if conditions.size()==1 else "target"})
+			var waiting: String = conditions[0] if conditions.size()==1 else "target"
+			if tracks_owner and not has_route and waiting=="target": waiting = "walked"
+			record("waiting",{"condition":waiting})
 		elif not world.dense:
 			_launch(root)
 	if world.dense: _density()

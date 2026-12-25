@@ -43,6 +43,7 @@ static func schema(avoid := []) -> Dictionary:
 	}.merged(Utility.options())
 	if "movement" in avoid:
 		variants.erase("dash")
+		variants.erase("backtrack")
 		variants.erase("exchange")
 	if "heal" in avoid: variants.erase("restore")
 	if "companion" in avoid: variants.erase("vitality")

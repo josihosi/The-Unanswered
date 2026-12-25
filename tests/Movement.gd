@@ -37,9 +37,71 @@ func _direction(t) -> void:
 	engine.step(true)
 	t.check(engine.stats.casts==0 and engine.ready_at==0,"movement alone is not approach")
 
+func _backtrack(a) -> bool:
+	var t = a.t
+	var part := U.part({"kind":"backtrack","distance":150})
+	part.duration = "medium"
+	var compiled := X.compose(part)
+	t.check(compiled.ok and compiled.review.data.bounds.travel==150 and compiled.review.data.cooldown*35>=150*60,
+		"backtracking pays the movement budget before launch")
+	if not compiled.ok: return false
+	var w := World.new()
+	w.add(1,w.caster+Vector2(70,0))
+	var rt := Runtime.new(compiled.review,w)
+	for i in 75:
+		w.caster += Vector2.RIGHT*3
+		rt.step(i==74)
+	t.check(rt.owner_path.size()==60 and rt.stats.casts==1,"the route can never exceed one second")
+	for i in 70: rt.step(false)
+	t.check(absf(rt.stats.travel-150)<0.001 and w.caster==World.ARENA.get_center()+75*Vector2.RIGHT,
+		"long routes stop at exactly the paid distance")
+	rt.stop()
+	t.check(rt.owner_path.is_empty() and not rt.has_route,"paths do not cross wave boundaries")
+	w = World.new()
+	w.add(1,w.caster+Vector2(70,0))
+	rt = Runtime.new(compiled.review,w)
+	for i in 14:
+		w.caster += Vector2.RIGHT*2
+		rt.step(i==13)
+	t.check(rt.exchange(1),"walk followed by a real position swap")
+	var end := w.caster
+	for tick in 9: rt.step(false)
+	t.check(w.caster==end and rt.stats.travel==0,"no rewinding a teleport through the arena")
+	rt.stop()
+	if not await a.begin("direction/backtrack",X.request(part)): return false
+	var stats: Dictionary = a.game.player_stats
+	stats.dodge = 0
+	var hp: float = stats.hp
+	var wallet: int = stats.materials
+	await a.step()
+	t.check(a.rt.stats.casts==0 and a.rt.ready_at==0 and a.ticks("waiting")==[0],"no payment without a path")
+	var walked := [a.main.player.global_position]
+	for key in ["move_right","move_up"]:
+		Input.action_press(key)
+		for i in 10:
+			await a.step()
+			walked.append(a.main.player.global_position)
+		Input.action_release(key)
+	a.press()
+	await a.step()
+	walked.pop_back()
+	walked.reverse()
+	for i in 24:
+		if i==4: U.shoot(a,3)
+		await a.step()
+	var route: Array = a.events("backtrack").map(func(e):return e.pos)
+	t.check(route==walked and a.rt.evidence.has("1.backtrack"),"actual L-shaped walk in reverse, including the corner")
+	t.check(a.main.player.global_position==a.origin and stats.hp==hp-3 and stats.materials==wallet,
+		"the player remains vulnerable and keeps their inventory")
+	a.span += 24
+	await a.finish()
+	await t.process_frame
+	return true
+
 func run(t):
 	_direction(t)
 	var a := A.new(t)
+	if not await _backtrack(a): return false
 	for action in ["move_right","move_left"]:
 		if not await a.begin("direction/"+action,pair()): return false
 		var foe = a.unit(1,Vector2(62,0))

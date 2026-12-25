@@ -211,7 +211,7 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 		if r.delay or r.repeat > 1: total.queued += quota
 		if r.select.kind == "near":
 			total.requests += peak
-		if r.get("condition","") in ["crowded","isolated","foe_near"]: total.requests += 1
+		if r.get("condition","") in ["crowded","isolated","foe_near","approaching","retreating"]: total.requests += 1
 		if r.event in ["contact", "enter", "exit", "cross", "stay", "coverage"]:
 			total.encounters += quota
 			total.pairs += quota

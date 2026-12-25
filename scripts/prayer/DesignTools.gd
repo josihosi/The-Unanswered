@@ -38,7 +38,7 @@ static func instructions(names: Array) -> String:
 		result += "\noptions=[] by default. Times are ticks (60/s), durations 48/90/150 except blades. delay waits before creation. attach sets the center: ground stays at impact, owner follows player, source follows live parent, victim follows a foe on_cast or on_touch, victim_only excludes all others. Use fixed + repeat to keep hitting that foe. Start straight or homing then change motion up to twice at increasing ages below life, return last. The sketch is the main art. For each reaction choose reuse, a tint, a simple accent shape, or its own complete figure. Cue is a visual only."
 		result += "\nwalls on a straight disk or projectile is distinct from bouncing between enemies. Stop at a wall (0 bounces) or gain a percent of base speed per reflection up to 900px/s, reset on hit or new cast. on_wall fires at each wall. A fast lasting shot can reach walls from the center."
 		result += "\nchoice on main only makes each on_cast part an alternative. Pick one per cast: sequence cycles, seeded varies reproducibly (2-4 total), manual switches A/B with a shared cooldown. Reactions follow their parent's choice. only_if checks creation or contact. still is 18 ticks, near_wall within 96px, crowded 3+ nearby foes, isolated up to one, close within 128px. Hit numbers count actual paid hits per parent."
-		result += "\nOne utility option per part, including passive. On spawn: barrier protects owner while body lives, restore heals now (8 HP/3s shared cap), dash moves owner over 6 ticks along aim, exchange swaps with nearest ordinary enemy. retrieve collects existing materials near the body. Use movement, cursor or radial aim to work without a foe. on_blocked reacts to dash collision."
+		result += "\nOne utility option per part, including passive. On spawn: barrier protects owner while body lives, restore heals now (8 HP/3s shared cap), dash moves owner over 6 ticks along aim, backtrack retraces the player’s own last second of movement only, exchange swaps with nearest ordinary enemy. retrieve collects existing materials near the body. Use movement, cursor or radial aim to work without a foe. on_blocked reacts to dash collision."
 		result += "\nOrdinary foes only: fear flees from player, panic turns erratically, charm temporarily joins your side and can strike another foe once. Choose one of these or stun per hit. More copies or hits shorten control. vitality gives companions real HP; only lethal damage triggers on_destroyed, not expiry."
 	if "adjust_cast" in names:
 		result += "\nChange activation or recharge with adjust_cast. Preserve other choices. Use the latest returned proposal number or editing.handle."
@@ -297,7 +297,7 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 	var difference := Evidence.difference(result.draft,state)
 	if not difference.conflicts.is_empty():
 		return _reject({"code":"FORBIDDEN_EFFECT","conflicts":difference.conflicts,
-			"hint":"Respect avoid. Damage includes burn, drain and attacks by charmed foes. Movement covers player dash and swap. Remove only the conflicting action, then retry."})
+			"hint":"Respect avoid. Damage includes burn, drain and attacks by charmed foes. Movement covers dash, backtrack and swap. Remove only the conflicting action, then retry."})
 	state.handle = handle
 	var bounds: Dictionary = result.bounds
 	var verified := {"ok":true,"drawing":handle,"proposal":handle,"trigger":result.draft.cast.trigger,

@@ -4,7 +4,7 @@ extends RefCounted
 ## what actually happened. A paid hit on one payload cannot prove another.
 const Options := preload("res://scripts/spells/SpellOptions.gd")
 const MOTION := ["homing","enemy_bounce","wall_bounce","orbit","spiral","return","dwell","retrace",
-	"moving_field","trail","follow_owner","follow_source","follow_victim","dash","exchange"]
+	"moving_field","trail","follow_owner","follow_source","follow_victim","dash","backtrack","exchange"]
 const EFFECT := ["damage","slow","burn","stun","push","pull","capture","fear","panic","charm",
 	"barrier","intercept","heal","retrieve","companion","destructible","split","pierce","chain",
 	"link","pulse","manual_modes","sequence","random","conditional","defeat","destroyed","wall_impact","mark","share"]
@@ -12,7 +12,7 @@ const SPECIAL := ["repeat_victim","victim_only","delay","hit_count","custom_audi
 	"permanent","freehand","world_change","inventory_change","other_effect"]
 const AVOID := ["damage","heal","movement","companion","random","automatic"]
 const FEATURES := MOTION+EFFECT+SPECIAL
-const MARKERS := ["catch","wall","return","rebound","destroyed","absorb","dash","exchange","retrieve","ally_hit","arrival"]
+const MARKERS := ["catch","wall","return","rebound","destroyed","absorb","dash","backtrack","exchange","retrieve","ally_hit","arrival"]
 
 static func category(key: String) -> String:
 	if key in MOTION or key=="movement": return "motion"
@@ -44,7 +44,7 @@ static func features(d: Dictionary) -> Dictionary:
 		var u: String = b.get("utility",{}).get("kind","")
 		if u!="":
 			tags["heal" if u=="restore" else u] = true
-			_has(tags,u in ["dash","exchange"],"movement")
+			_has(tags,u in ["dash","backtrack","exchange"],"movement")
 		_has(tags,Options.seeks(b),"homing")
 		_has(tags,m=="rebound","enemy_bounce")
 		_has(tags,b.has("walls"),"wall_impact")

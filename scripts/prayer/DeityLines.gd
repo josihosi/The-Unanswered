@@ -280,7 +280,8 @@ static func _feature(key: String) -> String:
 		"pulse":["a travelling pulse","бегущий импульс"],"pierce":["piercing","пробивание"],
 		"intercept":["shot interception","перехват снарядов"],"barrier":["shield absorption","поглощение щитом"],
 		"retrieve":["crystal collection","сбор кристаллов"],"exchange":["a position swap","обмен местами"],
-		"dash":["a dash","рывок"],"charm":["temporary allegiance","временный союз"],
+		"dash":["a dash","рывок"],"backtrack":["retracing your steps","возврат по твоим следам"],
+		"charm":["temporary allegiance","временный союз"],
 		"panic":["panic","паника"],"fear":["fear","страх"],"capture":["capture","захват"],
 		"manual_modes":["switchable modes","смена режима"],"sequence":["cycling modes","смена по очереди"],
 		"share":["shared damage","распределение урона"],
@@ -352,7 +353,7 @@ static func limits(s: Dictionary) -> String:
 			text += say(" Spell healing shares an 8 HP limit every 3 seconds."," От заклинаний можно получить до 8 HP за 3 секунды.")
 		else: text += say(" Healing needs a successful return."," Для лечения нужен успешный возврат.")
 	if b.get("barrier",0)>0: text += say(" Unused protection fades with its source."," Защита исчезает вместе с источником.")
-	if b.get("travel",0)>0: text += say(" Dashing does not prevent damage."," Во время рывка ты уязвим.")
+	if b.get("travel",0)>0: text += say(" Movement does not prevent damage."," Во время движения ты уязвим.")
 	if b.get("retrievals",0)>0: text += say(" Only loose crystals can be collected."," Можно собрать только выпавшие кристаллы.")
 	if s.copy_id!="":
 		text += say(" Uses your previous launch."," Использует предыдущий запуск.")
@@ -486,6 +487,7 @@ static func _guard(test: String) -> String:
 		"still":["standing still for 0.3s","стоять 0,3 с"],"moving":["movement","движение"],
 		"approaching":["moving toward the nearest foe","движение к ближайшему врагу"],
 		"retreating":["moving away from the nearest foe","движение от ближайшего врага"],
+		"walked":["a recent path to retrace","недавний путь для возврата"],
 		"near_wall":["a wall within 96 px","стена ближе 96 пкс"],"crowded":["3+ foes within 128 px","3+ врага в радиусе 128 пкс"],
 		"isolated":["at most 1 foe within 128 px","не более 1 врага в радиусе 128 пкс"],
 		"foe_near":["a foe within 128 px","враг в радиусе 128 пкс"]}
@@ -508,6 +510,7 @@ static func _utility(u: Dictionary) -> String:
 		"barrier": return say("absorb up to %d damage","поглотить до %d урона")%u.hp
 		"restore": return say("restore up to %d HP","восстановить до %d HP")%u.hp
 		"dash": return say("dash up to %d px","сделать рывок до %d пкс")%u.distance
+		"backtrack": return say("retrace up to %d px of your last second of movement","пройти обратно до %d пкс своего пути за секунду")%u.distance
 		"exchange": return say("swap with a non-boss within %d px","поменяться местами с обычным врагом в %d пкс")%u.reach
 		"retrieve": return say("collect up to %d materials within %d px","собрать до %d кристаллов в %d пкс")%[u.limit,u.radius]
 	return ""

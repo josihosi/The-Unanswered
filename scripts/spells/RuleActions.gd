@@ -156,6 +156,9 @@ static func _available(engine, root: Dictionary, rid: int, e: Dictionary) -> boo
 # Secondary hit and delayed triggers are still conditional at delivery time.
 static func eligible_cast(engine, root: Dictionary, rid: int, e: Dictionary) -> bool:
 	var r: Dictionary = engine.d.rules[rid-1]
+	if engine.tracks_owner and not engine.has_route and not r.delay:
+		if r.actions.all(func(a):return a.kind=="create" and engine.d.bodies[a.body-1].get("utility",{}).get("kind","")=="backtrack"):
+			return false
 	if r.delay:
 		return not r.has("condition") or r.condition in Choices.FOE or Choices.permits(engine,r.condition,0)
 	if r.select.kind=="self" and r.tests.is_empty() and not r.has("condition"): return true

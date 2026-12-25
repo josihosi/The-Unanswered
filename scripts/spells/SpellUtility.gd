@@ -3,13 +3,16 @@ extends RefCounted
 ## aftermath is revoked by body loss or the generation boundary.
 const C := preload("res://scripts/spells/SpellContract.gd")
 const World := preload("res://scripts/spells/Battlefield.gd")
-const ACTIONS := ["barrier","restore","dash","exchange","retrieve"]
+const ACTIONS := ["barrier","restore","dash","backtrack","exchange","retrieve"]
 const LIMITS := {"barrier":16,"travel":180,"swaps":1,"retrievals":6,"collectors":2,"vitality":24}
 const STEPS := 6
+const TRAIL_TICKS := 60
+const MAX_RETURN_STEP := 15.0
 
 static func options() -> Dictionary:
 	return {"barrier":{"hp":C._enum([4,8,12])},"restore":{"hp":C._enum([2,4,6,8])},
-		"dash":{"distance":C._enum([60,90,120,150])},"exchange":{"reach":C._enum([120,180,240])},
+		"dash":{"distance":C._enum([60,90,120,150])},"backtrack":{"distance":C._enum([60,90,120,150])},
+		"exchange":{"reach":C._enum([120,180,240])},
 		"retrieve":{"radius":C._enum([96,160,240]),"limit":C._enum([1,2,3])}}
 
 static func assign(b: Dictionary, extra: Dictionary) -> Dictionary:
@@ -28,7 +31,7 @@ static func price(total: Dictionary, u: Dictionary, count: int) -> void:
 		"restore":
 			total.heal10 += 10*u.hp*count
 			total.power += C.WEIGHTS.heal*u.hp*count
-		"dash":
+		"dash","backtrack":
 			total.travel += u.distance*count
 			# At the base rate a dash adds at most 35 px/s on average.
 			# Repeated travel can otherwise outrun an entire pack unaided.
@@ -57,6 +60,11 @@ static func start(engine, root: Dictionary, b: Dictionary) -> void:
 		"dash":
 			if not engine.reserve(root,"travel",u.distance): return
 			b.dash = {"left":STEPS,"step":b.dir*(u.distance/float(STEPS))}
+		"backtrack":
+			if not engine.reserve(root,"travel",u.distance): return
+			# Snapshot positions only. Health, resources, other objects and
+			# time are never restored. Each instance has its own travel cap.
+			b.backtrack = {"route":engine.owner_path.duplicate(),"left":float(u.distance)}
 		"exchange":
 			if not engine.reserve(root,"swaps"): return
 			var choices: Array = engine.world.pick(engine.world.caster,u.reach,1,"nearest",{},true)
@@ -84,9 +92,46 @@ static func collect(engine, root: Dictionary, b: Dictionary) -> void:
 		b.capacity -= 1
 		engine.record("retrieve",{"id":b.id,"serial":serial,"from":payment.pos,"pos":engine.world.caster})
 
+static func remember(engine, previous: Vector2) -> void:
+	if engine.owner_path.size()==TRAIL_TICKS: engine.owner_path.remove_at(0)
+	engine.owner_path.append(previous)
+	engine.has_route = false
+	for at in engine.owner_path:
+		if engine.world.caster.distance_squared_to(at)>1.0:
+			engine.has_route = true
+			break
+
+static func interrupt(engine) -> void:
+	# A discontinuous swap is never a recorded walk through the arena.
+	engine.owner_path.clear()
+	engine.has_route = false
+	for b in engine.bodies.values(): b.erase("backtrack")
+
+static func _return_step(engine, b: Dictionary) -> void:
+	var trip: Dictionary = b.backtrack
+	var origin: Vector2 = engine.world.caster
+	while not trip.route.is_empty() and origin.distance_squared_to(trip.route[-1])<0.0001:
+		trip.route.resize(trip.route.size()-1)
+	if trip.route.is_empty() or trip.left<=0.0001:
+		b.erase("backtrack")
+		return
+	var offset: Vector2 = trip.route[-1]-origin
+	engine.world.move_owner(origin+offset.limit_length(minf(trip.left,MAX_RETURN_STEP)))
+	var progress: float = origin.distance_to(engine.world.caster)
+	if progress<=0.0001:
+		b.erase("backtrack")
+		return
+	trip.left = maxf(0,trip.left-progress)
+	engine.stats.travel += progress
+	engine.record("backtrack",{"id":b.id,"pos":engine.world.caster,"from":origin,"left":trip.left})
+
 static func move(engine) -> void:
 	for b in engine.bodies.values():
-		if not b.has("dash") or b.dash.left<=0 or b.born>=engine.tick or b.gone: continue
+		if b.born>=engine.tick or b.gone: continue
+		if b.has("backtrack"):
+			_return_step(engine,b)
+			continue
+		if not b.has("dash") or b.dash.left<=0: continue
 		var start_pos: Vector2 = engine.world.caster
 		var offset: Vector2 = b.dash.step
 		engine.world.move_owner(start_pos+offset)
