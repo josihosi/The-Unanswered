@@ -80,7 +80,9 @@ tools/export-linux.sh ../release
 The export script uses the committed HEAD, an isolated environment and an
 allow-list of source directories. It checks the template, exports, writes the engine
 notices, inventories the game pack from an empty project, launches the release
-headlessly and verifies checksums. The output includes a Linux folder, ZIP,
+headlessly and verifies checksums. The project preserves its text scenes in
+the pack to avoid regenerating scene IDs on each binary conversion. The output
+includes a Linux folder, ZIP,
 SHA-256 and separate resource inventory. Keep local changes committed if they
 belong in a build. Importing the project with a newer editor may rewrite local
 import metadata. Generated caches and editor settings stay outside the package.
