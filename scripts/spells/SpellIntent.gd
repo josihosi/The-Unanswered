@@ -34,6 +34,15 @@ const TIPS := {
 	"grow":"Ramp radius on a field with touch, repeat or intercept. Specify the actual event that enlarges it.",
 	"accelerate":"Ramp speed on a moving form for gains across casts. Wall gain is per flight.",
 	"home":"Homing pursues foes. Follow_owner never pursues them.",
+	"homing":"Homing pursues a foe. Use guidance for highest or lowest HP or a locked target.",
+	"return":"For a changing path use straight, then dwell at a chosen age, then return before expiry. For a simple trip choose return.",
+	"repeat_victim":"Choose repeat with 2+ hits. Attach a fixed form to victim_only for repeated hits that stay with one foe.",
+	"enemy_bounce":"Bounce redirects from an enemy after a successful hit. Give it at least two hits.",
+	"wall_bounce":"Use walls on a straight disk with at least one reflection. Enemy bounce cannot bounce off a wall.",
+	"world_change":"The world cannot be edited or sensed for lighting. Use actual positions, motion, wall distance, temporary fields, links or companions, and disclose the substitution.",
+	"inventory_change":"Inventory cannot be created or rewound. Retrieve moves existing pickups to the player. Backtrack moves only the player.",
+	"permanent":"Use lasting forms with timed reactions or auto recast. All effects are temporary.",
+	"custom_audio":"Only quiet, chime or crack. Use a cue for the visible action and disclose missing sound.",
 	"link":"Connect at least two live copies. A passive node must participate in the connection."
 }
 const HOW := {
@@ -57,6 +66,8 @@ static func schema() -> Dictionary:
 
 static func hints(plan: Dictionary) -> Array:
 	var advice := []
+	if "damage" in plan.get("avoid",[]):
+		advice.append("No damage includes burn, drain and attacks by charmed foes. Use movement, control, shielding or collection. Do not retry excluded effects.")
 	for need in plan.get("interactions",[]):
 		var verb: String = need.outcome
 		var text: String = TIPS.get(verb,"")
@@ -66,6 +77,15 @@ static func hints(plan: Dictionary) -> Array:
 	for key in plan.get("essentials",[]):
 		if TIPS.has(key) and TIPS[key] not in advice: advice.append(TIPS[key])
 	return advice.slice(0,6)
+
+static func limits(d: Dictionary, missing: Array) -> Array:
+	# Only concise, mechanically provable facts for an explicit compromise.
+	var facts := []
+	if "world_change" in missing and d.rules.any(func(r):return r.get("condition")=="near_wall"):
+		facts.append("near_wall")
+	if "inventory_change" in missing and d.bodies.any(func(b):return b.get("utility",{}).get("kind")=="backtrack"):
+		facts.append("path_only")
+	return facts
 
 static func _triggers(r: Dictionary, out: Array) -> void:
 	if CAUSES.has(r.event): out.append(CAUSES[r.event])

@@ -145,8 +145,9 @@ static func tools(names: Array, sections: Array, handle: int, count := 4, answer
 static func surface(plan: Dictionary, changed: bool, left: int, error := "", revising := false) -> Dictionary:
 	var names := []
 	if plan.has("behavior") and changed:
-		if plan.get("repair_once",false) and error=="" and not revising and left>=2:
-			return {"names":["compose","ask","decline"],"sections":[]}
+		if plan.get("repair_once",false) and not revising:
+			if error=="" and left>=2: return {"names":["compose","ask","decline"],"sections":[]}
+			return {"names":["offer","ask","decline"],"sections":[]}
 		# A verified composition is complete. Avoid sending the full graph
 		# grammar again unless a player has added information since then.
 		if not revising and not (plan.get("retry_fit",false) and left>=2): return {"names":["offer","ask","decline"],"sections":[]}

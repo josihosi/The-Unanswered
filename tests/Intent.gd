@@ -106,6 +106,36 @@ func _limits() -> bool:
 				"specific authored concession "+lang)
 	return true
 
+func _retain() -> bool:
+	await _new_visit(8)
+	var sketch := V.sketch()
+	sketch.interactions = [need("projectile","contact","slow"),need("projectile","return","heal")]
+	sketch.essentials = ["homing","return"]
+	var useful := V.piece("projectile","homing",V.touch(1,["slow"]))
+	var replacement := V.piece("projectile","straight",V.touch(1,["damage"]))
+	speaker.script_calls = [["sketch",sketch],["compose",V.behavior(useful)],
+		["compose",V.behavior(replacement,[],[],2)],["offer",V.offer(2)]]
+	await _submit("Send a little comet to find and chill the nearest foe, then heal me on the way back.")
+	if not await _await_offer("retaining verified interactions"): return false
+	var card: Dictionary = s.current_offer()
+	t.check(speaker.requests==4 and speaker.rejected.back().code=="KEPT_PROPOSAL" and speaker.handled and
+		card.report.unmatched==[sketch.interactions.back()] and card.report.missing==["return"] and
+		card.report.damage==0.0 and card.report.slow>0 and card.report.healing==0.0 and
+		card.spell.data.style.fit=="approximate","a failed correction keeps the last verified interaction and handle")
+	var wall := X.compose(B.pulse(["slow"],[B.guard("near_wall")]))
+	var path := X.compose(U.part({"kind":"backtrack","distance":90}))
+	var world := Analysis.limits(wall.draft,["world_change"])
+	var history := Analysis.limits(path.draft,["inventory_change"])
+	t.check(world==["near_wall"] and history==["path_only"] and Analysis.limits(wall.draft,[]).is_empty()
+		and Analysis.limits(path.draft,["world_change"]).is_empty(),"concessions require an actual substitution")
+	for lang in ["ru","en"]:
+		Ui.language = lang
+		var caution := Lines.caution({"missing":["world_change","inventory_change"],"limits":world+history})
+		t.check("96" in caution and caution.contains("время" if lang=="ru" else "won’t rewind"),
+			"player-readable, specific limitations "+lang)
+	Ui.language = "en"
+	return true
+
 func run(runner):
 	t = runner
 	main = t.main
@@ -116,7 +146,7 @@ func run(runner):
 	s = prayer.session
 	Ui.language = "en"
 	_targets()
-	if not await _correct() or not await _limits(): return false
+	if not await _correct() or not await _limits() or not await _retain(): return false
 	shop.continue_btn.pressed.emit()
 	await _frame()
 	return game.game_state=="fight"

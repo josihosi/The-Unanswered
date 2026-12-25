@@ -72,6 +72,7 @@ var _pending_change := ""
 var _answered := []
 var _answers := {}
 var _requirements := {}
+var _checked_gaps := {}
 var _wish_calls := 0
 var _last_input := ""
 var _balance_only := false
@@ -164,6 +165,7 @@ func _lock_intent(plan: Dictionary) -> void:
 
 func _clear_turn() -> void:
 	_plan = {}
+	_checked_gaps = {}
 	_limitation = ""
 	_context = {}
 	_transcript = []
@@ -569,6 +571,20 @@ func _balanced(proof: Dictionary) -> void:
 				edit.feedback.simulation.unobserved_conditional_forms = unseen
 				edit.feedback.next = "Some conditional forms did not appear in testing. Disclose the limitation and offer only the verified capability."
 			var unmet := Design.Intent.missing(edit.draft,edit.plan,proof)
+			var absent_goals: Array = edit.feedback.get("missing_essentials",[])
+			if call.name=="compose" and _plan.get("repair_once",false) and not _checked_gaps.is_empty():
+				# An automatic correction is an attempt to add what was
+				# missing. Never discard an already verified interaction.
+				# A fresh player turn is a separate, deliberate revision.
+				var dropped := unmet.filter(func(item):return item not in _checked_gaps.unmatched)
+				var lost := absent_goals.filter(func(key):return key not in _checked_gaps.missing)
+				if not dropped.is_empty() or not lost.is_empty():
+					_feedback(call,{"ok":false,"feedback":{"ok":false,"code":"KEPT_PROPOSAL",
+						"proposal":_plan.handle,"dropped_interactions":dropped,"lost_features":lost,
+						"unmatched":_checked_gaps.unmatched,"missing_essentials":_checked_gaps.missing,
+						"hint":"The correction lost an already tested requirement. Offer the retained proposal and disclose its remaining gaps."}})
+					return
+			_checked_gaps = {"unmatched":unmet,"missing":absent_goals}
 			if not unmet.is_empty():
 				edit.feedback.unmatched = unmet
 				edit.feedback.hints = Design.Intent.hints({"interactions":unmet})
@@ -579,6 +595,7 @@ func _balanced(proof: Dictionary) -> void:
 	var checked := proof.duplicate(true)
 	checked.not_confirmed = Evidence.unobserved(edit.spell.data.effective,proof)
 	checked.missing = Evidence.difference(edit.spell.data.effective,_requirements).missing
+	checked.limits = Design.Intent.limits(edit.spell.data.effective,checked.missing)
 	checked.unmatched = Design.Intent.missing(edit.spell.data.effective,_requirements,proof)
 	var unverified: Array = checked.not_confirmed.filter(func(m):return m[1] in _requirements.get("essentials",[]))
 	var caveats: Array = checked.missing + unverified.map(func(m):return m[1])

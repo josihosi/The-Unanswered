@@ -325,7 +325,11 @@ static func _interaction(need: Dictionary) -> String:
 
 static func caution(report: Dictionary, detailed := false) -> String:
 	var missing := PackedStringArray()
-	for key in report.get("missing",[]): missing.append(_feature(key))
+	var limits: Array = report.get("limits",[])
+	for key in report.get("missing",[]):
+		if key=="world_change" and "near_wall" in limits: continue
+		if key=="inventory_change" and "path_only" in limits: continue
+		missing.append(_feature(key))
 	var unconfirmed := PackedStringArray()
 	for item in report.get("not_confirmed",[]):
 		var subject := _feature(item[1])
@@ -334,6 +338,12 @@ static func caution(report: Dictionary, detailed := false) -> String:
 			subject = "%s %d · %s"%[source,absi(item[0]),subject]
 		if not unconfirmed.has(subject): unconfirmed.append(subject)
 	var parts := PackedStringArray()
+	if "near_wall" in limits:
+		parts.append(say("A wall within 96 px can wake this magic. It cannot change terrain or sense darkness.",
+			"Эта магия чувствует стену в радиусе 96 пкс. Она не меняет местность и не распознаёт тьму."))
+	if "path_only" in limits:
+		parts.append(say("You can retrace your steps. Health, time and inventory won’t rewind.",
+			"Можешь пройти свой путь назад. Здоровье, время и вещи не вернутся."))
 	for need in report.get("unmatched",[]):
 		parts.append(say("I couldn’t confirm ","Мне не удалось подтвердить ")+_interaction(need)+".")
 	if missing.size(): parts.append(say("Can't grant ","Не могу дать ")+", ".join(missing)+".")
