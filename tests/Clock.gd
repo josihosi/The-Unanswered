@@ -4,6 +4,12 @@ func run(t):
 	var game = t.game
 	var waves = main.wave_manager
 	seed(23)
+	var q := InputEventKey.new()
+	q.physical_keycode = KEY_Q
+	q.keycode = KEY_Q
+	q.device = 0
+	q.pressed = true
+	t.check(q.is_action_pressed("cast_spell"), "physical Q on the default keyboard invokes a spell")
 	var start = main.get_node("TitleScreen/Panel/VBox/StartBtn")
 	main.get_node("TitleScreen/Panel/VBox/CharScroll/CharGrid/CharCard_tank").pressed.emit()
 	start.pressed.emit()

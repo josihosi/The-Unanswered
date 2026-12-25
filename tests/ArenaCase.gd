@@ -111,14 +111,14 @@ func ticks(kind: String) -> Array:
 	return events(kind).map(func(e):return e.tick)
 
 func press() -> void:
-	var key := InputEventAction.new()
-	key.action = "cast_spell"
-	key.pressed = true
-	t.root.push_input(key)
-	key = InputEventAction.new()
-	key.action = "cast_spell"
-	key.pressed = false
-	t.root.push_input(key)
+	# Exercise the physical keyboard binding as well as the input handler.
+	for down in [true,false]:
+		var key := InputEventKey.new()
+		key.device = 0
+		key.keycode = KEY_Q
+		key.physical_keycode = KEY_Q
+		key.pressed = down
+		t.root.push_input(key)
 
 func step() -> void:
 	if rt.tick < 0:

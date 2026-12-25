@@ -48,14 +48,13 @@ func move(main, state) -> void:
 
 func cast(main) -> void:
 	guard_until = main.wave_manager.age+170
-	var event := InputEventAction.new()
-	event.action = "cast_spell"
-	event.pressed = true
-	main.get_viewport().push_input(event)
-	event = InputEventAction.new()
-	event.action = "cast_spell"
-	event.pressed = false
-	main.get_viewport().push_input(event)
+	for down in [true,false]:
+		var event := InputEventKey.new()
+		event.device = 0
+		event.keycode = KEY_Q
+		event.physical_keycode = KEY_Q
+		event.pressed = down
+		main.get_viewport().push_input(event)
 
 func _buy(grid: GridContainer, i: int) -> bool:
 	var button := grid.get_child(i).find_child("Purchase",true,false) as Button
