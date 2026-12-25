@@ -1,0 +1,121 @@
+extends RefCounted
+## The model identifies requested properties, never supplies evidence. The
+## compiler checks structural support, and paired trials separately record
+## what actually happened. A paid hit on one payload cannot prove another.
+const Options := preload("res://scripts/spells/SpellOptions.gd")
+const MOTION := ["homing","enemy_bounce","wall_bounce","orbit","spiral","return","dwell","retrace",
+	"moving_field","trail","follow_owner","follow_source","follow_victim","dash","exchange"]
+const EFFECT := ["damage","slow","burn","stun","push","pull","capture","fear","panic","charm",
+	"barrier","intercept","heal","retrieve","companion","destructible","split","pierce","chain",
+	"link","pulse","manual_modes","sequence","random","conditional","defeat","destroyed","wall_impact","mark","share"]
+const SPECIAL := ["repeat_victim","victim_only","delay","hit_count","custom_audio",
+	"permanent","freehand","world_change","inventory_change","other_effect"]
+const AVOID := ["damage","heal","movement","companion","random","automatic"]
+const FEATURES := MOTION+EFFECT+SPECIAL
+const MARKERS := ["catch","wall","return","rebound","destroyed","absorb","dash","exchange","retrieve","ally_hit","arrival"]
+
+static func category(key: String) -> String:
+	if key in MOTION or key=="movement": return "motion"
+	if key in ["victim_only","repeat_victim"]: return "target"
+	if key in ["delay","hit_count","automatic","permanent"]: return "timing"
+	if key=="freehand": return "shape"
+	return "effect"
+
+static func _has(tags: Dictionary, enabled: bool, key: String) -> void:
+	if enabled: tags[key] = true
+
+static func features(d: Dictionary) -> Dictionary:
+	var tags := {}
+	_has(tags,d.cast.trigger=="auto","automatic")
+	for b in d.bodies:
+		var m: String = b.get("path",{}).get("kind","fixed")
+		var u: String = b.get("utility",{}).get("kind","")
+		if u!="":
+			tags["heal" if u=="restore" else u] = true
+			_has(tags,u in ["dash","exchange"],"movement")
+		_has(tags,m=="seek" or m=="sortie" or (m=="rebound" and b.path.turn>0) or Options.guided(b),"homing")
+		_has(tags,m=="rebound","enemy_bounce")
+		_has(tags,b.has("walls"),"wall_impact")
+		_has(tags,b.get("walls",{}).get("bounces",0)>0,"wall_bounce")
+		_has(tags,b.kind=="actor","companion")
+		_has(tags,b.has("vitality"),"destructible")
+		_has(tags,b.kind=="link","link")
+		_has(tags,b.get("only_victim",false),"victim_only")
+		_has(tags,b.get("shape",{}).get("kind")=="strip","trail")
+		_has(tags,b.kind=="zone" and m!="fixed","moving_field")
+		_has(tags,m=="playback","retrace")
+		_has(tags,Options.returns(b),"return")
+		_has(tags,b.get("steps",[]).any(func(s):return s.motion=="dwell"),"dwell")
+		if m in ["orbit","spiral"]: tags[m] = true
+	for p in d.payloads:
+		for e in p.effects:
+			tags["capture" if e.kind=="hold" else e.kind] = true
+			if e.kind in ["burn","charm"]: tags.damage = true
+		if p.leech: tags.heal = true
+		if p.share: tags.share = true
+	for r in d.rules:
+		if r.has("branch"): tags[{"manual":"manual_modes","sequence":"sequence","seeded":"random"}[r.branch.mode]] = true
+		_has(tags,r.has("condition"),"conditional")
+		_has(tags,r.has("hit_number"),"hit_count")
+		_has(tags,r.event=="timer" or r.delay>0,"delay")
+		_has(tags,r.event=="catch","intercept")
+		_has(tags,r.event=="death","defeat")
+		_has(tags,r.event=="destroyed","destroyed")
+		for a in r.actions:
+			if a.kind=="travel": tags.pulse = true
+			if a.kind=="apply" and r.source>0:
+				var source: Dictionary = d.bodies[r.source-1]
+				if source.kind=="shot" and r.each>1 and source.path.kind!="rebound" and r.policy=="once":
+					tags.pierce = true
+				if r.policy=="interval" and r.each>1: tags.repeat_victim = true
+			if a.kind!="create": continue
+			if r.source!=0:
+				tags.chain = true
+				if a.count>1: tags.split = true
+			if a.frame!="world" and d.bodies[a.body-1].kind=="zone": tags.moving_field = true
+			if a.frame in ["owner","source"]: tags["follow_"+a.frame] = true
+			if a.frame in ["subject","target"]: tags.follow_victim = true
+	return tags
+
+static func difference(d: Dictionary, intent: Dictionary) -> Dictionary:
+	var tags := features(d)
+	var missing := []
+	var forbidden := []
+	for key in intent.get("essentials",[]):
+		if not tags.has(key) and not key in missing: missing.append(key)
+	for key in intent.get("avoid",[]):
+		if tags.has(key) and not key in forbidden: forbidden.append(key)
+	return {"missing":missing,"conflicts":forbidden}
+
+static func _check(out: Array, seen: Dictionary, id: int, kind: String, label: String) -> void:
+	if not seen.has(str(id)+"."+kind): out.append([id,label])
+
+static func unobserved(d: Dictionary, proof: Dictionary) -> Array:
+	var seen: Dictionary = proof.get("evidence",{})
+	var out := []
+	for i in d.bodies.size():
+		var b: Dictionary = d.bodies[i]
+		if not proof.seen.has(i+1):
+			out.append([i+1,"spawn"])
+			continue
+		if b.has("walls"):
+			_check(out,seen,i+1,"reflection" if b.walls.bounces else "wall","wall_bounce" if b.walls.bounces else "wall_impact")
+		if Options.returns(b): _check(out,seen,i+1,"return","return")
+		if b.get("path",{}).get("kind")=="rebound": _check(out,seen,i+1,"rebound","enemy_bounce")
+		if b.has("utility"):
+			var u: String = b.utility.kind
+			_check(out,seen,i+1,{"restore":"heal","barrier":"absorb"}.get(u,u),"heal" if u=="restore" else u)
+	for i in d.payloads.size():
+		var p: Dictionary = d.payloads[i]
+		for effect in p.effects:
+			if effect.kind in ["consume","streak"]: continue
+			_check(out,seen,-i-1,effect.kind,"capture" if effect.kind=="hold" else effect.kind)
+		if p.share: _check(out,seen,-i-1,"share","share")
+	for rule in d.rules:
+		if rule.actions.any(func(a):return a.kind=="settle"):
+			_check(out,seen,rule.source,"settle","heal")
+		if rule.event=="catch": _check(out,seen,rule.source,"catch","intercept")
+		if rule.policy=="interval" and rule.each>1: _check(out,seen,rule.source,"repeat","repeat_victim")
+		if rule.event=="arrival": _check(out,seen,rule.source,"arrival","pulse")
+		if rule.event=="destroyed": _check(out,seen,rule.source,"destroyed","destroyed")
+	return out

@@ -41,6 +41,9 @@ func _bounds(t) -> void:
 		t.check(false,"seeded graph "+str(plan.feedback))
 		return
 	var spell = plan.review
+	var brief := Lines.brief(spell.data)
+	t.check("A · deal damage" in brief and "C · set foes alight" in brief and "D · push foes back" in brief and
+		"at once" not in brief,"brief separates alternate outcomes "+brief)
 	var quote: Dictionary = spell.data.bounds
 	t.check(quote.branch_power==[13,15,7,4] and quote.power==15 and quote.created==1 and quote.damage==12 and
 		quote.applications==4 and quote.remaining==quote.budget-15,"componentwise worst cost rather than summed or average cost "+str(quote.branch_power))

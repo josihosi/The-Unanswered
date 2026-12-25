@@ -48,6 +48,7 @@ func run(t):
 		var amounts := a.events("payment").map(func(e):return int(e.amount))
 		var expected := {"two":[14,3,3],"one":[14,6],"none":[20],"loop":[14,3,3],"lethal":[5,2,3]}
 		t.check(amounts==expected[variant],"conserved split "+variant+" "+str(amounts))
+		t.check(a.rt.evidence.has("-1.share")==(variant!="none"),"only a paid neighbor proves sharing "+variant)
 		t.check(a.ticks("hit").size()==1 and a.rt.stats.attempt==20,"terminal shares never emit extra receipts")
 		if variant=="lethal":
 			t.check(a.events("bank").size()==1 and a.events("bank")[0].value==50 and a.rt.stats.kills==2,

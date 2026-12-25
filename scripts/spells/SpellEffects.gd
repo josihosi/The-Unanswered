@@ -103,7 +103,9 @@ static func apply(engine, root: Dictionary, e: Dictionary, target: int, payload:
 	var p: Dictionary = engine.d.payloads[payload-1]
 	if p.recipient == "owner":
 		if not engine.reserve(root, "applications"): return
+		var previous: float = engine.stats.healing
 		_recover(engine, root, e, p.effects[0].amount * 10)
+		if engine.stats.healing>previous: engine.observe(-payload,"heal")
 		return
 	if not engine.exists(target): return
 	var spending := _spend(engine, root, e, target, p)
@@ -133,8 +135,10 @@ static func apply(engine, root: Dictionary, e: Dictionary, target: int, payload:
 			if not loss.is_empty():
 				total += loss.applied
 				if i == 0: accepted = true
+				elif loss.applied>0: engine.observe(-payload,"share")
 		elif not engine.reserve(root, "applications"): return
 	if engine.stopped or not engine.world.valid(): return
+	if total>0: engine.observe(-payload,"damage")
 	if p.leech and total > 0 and engine.exists(e.source):
 		var gain := floori(total * p.leech / 10.0)
 		var bank: Dictionary = engine.bodies[e.source].banks
@@ -148,6 +152,7 @@ static func apply(engine, root: Dictionary, e: Dictionary, target: int, payload:
 			var effect := Graph.named(p.effects, kind)
 			if effect.is_empty(): continue
 			var result := _apply_status(engine, root, receipt, target, effect, origin, payload)
+			if result>0 and kind!="burn": engine.observe(-payload,kind)
 			accepted = accepted or result > 0
 			threshold = threshold or result == 2
 	if accepted:
@@ -156,6 +161,11 @@ static func apply(engine, root: Dictionary, e: Dictionary, target: int, payload:
 		if not body.is_empty() and not engine.rules(-payload,"hit").is_empty():
 			body.paid_hits = body.get("paid_hits",0)+1
 			receipt.hit_number = body.paid_hits
+		if not body.is_empty() and engine.d.rules[rid-1].policy=="interval":
+			if not body.has("repeat_hits"): body.repeat_hits = {}
+			var repeat_key := Vector2i(payload,target)
+			if body.repeat_hits.has(repeat_key): engine.observe(body.type,"repeat")
+			body.repeat_hits[repeat_key] = true
 		if body.get("boost",0)>0 and body.def.walls.reset=="hit":
 			body.boost = 0
 			engine.record("reset_speed",{"id":e.source,"pos":receipt.pos,"speed":body.def.path.speed})
@@ -250,6 +260,7 @@ static func _recover(engine, root: Dictionary, e: Dictionary, amount: int) -> vo
 	if not engine.reserve(root, "heal10", amount): return
 	var actual: float = engine.world.rolling_heal(amount)
 	engine.stats.healing += actual
+	if actual>0 and e.name=="return": engine.observe(engine.bodies[e.source].type,"settle")
 	engine.record("recovery", {"id": e.source, "pos": engine.world.caster, "amount": actual, "bank": amount})
 
 static func settle(engine, root: Dictionary, e: Dictionary, channel: int) -> void:
@@ -275,6 +286,7 @@ static func periodic(engine) -> void:
 		var loss := _pay(engine, engine.roots[state.root], state.target, state.amount,
 			engine.packet, e, state.payload, false, true)
 		if engine.stopped or loss.is_empty(): continue
+		if loss.applied>0: engine.observe(-state.payload,"burn")
 		e.loss = loss.applied
 		engine.publish(e)
 

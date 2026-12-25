@@ -14,6 +14,7 @@ const Effects := preload("res://scripts/spells/SpellEffects.gd")
 const Dynamics := preload("res://scripts/spells/SpellDynamics.gd")
 const Choices := preload("res://scripts/spells/SpellChoices.gd")
 const Utility := preload("res://scripts/spells/SpellUtility.gd")
+const Evidence := preload("res://scripts/spells/SpellEvidence.gd")
 const OWNER := -2000000000
 const INVALID := 2000000000
 
@@ -24,6 +25,7 @@ var roots := {}
 var bodies := {}
 var queue := []
 var events := []
+var evidence := {}
 var statuses := {}
 var controlled := {}
 var holds := {}
@@ -78,8 +80,17 @@ func pos(h: int) -> Vector2:
 	if h < 0: return world.foes[-h].pos
 	return bodies[h].pos
 
+func observe(handle: int, kind: String) -> void:
+	evidence[str(handle)+"."+kind] = true
+
 func record(type: String, data := {}) -> void:
 	if stopped: return
+	if (type in Evidence.MARKERS or type=="recovery") and bodies.has(data.get("id",0)):
+		var source: int = bodies[data.id].type
+		if type=="recovery":
+			if data.amount>0: observe(source,"heal")
+		else: observe(source,type)
+		if type=="wall" and data.speed>0: observe(source,"reflection")
 	data.kind = type
 	data.tick = tick
 	events.append(data)

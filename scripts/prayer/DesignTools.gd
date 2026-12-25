@@ -7,6 +7,7 @@ const Layout := preload("res://scripts/spells/SpriteLayout.gd")
 const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
 const Composer := preload("res://scripts/spells/SpellComposer.gd")
 const Options := preload("res://scripts/spells/SpellOptions.gd")
+const Evidence := preload("res://scripts/spells/SpellEvidence.gd")
 const CADENCES := ["adaptive","1s","2s","3s","4s","5s","6s"]
 const EFFECTS := ["damage","slow","push","pull","stun","burn","fear","panic","charm"]
 const ELEMENTS := ["neutral","ember","frost","venom","storm"]
@@ -25,7 +26,8 @@ For safe fantasy requests, propose a smaller playable version if needed. Retain 
 static func instructions(names: Array) -> String:
 	var result := INSTRUCTIONS
 	if "sketch" in names:
-		result += "\nNormally sketch, compose, offer. auto fires by itself, invoke uses the cast key, hurt reacts to surviving damage. Choose adaptive unless timing is specified. Reserve precision_cast for wishes the normal route cannot express."
+		result += "\nNormally sketch, compose, offer. auto fires by itself, invoke uses the cast key, hurt reacts to surviving damage. Choose adaptive unless timing is specified. In essentials list the player's defining requests, including infeasible ones, before designing. Put explicit negatives in avoid. Use [] when unspecified. Reserve precision_cast for custom channels, gate pairs, shared damage or prior abilities."
+		result += "\nCompose supports blades, projectiles, vulnerable companions, fields, links, signals, delayed chains, staged movement, wall impacts, triggered reactions, conditions, alternate modes, fear, charm, shields, healing, dashes, swaps and loot retrieval. Scale scope or duration before giving up. Effects are separate from appearance."
 	if "compose" in names:
 		result += "\nA simple attack needs one body, nearest aim and touch. A bounce needs 2+ hits. Capture needs a companion, intercept needs a companion or field. Drain deals damage on the way out and heals on physical return. A fixed trail on touch follows the foe. A retrace starts on_expiry of a single brief or medium body. Convert_defeat raises a companion on a kill. Pins are passive. A passive body must cause a reaction or form links. Use drop_three or drop_five to leave nodes along a path. For pulses, spread starts once nodes are placed, source_expires waits for their maker to expire."
 		result += "\noptions=[] by default. Times are ticks (60/s), durations 48/90/150 except blades. delay waits before creation. attach sets the center: ground stays at impact, owner follows player, source follows live parent, victim follows a foe on_cast or on_touch, victim_only excludes all others. Use fixed + repeat to keep hitting that foe. Start straight or homing then change motion up to twice at increasing ages below life, return last. Reactions may tint or replace art (figure with reuse). Cue is a visual only."
@@ -79,7 +81,8 @@ static func _composition(handle: int, wire: bool) -> Dictionary:
 static func schema(name: String, handle: int, wire := false) -> Dictionary:
 	var timing := {"trigger":C._enum(["auto","invoke","hurt"]),"cadence":C._enum(CADENCES)}
 	match name:
-		"sketch": return C._object(timing.merged({"figure":_motif()}))
+		"sketch": return C._object(timing.merged({"essentials":C._list(C._enum(Evidence.FEATURES),6,0),
+			"avoid":C._list(C._enum(Evidence.AVOID),3,0),"figure":_motif()}))
 		"compose": return _composition(handle,wire)
 		"adjust_cast": return C._object(timing.merged({"proposal":C._enum([handle])}))
 		"offer":
@@ -113,7 +116,7 @@ static func surface(plan: Dictionary, changed: bool, left: int, error := "", rev
 	if plan.has("behavior") and changed:
 		# A verified composition is complete. Avoid sending the full graph
 		# grammar again unless a player has added information since then.
-		if not revising: return {"names":["offer","ask","decline"],"sections":[]}
+		if not revising and not (plan.get("retry_fit",false) and left>=2): return {"names":["offer","ask","decline"],"sections":[]}
 		names.append("offer")
 	if left>=2 and plan.has("figure"):
 		if plan.has("behavior"): names.append("adjust_cast")
@@ -200,8 +203,17 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 	if plan.is_empty() or draft.drawings.is_empty(): return _reject({"code":"PLAN"})
 	if name=="offer":
 		if not plan.has("behavior"): return _reject({"code":"INCOMPLETE"})
+		var difference := Evidence.difference(draft,plan)
+		if not difference.conflicts.is_empty():
+			return _reject({"code":"FORBIDDEN_EFFECT","conflicts":difference.conflicts,"hint":"Remove every feature that conflicts with avoid."})
+		var omissions := []
+		for id in args.omissions:
+			if not id in omissions: omissions.append(id)
+		for key in difference.missing:
+			var category := Evidence.category(key)
+			if not category in omissions: omissions.append(category)
 		var style := {"trail":args.trail,"sound":args.sound,"emphasis":"motion",
-			"fit":"direct" if args.omissions.is_empty() else "approximate","omissions":args.omissions}
+			"fit":"direct" if omissions.is_empty() else "approximate","omissions":omissions}
 		return Compiler.edit(draft,"present",style,prior)
 	var state: Dictionary = plan.duplicate(true)
 	if name=="compose":
@@ -214,6 +226,10 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 	var result := Composer.new().build(state.behavior,draft.drawings[0],state.trigger,state.cadence)
 	if result.has("code"): return _reject(result)
 	if result.draft==draft: return _reject({"code":"UNCHANGED"})
+	var difference := Evidence.difference(result.draft,state)
+	if not difference.conflicts.is_empty():
+		return _reject({"code":"FORBIDDEN_EFFECT","conflicts":difference.conflicts,
+			"hint":"Respect avoid. Remove conflicting effects or triggers in the complete proposal."})
 	state.handle = handle
 	var bounds: Dictionary = result.bounds
 	var verified := {"ok":true,"drawing":handle,"proposal":handle,"trigger":result.draft.cast.trigger,
@@ -223,4 +239,8 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 	if bounds.has("branch_power"):
 		verified.branch_power = bounds.branch_power
 		verified.requires_foe = result.spell.data.choice.needs
+	if not difference.missing.is_empty():
+		verified.missing_essentials = difference.missing
+		verified.next = "These requested features are absent. Revise if possible, otherwise disclose the differences and offer the playable alternative."
+	state.retry_fit = difference.missing.any(func(k):return not k in ["custom_audio","world_change","inventory_change","freehand","permanent","other_effect"])
 	return {"ok":true,"draft":result.draft,"review":result.spell,"plan":state,"feedback":verified}

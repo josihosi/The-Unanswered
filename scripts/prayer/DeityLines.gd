@@ -69,6 +69,8 @@ static func system_error(code: String) -> String:
 	return say("Luna unavailable. Your spell is unchanged. You can play the next wave.","Луна недоступна. Заклинание не изменилось. Можно идти в следующую волну.")
 
 const WORDS := {
+	"wall":["at a wall","у стены"],"blocked":["when a dash is blocked","при прерванном рывке"],
+	"destroyed":["on destruction","при уничтожении"],
 	"shot":["Bolt","Снаряд"],"blade":["Blade","Клинок"],"link":["Thread","Нить"],
 	"actor":["Familiar","Спутник"],"zone":["Field","Поле"],"point":["Pin","Узел"],
 	"fixed":["stationary","покой"],"line":["straight","прямая"],"seek":["homing","наведение"],
@@ -136,12 +138,17 @@ static func spell_name(s: Dictionary) -> String:
 	var main: String = s.effective.payloads[0].element if not s.effective.payloads.is_empty() else s.art[0].palette
 	return "%s  ·  %s  ·  %s" % [term(first.kind),term(path),term(main)]
 
-static func brief(s: Dictionary) -> String:
-	# Describe verified components, never the user's wish or a suggested name.
+static func _actions(d: Dictionary, slot := 0) -> PackedStringArray:
 	var actions := PackedStringArray()
-	for b in s.effective.bodies:
-		if b.has("utility"): actions.append(_utility(b.utility))
-	if s.bounds.catches>0: actions.append(say("intercept shots","перехватывать снаряды"))
+	var packets := {}
+	for r in d.rules:
+		if r.get("branch",{}).get("slot",0)!=slot: continue
+		if r.event=="catch": actions.append(say("intercept shots","перехватывать снаряды"))
+		for a in r.actions:
+			if a.kind in ["create","convert"]:
+				var b: Dictionary = d.bodies[a.body-1]
+				if b.has("utility"): actions.append(_utility(b.utility))
+			elif a.kind=="apply": packets[a.payload] = true
 	var verbs := {
 		"slow":say("slow foes","замедлять врагов"),"hold":say("capture foes","ловить врагов"),
 		"stun":say("stun foes","оглушать врагов"),"burn":say("set foes alight","поджигать врагов"),
@@ -150,14 +157,35 @@ static func brief(s: Dictionary) -> String:
 		"charm":say("briefly turn a foe into an ally","временно переманить врага"),
 		"mark":say("mark foes","метить врагов"),"heal":say("restore health on return","лечить при возврате"),
 		"damage":say("deal damage","наносить урон")}
-	for p in s.effective.payloads:
+	for id in packets:
+		var p: Dictionary = d.payloads[id-1]
 		for e in p.effects:
 			if verbs.has(e.kind) and not actions.has(verbs[e.kind]): actions.append(verbs[e.kind])
 		if p.leech and not actions.has(verbs.heal): actions.append(verbs.heal)
 		if p.share>0 and not actions.has(say("split damage","делить урон")):
 			actions.append(say("split damage","делить урон"))
+	return actions
+
+static func _modes(s: Dictionary) -> String:
+	var lead := say("One mode at random per cast.","Случайный вариант при каждом запуске.")
+	match s.choice.mode:
+		"sequence": lead = say("Cycles through %d modes.","Чередует %d режима.")%s.choice.count
+		"manual": lead = say("%s switches A/B. Shared cooldown.","%s меняет A/B. Общая перезарядка.")%Ui.action("switch_spell")
+	var modes := PackedStringArray()
+	for i in s.choice.count:
+		var actions := _actions(s.effective,i+1)
+		var label := ", ".join(actions.slice(0,2))
+		if actions.size()>2: label += "…"
+		if label.is_empty(): label = say("see Details","см. подробности")
+		modes.append("ABCD"[i]+" · "+label)
+	return lead+"  "+" / ".join(modes)+"."
+
+static func brief(s: Dictionary) -> String:
+	# Describe verified components, never the user's wish or a suggested name.
+	var actions := _actions(s.effective)
 	var description := ""
-	if not actions.is_empty():
+	if not s.get("choice",{}).is_empty(): description = _modes(s)
+	elif not actions.is_empty():
 		var last := actions[mini(2,actions.size()-1)]
 		description = say("Can ","Может ")
 		if actions.size()>1:
@@ -171,17 +199,14 @@ static func brief(s: Dictionary) -> String:
 				description = description.trim_suffix(".")+say(", newest first." if newest else ", oldest first.",
 					", начиная с новых." if newest else ", начиная со старых.")
 				break
-	elif s.copy_id=="": description += _reaction(s.effective)
+	elif s.copy_id=="" and s.get("choice",{}).is_empty(): description += _reaction(s.effective)
 	if s.copy_id!="": description += say(" Echoes your last cast."," Повторяет прошлое заклинание.")
-	if not s.get("choice",{}).is_empty():
-		var lead := say("One effect per cast, picked at random.","Случайный вариант при каждом запуске.")
-		match s.choice.mode:
-			"sequence": lead = say("Cycles through %d modes.","Чередует %d режима.")%s.choice.count
-			"manual": lead = say("%s switches A/B. Shared cooldown.","%s меняет A/B. Общая перезарядка.")%Ui.action("switch_spell")
-		description = lead+" "+description
 	for r in s.effective.rules:
 		if r.has("condition"):
-			description += " "+say("Requires ","Условие — ")+_guard(r.condition)+"."
+			var prefix := "ABCD"[r.branch.slot-1]+" · " if r.has("branch") else ""
+			var label := _entity(s.effective,r.source)+" · "+term(r.event)
+			if r.actions[0].kind=="create": label = _entity(s.effective,r.actions[0].body)
+			description += " "+prefix+label+say(" requires "," требует ")+_guard(r.condition)+"."
 			break
 	return description.strip_edges()
 
@@ -235,6 +260,50 @@ static func replacement(old: Dictionary) -> String:
 	if not old.upgrades.is_empty():
 		text += say(" Its spell upgrades will be lost."," Его улучшения пропадут.")
 	return text
+
+static func _feature(key: String) -> String:
+	var special := {
+		"spawn":["appearance in battle","появление в бою"],"custom_audio":["custom sound","свой звук"],
+		"permanent":["permanent effects","постоянные эффекты"],"freehand":["freehand drawing","рисование от руки"],
+		"world_change":["changing the world","изменение мира"],"inventory_change":["inventory changes","изменение инвентаря"],
+		"other_effect":["a requested ability","запрошенная способность"],"homing":["homing","наведение"],
+		"wall_bounce":["wall rebound","отскок от стены"],"enemy_bounce":["enemy rebound","отскок от врага"],
+		"wall_impact":["a wall impact","удар о стену"],"victim_only":["one locked target","одна закреплённая цель"],
+		"repeat_victim":["repeat hits on the same foe","повторные попадания по одной цели"],
+		"follow_source":["following its maker","движение за источником"],"follow_owner":["following you","следование за тобой"],
+		"follow_victim":["following a foe","следование за врагом"],"moving_field":["moving field","подвижное поле"],
+		"trail":["a trail","след"],"destructible":["losing HP","получение урона"],"companion":["a familiar","спутник"],
+		"pulse":["a travelling pulse","бегущий импульс"],"pierce":["piercing","пробивание"],
+		"intercept":["shot interception","перехват снарядов"],"barrier":["shield absorption","поглощение щитом"],
+		"retrieve":["crystal collection","сбор кристаллов"],"exchange":["a position swap","обмен местами"],
+		"dash":["a dash","рывок"],"charm":["temporary allegiance","временный союз"],
+		"panic":["panic","паника"],"fear":["fear","страх"],"capture":["capture","захват"],
+		"manual_modes":["switchable modes","смена режима"],"sequence":["cycling modes","смена по очереди"],
+		"share":["shared damage","распределение урона"],
+		"random":["random choices","случайный выбор"],"conditional":["a condition","условие"],
+		"defeat":["a kill trigger","эффект убийства"],"hit_count":["counted hits","счётчик ударов"],
+		"dwell":["a pause","пауза"],"retrace":["retracing a path","повтор пути"],
+		"delay":["a delay","задержка"],"split":["splitting","разделение"],"chain":["a chain reaction","цепная реакция"]}
+	if special.has(key): return say(special[key][0],special[key][1])
+	return term(key)
+
+static func caution(report: Dictionary, detailed := false) -> String:
+	var missing := PackedStringArray()
+	for key in report.get("missing",[]): missing.append(_feature(key))
+	var unconfirmed := PackedStringArray()
+	for item in report.get("not_confirmed",[]):
+		var subject := _feature(item[1])
+		if detailed:
+			var source := say("form","форма") if item[0]>0 else say("effect","эффект")
+			subject = "%s %d · %s"%[source,absi(item[0]),subject]
+		if not unconfirmed.has(subject): unconfirmed.append(subject)
+	var parts := PackedStringArray()
+	if missing.size(): parts.append(say("Can't grant ","Не могу дать ")+", ".join(missing)+".")
+	if unconfirmed.size():
+		var tail := say(" and more in Details"," и другое в подробностях") if not detailed and unconfirmed.size()>2 else ""
+		if not detailed: unconfirmed = unconfirmed.slice(0,2)
+		parts.append(say("Unconfirmed in trials — ","Не подтверждено в испытаниях — ")+", ".join(unconfirmed)+tail+".")
+	return " ".join(parts)
 
 static func omission(s: Dictionary) -> String:
 	if s.style.fit=="direct": return ""

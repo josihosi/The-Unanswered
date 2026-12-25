@@ -15,6 +15,7 @@ const Worker := preload("res://scripts/spells/BalanceWorker.gd")
 const Book := preload("res://scripts/spells/Grimoire.gd")
 const Upgrades := preload("res://scripts/spells/UpgradeDraft.gd")
 const Design := preload("res://scripts/prayer/DesignTools.gd")
+const Evidence := preload("res://scripts/spells/SpellEvidence.gd")
 const TURN_MSEC := 240000
 const CALL_MSEC := 42000
 const FIRST := 400
@@ -226,7 +227,7 @@ func _base() -> Dictionary:
 func _previous_launch(compact: bool) -> Dictionary:
 	if book.history.is_empty(): return {}
 	var previous: Dictionary = book.history.spell.data
-	var info := {"handle":1,"eligible":previous.copy_id=="","art_count":previous.art.size()}
+	var info := {"handle":1,"eligible":previous.copy_id=="" and previous.get("choice",{}).is_empty(),"art_count":previous.art.size()}
 	# A new composition needs the prior result, not a second graph with
 	# overlapping IDs. Only a precision edit can transform that graph.
 	if compact:
@@ -514,6 +515,10 @@ func _balanced(proof: Dictionary) -> void:
 			"damage":proof.damage,"avoided":proof.avoided,"heal":proof.healing}
 		if call.name in ["compose","adjust_cast"]:
 			edit.feedback.simulation.observed_events = proof.cues.keys()
+			var uncertain := Evidence.unobserved(edit.draft,proof)
+			if not uncertain.is_empty():
+				edit.feedback.simulation.not_confirmed = uncertain
+				edit.feedback.next = "These outcomes were not observed. Positive numbers identify forms, negative numbers identify effect groups. Check fit and disclose limitations."
 			for key in ["control","displacement","slow","blocked","travel","swaps","retrieved"]:
 				if proof[key]>0: edit.feedback.simulation[key] = proof[key]
 			var unseen := []
@@ -525,7 +530,10 @@ func _balanced(proof: Dictionary) -> void:
 		_feedback(call,edit)
 		return
 	revision += 1
-	var offer := book.issue(edit.spell,revision,proof)
+	var checked := proof.duplicate(true)
+	checked.not_confirmed = Evidence.unobserved(edit.spell.data.effective,proof)
+	checked.missing = Evidence.difference(edit.spell.data.effective,_plan).missing
+	var offer := book.issue(edit.spell,revision,checked)
 	if offer.is_empty():
 		_fail("STALE")
 		return

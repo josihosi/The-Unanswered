@@ -34,7 +34,7 @@ const DESCRIPTIONS := {
 	"quote": "Optional detailed price check. Edits already report price. Skip this when ready to present.",
 	"present": "Finish now. The game will check the price and test this in combat. Direct requires empty omissions. Approximate requires every applicable omission.",
 	"ask": "End the turn with an authored question only for a blocking ambiguity or trade. Never repeat an answered question.",
-	"decline": "Decline an unsupported, out-of-scope or unaffordable wish. Ends this turn.",
+	"decline": "End for unsafe or unrelated requests, or when no safe meaningful version is possible. Prefer a smaller playable design and list the omissions.",
 	"browse": "Show another set of legal tools next decision. No edit. parts for art/bodies/payloads, logic for rules/copy, edit for replacement. Only if a needed tool is absent.",
 }
 

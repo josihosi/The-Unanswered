@@ -219,6 +219,7 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 		if not runtime.roots.is_empty() or not runtime.queue.is_empty() or not runtime.bodies.is_empty():
 			return {"code":"DRAIN"}
 		report.merge(runtime.stats)
+		report.evidence = runtime.evidence
 		report.loss_timeline = loss_vector
 	else: report.gun_vector = gun_vector
 	return report
@@ -239,7 +240,7 @@ func evaluate(spell: Compiler.Compiled) -> Dictionary:
 		"damage":0.0,"avoided":0.0,"healing":0.0,"control":0,"slow":0.0,"displacement":0.0,
 		"casts":0,"gun_gain":0.0,"useful":0.0,"peak":0.0,"review":false,"max_denial":0,
 		"boss_hits":0,"boss_damage":0.0,"cues":{},"seen":{},"work":{},
-		"blocked":0.0,"travel":0.0,"swaps":0,"retrieved":0}
+		"blocked":0.0,"travel":0.0,"swaps":0,"retrieved":0,"evidence":{}}
 	for layout in LAYOUTS:
 		var warnings := 0
 		var setting: String = {"lone":"healthy","line":"still","pack":"near_wall"}.get(layout,"")
@@ -280,6 +281,7 @@ func evaluate(spell: Compiler.Compiled) -> Dictionary:
 			for field in ["casts","damage","healing","displacement","slow","control","boss_damage","boss_hits"]:
 				report[field] += result[field]
 			for field in ["blocked","travel","swaps","retrieved"]: report[field] += result.get(field,0)
+			report.evidence.merge(result.evidence)
 			for field in ["cues","seen"]:
 				for k in result[field]: report[field][k] = report[field].get(k,0)+result[field][k]
 			for field in result:

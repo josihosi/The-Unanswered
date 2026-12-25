@@ -38,6 +38,10 @@ for a new wish and 240 for a follow-up. When Luna asks a question, write your
 own answer or select **Suggest a reply**. You can edit that suggestion before
 pressing **Send**. Your draft stays available while you switch shop tabs.
 
+A partial offer lists requested features that changed or were left out.
+An unconfirmed effect exists in the design but didn’t happen during the short
+combat trials. You can ask for a change before accepting.
+
 Spells can cycle between forms, select a form at random, or let you change modes
 yourself. A choice lasts for the entire cast, including delayed effects. A projectile
 can rebound off an arena wall or seek a new enemy after impact. These are separate

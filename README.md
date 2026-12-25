@@ -34,7 +34,8 @@ Pause with **Esc**.
   cancellation, deadlines, stale replies and English/Russian offer cards.
   The game writes the displayed dialogue from validated information.
 * The usual route in `DesignTools.gd` is three decisions. `sketch` selects
-  activation, recharge and an animated figure. `compose` references that
+  activation, recharge and an animated figure, plus up to six essential features
+  and three explicit exclusions. `compose` references that
   drawing and supplies a main body, relative reactions and optional links.
   `offer` references a tested proposal and declares any omissions. A timing
   change can reuse the whole design. `precision_cast` opens the detailed
@@ -53,6 +54,11 @@ Pause with **Esc**.
   from each group. Neither reads player words or selects named recipes.
   A group commits together or returns a diagnostic without changing the draft.
   An affordable, complete graph still needs a measured effect in combat trials.
+* `SpellEvidence.gd` checks essential features and exclusions against the graph.
+  A conflict blocks the edit. Missing features make the card partial even when
+  the provider reports no omissions. Trial receipts identify each body and
+  payload separately. Effects the trials did not demonstrate are flagged.
+  The provider still has to understand the request and identify its essentials.
 * `scripts/spells/SpellContract.gd` defines closed data types. The compiler
   checks drawing geometry, handles and event producers. The budget prices all
   branches, bounds concurrent work and rejects feedback without finite progress.

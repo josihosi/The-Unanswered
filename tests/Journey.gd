@@ -422,13 +422,16 @@ func _negotiate_open() -> bool:
 
 func _evidence(spell: Dictionary) -> void:
 	# Game-authored facts from the immutable card only, never provider text.
+	var trial: Dictionary = session.current_offer().report
+	var warning := Lines.caution(trial,true)
+	var fit: String = "conditional" if warning!="" and spell.style.fit=="direct" else spell.style.fit
 	_note("CARD fit=%s trigger=%s cooldown=%d parts=%d rules=%d power=%d/%d"%[
-		spell.style.fit,spell.trigger,spell.cooldown,spell.effective.bodies.size(),spell.effective.rules.size(),
+		fit,spell.trigger,spell.cooldown,spell.effective.bodies.size(),spell.effective.rules.size(),
 		spell.bounds.power,spell.bounds.budget])
 	_note("CARD "+Lines.summary(spell))
 	_note("CARD "+Lines.brief(spell))
 	for fact in Lines.timeline(spell): _note("RULE "+fact)
-	var trial: Dictionary = session.current_offer().report
+	if warning!="": _note("CARD "+warning)
 	_note("TRIAL samples=%d seen_types=%d/%d events=%s"%[trial.samples,trial.seen.size(),
 		spell.effective.bodies.size(),JSON.stringify(trial.cues)])
 	for i in spell.art.size():

@@ -7,7 +7,7 @@ static func detail(role: String, shape: String, place: String, pose: String, ink
 	return {"role":role,"shape":shape,"place":place,"pose":pose,"ink":ink}
 
 static func sketch(trigger := "invoke", shape := "diamond", motion := "still", palette := "ice", details := []) -> Dictionary:
-	return {"trigger":trigger,"cadence":"adaptive",
+	return {"trigger":trigger,"cadence":"adaptive","essentials":[],"avoid":[],
 		"figure":{"silhouette":shape,"aspect":"wide","motion":motion,"palette":palette,"details":details}}
 
 static func touch(hits: int, effects: Array, element := "neutral", mode := "touch") -> Dictionary:
