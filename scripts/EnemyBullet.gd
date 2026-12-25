@@ -10,10 +10,15 @@ var lifetime: float = 3.0
 var hit_radius: float = 24.0
 var done: bool = false
 
+const Grid := preload("res://scripts/spells/SpatialIndex.gd")
 var generation := -1
+var serial := 0
+var born := -1
 
 func _ready() -> void:
 	generation = GameManager.wave_id
+	serial = GameManager.next_serial()
+	born = GameManager.active_tick
 
 func setup(dir: Vector2, speed: float, p_damage: float, color: Color = Color(1, 0.35, 0.35)) -> void:
 	velocity_vec = dir.normalized() * speed
@@ -23,24 +28,21 @@ func setup(dir: Vector2, speed: float, p_damage: float, color: Color = Color(1, 
 		sprite.modulate = color
 		sprite.scale = Vector2(1.6, 1.6)
 
-func _process(delta: float) -> void:
-	if not GameManager.live(generation) or is_queued_for_deletion():
-		return
-	if done:
-		return
+func stage(delta: float, previous: Vector2, current: Vector2, contacts: Array, magic) -> void:
+	if done or not GameManager.live(generation) or born >= GameManager.active_tick: return
+	var before := global_position
 	global_position += velocity_vec * delta
 	lifetime -= delta
-	if lifetime <= 0.0 \
-			or global_position.x < ARENA_MIN.x - 50 or global_position.x > ARENA_MAX.x + 50 \
-			or global_position.y < ARENA_MIN.y - 50 or global_position.y > ARENA_MAX.y + 50:
-		queue_free()
-		return
-	# Урон по игроку при сближении
-	var players := get_tree().get_nodes_in_group("player")
-	if players.size() > 0:
-		var p := players[0] as Node2D
-		if p != null and is_instance_valid(p):
-			if global_position.distance_to(p.global_position) < hit_radius:
-				p.call("take_damage", damage)
-				done = true
-				queue_free()
+	var t := Grid.impact(before - previous, global_position - current, hit_radius)
+	if t < INF:
+		contacts.append({"kind": "hostile", "time": Grid.time_key(t), "priority": 0,
+			"source": serial, "target": 0, "shot": self})
+	if magic != null: magic.stage_hostile(self, before, global_position, contacts)
+	if not Rect2(ARENA_MIN - Vector2.ONE * 50, ARENA_MAX - ARENA_MIN + Vector2.ONE * 100).has_point(global_position):
+		lifetime = 0.0
+
+func claim() -> bool:
+	if done or not GameManager.live(generation): return false
+	done = true
+	queue_free()
+	return true

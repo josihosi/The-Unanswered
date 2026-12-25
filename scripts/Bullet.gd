@@ -18,11 +18,17 @@ var speed: float   = 520.0
 var lifetime: float = 1.8
 var pattern: String = "single"
 var hit_radius: float = 22.0
-var hit_enemies: Array = []
+const Grid := preload("res://scripts/spells/SpatialIndex.gd")
+var hit_enemies := {}
+var pending := {}
+var serial := 0
+var born := 0
 var generation := -1
 
 func _ready() -> void:
 	generation = GameManager.wave_id
+	serial = GameManager.next_serial()
+	born = GameManager.active_tick
 	add_to_group("player_bullets")
 
 func _active() -> bool:
@@ -66,44 +72,36 @@ func setup_extended(p: Dictionary) -> void:
 		if pattern == "sniper":
 			rotation = bullet_velocity.angle() + PI / 2.0
 
-func _physics_process(delta: float) -> void:
-	if not _active():
-		return
+func stage(delta: float, contacts: Array) -> void:
+	if not _active() or born >= GameManager.active_tick: return
+	var before := global_position
 	global_position += bullet_velocity * delta
 	lifetime -= delta
-	if lifetime <= 0:
-		queue_free()
-		return
-	# Распределённая fallback-проверка через расстояние
-	var enemies := get_tree().get_nodes_in_group("enemies")
-	for e in enemies:
-		var node := e as Node2D
-		if node == null or not is_instance_valid(node):
-			continue
-		if node in hit_enemies:
-			continue
-		if global_position.distance_to(node.global_position) < hit_radius:
-			_hit(node)
-			if hits >= pierce:
-				queue_free()
-				return
+	var margin := Vector2.ONE * hit_radius
+	for id in GameManager.grid.query(before.min(global_position) - margin, before.max(global_position) + margin, false):
+		var enemy = GameManager.enemies.get(id)
+		if not is_instance_valid(enemy) or not enemy.targetable() or hit_enemies.has(id): continue
+		var t := Grid.impact(before - enemy.previous, global_position - enemy.global_position, hit_radius)
+		if t < INF: pending[id] = mini(pending.get(id, 65536), Grid.time_key(t))
+	for id in pending:
+		contacts.append({"kind": "gun", "time": pending[id], "priority": 2,
+			"source": serial, "target": id, "shot": self})
+	pending.clear()
 
 func _on_body_entered(body: Node) -> void:
-	if _active() and body.is_in_group("enemies") and body not in hit_enemies:
-		_hit(body)
-		if hits >= pierce:
-			queue_free()
+	if _active() and body.is_in_group("enemies") and body.targetable() and not hit_enemies.has(body.serial):
+		pending[body.serial] = 65536
 
-func _hit(enemy: Node) -> void:
-	if not _active() or not enemy.targetable() or enemy in hit_enemies:
+func commit(id: int) -> void:
+	var enemy = GameManager.enemies.get(id)
+	if not _active() or not is_instance_valid(enemy) or not enemy.targetable() or hit_enemies.has(id):
 		return
-	var receipt: Dictionary = enemy.take_hit(damage)
-	if not receipt.accepted or not GameManager.live(generation):
-		return
-	hit_enemies.append(enemy)
+	var receipt: Dictionary = enemy.take_hit(damage, false, serial, serial)
+	if not receipt.accepted or not GameManager.live(generation): return
+	hit_enemies[id] = true
 	hits += 1
-	if is_instance_valid(enemy) and enemy is Node2D:
-		var particle := HIT_PARTICLE_SCENE.instantiate()
-		get_tree().current_scene.get_node("GameObjects").add_child(particle)
-		(particle as Node2D).global_position = (enemy as Node2D).global_position
+	var particle := HIT_PARTICLE_SCENE.instantiate()
+	get_parent().add_child(particle)
+	particle.global_position = receipt.position
 	AudioBus.play("enemy_hit")
+	if hits >= pierce: queue_free()

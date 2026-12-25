@@ -35,7 +35,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if GameManager.game_state == "fight" and not get_tree().paused:
-		hud.update_hud(wave_manager.wave_timer.time_left)
+		hud.update_hud(wave_manager.seconds_left())
 		_update_shake(delta)
 
 func _unhandled_input(event: InputEvent) -> void:

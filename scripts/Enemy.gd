@@ -6,6 +6,8 @@ extends CharacterBody2D
 
 var serial := 0
 var generation := -1
+var previous := Vector2.ZERO
+var silhouette := "fast"
 var slow_factor := 1.0
 var immobilized := false
 var held := false
@@ -45,15 +47,19 @@ const HIT_PARTICLE_SCENE := preload("res://scenes/HitParticle.tscn")
 
 func _ready() -> void:
 	generation = GameManager.wave_id
-	serial = GameManager.register_enemy(self)
 	_orig_color = sprite.modulate if sprite else Color.WHITE
+
+func enroll() -> void:
+	if serial != 0 or not GameManager.live(generation): return
+	previous = global_position
+	serial = GameManager.register_enemy(self)
 
 func _exit_tree() -> void:
 	if GameManager.live(generation):
 		GameManager.enemies.erase(serial)
 
 func targetable() -> bool:
-	return GameManager.live(generation) and not (held or is_dying or is_queued_for_deletion())
+	return serial != 0 and GameManager.live(generation) and not (held or is_dying or is_queued_for_deletion())
 
 func displace(offset: Vector2) -> void:
 	if targetable() and not is_boss:
@@ -81,7 +87,7 @@ func setup_boss(p_hp: float, p_speed: float, p_damage: float, p_xp: int, p_mat: 
 		health_bar.offset_left = -40; health_bar.offset_right = 40
 		health_bar.offset_top  = -50; health_bar.offset_bottom = -44
 
-func _physics_process(delta: float) -> void:
+func advance(delta: float) -> void:
 	if not targetable():
 		velocity = Vector2.ZERO
 		return
@@ -96,7 +102,8 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity = Vector2.ZERO
 	_clamp_to_arena()
-	_check_player_contact(delta)
+	if not immobilized:
+		_check_player_contact(delta)
 	if is_boss and not _dashing and targetable():
 		_boss_ai(delta)
 
@@ -127,32 +134,37 @@ func _check_player_contact(delta: float) -> void:
 
 # The sole damage and reward path for every weapon and spell. Record the
 # transition before a lethal boss hit can synchronously close the arena.
-func take_hit(dmg: float, spell := false) -> Dictionary:
-	if not targetable() or dmg < 0:
+func take_hit(dmg: float, spell := false, packet := 0, source := 0, credit := "gun") -> Dictionary:
+	if not targetable() or dmg < 0 or hp <= 0:
 		return {"accepted": false}
-	var receipt := {"accepted": true, "applied": minf(dmg, hp),
-		"killed": dmg >= hp, "serial": serial, "position": global_position}
-	if dmg == 0.0:
-		return receipt
-	hp = maxf(hp - dmg, 0.0)
-	GameManager.player_stats["total_damage"] += dmg
+	var before := hp
+	hp = maxf(0.0, hp - dmg)
+	var applied := before - hp
+	var receipt := {"accepted": true, "attempted": dmg, "portion": dmg, "before": before,
+		"after": hp, "applied": applied, "killed": hp == 0, "serial": serial,
+		"packet": packet, "source": source, "credit": credit, "position": global_position}
+	if applied <= 0.0: return receipt
+	GameManager.player_stats["total_damage"] += applied
 	_update_health_bar()
-	_show_damage_number(dmg)
+	_show_damage_number(applied)
 	var ls := float(GameManager.player_stats["lifesteal"])
 	if not spell and ls > 0.0:
 		var player := get_tree().get_first_node_in_group("player")
 		if player:
-			player.heal(dmg * ls)
+			player.heal(applied * ls)
 	sprite.modulate = Color.WHITE
 	_flash = 0.08
 	if hp == 0:
-		_die()
+		_die(receipt)
 	return receipt
 
-func _die() -> void:
+func _die(receipt: Dictionary) -> void:
 	if is_dying:
 		return
 	is_dying = true
+	GameManager.arena_facts.append({"kind": "death", "enemy": serial, "pos": global_position,
+		"boss": is_boss, "credit": receipt.credit, "silhouette": silhouette,
+		"packet": receipt.packet, "time": GameManager.active_tick})
 	GameManager.enemies.erase(serial)
 	GameManager.player_stats["total_kills"] += 1
 	var mat_mult := 1.0 + float(GameManager.player_stats.get("materials_pct", 0.0))
@@ -184,7 +196,7 @@ func _show_damage_number(dmg: float) -> void:
 	var ft := FLOAT_TEXT_SCENE.instantiate()
 	get_tree().current_scene.get_node("GameObjects").add_child(ft)
 	ft.global_position = global_position + Vector2(0, -30)
-	ft.call("setup", str(int(dmg)), Color.YELLOW)
+	ft.call("setup", String.num(dmg, 1).trim_suffix(".0"), Color.YELLOW)
 
 func _update_health_bar() -> void:
 	if health_bar:
@@ -259,3 +271,4 @@ func _boss_summon() -> void:
 		minion.call("setup", 10.0 + 2.0 * w, 130.0, 5.0, 2, 1)
 		var s := minion.get_node_or_null("Sprite") as Sprite2D
 		if s: s.modulate = Color(0.67, 0.53, 1.0)
+		minion.enroll()

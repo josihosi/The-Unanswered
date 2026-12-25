@@ -228,6 +228,20 @@ var visit_open := false
 var visual_rng := RandomNumberGenerator.new()
 var enemies: Dictionary = {}
 var _serial := 0
+var active_tick := 0
+var arena_facts := []
+var recovery := []
+var grid := preload("res://scripts/spells/SpatialIndex.gd").new()
+
+func next_serial() -> int:
+	_serial += 1
+	return _serial
+
+func _clear_wave() -> void:
+	grid.clear()
+	arena_facts.clear()
+	enemies.clear()
+
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -235,7 +249,7 @@ func _ready() -> void:
 func begin_fight() -> void:
 	wave_id += 1
 	_serial = 0
-	enemies.clear()
+	_clear_wave()
 	game_state = "fight"
 
 func live(generation: int) -> bool:
@@ -244,12 +258,14 @@ func live(generation: int) -> bool:
 func register_enemy(enemy: Node) -> int:
 	_serial += 1
 	enemies[_serial] = enemy
+	arena_facts.append({"kind": "birth", "enemy": _serial, "pos": enemy.global_position,
+		"boss": enemy.is_boss, "credit": "arena", "time": active_tick})
 	return _serial
 
 func leave_fight(state: String) -> void:
 	game_state = state
 	wave_id += 1
-	enemies.clear()
+	_clear_wave()
 	if state == "shop":
 		visit_id += 1
 		visit_open = true
@@ -262,6 +278,8 @@ func close_visit() -> bool:
 
 func reset() -> void:
 	run_id += 1
+	active_tick = 0
+	recovery.clear()
 	run_seed = randi()
 	wave_id += 1
 	visit_open = false

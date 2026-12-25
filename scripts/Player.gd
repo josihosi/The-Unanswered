@@ -31,7 +31,7 @@ func _sync_stats() -> void:
 	for _w in GameManager.player_weapons:
 		weapon_cooldowns.append(0.0)
 
-func _physics_process(delta: float) -> void:
+func advance(delta: float) -> void:
 	if GameManager.game_state != "fight" or is_dead:
 		velocity = Vector2.ZERO
 		return
@@ -39,7 +39,6 @@ func _physics_process(delta: float) -> void:
 	if weapon_cooldowns.size() != GameManager.player_weapons.size():
 		_sync_stats()
 	_handle_movement(delta)
-	_handle_shooting(delta)
 	_clamp_to_arena()
 
 func _handle_movement(_delta: float) -> void:
@@ -75,16 +74,15 @@ func _handle_shooting(delta: float) -> void:
 		weapon_cooldowns[i] = float(eff["cooldown"])
 
 func _find_nearest_enemy_within(r: float) -> Node2D:
-	var enemies := get_tree().get_nodes_in_group("enemies")
 	var best: Node2D = null
-	var best_dist: float = r
-	for e in enemies:
-		var node := e as Node2D
-		if node == null or not is_instance_valid(node) or not node.targetable():
-			continue
-		var d := global_position.distance_to(node.global_position)
-		if d < best_dist:
-			best_dist = d
+	var distance2 := r*r
+	var radius := Vector2.ONE * r
+	for serial in GameManager.grid.query(global_position - radius, global_position + radius, false):
+		var node = GameManager.enemies.get(serial)
+		if not is_instance_valid(node) or not node.targetable(): continue
+		var d := global_position.distance_squared_to(node.global_position)
+		if d < distance2:
+			distance2 = d
 			best = node
 	return best
 

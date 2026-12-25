@@ -39,11 +39,6 @@ scale = Vector2(2.8, 2.8)
 
 [node name="Collision" type="CollisionShape2D" parent="GameObjects/Player"]
 
-[node name="AttackTimer" type="Timer" parent="GameObjects/Player"]
-wait_time = 0.833
-autostart = false
-one_shot = false
-
 [node name="RangeIndicator" type="Node2D" parent="GameObjects/Player"]
 
 [node name="Camera2D" type="Camera2D" parent="GameObjects/Player"]
@@ -60,14 +55,6 @@ position_smoothing_speed = 8.0
 [node name="WaveManager" type="Node" parent="."]
 process_mode = 1
 script = ExtResource("3")
-
-[node name="SpawnTimer" type="Timer" parent="WaveManager"]
-wait_time = 1.2
-autostart = false
-
-[node name="WaveTimer" type="Timer" parent="WaveManager"]
-wait_time = 20.0
-autostart = false
 
 [node name="HUD" type="CanvasLayer" parent="."]
 script = ExtResource("4")
@@ -364,8 +351,6 @@ text = "Esc — продолжить"
 process_mode = 3
 text = "Продолжить"
 
-[connection signal="timeout" from="WaveManager/SpawnTimer" to="WaveManager" method="_on_spawn_timer_timeout"]
-[connection signal="timeout" from="WaveManager/WaveTimer" to="WaveManager" method="_on_wave_timer_timeout"]
 [connection signal="pressed" from="Shop/Panel/VBox/Tabs/TabWeaponBtn" to="Shop" method="_on_tab_weapon"]
 [connection signal="pressed" from="Shop/Panel/VBox/Tabs/TabBodyBtn" to="Shop" method="_on_tab_body"]
 [connection signal="pressed" from="Shop/Panel/VBox/Tabs/TabItemBtn" to="Shop" method="_on_tab_item"]

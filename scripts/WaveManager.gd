@@ -3,9 +3,8 @@ extends Node
 
 signal wave_ended
 
-@onready var spawn_timer: Timer = $SpawnTimer
-@onready var wave_timer: Timer  = $WaveTimer
-
+@onready var player = $"../GameObjects/Player"
+const Grid := preload("res://scripts/spells/SpatialIndex.gd")
 const ENEMY_SCENE := preload("res://scenes/Enemy.tscn")
 
 const TEX_FAST   := preload("res://assets/sprites/enemy_fast.png")
@@ -53,66 +52,127 @@ const SPAWN_MARGIN := 80.0
 var arena_rect: Rect2 = Rect2()
 var _boss_spawned: bool = false
 var _wave_id := -1
-var _boss_delay: Timer
+var age := 0
+var timeout_tick := 0
+var deadlines := []
+var _order := 0
+var magic
+var last_step_usec := 0
 
 func _ready() -> void:
-	_boss_delay = Timer.new()
-	_boss_delay.one_shot = true
-	add_child(_boss_delay)
 	GameManager.boss_killed.connect(_on_boss_killed)
 
+func seconds_left() -> float:
+	return maxf(0.0, (timeout_tick - age) / 60.0)
+
+func _schedule(kind: String, delay: int, data := {}) -> void:
+	_order += 1
+	deadlines.append({"kind": kind, "due": age + delay, "serial": _order,
+		"run": GameManager.run_id, "generation": _wave_id, "data": data})
+
+func _interval() -> int:
+	# The inherited cadence is 1.20 - 0.04 seconds per wave, minimum 0.30.
+	return ceili(maxi(30, 120 - GameManager.wave * 4) * 60 / 100.0)
+
 func start_wave(rect: Rect2) -> void:
+	assert(Engine.physics_ticks_per_second == 60)
 	_wave_id = GameManager.wave_id
 	arena_rect = rect
 	_boss_spawned = false
-	spawn_timer.wait_time = GameManager.get_spawn_interval()
-	spawn_timer.start()
-	wave_timer.wait_time = GameManager.get_wave_duration()
-	wave_timer.start()
+	age = 0
+	_order = 0
+	deadlines.clear()
+	timeout_tick = int(GameManager.get_wave_duration() * 60)
+	_schedule("spawn", _interval())
 	if GameManager.wave in BOSS_WAVES:
-		var delay: float = 0.5 if GameManager.wave == 20 else GameManager.get_wave_duration() * 0.5
-		_boss_delay.timeout.connect(_try_spawn_boss.bind(_wave_id), CONNECT_ONE_SHOT)
-		_boss_delay.start(delay)
+		_schedule("boss", 30 if GameManager.wave == 20 else ceili(timeout_tick / 2.0))
 
 func stop_wave() -> void:
 	_wave_id = -1
-	_boss_delay.stop()
-	if _boss_delay.timeout.is_connected(_try_spawn_boss):
-		_boss_delay.timeout.disconnect(_try_spawn_boss)
-	spawn_timer.stop()
-	wave_timer.stop()
+	deadlines.clear()
+	if magic != null: magic.stop()
+	magic = null
 
-func _on_spawn_timer_timeout() -> void:
-	if not GameManager.live(_wave_id):
-		return
-	var count: int = 1 + int(float(GameManager.wave) / 6.0)
-	for i in range(count): _prepare_spawn()
+func _physics_process(delta: float) -> void:
+	if not GameManager.live(_wave_id): return
+	var started := Time.get_ticks_usec()
+	age += 1
+	GameManager.active_tick += 1
+	var before: Vector2 = player.global_position
+	if magic != null: magic.before_movement()
+	player.advance(delta)
+	GameManager.grid.clear()
+	for enemy in GameManager.enemies.values():
+		if not GameManager.live(_wave_id): return
+		enemy.advance(delta)
+		if not GameManager.live(_wave_id): return
+		if enemy.targetable():
+			GameManager.grid.insert(enemy.serial, enemy.previous, enemy.global_position, 40.0 if enemy.is_boss else 16.0)
+	player._handle_shooting(delta)
+	var contacts := []
+	var guns := get_tree().get_nodes_in_group("player_bullets")
+	var hostile := get_tree().get_nodes_in_group("enemy_bullets")
+	for shot in guns: shot.stage(delta, contacts)
+	if magic != null: magic.stage(before, contacts)
+	for shot in hostile: shot.stage(delta, before, player.global_position, contacts, magic)
+	contacts.sort_custom(Grid.order)
+	for item in contacts:
+		if not GameManager.live(_wave_id): return
+		match item.kind:
+			"gun": item.shot.commit(item.target)
+			"hostile":
+				if item.shot.claim(): player.take_damage(item.shot.damage)
+			_:
+				if magic != null: magic.resolve(item)
+	if not GameManager.live(_wave_id): return
+	for shot in guns + hostile:
+		if shot.lifetime <= 0.000001: shot.queue_free()
+	for enemy in GameManager.enemies.values():
+		enemy.previous = enemy.global_position
+	if magic != null: magic.finish()
+	if not GameManager.live(_wave_id): return
+	GameManager.arena_facts.clear()
+	_deliver()
+	last_step_usec = Time.get_ticks_usec() - started
 
-func _on_wave_timer_timeout() -> void:
-	if not GameManager.live(_wave_id):
-		return
-	if GameManager.wave in BOSS_WAVES:
-		# На боссовых волнах ждём смерти босса, таймер крутится дальше
-		wave_timer.start()
-		return
-	stop_wave()
-	wave_ended.emit()
+func _deliver() -> void:
+	if age >= timeout_tick:
+		if GameManager.wave not in BOSS_WAVES:
+			stop_wave()
+			wave_ended.emit()
+			return
+		timeout_tick += int(GameManager.get_wave_duration() * 60)
+	# All entries are registered in stable serial order. New entries have a
+	# strictly positive delay, so never deliver them during the creating pass.
+	for item in deadlines.duplicate():
+		if not GameManager.live(_wave_id): return
+		if item.due > age: continue
+		deadlines.erase(item)
+		if item.generation != _wave_id or item.run != GameManager.run_id: continue
+		match item.kind:
+			"spawn":
+				for i in 1 + floori(GameManager.wave / 6.0): _prepare_spawn()
+				_schedule("spawn", _interval())
+			"boss": _prepare_spawn(true)
+			"birth":
+				item.data.indicator.queue_free()
+				if item.data.boss: _spawn_boss(item.data.pos, item.data.type)
+				else: _do_spawn(item.data.pos, item.data.type)
 
-func _prepare_spawn() -> void:
+func _prepare_spawn(boss := false) -> void:
+	if boss and _boss_spawned: return
 	var pos := _random_offscreen_pos()
 	var warning := SpawnIndicator.new()
 	get_parent().get_node("GameObjects").add_child(warning)
 	warning.global_position = pos
-
-	var available := ENEMY_TYPES.slice(0, 3)
-	if GameManager.wave >= 5: available = ENEMY_TYPES.duplicate()
-	var t: Dictionary = available[randi() % available.size()]
-
-	var generation := _wave_id
-	warning.finished.connect(func():
-		if not GameManager.live(generation): return
-		_do_spawn(pos, t)
-	)
+	var t: Dictionary
+	if boss:
+		_boss_spawned = true
+		warning.radius = 60.0
+		t = _find_boss_def(GameManager.wave)
+	else:
+		t = ENEMY_TYPES[randi() % (4 if GameManager.wave >= 5 else 3)]
+	_schedule("birth", 90 if boss else 51, {"boss": boss, "indicator": warning, "pos": pos, "type": t})
 
 func _do_spawn(pos: Vector2, t: Dictionary) -> void:
 	var enemy := ENEMY_SCENE.instantiate()
@@ -126,36 +186,23 @@ func _do_spawn(pos: Vector2, t: Dictionary) -> void:
 		enemy._orig_color = sprite.modulate
 	enemy.global_position = pos
 
-# ─── Boss spawn ──────────────────────────────────────────────────────────────
-func _try_spawn_boss(expected: int) -> void:
-	if _boss_spawned or not GameManager.live(expected) or expected != _wave_id:
-		return
-	_boss_spawned = true
-	var def := _find_boss_def(GameManager.wave)
-	if def.is_empty():
-		return
-	var pos := _random_offscreen_pos()
-	var warning := SpawnIndicator.new()
-	warning.set_big()   # увеличенный индикатор
-	get_parent().get_node("GameObjects").add_child(warning)
-	warning.global_position = pos
+	enemy.silhouette = t.get("tex", "fast")
+	enemy.enroll()
 
-	var generation := _wave_id
-	warning.finished.connect(func():
-		if not GameManager.live(generation): return
-		var enemy := ENEMY_SCENE.instantiate()
-		get_parent().get_node("GameObjects").add_child(enemy)
-		var base_t = ENEMY_TYPES[0]
-		var hp: float = float(base_t["base_hp"]) * float(def["hp_mult"]) + float(GameManager.wave) * 40.0
-		var dmg: float = float(base_t["damage"]) * float(def["dmg_mult"])
-		enemy.setup_boss(hp, float(def["speed"]), dmg, int(def["xp"]), int(def["mat"]), String(def["ability"]))
-		var sprite := enemy.get_node("Sprite") as Sprite2D
-		if sprite:
-			sprite.texture = _tex_for(String(def.get("tex", "boss_dash")))
-			sprite.modulate = def["color"]
-			enemy._orig_color = sprite.modulate
-		enemy.global_position = pos
-	)
+func _spawn_boss(pos: Vector2, def: Dictionary) -> void:
+	var enemy := ENEMY_SCENE.instantiate()
+	get_parent().get_node("GameObjects").add_child(enemy)
+	var base_t = ENEMY_TYPES[0]
+	var hp: float = float(base_t["base_hp"]) * float(def["hp_mult"]) + float(GameManager.wave) * 40.0
+	var dmg: float = float(base_t["damage"]) * float(def["dmg_mult"])
+	enemy.setup_boss(hp, float(def["speed"]), dmg, int(def["xp"]), int(def["mat"]), String(def["ability"]))
+	var sprite := enemy.get_node("Sprite") as Sprite2D
+	if sprite:
+		sprite.texture = _tex_for(String(def.get("tex", "boss_dash")))
+		sprite.modulate = def["color"]
+		enemy._orig_color = sprite.modulate
+	enemy.global_position = pos
+	enemy.enroll()
 
 func _find_boss_def(w: int) -> Dictionary:
 	for d in BOSS_DEFS:
@@ -201,26 +248,16 @@ func _random_offscreen_pos() -> Vector2:
 
 
 class SpawnIndicator extends Node2D:
-	signal finished
-	var duration := 0.85
 	var radius   := 22.0
 	const BLINK_HZ := 7.0
 	var _elapsed := 0.0
 	var _alpha   := 0.0
-	var _done    := false
-
-	func set_big() -> void:
-		duration = 1.5
-		radius   = 60.0
 
 	func _draw() -> void:
 		draw_circle(Vector2.ZERO, radius, Color(1.0, 0.15, 0.15, _alpha))
 		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 32, Color(1.0, 0.4, 0.4, minf(_alpha * 1.8 + 0.1, 1.0)), 2.5)
 
 	func _process(delta: float) -> void:
-		if _done or is_queued_for_deletion(): return
 		_elapsed += delta
-		_alpha = abs(sin(_elapsed * BLINK_HZ * PI)) * lerpf(0.3, 0.9, _elapsed / duration)
+		_alpha = abs(sin(_elapsed * BLINK_HZ * PI)) * 0.72
 		queue_redraw()
-		if _elapsed >= duration:
-			_done = true; queue_free(); finished.emit()
