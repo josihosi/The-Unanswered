@@ -56,7 +56,8 @@ func begin(label: String, request: Dictionary, preserve := false) -> bool:
 	var started := Time.get_ticks_msec()
 	var accepted: bool = session.submit("Arena test")
 	if not accepted or not await Scripted.until(t.root.get_tree(),session,["composing","checking"]) or session.phase!="offered":
-		t.check(false,label+" rejected "+session.notice+" "+str(local.last_feedback.get("code","")))
+		t.check(false,label+" rejected "+session.notice+" "+session.cause+" round="+str(session.decisions)+" "+str(local.last_feedback.get("code","")))
+		if game.game_state=="shop": main.shop.continue_btn.pressed.emit()
 		return false
 	var offer: Dictionary = session.current_offer()
 	t.check(local.valid_request and offer.report.samples==12 and local.script_calls.is_empty() and

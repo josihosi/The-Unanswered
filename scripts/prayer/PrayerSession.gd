@@ -407,6 +407,11 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 			revision += 1
 			accepted += 1
 			_page = "logic" if not draft.bodies.is_empty() else "parts"
+			# A group that filled the four-record limit may have a tail.
+			# Keep the next declaration and payload tools in reach without
+			# spending a decision on navigation between each full group.
+			if reply.name=="define_bodies" and reply.args.bodies.size()==4 and draft.bodies.size()<C.LIMITS.bodies:
+				_page = "parts"
 			if reply.name=="replace_node": _page = "edit"
 			_record_evidence(reply,feedback)
 	else:
