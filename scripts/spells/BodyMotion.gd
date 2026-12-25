@@ -7,6 +7,7 @@ const Links := preload("res://scripts/spells/InstanceLinks.gd")
 const Grid := preload("res://scripts/spells/SpatialIndex.gd")
 const C := preload("res://scripts/spells/SpellContract.gd")
 const Utility := preload("res://scripts/spells/SpellUtility.gd")
+const Progress := preload("res://scripts/spells/SpellProgress.gd")
 
 static func build(engine, root: Dictionary, type: int, e: Dictionary, at: Vector2,
 		dir: Vector2, frame: int, gen: int, id: int) -> Dictionary:
@@ -117,7 +118,7 @@ static func bounce(engine, b: Dictionary, target: int, at: Vector2) -> void:
 	engine.record("rebound", {"id": b.id, "pos": at, "target": -b.lock, "dir": b.dir})
 
 static func _path(engine, b: Dictionary, m: Dictionary, age: int) -> void:
-	var speed: float = m.get("speed", 0) / 60.0
+	var speed: float = b.get("earned_speed",m.get("speed",0)) / 60.0
 	if b.frozen: return
 	if b.def.has("walls"):
 		_advance_to_wall(b,wall_speed(b)/60.0)
@@ -239,6 +240,7 @@ static func _shift(engine, id: int, shifts: Dictionary) -> Vector2:
 static func move(engine, b: Dictionary) -> void:
 	if b.updated == engine.tick or b.gone: return
 	b.updated = engine.tick
+	if b.def.has("ramp"): Progress.advance(engine,b)
 	b.before = b.pos
 	b.old_center = b.center
 	b.pieces.clear()

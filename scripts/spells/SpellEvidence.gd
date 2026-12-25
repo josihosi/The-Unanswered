@@ -4,7 +4,7 @@ extends RefCounted
 ## what actually happened. A paid hit on one payload cannot prove another.
 const Options := preload("res://scripts/spells/SpellOptions.gd")
 const MOTION := ["homing","enemy_bounce","wall_bounce","orbit","spiral","return","dwell","retrace",
-	"moving_field","trail","follow_owner","follow_source","follow_victim","dash","backtrack","exchange"]
+	"moving_field","trail","follow_owner","follow_source","follow_victim","dash","backtrack","exchange","accelerate","grow"]
 const EFFECT := ["damage","slow","burn","stun","push","pull","capture","fear","panic","charm",
 	"barrier","intercept","heal","retrieve","companion","destructible","split","pierce","chain",
 	"link","pulse","manual_modes","sequence","random","conditional","defeat","destroyed","wall_impact","slam","mark","share"]
@@ -12,7 +12,7 @@ const SPECIAL := ["repeat_victim","victim_only","delay","hit_count","custom_audi
 	"permanent","freehand","world_change","inventory_change","other_effect"]
 const AVOID := ["damage","heal","movement","companion","random","automatic"]
 const FEATURES := MOTION+EFFECT+SPECIAL
-const MARKERS := ["catch","wall","return","rebound","destroyed","absorb","dash","backtrack","exchange","retrieve","ally_hit","arrival"]
+const MARKERS := ["catch","wall","return","rebound","destroyed","absorb","dash","backtrack","exchange","retrieve","ally_hit","arrival","grow","accelerate"]
 
 static func category(key: String) -> String:
 	if key in MOTION or key=="movement": return "motion"
@@ -46,6 +46,7 @@ static func features(d: Dictionary) -> Dictionary:
 			tags["heal" if u=="restore" else u] = true
 			_has(tags,u in ["dash","backtrack","exchange"],"movement")
 		_has(tags,Options.seeks(b),"homing")
+		if b.has("ramp"): tags["grow" if b.ramp.stat=="radius" else "accelerate"] = true
 		_has(tags,m=="rebound","enemy_bounce")
 		_has(tags,b.has("walls"),"wall_impact")
 		_has(tags,b.get("walls",{}).get("bounces",0)>0,"wall_bounce")
@@ -114,6 +115,9 @@ static func unobserved(d: Dictionary, proof: Dictionary) -> Array:
 			_check(out,seen,i+1,"reflection" if b.walls.bounces else "wall","wall_bounce" if b.walls.bounces else "wall_impact")
 		if Options.returns(b): _check(out,seen,i+1,"return","return")
 		if Options.seeks(b): _check(out,seen,i+1,"homing","homing")
+		if b.has("ramp"):
+			var change := "grow" if b.ramp.stat=="radius" else "accelerate"
+			_check(out,seen,i+1,change,change)
 		if b.get("path",{}).get("kind")=="rebound": _check(out,seen,i+1,"rebound","enemy_bounce")
 		if b.has("utility"):
 			var u: String = b.utility.kind

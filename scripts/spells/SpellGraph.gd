@@ -259,6 +259,16 @@ static func check(d: Dictionary, final: bool, upgraded: bool) -> Dictionary:
 	for i in d.bodies.size():
 		if not made.has(i+1): open.append("body_%d" % (i+1))
 		var path: Dictionary = d.bodies[i].get("path", {})
+		if final and d.bodies[i].has("ramp"):
+			var ramp: Dictionary = d.bodies[i].ramp
+			var catcher: bool = children.get(i+1,{}).has("catch")
+			var impact := false
+			for rule in children.get(i+1,{}).get("contact",[]):
+				if d.rules[rule-1].actions.any(func(a):return a.kind=="apply"): impact = true
+			if (ramp.on=="hit" and not impact) or (ramp.on=="catch" and not catcher):
+				return {"code":"RAMP_EVENT","body":i+1,"hint":"Use hit with contact effects or catch with intercept on the same form."}
+			if ramp.stat=="radius" and not catcher and not impact:
+				return {"code":"UNUSED_RADIUS","body":i+1,"hint":"Use touch, repeat or intercept so the larger field has a consequence."}
 		if path.get("kind") == "playback" and chart.get(path.track) != d.bodies[i].life: open.append("track")
 	for i in d.payloads.size():
 		if not made.has(-i-1): open.append("payload_%d" % (i+1))

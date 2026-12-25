@@ -277,6 +277,7 @@ static func _feature(key: String) -> String:
 		"other_effect":["a requested ability","запрошенная способность"],"homing":["homing","наведение"],
 		"wall_bounce":["wall rebound","отскок от стены"],"enemy_bounce":["enemy rebound","отскок от врага"],
 		"slam":["pushing a foe into a wall","удар врага о стену"],
+		"grow":["a growing field","растущее поле"],"accelerate":["gaining speed","ускорение"],
 		"wall_impact":["a wall impact","удар о стену"],"victim_only":["one locked target","одна закреплённая цель"],
 		"repeat_victim":["repeat hits on the same foe","повторные попадания по одной цели"],
 		"follow_source":["following its maker","движение за источником"],"follow_owner":["following you","следование за тобой"],
@@ -524,6 +525,12 @@ static func _body(d: Dictionary, id: int) -> String:
 	var b: Dictionary = d.bodies[id-1]
 	var parts := PackedStringArray([_entity(d,id),Ui.seconds(b.life)])
 	if b.has("utility"): parts.append(_utility(b.utility))
+	if b.has("ramp"):
+		var change := say("+18 px radius","радиус +18 пкс") if b.ramp.stat=="radius" else say("+15% base speed","скорость +15% от базовой")
+		var cause: String = {"absorb":say("each absorbed hit","поглощения удара"),
+			"catch":say("each interception","перехвата"),"return":say("each return","возвращения"),
+			"retrieve":say("each pickup","подбора"),"hit":say("each hit","попадания")}[b.ramp.on]
+		parts.append(change+say(" after %s, up to %d times per wave"," после %s, до %d раз за волну")%[cause,b.ramp.levels])
 	if b.has("vitality"): parts.append(say("%d HP · vulnerable to contact and shots ≤ 16","%d HP · уязвим при контакте и для выстрелов ≤ 16")%b.vitality)
 	if b.kind=="link":
 		parts.append(say("span ≤ %d px, width %d px","длина ≤ %d пкс, ширина %d пкс") % [b.span,b.width])

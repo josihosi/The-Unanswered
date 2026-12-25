@@ -216,6 +216,7 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 	elif Options.seeks(body) and part.aim=="strongest" and extra.get("attach",{}).get("to")!="victim_only":
 		body.guidance = {"order":"strongest","contact":"any"}
 	if extra.has("walls"): body.walls = extra.walls
+	if extra.has("ramp"): body.ramp = extra.ramp
 	if extra.has("vitality"): body.vitality = extra.vitality.hp
 	if extra.has("cue"): body.cue = extra.cue
 	_d.bodies.append(body)

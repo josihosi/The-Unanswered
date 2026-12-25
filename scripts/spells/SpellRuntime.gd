@@ -15,6 +15,7 @@ const Dynamics := preload("res://scripts/spells/SpellDynamics.gd")
 const Choices := preload("res://scripts/spells/SpellChoices.gd")
 const Utility := preload("res://scripts/spells/SpellUtility.gd")
 const Evidence := preload("res://scripts/spells/SpellEvidence.gd")
+const Progress := preload("res://scripts/spells/SpellProgress.gd")
 const OWNER := -2000000000
 const INVALID := 2000000000
 
@@ -63,6 +64,7 @@ var approach: Variant = null
 var tracks_owner := false
 var owner_path := PackedVector2Array()
 var has_route := false
+var gains := {}
 
 func _init(compiled: Compiler.Compiled, field: World) -> void:
 	spell = compiled.data
@@ -94,6 +96,9 @@ func observe(handle: int, kind: String) -> void:
 
 func record(type: String, data := {}) -> void:
 	if stopped: return
+	if type in ["return","hit","absorb","catch","retrieve"] and bodies.has(data.get("id",0)):
+		var b: Dictionary = bodies[data.id]
+		if b.def.has("ramp"): Progress.listen(self,b,type)
 	if (type in Evidence.MARKERS or type=="recovery") and bodies.has(data.get("id",0)):
 		var source: int = bodies[data.id].type
 		if type=="recovery":
@@ -142,6 +147,7 @@ func stop() -> void:
 	_seen_packets.clear()
 	owner_path.clear()
 	has_route = false
+	gains.clear()
 	world.active = false
 
 func invoke() -> void:

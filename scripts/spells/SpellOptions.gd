@@ -4,6 +4,7 @@ extends RefCounted
 const C := preload("res://scripts/spells/SpellContract.gd")
 const Choices := preload("res://scripts/spells/SpellChoices.gd")
 const Utility := preload("res://scripts/spells/SpellUtility.gd")
+const Progress := preload("res://scripts/spells/SpellProgress.gd")
 const AGES := [6,12,18,24,30,36,45,60,75,90,120]
 const PHASES := ["straight","homing","dwell","return"]
 const ORDERS := ["nearest","strongest","weakest","farthest"]
@@ -37,6 +38,7 @@ static func schema(avoid := []) -> Dictionary:
 		"then":phase(),
 		"guidance":guidance(),
 		"walls":walls(),
+		"ramp":Progress.schema(),
 		"vitality":{"hp":C._enum(LIFE)},
 		"choice":{"mode":C._enum(Choices.MODES.filter(func(m):return m!="seeded" or "random" not in avoid))},
 		"only_if":{"test":C._enum(Choices.FOE+Choices.GENERAL),"on":C._enum(["create","hit"])},
@@ -100,7 +102,7 @@ static func validate(record: Variant, base: Dictionary, key: String) -> Dictiona
 		return C._check(C._object(spec),record,key)
 	if not record is Dictionary or key!="bodies": return C._check(base,record,key)
 	var plain: Dictionary = record.duplicate()
-	for field in ["steps","cue","only_victim","walls","utility","vitality","guidance"]: plain.erase(field)
+	for field in ["steps","cue","only_victim","walls","utility","vitality","guidance","ramp"]: plain.erase(field)
 	var error := C._check(base,plain,key)
 	if not error.is_empty(): return error
 	if record.has("only_victim"):
@@ -141,4 +143,9 @@ static func validate(record: Variant, base: Dictionary, key: String) -> Dictiona
 		if not error.is_empty(): return error
 		if not seeks(record) or record.has("only_victim"):
 			return {"code":"GUIDANCE","hint":"Use guidance on homing, seek_return, homing_bounce or a then homing step. Remove victim_only attachment."}
+	if record.has("ramp"):
+		error = Progress.check(record)
+		if not error.is_empty(): return error
+		if record.ramp.on=="return" and not returns(record):
+			return {"code":"NO_RETURN","hint":"A return ramp needs a return, seek_return or final return step."}
 	return {}

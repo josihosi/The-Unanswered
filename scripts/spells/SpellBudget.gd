@@ -229,6 +229,9 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 					var count: int = quota * a.get("count", 1)
 					usage.created += count
 					if b.has("utility"): Utility.price(total,b.utility,count)
+					# Charge each overlapping copy for the maximum improvement,
+					# even if the required event never happens in this wave.
+					if b.has("ramp"): total.power += count*b.ramp.levels*2
 					if b.has("vitality"):
 						total.vitality += count*b.vitality
 						# A projectile that finishes a companion can be worth

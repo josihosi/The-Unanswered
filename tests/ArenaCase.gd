@@ -141,9 +141,9 @@ func step() -> void:
 func drain() -> void:
 	while rt.tick <= span and not rt.stopped and rt.spell.trigger != "auto": await step()
 
-func finish() -> void:
+func finish(expected_casts := 1) -> void:
 	await drain()
-	t.check(rt.stats.casts == 1 and rt.fault.is_empty(), name+" casts once without overflow "+rt.fault)
+	t.check(rt.stats.casts == expected_casts and rt.fault.is_empty(),name+" exact cast count without overflow "+rt.fault)
 	t.check(rt.roots.is_empty() and rt.bodies.is_empty() and rt.queue.is_empty() and rt.holds.is_empty()
 		and rt.statuses.is_empty() and rt._todo.is_empty(),name+" complete cleanup")
 	var stats: Dictionary = game.player_stats

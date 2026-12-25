@@ -6,6 +6,7 @@ const PRIORITY := {"exit": 3, "contact": 4, "enter": 5, "cross": 6, "stay": 7, "
 
 static func _radius(b: Dictionary, tick: int) -> float:
 	var shape: Dictionary = b.def.shape
+	if b.has("earned_radius"): return b.previous_radius if tick<b.updated else b.earned_radius
 	if shape.kind == "annulus":
 		return lerpf(shape.start, shape.end, clampf((tick-b.born)/float(b.def.life), 0, 1))
 	return shape.get("radius", shape.get("width", 0))

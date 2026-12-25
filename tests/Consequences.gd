@@ -81,7 +81,70 @@ func _barrier(a: A) -> bool:
 		await t.process_frame
 	return true
 
+static func ramp(on: String, stat: String, levels := 2) -> Dictionary:
+	return {"kind":"ramp","on":on,"stat":stat,"levels":levels}
+
+func _progress(a: A) -> bool:
+	var t = a.t
+	var orb := V.piece("projectile","return",V.touch(1,["slow"]),
+		{"aim":"radial","duration":"brief","options":[ramp("return","speed")]})
+	var no_return := orb.duplicate(true)
+	no_return.form.path = "straight"
+	t.check(not X.compose(no_return).ok,"straight shots cannot earn a return bonus")
+	for invalid in [ramp("return","speed",4),ramp("absorb","speed"),ramp("return","radius"),ramp("catch","speed")]:
+		t.check(not X.compose(orb.merged({"options":[invalid]},true)).ok,"bounded and producible growth "+str(invalid))
+	var fixed := X.compose(orb.merged({"options":[]},true))
+	var rising := X.compose(orb)
+	if not rising.ok:
+		t.check(false,"progression rejected "+str(rising.feedback))
+		return false
+	t.check(rising.review.data.bounds.power==fixed.review.data.bounds.power+4 and
+		rising.review.data.bounds.applications==fixed.review.data.bounds.applications,
+		"price the maximum two levels in advance with unchanged hit caps")
+	if not await a.begin("reaction/accelerate",X.request(orb)): return false
+	a.unit(1,Vector2(72,0))
+	var speeds := []
+	for cast in 4:
+		if cast:
+			while a.rt.tick<a.rt.ready_at-1: await a.step()
+			a.press()
+		await a.step()
+		var before: Vector2 = a.targets(1)[0].pos
+		await a.step()
+		speeds.append(roundi(before.distance_to(a.targets(1)[0].pos)*600))
+		for i in 48: await a.step()
+	t.check(speeds.size()==4 and abs(speeds[0]-3900)<4 and abs(speeds[1]-4485)<4 and
+		abs(speeds[2]-5070)<4 and speeds[3]==speeds[2],"measured velocity increases only to paid ceiling "+str(speeds))
+	t.check(a.ticks("return").size()==4 and a.ticks("accelerate").size()==3 and a.rt.gains=={1:2} and
+		a.rt.evidence.has("1.accelerate") and a.ticks("slow").size()==4,
+		"physical return powers later casts, no extra applications")
+	a.span += 3*a.rt.spell.cooldown
+	await a.finish(4)
+	a.main._on_wave_ended()
+	t.check(a.rt.gains.is_empty(),"no gains are retained into another wave")
+	a.main.shop.continue_btn.pressed.emit()
+	await t.process_frame
+	var ward := V.piece("field","follow_owner",V.touch(2,["slow"]),{"aim":"radial","size":"small",
+		"options":[{"kind":"barrier","hp":12},ramp("absorb","radius")]})
+	t.check(X.compose(ward.merged({"contact":V.PASSIVE},true)).feedback.code=="UNUSED_RADIUS",
+		"radius growth must affect a real sensor")
+	for hits in [0,1,3]:
+		if not await a.begin("reaction/growth-"+str(hits),X.request(ward)): return false
+		a.game.player_stats.dodge = 0
+		var foe = a.unit(1,Vector2(94,0))
+		var outside = a.unit(2,Vector2(108,0))
+		for i in 12:
+			if i in [2,5,8] and a.ticks("absorb").size()<hits: U.shoot(a,4)
+			await a.step()
+		t.check(a.ticks("grow").size()==mini(hits,2) and (foe.slow_factor<1)==(hits>=2) and
+			outside.slow_factor==1.0 and a.rt.stats.blocked==4*hits and a.rt.stats.damage==0,
+			"actual absorption grows field into one distant foe without enlarging shield HP "+str(hits))
+		await a.finish()
+		await t.process_frame
+	return true
+
 func run(t):
 	var a := A.new(t)
 	if not await _wall(a): return false
-	return await _barrier(A.new(t))
+	if not await _barrier(A.new(t)): return false
+	return await _progress(A.new(t))
