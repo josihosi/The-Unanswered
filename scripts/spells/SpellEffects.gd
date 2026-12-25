@@ -294,11 +294,19 @@ static func advance(engine) -> void:
 			engine.statuses.erase(key)
 		elif state.kind == "slow":
 			slows[state.target] = maxf(slows.get(state.target, 0.0), state.value)
-	for id in engine.world.foes:
+	# Keep last tick's targets for one final reset even when a source retired.
+	# This also covers release and cleansing between two movement steps.
+	var affected: Dictionary = engine.controlled
+	for id in slows: affected[id] = true
+	for id in engine.holds: affected[id] = true
+	engine.controlled = {}
+	for id in affected:
+		if not engine.world.foes.has(id): continue
 		var f: Dictionary = engine.world.foes[id]
 		var amount: float = slows.get(id, 0.0)
 		var stunned: bool = engine.holds.has(id) and engine.holds[id].kind == "stun"
 		if amount != f.slow or f.stagger != stunned: engine.world.control(id, amount, stunned)
+		if amount > 0 or stunned: engine.controlled[id] = true
 		if not stunned and not f.held: engine.stats.slow += amount
 
 static func _clear_target(engine, id: int) -> void:

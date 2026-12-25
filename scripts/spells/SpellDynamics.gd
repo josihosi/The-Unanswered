@@ -31,14 +31,24 @@ static func _link(engine, b: Dictionary, contacts: Array) -> void:
 	var high: Vector2 = b.pa.max(b.old_a).max(b.pb).max(b.old_b)
 	var pad: Vector2 = Vector2.ONE*b.def.width
 	var events: Dictionary = engine.spell.children[b.type]
+	var crossing := events.has("cross")
+	var occupancy := events.has("contact") or events.has("enter") or events.has("exit") or events.has("stay")
+	if not crossing and not occupancy: return
+	var fixed: bool = b.pa == b.old_a and b.pb == b.old_b
+	var axis: Vector2 = b.pb-b.pa
 	for id in engine.world.candidates(low-pad, high+pad, false):
-		if -id in [b.a,b.b] or not engine.world.targetable(id): continue
+		if -id == b.a or -id == b.b or not engine.world.foes.has(id): continue
 		var f: Dictionary = engine.world.foes[id]
-		var t := Motion.cross_time(b.old_a,b.pa,b.old_b,b.pb,f.previous,f.pos)
-		if t < INF and events.has("cross"):
-			root.encounters += 1
-			_item(contacts, b, -id, "cross", t, f.previous.lerp(f.pos,t), b.dir, root.encounters)
-		if events.has("contact") or events.has("enter") or events.has("exit") or events.has("stay"):
+		# A fixed thread has one linear signed-distance function. The two
+		# moving ends still need the quadratic swept test.
+		var may_cross: bool = crossing and (not fixed or axis.cross(f.previous-b.pa)*axis.cross(f.pos-b.pa) < 0)
+		if not (may_cross or occupancy) or not engine.world.targetable(id): continue
+		if may_cross:
+			var t := Motion.cross_time(b.old_a,b.pa,b.old_b,b.pb,f.previous,f.pos)
+			if t < INF:
+				root.encounters += 1
+				_item(contacts, b, -id, "cross", t, f.previous.lerp(f.pos,t), b.dir, root.encounters)
+		if occupancy:
 			var spans := _capsule(b.old_a,b.pa,b.old_b,b.pb,f.previous,f.pos,b.def.width+f.radius)
 			_occupancy(engine, b, id, spans, events, contacts, {})
 

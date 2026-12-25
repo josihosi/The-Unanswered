@@ -28,7 +28,7 @@ const TEXT := {
 	"cast_spell":["Invoke","Призыв"],"on":["On","Вкл."],"off":["Off","Выкл."],
 	"move":["Move","Движение"],"aim":["Aim with the mouse","Мышь — прицел"],
 	"shoot":["Weapons fire automatically","Оружие стреляет само"],
-	"offline":["Luna offline","Луна недоступна"],"available":["Luna available","Луна доступна"],
+	"offline":["Offline · new prayers unavailable","Нет сети · новые молитвы недоступны"],"available":["Luna available","Луна доступна"],
 	"scripted":["Offline · scripted test","Тест без сети"],
 	"connected":["Luna enabled","Луна включена"],"verified":["Luna verified","Луна на связи"],
 	"disclose":["Only prayers you submit and relevant game details go to OpenAI. Play offline at any time.",

@@ -38,11 +38,12 @@ func refresh() -> void:
 			foes.erase(id)
 			continue
 		if not foes.has(id): add(id, enemy.global_position, enemy.hp, enemy.is_boss)
-		foes[id].previous = enemy.previous
-		foes[id].pos = enemy.global_position
-		foes[id].hp = enemy.hp
-		foes[id].held = enemy.held
-		foes[id].silhouette = enemy.silhouette
+		var f: Dictionary = foes[id]
+		f.previous = enemy.previous
+		f.pos = enemy.global_position
+		f.hp = enemy.hp
+		f.held = enemy.held
+		f.silhouette = enemy.silhouette
 
 func targetable(id: int) -> bool:
 	if not valid() or not super.targetable(id): return false

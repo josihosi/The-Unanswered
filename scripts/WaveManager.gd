@@ -134,7 +134,7 @@ func _physics_process(delta: float) -> void:
 	GameManager.grid.clear()
 	for enemy in GameManager.enemies.values():
 		if not GameManager.live(_wave_id): return
-		enemy.advance(delta)
+		enemy.advance(delta, player)
 		if not GameManager.live(_wave_id): return
 		if enemy.targetable():
 			GameManager.grid.insert(enemy.serial, enemy.previous, enemy.global_position, 40.0 if enemy.is_boss else 16.0)

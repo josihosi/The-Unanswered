@@ -86,7 +86,7 @@ func setup_boss(p_hp: float, p_speed: float, p_damage: float, p_xp: int, p_mat: 
 		health_bar.offset_left = -40; health_bar.offset_right = 40
 		health_bar.offset_top  = -50; health_bar.offset_bottom = -44
 
-func advance(delta: float) -> void:
+func advance(delta: float, player: Node2D) -> void:
 	if not targetable():
 		velocity = Vector2.ZERO
 		return
@@ -97,19 +97,16 @@ func advance(delta: float) -> void:
 	if _dashing:
 		_update_dash(delta)
 	elif not immobilized:
-		_seek_player(delta)
+		_seek_player(delta, player)
 	else:
 		velocity = Vector2.ZERO
 	_clamp_to_arena()
 	if not immobilized:
-		_check_player_contact(delta)
+		_check_player_contact(delta, player)
 	if is_boss and not _dashing and targetable():
 		_boss_ai(delta)
 
-func _seek_player(delta: float) -> void:
-	var player := get_tree().get_first_node_in_group("player") as Node2D
-	if player == null:
-		return
+func _seek_player(delta: float, player: Node2D) -> void:
 	velocity = (player.global_position - global_position).normalized() * speed * slow_factor
 	move_and_collide(velocity * delta)
 
@@ -118,10 +115,7 @@ func _clamp_to_arena() -> void:
 	global_position.x = clampf(global_position.x, ARENA_MIN.x + half.x, ARENA_MAX.x - half.x)
 	global_position.y = clampf(global_position.y, ARENA_MIN.y + half.y, ARENA_MAX.y - half.y)
 
-func _check_player_contact(delta: float) -> void:
-	var player := get_tree().get_first_node_in_group("player") as Node2D
-	if player == null:
-		return
+func _check_player_contact(delta: float, player: Node2D) -> void:
 	var contact_dist := 60.0 if is_boss else 30.0
 	if global_position.distance_to(player.global_position) < contact_dist:
 		damage_timer += delta

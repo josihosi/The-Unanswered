@@ -23,6 +23,7 @@ var bodies := {}
 var queue := []
 var events := []
 var statuses := {}
+var controlled := {}
 var holds := {}
 var immunity := {}
 var intervals := {}
@@ -103,6 +104,7 @@ func stop() -> void:
 	roots.clear()
 	bodies.clear()
 	statuses.clear()
+	controlled.clear()
 	holds.clear()
 	coverage.clear()
 	intervals.clear()

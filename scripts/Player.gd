@@ -69,6 +69,11 @@ func _clamp_to_arena() -> void:
 	global_position.y = clampf(global_position.y, ARENA_MIN.y + HALF.y, ARENA_MAX.y - HALF.y)
 
 func _handle_shooting(delta: float) -> void:
+	# Contacts commit after all guns fire. Reuse the nearest serial for the
+	# entire volley, expanding an unsuccessful search only for longer ranges.
+	var target: Node2D
+	var searched := 0.0
+	var distance2 := INF
 	for i in range(GameManager.player_weapons.size()):
 		weapon_cooldowns[i] -= delta
 		if weapon_cooldowns[i] > 0.0:
@@ -78,8 +83,12 @@ func _handle_shooting(delta: float) -> void:
 		if eff.is_empty():
 			weapon_cooldowns[i] = 0.5
 			continue
-		var target := _find_nearest_enemy_within(float(eff["range"]))
-		if target == null:
+		var reach := float(eff["range"])
+		if target == null and reach > searched:
+			searched = reach
+			target = _find_nearest_enemy_within(reach)
+			if target != null: distance2 = global_position.distance_squared_to(target.global_position)
+		if distance2 >= reach*reach:
 			weapon_cooldowns[i] = 0.1
 			continue
 		_fire_weapon(weapon, eff, target)

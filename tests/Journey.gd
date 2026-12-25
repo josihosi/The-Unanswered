@@ -35,6 +35,13 @@ var web_trips := 0
 var web_seed := false
 var web_damage := 0.0
 var crossings := 0
+var frame_times := []
+var last_draw := 0
+
+func _post_draw() -> void:
+	var now := Time.get_ticks_usec()
+	if last_draw: frame_times.append(now-last_draw)
+	last_draw = now
 
 func _ready() -> void:
 	_run.call_deferred()
@@ -56,6 +63,7 @@ func _run() -> void:
 	if screenshot:
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
 		report = FileAccess.open(DIR+"journey.txt",FileAccess.WRITE)
+		RenderingServer.frame_post_draw.connect(_post_draw)
 	game = get_tree().root.get_node("GameManager")
 	main = load("res://scenes/Main.tscn").instantiate()
 	get_tree().root.add_child(main)
@@ -115,7 +123,7 @@ func _run() -> void:
 	await get_tree().process_frame
 	if screenshot: await _frame("result")
 	_note("WEB links=%d arrivals=%d slow_units=%d applied=%.1f"%[web_links,web_trips,crossings,web_damage])
-	var success: bool = game.game_state=="win" and visits==19 and cleanup==19 and bosses==[5,10,15,20] and pilot.purchases>0 and casts>0
+	var success: bool = web_seed and web_links>=3 and web_trips>=2 and web_damage>0 and game.game_state=="win" and visits==19 and cleanup==19 and bosses==[5,10,15,20] and pilot.purchases>0 and casts>0
 	if early:
 		success = game.game_state=="shop" and game.wave==2 and visits==1 and (not live or session.provider.capabilities().verified) \
 			and web_seed and web_links>=3 and web_trips>=2 and casts>0 and web_damage>0
@@ -157,6 +165,8 @@ func _wave() -> void:
 	var next := 140 if wave==2 else 0
 	var logged := -1
 	var st := Time.get_ticks_msec()
+	frame_times.clear()
+	last_draw = 0
 	while game.game_state=="fight":
 		if wm.age>14400:
 			abort = "wave stalled"
@@ -195,6 +205,10 @@ func _wave() -> void:
 	casts += int(summary.get("casts",0))
 	samples.sort()
 	render.sort()
+	if screenshot and not frame_times.is_empty():
+		frame_times.sort()
+		_note("PRESENT %02d frames=%d p95_us=%d p99_us=%d max_us=%d"%[wave,frame_times.size(),
+			percentile(frame_times,0.95),percentile(frame_times,0.99),frame_times.back()])
 	_note("WAVE %02d ticks=%d ms=%d hp=%.1f kills=%d balance=%d guns=%d enemies=%d nodes=%d casts=%d spell_hp=%.1f active=%d links=%d queue=%d p95_us=%d p99_us=%d max_us=%d view95_us=%d"%[
 		wave,wm.age,Time.get_ticks_msec()-st,game.player_stats.hp,game.player_stats.total_kills,game.player_stats.materials,
 		game.player_weapons.size(),max_units,max_objects,summary.get("casts",0),summary.get("damage",0.0),summary.get("peak_live",0),
