@@ -6,11 +6,13 @@ const Scripted := preload("res://tests/ScriptedTransport.gd")
 const F := preload("res://tests/Fixtures.gd")
 const Samples := preload("res://tests/CompositionSamples.gd")
 const Lines := preload("res://scripts/prayer/DeityLines.gd")
+const Evidence := preload("res://scripts/spells/SpellEvidence.gd")
 const LIVE_LIMIT := 16
 const SINGLE_LIMIT := 12
 const QUESTION_LIMIT := 2
 const OBSERVED := ["acquire","arrival","rebound","transfer","turn","depart","copy","jump","swap","hold","release",
-	"catch","bank","return","recovery","burn","stun","slow","push","pull","mark","consume","threshold","overlap"]
+	"catch","bank","return","recovery","burn","stun","slow","push","pull","mark","consume","threshold","overlap",
+	"stage","wall","blocked","reset_speed","retrieve","absorb","dash","exchange","wound","destroyed","fear","panic","charm","ally_hit"]
 @export var record_run := false
 const WISH := "When I press the cast key, a little clockwork spider should circle me, pin a branching web that slows enemies crossing it, then disappear. Ignite the oldest thread first. I want to see small damaging blasts spread from thread to thread after the spider has gone."
 const COUNTER := "Keep the same web, but start the chain from the newest thread, so the last part to be built bursts first."
@@ -241,6 +243,7 @@ func _wave() -> void:
 	var samples := []
 	var events := {}
 	var spawned := {}
+	var slots := {}
 	var render := []
 	var max_units := 0
 	var max_objects := 0
@@ -255,6 +258,9 @@ func _wave() -> void:
 			abort = "wave stalled"
 			break
 		if wm.age%5==0: pilot.move(main,game)
+		if open_prayer and runtime!=null and runtime.spell.choice.get("mode")=="manual" and \
+				runtime.manual!=1+runtime.stats.casts%2:
+			pilot.press(main,KEY_E)
 		if runtime!=null and runtime.spell.trigger=="invoke" and runtime.tick+1>=runtime.ready_at and wm.age>=next and (wave!=2 or pilot.sturdy<164 or pilot.closest_dist<84):
 			pilot.cast(main)
 			next = wm.age+30
@@ -278,6 +284,7 @@ func _wave() -> void:
 				for event in runtime.events:
 					if open_prayer:
 						if event.kind=="spawn": spawned[event.type] = spawned.get(event.type,0)+1
+						elif event.kind=="cast" and event.has("slot"): slots[event.slot] = slots.get(event.slot,0)+1
 						elif event.kind in OBSERVED: events[event.kind] = events.get(event.kind,0)+1
 					if event.kind=="arrival":
 						web_trips += 1
@@ -299,10 +306,15 @@ func _wave() -> void:
 		if summary.has("travel"):
 			combat_evidence = combat_evidence or summary.travel>0 or summary.swaps>0 or summary.retrieved>0
 			_note("EVIDENCE owner_travel_px=%.1f swaps=%d materials_retrieved=%d"%[summary.travel,summary.swaps,summary.retrieved])
-		_note("EVIDENCE casts=%d active=%d links=%d hits=%d damage=%.1f slow=%.1f displacement=%.1f control=%d blocked=%.1f healing=%.1f"%[
+		_note(("EVIDENCE casts=%d active=%d links=%d hits=%d damage=%.1f slow=%.1f displacement=%.1f control=%d blocked=%.1f healing=%.1f"+
+			" owner_travel_px=%.1f swaps=%d materials_retrieved=%d")%[
 			summary.casts,summary.peak_live,summary.peak_links,summary.hits,summary.damage,summary.slow,
-			summary.displacement,summary.control,summary.blocked,summary.healing])
+			summary.displacement,summary.control,summary.blocked,summary.healing,
+			summary.get("travel",0.0),summary.get("swaps",0),summary.get("retrieved",0)])
 		_note("EVIDENCE spawned_by_type=%s events=%s"%[JSON.stringify(spawned),JSON.stringify(events)])
+		var unobserved := Evidence.unobserved(runtime.spell.effective,{"seen":spawned,"evidence":runtime.evidence})
+		_note("EVIDENCE branches=%s paid_or_observed=%s unconfirmed=%s"%[
+			JSON.stringify(slots),JSON.stringify(runtime.evidence.keys()),JSON.stringify(unobserved)])
 		if not combat_evidence: _note("EVIDENCE no measured combat payoff in this wave. Review the card and launch.")
 	casts += int(summary.get("casts",0))
 	samples.sort()
@@ -368,6 +380,22 @@ func _web_order(spell: Dictionary) -> String:
 			return rule.select.get("order","")
 	return ""
 
+func _try_offer() -> bool:
+	var offer: String = session.current_offer().id
+	var count: int = session.provider.requests
+	if not _click("TrySpell") or main.shop.trial==null: return false
+	var test = main.shop.trial.runtime
+	pilot.press(main,KEY_Q)
+	for i in 224:
+		await get_tree().physics_frame
+		if i==105: await _still("trial")
+		if i==164: await _still("trial-signal")
+	if test.fault!="" or test.stats.casts!=1 or test.stats.peak_links<1: return false
+	_note("PRACTICE offline casts=%d peak_links=%d requests=%d"%[test.stats.casts,test.stats.peak_links,session.provider.requests-count])
+	pilot.press(main,KEY_ESCAPE)
+	await get_tree().process_frame
+	return main.shop.trial==null and test.stopped and not game.book.settled and session.current_offer().id==offer and session.provider.requests==count
+
 func _negotiate() -> bool:
 	if session.provider.requests!=0 or session.provider.enabled or panel.connect_btn.disabled: return false
 	await _still("greeting",2.0)
@@ -384,6 +412,7 @@ func _negotiate() -> bool:
 	if not live and (not session.provider.handled or not session.provider.valid_request or replies!=1): return false
 	await _still("offer",4.1)
 	if _web_order(original)!="first" or original.style.fit!="direct": return false
+	if not live and not await _try_offer(): return false
 	if not live:
 		var change := {"proposal":2,"changes":[{"part":2,"change":{"kind":"pulse_start","value":"newest"}}]}
 		session.provider.script_calls = [["refine",change],["offer",Samples.offer(4)]]

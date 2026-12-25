@@ -145,11 +145,13 @@ func _rolling_heal(t) -> void:
 			rt.roots.clear()
 			rt.roots[id] = {"id":id,"used":{}}
 		var source := {"source":5}
-		rt.bodies[5] = {"bank_open":true,"gone":false,"banks":{1:{"amount":40,"end":test[0]+10}}}
+		rt.bodies[5] = {"type":1,"bank_open":true,"gone":false,"banks":{1:{"amount":40,"end":test[0]+10}}}
+		rt.evidence.clear()
 		rt.tick = test[0]
 		w.stamp = rt.tick
 		var hp := w.hp
 		Effects.settle(rt,rt.roots[id],source,1)
+		t.check(rt.evidence.has("1.settle")==(test[2]>0),"a capped settlement gives no recovery evidence")
 		t.check(w.hp-hp==test[2] and rt.bodies[5].banks.is_empty() and not rt.bodies[5].bank_open,"rolling bank "+str(rt.tick))
 		w.stamp += 5
 		Effects.settle(rt,rt.roots[id],source,1)

@@ -21,6 +21,8 @@ signal continue_pressed
 
 const Ui := preload("res://scripts/ui/Ui.gd")
 const PRAYER := preload("res://scenes/PrayerPanel.tscn")
+const Trial := preload("res://scripts/prayer/SpellTrial.gd")
+var trial: Trial
 const TABS := ["weapon","body","item","pray"]
 const CAPTIONS := ["weapons","body","items","pray"]
 const TINT := [Ui.PALE,Ui.MINT,Color("97caff"),Ui.LAVENDER]
@@ -72,7 +74,32 @@ func _ready() -> void:
 	prayer.session.focus_requested.connect(_focus)
 	prayer.committed.connect(_changed)
 	prayer.prompt_changed.connect(_refresh_footer)
+	prayer.try_spell.connect(_try_spell)
 	hide()
+
+func _try_spell(id: String) -> void:
+	if trial!=null or not visible or _current_tab!="pray" or not GameManager.visit_open or prayer.waiting(): return
+	var offer: Dictionary = prayer.session.current_offer()
+	if offer.get("id","")!=id or prayer.session.book.settled or prayer.confirm_id!="": return
+	trial = Trial.new()
+	trial.name = "SpellTrial"
+	add_child(trial)
+	trial.dismissed.connect(_end_trial)
+	$Panel.hide()
+	deity.hide()
+	trial.start(offer.spell,prayer.session.book.run_seed,GameManager.player_stats.speed,GameManager.reduced_motion)
+
+func _end_trial(return_focus := true) -> void:
+	if trial==null: return
+	trial.stop()
+	trial.hide()
+	trial.queue_free()
+	trial = null
+	$Panel.show()
+	deity.visible = _current_tab=="pray"
+	if return_focus:
+		var button = prayer.audience.find_child("TrySpell",true,false)
+		if button: Ui.focus(button)
 
 func _build_portrait() -> void:
 	deity = TextureRect.new()
@@ -139,6 +166,7 @@ func open_shop() -> void:
 
 func close_shop() -> void:
 	_generation += 1
+	_end_trial(false)
 	prayer.close()
 	hide()
 	_weapon_offers.clear()
@@ -286,7 +314,7 @@ func _refresh_footer() -> void:
 		hint.text = Ui.lang("Your choice is saved for this run.","Выбор сохранён до конца игры.")
 
 func _switch_tab(tab: String) -> void:
-	if not visible or not GameManager.visit_open or tab not in TABS: return
+	if trial!=null or not visible or not GameManager.visit_open or tab not in TABS: return
 	_current_tab = tab
 	_layout_visit(tab=="pray")
 	for i in TABS.size(): sections[i].visible = TABS[i]==tab
@@ -308,6 +336,9 @@ func _focus(place: String) -> void:
 
 func _input(event: InputEvent) -> void:
 	if not visible or not GameManager.visit_open or not event is InputEventKey or not event.pressed or event.echo: return
+	if trial!=null:
+		if trial.handle(event): get_viewport().set_input_as_handled()
+		return
 	if event.keycode==KEY_ESCAPE and (prayer.can_cancel() or _current_tab=="pray"): _cancel()
 	elif event.ctrl_pressed and event.keycode==KEY_N: _on_continue_pressed()
 	elif event.keycode in [KEY_F1,KEY_F2,KEY_F3,KEY_F4]: _switch_tab(TABS[event.keycode-KEY_F1])
@@ -326,5 +357,5 @@ func _on_tab_item() -> void:
 	_switch_tab("item")
 
 func _on_continue_pressed() -> void:
-	if not visible or not GameManager.visit_open: return
+	if trial!=null or not visible or not GameManager.visit_open: return
 	continue_pressed.emit()

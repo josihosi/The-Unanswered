@@ -76,6 +76,10 @@ Pause with **Esc**.
   Bodies, links, statuses and queued effects belong to a cast. A thread can outlive
   its maker. A transfer records a gap in a path. An enemy's defeat can fund a
   temporary ally only once.
+* The **Try spell** button opens a 30-second practice room with the same
+  checked spell, combat interpreter and renderer. A disposable battlefield
+  owns the practice targets, projectiles, health and crystals. No inventory,
+  binding authority, provider or reward channel is passed to the room.
 * `SpriteCompiler.gd` builds articulated pixel art from bounded components.
   Palette and pose are independent of collisions and damage. `SpellView.gd` reads
   combat events to draw cast cues. The renderer cannot award an effect.

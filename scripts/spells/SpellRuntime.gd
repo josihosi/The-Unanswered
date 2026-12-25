@@ -321,6 +321,13 @@ func step(press := false, damaged := false, hostiles := []) -> void:
 	if damaged: hurt()
 	before_movement()
 	move_player()
+	resolve_practice(hostiles)
+
+## Synthetic arenas share swept projectiles and the same chronological order.
+## The live bridge additionally merges conventional gunfire and player hits.
+func resolve_practice(hostiles: Array) -> float:
+	if stopped: return 0
+	var lost := 0.0
 	var contacts := []
 	stage(world.before, contacts)
 	for shot in hostiles:
@@ -331,11 +338,16 @@ func step(press := false, damaged := false, hostiles := []) -> void:
 				"source": shot.serial, "target": 0, "shot": shot})
 	contacts.sort_custom(Grid.order)
 	for item in contacts:
+		if stopped: break
 		if item.kind == "hostile":
-			if item.shot.claim(): world.hp -= absorb(item.shot.damage)
+			if item.shot.claim():
+				var amount := absorb(item.shot.damage)
+				world.hp -= amount
+				lost += amount
 		else: resolve(item)
 	finish()
 	world.facts.clear()
+	return lost
 
 func rules(type: int, name: String) -> Array:
 	return spell.children.get(type, {}).get(name, [])

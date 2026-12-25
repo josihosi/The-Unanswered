@@ -47,6 +47,13 @@ one part, then undo just one detail from that correction. For example, ask to
 change both the color and speed of the second shot. Then ask for the old speed
 back while keeping the new color. Compare the last two cards before accepting.
 
+Choose **Try spell** to fight a practice group without binding the offer.
+Movement, mouse aim, casting and switching modes use your normal controls.
+Use **Change group** for a swarm, column, boss or wall, and **Reset** for a
+fresh attempt. These short fights use practice opponents, simulated damage and
+test crystals. You keep no rewards. **Esc** returns to the same card. Practice
+doesn’t send any requests or change the run.
+
 Spells can cycle between forms, select a form at random, or let you change modes
 yourself. A choice lasts for the entire cast, including delayed effects. A projectile
 can rebound off an arena wall or seek a new enemy after impact. These are separate

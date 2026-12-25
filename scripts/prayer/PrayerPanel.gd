@@ -3,6 +3,7 @@ extends ScrollContainer
 ## the game. The independent shop footer stays reachable throughout the visit.
 signal committed
 signal prompt_changed
+signal try_spell(id: String)
 const Ui := preload("res://scripts/ui/Ui.gd")
 const Session := preload("res://scripts/prayer/PrayerSession.gd")
 const Lines := preload("res://scripts/prayer/DeityLines.gd")
@@ -366,6 +367,9 @@ func _card(s: Dictionary, proposal: bool) -> void:
 			Ui.label(column,Lines.differences(s,session.book.equipped),15,INK,true)
 	var actions := Ui.row(column,8)
 	var more := Ui.button(actions,"Timeline",Ui.lang("Hide details","Скрыть") if expanded else Ui.lang("Details","Подробнее"),_expand,"quiet",16)
+	if proposal and confirm_id=="":
+		var trial_id: String = session.current_offer().id
+		Ui.button(actions,"TrySpell",Ui.lang("Try spell","Испытать"),try_spell.emit.bind(trial_id),"quiet",16)
 	var gap := Control.new()
 	gap.size_flags_horizontal = SIZE_EXPAND_FILL
 	actions.add_child(gap)

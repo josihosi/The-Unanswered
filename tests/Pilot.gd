@@ -48,11 +48,14 @@ func move(main, state) -> void:
 
 func cast(main) -> void:
 	guard_until = main.wave_manager.age+170
+	press(main,KEY_Q)
+
+func press(main, key: Key) -> void:
 	for down in [true,false]:
 		var event := InputEventKey.new()
 		event.device = 0
-		event.keycode = KEY_Q
-		event.physical_keycode = KEY_Q
+		event.keycode = key
+		event.physical_keycode = key
 		event.pressed = down
 		main.get_viewport().push_input(event)
 

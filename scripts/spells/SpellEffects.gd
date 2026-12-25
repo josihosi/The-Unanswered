@@ -260,14 +260,15 @@ static func _recover(engine, root: Dictionary, e: Dictionary, amount: int) -> vo
 	if not engine.reserve(root, "heal10", amount): return
 	var actual: float = engine.world.rolling_heal(amount)
 	engine.stats.healing += actual
-	if actual>0 and e.name=="return": engine.observe(engine.bodies[e.source].type,"settle")
 	engine.record("recovery", {"id": e.source, "pos": engine.world.caster, "amount": actual, "bank": amount})
 
 static func settle(engine, root: Dictionary, e: Dictionary, channel: int) -> void:
 	var banks: Dictionary = engine.bodies[e.source].banks
 	var entry: Dictionary = banks.get(channel, {})
 	banks.erase(channel)
+	var previous: float = engine.stats.healing
 	_recover(engine, root, e, entry.get("amount", 0) if entry.get("end", 0) > engine.tick else 0)
+	if engine.stats.healing>previous: engine.observe(engine.bodies[e.source].type,"settle")
 
 static func periodic(engine) -> void:
 	for key in engine.statuses.keys():
