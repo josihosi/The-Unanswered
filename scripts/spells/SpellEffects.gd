@@ -1,0 +1,330 @@
+extends RefCounted
+## Target-local paid state and atomic packet settlement. A secondary share
+## can kill, but can never amplify, redistribute or produce an extra hit.
+const Links := preload("res://scripts/spells/InstanceLinks.gd")
+const Graph := preload("res://scripts/spells/SpellGraph.gd")
+const C := preload("res://scripts/spells/SpellContract.gd")
+
+static func _key(engine, root: int, source: int, target: int, channel: int) -> Vector4i:
+	var split: bool = engine.d.channels[channel-1].stack == "source"
+	return Vector4i(root, channel, target, source if split else 0)
+
+static func stacks(engine, root: int, source: int, target: int, channel: int) -> int:
+	return engine.statuses.get(_key(engine, root, source, target, channel), {}).get("value", 0)
+
+static func _can_control(engine, id: int, duration: int) -> bool:
+	if engine.world.foes[id].boss or engine.holds.has(id) or engine.immunity.get(id, -1) > engine.tick+1:
+		return false
+	var denied: Array = engine.intervals.get(id, [])
+	for i in range(1, duration+1):
+		var count := i
+		for t in denied:
+			if t > engine.tick+i-180: count += 1
+		if count > 60: return false
+	return true
+
+static func eligible(engine, root: Dictionary, e: Dictionary, target: int, payload: int, spend: Dictionary) -> bool:
+	var p: Dictionary = engine.d.payloads[payload-1]
+	if p.recipient == "owner":
+		return target == engine.OWNER and engine.bodies.get(e.source, {}).get("bank_open", false)
+	if target >= 0 or target == engine.OWNER or not engine.exists(target): return false
+	if e.encounter:
+		var key := Vector4i(e.source, payload, target, e.encounter)
+		if engine._seen_packets.has(key) or spend.has(key): return false
+		spend[key] = true
+	for effect in p.effects:
+		if effect.kind == "consume":
+			var need: int = spend.get(effect.channel, 0) + effect.amount
+			if stacks(engine, root.id, e.source, target, effect.channel) < need: return false
+			spend[effect.channel] = need
+		if effect.kind == "hold":
+			if root.hard or not engine.exists(e.source) or engine.bodies[e.source].carried: return false
+			if not _can_control(engine, -target, effect.duration): return false
+		if effect.kind == "stun" and p.effects.size() == 1 and not _can_control(engine, -target, effect.duration): return false
+		if effect.kind == "streak":
+			var key := _key(engine, root.id, e.source, target, effect.channel)
+			if engine.statuses.has(key) and engine.statuses[key].pulse == e.pulse: return false
+	return true
+
+static func _spend(engine, root: Dictionary, e: Dictionary, target: int, p: Dictionary) -> int:
+	var effect := Graph.named(p.effects, "consume")
+	if effect.is_empty(): return 0
+	var key := _key(engine, root.id, e.source, target, effect.channel)
+	if engine.statuses.get(key, {}).get("value", 0) < effect.amount: return -1
+	engine.statuses[key].value -= effect.amount
+	if engine.statuses[key].value <= 0: engine.statuses.erase(key)
+	engine.record("consume", {"id": e.source, "target": -target, "amount": effect.amount, "pos": e.pos})
+	return effect.amount
+
+static func _pay(engine, root: Dictionary, id: int, amount: int, packet: int, e: Dictionary,
+		payload: int, secondary: bool, periodic: bool) -> Dictionary:
+	if not engine.world.targetable(id) or not engine.reserve(root, "applications"): return {}
+	var loss: Dictionary = engine.world.hit(id, amount, packet, e.source, e.credit)
+	if not loss.accepted: return {}
+	engine.stats.damage += loss.applied
+	engine.stats.attempt += amount
+	engine.stats.overkill += amount-loss.applied
+	engine.stats.kills += int(loss.killed)
+	engine.stats.hits += 1
+	engine.record("payment", {"id": e.source, "target": id, "amount": loss.applied, "attempt": amount,
+		"packet": packet, "secondary": secondary, "payload": payload, "periodic": periodic,
+		"pos": loss.position, "killed": loss.killed})
+	if loss.killed and not engine.stopped:
+		_clear_target(engine, id)
+		if not secondary and not loss.get("boss", false):
+			var death := e.duplicate()
+			death.name = "death"
+			death.type = -payload
+			death.subject = -id
+			death.defeat = id
+			death.pos = loss.position
+			death.encounter = 0
+			death.silhouette = loss.get("silhouette", "fast")
+			engine.publish(death)
+	return loss
+
+static func _allocate(engine, root: Dictionary, target: int, p: Dictionary, damage: int) -> Array:
+	var allocations := [[-target, damage]]
+	if not p.share or not damage: return allocations
+	var neighbors := Links.connected(engine, root, target, p.group, 8, p.neighbors)
+	if neighbors.is_empty(): return allocations
+	neighbors.sort_custom(func(a, b): return -a < -b)
+	var pool := floori(damage*p.share/100.0)
+	allocations[0][1] -= pool
+	for i in neighbors.size():
+		var amount := floori(pool/float(neighbors.size())) + int(i < pool % neighbors.size())
+		if amount > 0: allocations.append([-neighbors[i], amount])
+	return allocations
+
+static func apply(engine, root: Dictionary, e: Dictionary, target: int, payload: int, origin: Vector2, rid: int) -> void:
+	var p: Dictionary = engine.d.payloads[payload-1]
+	if p.recipient == "owner":
+		if not engine.reserve(root, "applications"): return
+		_recover(engine, root, e, p.effects[0].amount * 10)
+		return
+	if not engine.exists(target): return
+	var spending := _spend(engine, root, e, target, p)
+	if spending < 0: return
+	if e.encounter: engine._seen_packets[Vector4i(e.source, payload, target, e.encounter)] = true
+	var base: int = Graph.named(p.effects, "damage").get("amount", 0)
+	var damage := C.ceil_div(base * (p.scale + p.extra * spending), 100)
+	var allocations := _allocate(engine, root, target, p, damage)
+	engine.packet += 1
+	var packet: int = engine.packet
+	var total := 0.0
+	var receipt := e.duplicate()
+	receipt.subject = target
+	receipt.type = -payload
+	receipt.name = "hit"
+	receipt.encounter = 0
+	receipt.packet = packet
+	receipt.rule = rid
+	if e.name not in ["contact", "cross", "enter", "stay", "exit", "coverage"]:
+		receipt.pos = engine.pos(target)
+	var accepted := false
+	for i in allocations.size():
+		if engine.stopped or not engine.world.valid(): return
+		var portion: Array = allocations[i]
+		if portion[1] > 0:
+			var loss := _pay(engine, root, portion[0], portion[1], packet, receipt, payload, i > 0, false)
+			if not loss.is_empty():
+				total += loss.applied
+				if i == 0: accepted = true
+		elif not engine.reserve(root, "applications"): return
+	if engine.stopped or not engine.world.valid(): return
+	if p.leech and total > 0 and engine.exists(e.source):
+		var gain := floori(total * p.leech / 10.0)
+		var bank: Dictionary = engine.bodies[e.source].banks
+		var value: int = bank.get(p.bank, {}).get("amount", 0)
+		var channel: Dictionary = engine.d.channels[p.bank-1]
+		bank[p.bank] = {"amount": mini(channel.cap, value+gain), "end": engine.tick+channel.life}
+		engine.record("bank", {"id": e.source, "value": bank[p.bank].amount, "pos": receipt.pos})
+	var threshold := spending > 0
+	if engine.exists(target):
+		for kind in ["mark", "streak", "burn", "slow", "push", "pull", "stun", "hold"]:
+			var effect := Graph.named(p.effects, kind)
+			if effect.is_empty(): continue
+			var result := _apply_status(engine, root, receipt, target, effect, origin, payload)
+			accepted = accepted or result > 0
+			threshold = threshold or result == 2
+	if accepted:
+		receipt.loss = total
+		engine.record("hit", {"id": e.source, "target": -target, "pos": receipt.pos, "amount": total,
+			"payload": payload, "ordinal": e.ordinal, "leg": e.leg, "packet": packet, "element": p.element})
+		engine.publish(receipt)
+		if threshold:
+			var change := receipt.duplicate()
+			change.name = "threshold"
+			engine.record("threshold", {"id": e.source, "target": -target, "pos": receipt.pos})
+			engine.publish(change)
+
+static func _apply_status(engine, root: Dictionary, e: Dictionary, target: int, effect: Dictionary,
+		origin: Vector2, payload: int) -> int:
+	var id := -target
+	var kind: String = effect.kind
+	if kind in ["push", "pull"]:
+		var delta: Vector2 = engine.pos(target) - origin
+		var distance := minf(effect.amount, 30.0-engine.forced.get(id, 0.0))
+		if kind == "pull": distance = -minf(distance, delta.length())
+		var amount: float = engine.world.displace(id, delta.normalized() * distance)
+		if amount <= 0: return 0
+		engine.forced[id] = engine.forced.get(id, 0.0)+amount
+		engine.stats.displacement += amount
+		engine.record(kind, {"target": id, "pos": engine.pos(target), "from": origin, "amount": amount})
+		return 1
+	if not engine.reserve(root, "statuses"): return 0
+	if kind in ["stun", "hold"]:
+		if not _can_control(engine, id, effect.duration): return 0
+		if kind == "hold":
+			if root.hard or not engine.exists(e.source) or not engine.world.hold(id, true, e.pos): return 0
+			root.hard = id
+			engine.bodies[e.source].carried = target
+		engine.holds[id] = {"kind": kind, "id": e.source, "root": root.id, "target": id,
+			"end": engine.tick+effect.duration+1, "pos": e.pos}
+		engine.record(kind, engine.holds[id].duplicate())
+		return 1
+	if kind == "slow":
+		var key := Vector4i(root.id, -e.packet, target, e.source)
+		var amount: float = effect.amount * (0.5 if engine.world.foes[id].boss else 1.0)
+		engine.statuses[key] = {"kind": kind, "target": id, "value": amount, "root": root.id,
+			"end": engine.tick+effect.duration+1, "loss": "time"}
+		engine.record(kind, {"id": e.source, "target": id, "pos": e.pos, "amount": amount, "duration": effect.duration})
+		return 1
+	var channel: Dictionary = engine.d.channels[effect.channel-1]
+	var key := _key(engine, root.id, e.source, target, effect.channel)
+	var state: Dictionary = engine.statuses.get(key, {"kind": kind, "target": id, "root": root.id,
+		"value": 0, "loss": channel.loss, "contributors": {}})
+	var last: int = mini(root.deadline+1, engine.tick+channel.life)
+	state.contributors[e.source] = last
+	state.end = last
+	var threshold := false
+	match kind:
+		"streak":
+			if e.pulse == state.get("pulse", -1): return 0
+			if e.series == state.get("series", -1) and e.ordinal == state.get("ordinal", -2) + 1:
+				state.value += 1
+			else: state.value = 1
+			state.ordinal = e.ordinal
+			state.series = e.series
+			state.pulse = e.pulse
+			if state.value >= effect.threshold:
+				state.value -= effect.threshold
+				threshold = true
+		"mark": state.value = mini(channel.cap, state.value + effect.amount)
+		"burn":
+			if not state.has("next"):
+				state.next = engine.tick + effect.interval
+				state.amount = effect.amount
+				state.remaining = effect.ticks
+				state.gap = effect.interval
+				state.payload = payload
+				state.event = e
+				state.value = effect.ticks
+	engine.statuses[key] = state
+	engine.record(kind, {"target": id, "pos": e.pos, "value": state.value, "ordinal": e.ordinal})
+	return 2 if threshold else 1
+
+static func _recover(engine, root: Dictionary, e: Dictionary, amount: int) -> void:
+	if not engine.exists(e.source) or not engine.bodies[e.source].bank_open: return
+	engine.bodies[e.source].bank_open = false
+	if not engine.reserve(root, "heal10", amount): return
+	var actual: float = engine.world.rolling_heal(amount)
+	engine.stats.healing += actual
+	engine.record("recovery", {"id": e.source, "pos": engine.world.caster, "amount": actual, "bank": amount})
+
+static func settle(engine, root: Dictionary, e: Dictionary, channel: int) -> void:
+	var banks: Dictionary = engine.bodies[e.source].banks
+	var entry: Dictionary = banks.get(channel, {})
+	banks.erase(channel)
+	_recover(engine, root, e, entry.get("amount", 0) if entry.get("end", 0) > engine.tick else 0)
+
+static func periodic(engine) -> void:
+	for key in engine.statuses.keys():
+		if engine.stopped or not engine.statuses.has(key): continue
+		var state: Dictionary = engine.statuses[key]
+		if state.kind != "burn" or state.next != engine.tick or state.remaining <= 0: continue
+		state.remaining -= 1
+		state.value = state.remaining
+		state.next += state.gap
+		if not engine.world.targetable(state.target): continue
+		var e: Dictionary = state.event.duplicate()
+		e.pos = engine.pos(-state.target)
+		e.name = "tick"
+		engine.packet += 1
+		e.packet = engine.packet
+		var loss := _pay(engine, engine.roots[state.root], state.target, state.amount,
+			engine.packet, e, state.payload, false, true)
+		if engine.stopped or loss.is_empty(): continue
+		e.loss = loss.applied
+		engine.publish(e)
+
+static func release(engine, id: int, normal: bool) -> void:
+	if not engine.holds.has(id): return
+	var state: Dictionary = engine.holds[id]
+	engine.holds.erase(id)
+	engine.immunity[id] = engine.tick + 90
+	if state.kind == "hold":
+		if engine.roots.has(state.root): engine.roots[state.root].hard = 0
+		var live: bool = engine.exists(state.id)
+		var at: Vector2 = engine.pos(state.id) if live else state.pos
+		if engine.bodies.has(state.id): engine.bodies[state.id].carried = 0
+		var ok: bool = engine.world.hold(id, false, at)
+		if normal and live and ok:
+			engine.publish(engine.event(engine.bodies[state.id], "release", -id, at))
+	engine.record("release", {"id": state.id, "target": id, "normal": normal, "pos": state.pos})
+
+static func advance(engine) -> void:
+	for id in engine.intervals.keys():
+		var times: Array = engine.intervals[id]
+		while not times.is_empty() and times.front() <= engine.tick-180: times.pop_front()
+		if times.is_empty(): engine.intervals.erase(id)
+	for id in engine.immunity.keys():
+		if engine.immunity[id] <= engine.tick: engine.immunity.erase(id)
+	for id in engine.holds.keys():
+		if engine.tick >= engine.holds[id].end: release(engine, id, true)
+		elif engine.world.foes.has(id):
+			engine.stats.control += 1
+			if not engine.intervals.has(id): engine.intervals[id] = []
+			engine.intervals[id].append(engine.tick)
+		else: release(engine, id, false)
+	var slows := {}
+	for key in engine.statuses.keys():
+		var state: Dictionary = engine.statuses[key]
+		if state.end <= engine.tick or not engine.world.foes.has(state.target):
+			engine.statuses.erase(key)
+		elif state.kind == "slow":
+			slows[state.target] = maxf(slows.get(state.target, 0.0), state.value)
+	for id in engine.world.foes:
+		var f: Dictionary = engine.world.foes[id]
+		var amount: float = slows.get(id, 0.0)
+		var stunned: bool = engine.holds.has(id) and engine.holds[id].kind == "stun"
+		if amount != f.slow or f.stagger != stunned: engine.world.control(id, amount, stunned)
+		if not stunned and not f.held: engine.stats.slow += amount
+
+static func _clear_target(engine, id: int) -> void:
+	for key in engine.statuses.keys():
+		if key.z == -id: engine.statuses.erase(key)
+	if engine.holds.has(id): release(engine, id, false)
+	engine.intervals.erase(id)
+	engine.immunity.erase(id)
+
+static func _remove(engine, b: Dictionary, target: int, lost: bool) -> void:
+	for key in engine.statuses.keys():
+		var state: Dictionary = engine.statuses[key]
+		if key.x != b.root or target and target != key.z or state.loss == "time": continue
+		if state.loss == "source" and not lost: continue
+		if not state.contributors.erase(b.id): continue
+		if state.contributors.is_empty(): engine.statuses.erase(key)
+		else: state.end = state.contributors.values().max()
+
+static func leave(engine, b: Dictionary, target: int) -> void:
+	_remove(engine, b, target, false)
+
+static func lost(engine, b: Dictionary) -> void:
+	_remove(engine, b, 0, true)
+
+static func clear_root(engine, id: int) -> void:
+	for key in engine.statuses.keys():
+		if key.x == id: engine.statuses.erase(key)
+	for h in engine.holds.keys():
+		if engine.holds[h].root == id: release(engine, h, false)

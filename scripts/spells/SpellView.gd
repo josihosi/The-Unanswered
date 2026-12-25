@@ -1,0 +1,286 @@
+extends Node2D
+## Read-only consumer of committed facts. Animation time is combat time.
+const Runtime := preload("res://scripts/spells/SpellRuntime.gd")
+const Art := preload("res://scripts/spells/SpriteCompiler.gd")
+const Dynamics := preload("res://scripts/spells/SpellDynamics.gd")
+const Links := preload("res://scripts/spells/InstanceLinks.gd")
+const INK := Color("171b35")
+const FRIEND := Color("83f8e9")
+const WARM := Color("ffcf75")
+const ALLIES := {"fast":preload("res://assets/sprites/enemy_fast.png"),
+	"tank":preload("res://assets/sprites/enemy_tank.png"),
+	"elite":preload("res://assets/sprites/enemy_elite.png"),
+	"light":preload("res://assets/sprites/enemy_light.png")}
+
+var game: Runtime
+var reduced := false
+var peak_usec := 0
+var last_usec := 0
+var sheets := []
+var poses := {}
+var cues := []
+var frames := {}
+var arrivals := 0
+
+func setup(runtime: Runtime, quiet := false) -> void:
+	game = runtime
+	reduced = quiet
+	z_index = 1
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	for art in game.spell.art: sheets.append(Art.atlas(art))
+
+func consume() -> void:
+	if game.stopped:
+		cues.clear()
+		queue_redraw()
+		return
+	var start := Time.get_ticks_usec()
+	cues = cues.filter(func(f): return f.until > game.tick)
+	for h in poses.keys():
+		if not game.bodies.has(h): poses.erase(h)
+	for e in game.events:
+		var h: int = e.get("id",0)
+		match e.kind:
+			"cast":
+				match game.spell.style.sound:
+					"chime": AudioBus.play("chime")
+					"crack": AudioBus.play("crack")
+			"spawn":
+				_animate(e.parent,"action",12)
+				if e.parent and game.exists(e.parent):
+					_cue("thread",e,10,{"parent":e.parent})
+			"catch","hit","phase","charge","turn","depart","swap","rebound","copy":
+				_animate(h,"impact" if e.kind in ["catch","hit"] else "action",9)
+				_cue("flash",e,9)
+			"arrival":
+				arrivals += 1
+				var radius := 8
+				if game.exists(h):
+					for rid in game.rules(game.bodies[h].type,"arrival"):
+						radius = maxi(radius, game.d.rules[rid-1].select.get("radius",8))
+				_cue("burst",e,12,{"radius":radius})
+			"transfer","jump":
+				_cue("rim",e,10)
+				_cue("rim",{"pos":e.from},10)
+			"overlap","threshold","release": _cue("rim",e,15)
+			"recovery":
+				if e.amount > 0: _cue("heal",e,32,{"amount":e.amount})
+			"pull","push": _cue(e.kind,e,10,{"from":e.from})
+	frames.clear()
+	for b in game.bodies.values():
+		if b.def.kind != "link": frames[b.id] = frame_for(b)
+	queue_redraw()
+	last_usec = Time.get_ticks_usec()-start
+
+func _animate(h: int, track: String, length: int) -> void:
+	if h <= 0 or not game.exists(h): return
+	var prev: Dictionary = poses.get(h,{})
+	if track == "action" and prev.get("track") == "impact" and prev.until > game.tick: return
+	poses[h] = {"track":track,"start":game.tick,"until":game.tick+length,"length":length}
+
+func _cue(kind: String, e: Dictionary, length: int, extra := {}) -> void:
+	if not e.has("pos"): return
+	if cues.size() >= 128:
+		if kind == "flash": return
+		cues.pop_front()
+	cues.append({"kind":kind,"pos":e.pos,"until":game.tick+length,"length":length}.merged(extra))
+
+func frame_for(b: Dictionary) -> Dictionary:
+	var art: Dictionary = game.spell.art[b.def.art-1]
+	var track := "idle"
+	var age: int = game.tick-b.born
+	var frame := floori(age * 4.0/art.period) % 4
+	var pose: Dictionary = poses.get(b.id,{})
+	if pose.get("until",-1) > game.tick:
+		track = pose.track
+		frame = floori((game.tick-pose.start)*4.0/pose.length)
+	elif art.motion != "still" and b.get("speed",0.0)>0.01:
+		track = art.motion
+		if track in ["walk","crawl"]: frame = floori(b.travelled*4.0/art.stride)%4
+	if reduced: frame = 1 if track == "action" else 0
+	var tile: Dictionary = sheets[b.def.art-1][track][frame]
+	var angle := 0.0
+	var flip := 1.0
+	if b.def.kind in ["shot","blade"] or art.motion == "bank":
+		angle = b.dir.angle() if b.def.kind != "blade" else (b.pos-b.center).angle()
+	elif b.dir.x < -0.01: flip = -1.0
+	var scale_factor: float = art.scale/100.0
+	var sockets := {}
+	for key in tile.sockets:
+		var xy: Array = tile.sockets[key]
+		var local: Vector2 = (Vector2(xy[0],xy[1])-Vector2.ONE*art.size*0.5)*Vector2(flip,1)*scale_factor
+		sockets[key] = b.pos+local.rotated(angle)
+	return {"texture":tile.texture,"track":track,"frame":frame,"flip":flip,"angle":angle,
+		"sockets":sockets,"extent":art.size*scale_factor,"color":Art.PALETTES[art.palette][2]}
+
+func _draw() -> void:
+	if game == null or game.stopped: return
+	var start := Time.get_ticks_usec()
+	for b in game.bodies.values():
+		if b.def.kind == "link": _link(b)
+		elif b.def.kind in ["zone","blade","actor"]: _shape(b)
+		elif b.def.kind == "shot": _trail(b)
+	for job in game.queue:
+		if job.kind == "hop" and job.from: _hop(job)
+	for b in game.bodies.values():
+		if frames.has(b.id): _sprite(b,frames[b.id])
+	for cue in cues: _draw_cue(cue)
+	_state()
+	last_usec += Time.get_ticks_usec()-start
+	peak_usec = maxi(peak_usec,last_usec)
+
+func _sprite(b: Dictionary, frame: Dictionary) -> void:
+	var at: Vector2 = b.pos
+	var side: float = frame.extent
+	var tint := Color.WHITE
+	if b.def.get("path",{}).get("kind") == "playback": tint = Color(0.72,0.93,1,0.78)
+	if b.def.kind == "actor":
+		var foot := at + Vector2(0,side*0.42)
+		draw_line(foot+Vector2(-10,0),foot+Vector2(10,0),INK,5)
+		draw_line(foot+Vector2(-9,0),foot+Vector2(9,0),FRIEND,2)
+		draw_colored_polygon(PackedVector2Array([foot+Vector2(-4,3),foot+Vector2(4,3),foot+Vector2(0,7)]),FRIEND)
+		if b.credit == "ally":
+			draw_texture_rect(ALLIES.get(b.silhouette,ALLIES.fast),Rect2(at-Vector2(22,24),Vector2(44,44)),false,Color(FRIEND,0.48))
+	draw_set_transform(at.round(),frame.angle,Vector2(frame.flip,1))
+	draw_texture_rect(frame.texture, Rect2(Vector2.ONE*(-side/2),Vector2.ONE*side),false,tint)
+	draw_set_transform(Vector2.ZERO)
+	if b.role or game.d.rules.any(func(r): return r.tests.any(func(test): return test.kind == "role")):
+		if b.def.kind == "actor": _label(at+Vector2(-4,-side*0.5-4),str(b.role+1),WARM)
+	if b.carried:
+		var anchor := at+Vector2(0,-side*0.5-9)
+		draw_circle(anchor,9,INK)
+		draw_texture_rect(ALLIES.fast,Rect2(anchor-Vector2(6,6),Vector2(12,12)),false,Color(FRIEND,0.9))
+		var left: float = game.holds.get(-b.carried,{}).get("end",game.tick)-game.tick
+		draw_arc(anchor,9,-PI/2,-PI/2+TAU*minf(1,left/60),20,WARM,2)
+	if b.pips: _pips(at+Vector2(0,-side*0.5-8),b.pips,WARM)
+	for entry in b.banks.values():
+		if entry.amount > 0: _label(at+Vector2(-6,-side*0.5),"+%.1f" % (entry.amount/10.0),FRIEND)
+
+func _trail(b: Dictionary) -> void:
+	var mode: String = game.spell.style.trail
+	var playback: bool = b.def.path.kind == "playback"
+	if reduced or b.trail.size() < 2 or mode == "none" and not playback: return
+	var color: Color = frames[b.id].color
+	for i in range(1,b.trail.size()):
+		var alpha: float = 0.7*i/b.trail.size()
+		if playback or mode == "dots": draw_circle(b.trail[i-1],2,Color(color,alpha))
+		else: draw_line(b.trail[i-1],b.trail[i],Color(color,alpha),1+alpha*4)
+
+func _shape(b: Dictionary) -> void:
+	var s: Dictionary = b.def.shape
+	var color: Color = frames[b.id].color
+	var r := Dynamics._radius(b,game.tick)
+	var remaining: float = (b.end-game.tick)/float(b.def.life)
+	match s.kind:
+		"disk":
+			if b.def.kind != "zone" and game.rules(b.type,"catch").is_empty(): return
+			var pair := false
+			for edge in game.roots[b.root].incident.get(b.id,[]):
+				var link: Dictionary = game.bodies[edge]
+				if link.def.relation != "pair": continue
+				pair = true
+				if link.a == b.id: draw_rect(Rect2(b.pos-Vector2.ONE*r,Vector2.ONE*2*r),color,false,2)
+				else: draw_arc(b.pos,r+4,0,TAU,32,color,2)
+			draw_circle(b.pos,r,Color(color,0.13))
+			draw_arc(b.pos,r,0,TAU,64,Color(color,0.78 if pair else 0.5),2)
+			draw_arc(b.pos,r,-PI/2,-PI/2+TAU*remaining,48,color,2)
+		"annulus":
+			var outer: float = r+s.width
+			var inner := maxf(0,r-s.width)
+			draw_arc(b.pos,(outer+inner)*0.5,0,TAU,72,Color(color,0.19),outer-inner)
+			draw_arc(b.pos,outer,0,TAU,72,color,1.5)
+			if inner>0: draw_arc(b.pos,inner,0,TAU,72,Color(color,0.7),1)
+		"strip":
+			for i in range(1,b.trail.size()):
+				draw_line(b.trail[i-1],b.trail[i],Color(color,0.2),2*s.width)
+				draw_line(b.trail[i-1],b.trail[i],color,2)
+		"sector":
+			var active: bool = game.tick-b.born > s.windup and game.tick-b.born <= s.windup+s.active
+			var angle := deg_to_rad(s.angle)
+			draw_arc(b.center,s.reach,b.base-angle/2,b.base+angle/2,32,Color(color,0.35),2)
+			draw_line(b.center,b.pos,INK,9 if active else 4)
+			draw_line(b.center,b.pos,color if active else Color(color,0.45),5 if active else 2)
+			if active: draw_line(b.center,b.pos,Color.WHITE,1)
+
+func _link(b: Dictionary) -> void:
+	if b.pa == b.pb: return
+	var cold: bool = b.lit == "cold"
+	var color: Color = WARM if b.lit == "pending" else (FRIEND if cold else Color("7393a3"))
+	if b.def.relation == "pair":
+		draw_dashed_line(b.pa,b.pb,Color(color,0.6),1,6)
+		return
+	draw_line(b.pa,b.pb,Color(INK,0.6),minf(8,2*b.def.width))
+	draw_line(b.pa,b.pb,color,2 if cold else 1)
+	if b.lit != "spent": draw_dashed_line(b.pa,b.pb,Color.WHITE,1,4)
+	for p in [b.pa,b.pb]:
+		draw_circle(p,4,INK)
+		draw_circle(p,2,color)
+
+func _hop(job: Dictionary) -> void:
+	if not game.exists(job.dest) or not game.exists(job.from) or not game.exists(job.via): return
+	var progress: float = (game.tick-job.start)/float(job.due-job.start)
+	var a := game.pos(job.from)
+	var k := game.pos(job.dest)
+	var at: Vector2
+	if job.via > 0 and game.bodies[job.via].def.kind != "link":
+		var joint := game.pos(job.via)
+		at = a.lerp(joint,progress*2) if progress<0.5 else joint.lerp(k,progress*2-1)
+		a = joint if progress>=0.5 else a
+	else: at = a.lerp(k,progress)
+	var dir := a.direction_to(at)
+	draw_line(at-dir*9,at,WARM,5)
+	draw_circle(at,3,Color.WHITE)
+	for i in ceili((1.0-progress)*3): draw_circle(k+Vector2((i-1)*5,-7),1.8,WARM)
+
+func _draw_cue(cue: Dictionary) -> void:
+	var at: Vector2 = cue.pos
+	var life: float = (cue.until-game.tick)/float(cue.length)
+	match cue.kind:
+		"thread":
+			if not frames.has(cue.parent): return
+			var socket: Vector2 = frames[cue.parent].sockets.get("emit",game.pos(cue.parent))
+			draw_line(socket,at,Color(FRIEND,life),2)
+			draw_circle(socket,2,WARM)
+		"burst":
+			draw_circle(at,cue.radius,Color(WARM,0.25*life))
+			draw_arc(at,cue.radius,0,TAU,40,Color(WARM,life),2)
+		"heal": _label(at+Vector2(-12,-30-(0 if reduced else 18*(1.0-life))),"+%.1f" % cue.amount,FRIEND)
+		"flash","rim":
+			var radius := 14.0 if reduced else 6.0+(1-life)*14
+			draw_arc(at,radius,0,TAU,16,Color(Color.WHITE,life),2)
+		"pull","push":
+			var dir: Vector2 = cue.from.direction_to(at)*(1 if cue.kind=="push" else -1)
+			draw_line(at-dir*16,at,Color(WARM,life),2)
+
+func _pips(point: Vector2, count: int, color: Color) -> void:
+	for i in mini(count,5):
+		var center := point + Vector2(5*i-10,0)
+		draw_circle(center,3,INK)
+		draw_circle(center,2,color)
+	_label(point+Vector2(15,4),str(count),color)
+
+func _label(at: Vector2, content: String, color: Color) -> void:
+	var font := ThemeDB.fallback_font
+	draw_string_outline(font,at,content,HORIZONTAL_ALIGNMENT_LEFT,-1,14,4,INK)
+	draw_string(font,at,content,HORIZONTAL_ALIGNMENT_LEFT,-1,14,color)
+
+func _state() -> void:
+	var rows := {}
+	for state in game.statuses.values():
+		if not game.world.targetable(state.target): continue
+		var at := game.pos(-state.target)
+		match state.kind:
+			"mark","streak","burn":
+				if state.value:
+					var offset: int = rows.get(state.target,0)
+					_pips(at+Vector2(0,-24-offset*13),state.value,WARM if state.kind=="burn" else FRIEND)
+					rows[state.target] = offset+1
+			"slow":
+				for i in 2: draw_line(at+Vector2(-9,17+i*4),at+Vector2(9,17+i*4),FRIEND,2)
+	for state in game.holds.values():
+		if state.kind == "stun" and game.exists(-state.target):
+			var pt := game.pos(-state.target)
+			draw_rect(Rect2(pt-Vector2.ONE*17,Vector2.ONE*34),FRIEND,false,2)
+			_label(pt+Vector2(-4,-22),str(state.end-game.tick),FRIEND)
+	for id in game.immunity:
+		if game.exists(-id): draw_arc(game.pos(-id),19,0,PI,12,WARM,2)

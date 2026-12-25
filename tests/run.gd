@@ -21,7 +21,7 @@ func _run() -> void:
 	root.add_child(main)
 	current_scene = main
 	await process_frame
-	for suite in ["Clock", "Boundary"]:
+	for suite in ["Clock", "Boundary", "FirstSpells"]:
 		var before := checks
 		var test = load("res://tests/" + suite + ".gd").new()
 		if await test.run(self):
@@ -29,7 +29,7 @@ func _run() -> void:
 			print("PASS " if failed == 0 else "DONE ", suite, " · ", checks - before, " checks")
 		else:
 			check(false, suite + " aborted")
-	check(suites == 2, "Every suite returned")
+	check(suites == 3, "Every suite returned")
 	main.queue_free()
 	await process_frame
 	await process_frame

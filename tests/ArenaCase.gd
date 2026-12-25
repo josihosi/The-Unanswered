@@ -1,0 +1,133 @@
+extends RefCounted
+## Integration fixture. Drive the real clock with ordinary enemies and scripted
+## player input. Only positions, arena setup and disturbances are supplied here.
+const F := preload("res://tests/Fixtures.gd")
+const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
+const C := preload("res://scripts/spells/SpellContract.gd")
+var t
+var main
+var game
+var wm
+var rt
+var origin := Vector2(640,390)
+var log := []
+var name := ""
+var snapshots := []
+var span := 0
+var bodies := {}
+var units := {}
+var previous
+var peak_us := 0
+var sequence := []
+var recorded := false
+
+func _init(runner):
+	t = runner
+	main = runner.main
+	game = runner.game
+	wm = main.wave_manager
+
+static func compile(request: Dictionary, prior := {}) -> Dictionary:
+	var d := Compiler.blank()
+	var result := {}
+	for op in F.edits(request):
+		result = Compiler.edit(d,op[0],op[1],prior)
+		if not result.ok: return result
+		d = result.draft
+	return result
+
+func begin(label: String, request: Dictionary, preserve := false) -> bool:
+	name = label
+	seed(6461)
+	wm.set_physics_process(false)
+	if not preserve:
+		if game.game_state == "fight": main._leave_fight("gameover")
+		main.start_game()
+	if game.game_state != "fight": return false
+	main._on_wave_ended()
+	var result := compile(request,game.book.history)
+	if not result.ok:
+		t.check(false, label + " rejected " + str(result.feedback))
+		return false
+	# Balance evidence is tested separately so boundary layouts can exercise
+	# low-utility mechanics and negative variants without editing the graph.
+	var receipt: Dictionary = game.book.issue(result.spell, 1, {"ok":true,"id":result.spell.data.mechanics})
+	if receipt.is_empty() or not game.book.bind(receipt.id, 1, preserve):
+		t.check(false, label+" bind")
+		return false
+	main.shop.continue_btn.pressed.emit()
+	if game.game_state != "fight" or wm.magic == null:
+		t.check(false, label+" Continue")
+		return false
+	wm.deadlines.clear()
+	# Disable autonomous gunfire unless a fixture calls for a conventional hit.
+	game.player_weapons.clear()
+	game.player_stats.lifesteal = 0.0
+	game.player_stats.armor = 0
+	main.player._sync_stats()
+	rt = wm.magic
+	span = rt.spell.bounds.last
+	units.clear()
+	log.clear()
+	snapshots.clear()
+	sequence.clear()
+	peak_us = 0
+	return true
+
+func unit(key: int, offset: Vector2, health := 100.0, boss := false):
+	var enemy = wm.ENEMY_SCENE.instantiate()
+	main.player.get_parent().add_child(enemy)
+	enemy.global_position = origin+offset
+	enemy.setup(health,0,0,1,1)
+	enemy.damage_timer = 999
+	enemy.is_boss = boss
+	enemy.enroll()
+	units[key] = enemy
+	return enemy
+
+func place(key: int, offset: Vector2, swept := true) -> void:
+	units[key].global_position = origin+offset
+	if not swept: units[key].previous = origin+offset
+
+func targets(type: int) -> Array:
+	return rt.bodies.values().filter(func(b):return b.type == type)
+
+func events(kind: String) -> Array:
+	return log.filter(func(e):return e.kind == kind)
+
+func ticks(kind: String) -> Array:
+	return events(kind).map(func(e):return e.tick)
+
+func press() -> void:
+	var key := InputEventAction.new()
+	key.action = "cast_spell"
+	key.pressed = true
+	t.root.push_input(key)
+	key = InputEventAction.new()
+	key.action = "cast_spell"
+	key.pressed = false
+	t.root.push_input(key)
+
+func step() -> void:
+	if rt.tick < 0 and rt.spell.trigger == "invoke": press()
+	wm._physics_process(1.0/60.0)
+	peak_us = maxi(peak_us,wm.last_step_usec)
+	log.append_array(rt.events)
+	if not game.live(wm._wave_id): return
+	var data := []
+	for f in game.enemies.values(): data.append([f.serial,f.global_position,f.hp,f.held])
+	for b in rt.bodies.values(): data.append([b.id,b.type,b.pos,b.phase,b.role])
+	sequence.append(data)
+
+func drain() -> void:
+	while rt.tick <= span and not rt.stopped and rt.spell.trigger != "auto": step()
+
+func finish() -> void:
+	drain()
+	t.check(rt.stats.casts == 1 and rt.fault.is_empty(), name+" casts once without overflow "+rt.fault)
+	t.check(rt.roots.is_empty() and rt.bodies.is_empty() and rt.queue.is_empty() and rt.holds.is_empty()
+		and rt.statuses.is_empty() and rt._todo.is_empty(),name+" complete cleanup")
+	var digest := C.fingerprint([log,sequence,rt.stats,game.player_stats.total_damage,game.player_stats.total_kills])
+	print("TRACE ",name," ",digest.left(16)," hp=",rt.stats.damage," bodies=",rt.stats.peak_live,
+		" queue=",rt.stats.peak_queue," work=",rt.stats.peak_work," links=",rt.stats.peak_links)
+	wm.set_physics_process(true)

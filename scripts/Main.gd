@@ -50,6 +50,7 @@ func _toggle_pause() -> void:
 	pause_screen.visible = get_tree().paused
 
 func _on_request_shake(amount: float) -> void:
+	if GameManager.reduced_motion: return
 	_shake_amount = clampf(maxf(_shake_amount, amount), 0.0, SHAKE_MAX)
 
 func _update_shake(delta: float) -> void:

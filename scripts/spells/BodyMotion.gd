@@ -1,0 +1,272 @@
+extends RefCounted
+## One definition may produce any number of independently moving instances.
+## Each step yields an ordered list of *continuous* segments for sensing.
+const Motion := preload("res://scripts/spells/SpellMotion.gd")
+const World := preload("res://scripts/spells/Battlefield.gd")
+const Links := preload("res://scripts/spells/InstanceLinks.gd")
+const Grid := preload("res://scripts/spells/SpatialIndex.gd")
+const C := preload("res://scripts/spells/SpellContract.gd")
+
+static func build(engine, root: Dictionary, type: int, e: Dictionary, at: Vector2,
+		dir: Vector2, frame: int, gen: int) -> Dictionary:
+	var def: Dictionary = engine.d.bodies[type-1]
+	var m: Dictionary = def.get("path", {})
+	var center := at
+	var initial := at
+	if frame: center = engine.pos(frame)
+	var local := at - center
+	var approaching: bool = m.get("approach", 0) > 0
+	if m.get("kind") in ["orbit", "spiral"]:
+		if approaching: local = Vector2.ZERO
+		else: initial = Motion.curve(at, dir.angle(), m, 0)
+	if m.get("kind") == "playback":
+		initial = root.tracks[m.track].points.back().pos
+	if def.kind == "blade":
+		initial = Motion.pose(at, dir.angle(), m.kind, def.shape, 0)
+	initial = Motion.quantize(initial)
+	return {"id": engine.next_id(), "root": root.id, "type": type, "def": def,
+		"born": engine.tick, "end": engine.tick + def.life, "gen": gen, "frame": frame,
+		"parent": e.source, "series": e.series, "ordinal": e.ordinal, "credit": "ally" if e.credit == "ally" else "spell",
+		"pos": initial, "before": initial, "origin": at, "center": center+local, "local": local,
+		"dir": dir, "base": dir.angle(), "old_center": center+local, "approach": approaching,
+		"angle_at": engine.tick, "visited": {}, "exclude": e.exclude.duplicate(), "lock": 0, "retargets": 0,
+		"role": 0, "phase": 0, "leg": "out", "pass_id": 0, "trip_at": engine.tick, "bank_open": false,
+		"carried": 0, "banks": {}, "pips": 0, "lit": "cold", "gone": false, "cutoff": false,
+		"progress": {}, "travelled": 0.0, "pieces": [], "trail": [initial], "inside": {},
+		"routes": e.routes.duplicate(), "recorded": false, "formation": 0, "outside": false,
+		"updated": engine.tick, "frozen": false, "detached": false, "discontinuous": false}
+
+static func install(engine, root: Dictionary, b: Dictionary) -> void:
+	root.members[b.id] = true
+	engine.bodies[b.id] = b
+	if b.def.kind == "link": Links.attach(root, b)
+	if b.def.get("track", 0):
+		root.tracks[b.def.track] = {"points": [{"pos": b.pos, "dir": b.dir, "at": 0,
+			"fraction": 0, "jump": false}], "sealed": false}
+	engine.record("spawn", {"id": b.id, "pos": b.pos, "type": b.type, "gen": b.gen,
+		"parent": b.parent, "ordinal": b.ordinal, "credit": b.credit, "dir": b.dir})
+
+static func legal_frame(engine, b: Dictionary, frame: int) -> bool:
+	for depth in range(5):
+		if not frame: return true
+		if frame == b.id or not engine.exists(frame): return false
+		if frame < 0: return true
+		frame = engine.bodies[frame].frame
+	return false
+
+static func turn(engine, b: Dictionary, depart: bool, at: Vector2) -> void:
+	b.leg = "out" if depart else "back"
+	b.pass_id += 1
+	b.pos = at
+	b.trip_at = engine.tick
+	b.lock = 0
+	b.cutoff = true
+	b.bank_open = false
+	if depart:
+		b.dir = engine.world.heading
+		b.visited.clear()
+		b.retargets = 0
+	else: b.dir = Motion.direction(engine.world.caster - b.pos, -b.dir)
+	b.inside.clear()
+	engine.record("depart" if depart else "turn", {"id": b.id, "pos": at, "pass": b.pass_id})
+	if not depart: engine.publish(engine.event(b, "turn", 0, at))
+
+static func _seek(engine, b: Dictionary, m: Dictionary, immediate := false) -> void:
+	if not engine.exists(b.lock) or b.pos.distance_to(engine.pos(b.lock)) > m.reach:
+		b.lock = 0
+		if b.retargets > 4: return
+		var skip: Dictionary = b.exclude.duplicate()
+		skip.merge(b.visited)
+		var picks: Array = engine.world.pick(b.pos, m.reach, 1, "nearest", skip)
+		if not picks.is_empty():
+			b.lock = picks[0]
+			b.retargets += 1
+	if b.lock:
+		var desired := Motion.direction(engine.pos(b.lock) - b.pos, b.dir)
+		b.dir = desired if immediate else Motion.steer(b.dir, desired, m.turn)
+
+static func bounce(engine, b: Dictionary, target: int, at: Vector2) -> void:
+	b.pos = at
+	b.visited[target] = true
+	b.cutoff = true
+	b.lock = 0
+	if b.visited.size() >= b.def.path.legs:
+		engine.retire(b.id)
+		return
+	_seek(engine, b, b.def.path, true)
+	if not b.lock:
+		engine.retire(b.id)
+		return
+	b.pass_id += 1
+	engine.record("rebound", {"id": b.id, "pos": at, "target": -b.lock, "dir": b.dir})
+
+static func _path(engine, b: Dictionary, m: Dictionary, age: int) -> void:
+	var speed: float = m.get("speed", 0) / 60.0
+	if b.frozen: return
+	if b.detached:
+		b.pos += b.dir * b.detach_speed
+		return
+	if b.leg == "back":
+		b.dir = Motion.direction(engine.world.caster - b.pos, -b.dir)
+		b.pos = b.pos.move_toward(engine.world.caster, speed)
+		return
+	if b.leg == "rest":
+		b.pos = engine.world.caster
+		return
+	var carry: Vector2 = b.center - b.old_center
+	match m.kind:
+		"fixed": b.pos = b.center
+		"line", "return": b.pos += carry + b.dir * speed
+		"seek", "rebound":
+			_seek(engine, b, m)
+			b.pos += carry + b.dir * speed
+		"follow":
+			var behind: Vector2 = engine.world.heading * m.distance * maxi(1, b.formation)
+			var target: Vector2 = b.center - behind
+			if b.formation: target = engine.world.caster - behind
+			target = target.clamp(World.ARENA.position + Vector2(12,12), World.ARENA.end - Vector2(12,12))
+			b.pos = b.pos.move_toward(target, speed)
+		"spiral", "orbit":
+			if b.approach:
+				var dir := Motion.direction(b.pos-b.center, b.dir)
+				var desired: Vector2 = b.center + dir*m.radius
+				b.pos = b.pos.move_toward(desired, m.approach/60.0)
+				if b.pos.distance_to(desired) <= 0.01:
+					b.approach = false
+					b.angle_at = engine.tick
+					b.base = dir.angle()
+					engine.record("orbit", {"id": b.id, "pos": b.pos, "anchor": b.frame})
+			else:
+				var count := Motion.substeps(m, b.def.life)
+				for i in range(1, count+1):
+					var t := i / float(count)
+					var point: Vector2 = b.old_center.lerp(b.center, t)
+					var out := Motion.curve(point, b.base, m, engine.tick - b.angle_at - 1.0 + t)
+					_piece(b, Motion.quantize(out), (i-1.0)/count, t)
+		"swing", "thrust":
+			var c: Dictionary = b.def.shape
+			var progress := clampf((age - c.windup)/float(c.active), 0.0, 1.0)
+			b.pos = Motion.pose(b.center, b.base, m.kind, c, progress)
+		"playback":
+			var samples: Array = engine.roots[b.root].tracks[m.track].points
+			var step: int = b.def.life - age + 1
+			for i in range(samples.size()-1, 0, -1):
+				var point: Dictionary = samples[i]
+				if point.at != step: continue
+				var previous: Dictionary = samples[i-1]
+				if point.jump:
+					b.pos = previous.pos
+					b.discontinuous = true
+					b.trail.clear()
+					b.inside.clear()
+					engine.record("jump", {"id": b.id, "from": point.pos, "pos": b.pos})
+				else:
+					_piece(b, previous.pos, 1.0-point.fraction/65536.0, 1.0)
+				b.dir = -previous.dir
+
+static func _piece(b: Dictionary, at: Vector2, t0: float, t1: float) -> void:
+	b.pieces.append({"a": b.pos, "b": at, "t0": t0, "t1": t1})
+	b.pos = at
+
+static func move(engine, b: Dictionary) -> void:
+	if b.updated == engine.tick or b.gone: return
+	b.updated = engine.tick
+	b.before = b.pos
+	b.old_center = b.center
+	b.pieces.clear()
+	b.cutoff = false
+	b.recorded = false
+	b.discontinuous = false
+	if b.def.kind == "link":
+		if not engine.exists(b.a) or not engine.exists(b.b):
+			engine.retire(b.id)
+			return
+		for endpoint in [b.a, b.b]:
+			if endpoint > 0: move(engine, engine.bodies[endpoint])
+		if b.gone: return
+		b.old_a = b.pa
+		b.old_b = b.pb
+		b.pa = engine.pos(b.a)
+		b.pb = engine.pos(b.b)
+		if b.pa.distance_to(b.pb) > b.def.span:
+			engine.retire(b.id)
+			return
+		b.pos = Motion.quantize(b.pa.lerp(b.pb,0.5))
+		engine.pieces += 1
+		return
+	if b.def.kind == "point": return
+	if b.frame > 0 and engine.exists(b.frame): move(engine, engine.bodies[b.frame])
+	if b.frame and not engine.exists(b.frame):
+		match b.def.loss:
+			"expire":
+				engine.retire(b.id)
+				return
+			"freeze": b.frozen = true
+			"detach":
+				b.detached = true
+				b.detach_speed = b.get("speed", 0.0)
+		b.frame = 0
+	if b.frame: b.center = Motion.quantize(engine.pos(b.frame) + b.local)
+	var age: int = engine.tick - b.born
+	var start: Vector2 = b.pos
+	_path(engine, b, b.def.path, age)
+	if b.pieces.is_empty():
+		var end := Motion.quantize(b.pos)
+		b.pos = start
+		_piece(b, end, 0, 1)
+	b.speed = b.pieces.back().a.distance_to(b.pos)
+	if not b.pos.is_equal_approx(b.pieces.back().a):
+		b.dir = Motion.direction(b.pos - b.pieces.back().a, b.dir)
+	engine.pieces += b.pieces.size()
+	b.outside = b.def.kind == "shot" and not World.ARENA.has_point(b.pos)
+
+static func sample(engine, b: Dictionary) -> void:
+	if b.def.kind in ["point", "link"]: return
+	var delta := 0.0
+	for piece in b.pieces: delta += piece.a.distance_to(piece.b)
+	if b.cutoff: delta = b.get("entry", b.pos).distance_to(b.before)
+	b.travelled += delta
+	if b.discontinuous: b.trail.clear()
+	b.trail.append(b.pos)
+	while b.trail.size() > b.def.shape.get("points", 8): b.trail.pop_front()
+	if b.def.track and not b.recorded:
+		var points: Array = engine.roots[b.root].tracks[b.def.track].points
+		points.append({"pos": b.pos, "dir": b.dir, "at": engine.tick-b.born, "fraction": 65536, "jump": false})
+	if b.def.path.kind == "return" and b.leg == "out" and engine.tick - b.trip_at == b.def.path.age:
+		turn(engine, b, false, b.pos)
+
+static func route(engine, root: Dictionary, b: Dictionary, entry: int, group: int) -> Dictionary:
+	if not engine.exists(entry) or b.routes.size() >= 2 or b.cutoff: return {}
+	for edge in Links.incident(root, entry, group):
+		var link: Dictionary = root.edges[edge]
+		if link.def.relation != "pair" or b.routes.has(edge): continue
+		var exit := Links.other(link, entry)
+		if exit <= 0 or not engine.exists(exit): continue
+		var a: Dictionary = engine.bodies[entry]
+		var k: Dictionary = engine.bodies[exit]
+		if a.phase != k.phase or a.pos.distance_to(k.pos) > link.def.span: continue
+		var dir: Vector2 = b.dir.rotated(k.base-a.base)
+		var distance: float = k.def.shape.radius + b.def.shape.get("radius", 0)+1
+		var end := Motion.quantize(k.pos+dir*distance)
+		if not World.ARENA.has_point(end) or end.distance_to(a.pos) <= a.def.shape.radius: continue
+		return {"edge": edge, "exit": exit, "end": end, "dir": dir}
+	return {}
+
+static func transfer(engine, b: Dictionary, route: Dictionary, e: Dictionary) -> void:
+	b.routes[route.edge] = true
+	b.entry = e.pos
+	b.pos = route.end
+	b.dir = route.dir
+	b.cutoff = true
+	b.discontinuous = true
+	b.outside = false
+	b.inside.clear()
+	b.trail.clear()
+	if b.def.track:
+		var points: Array = engine.roots[b.root].tracks[b.def.track].points
+		var age: int = engine.tick-b.born
+		points.append({"pos": e.pos, "dir": e.dir, "at": age, "fraction": e.time, "jump": false})
+		points.append({"pos": b.pos, "dir": b.dir, "at": age, "fraction": e.time, "jump": true})
+		b.recorded = true
+	engine.record("transfer", {"id": b.id, "from": e.pos, "pos": b.pos, "exit": route.exit})
+	engine.publish(engine.event(b, "transfer", route.exit, b.pos))

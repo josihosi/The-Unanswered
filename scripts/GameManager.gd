@@ -220,6 +220,8 @@ const SHOP_ITEMS := [
 
 # Serial numbers belong to a single wave. Callbacks always carry the generation
 # as well, so a delayed hit can never resolve against a reused serial.
+var book := preload("res://scripts/spells/Grimoire.gd").new()
+var reduced_motion := false
 var run_id := 0
 var run_seed := 0
 var wave_id := 0
@@ -269,11 +271,15 @@ func leave_fight(state: String) -> void:
 	if state == "shop":
 		visit_id += 1
 		visit_open = true
+		book.enter(visit_id)
+	elif state in ["gameover", "win"]:
+		book.reset(run_id, run_seed)
 
 func close_visit() -> bool:
 	if not visit_open or game_state != "shop":
 		return false
 	visit_open = false
+	book.close()
 	return true
 
 func reset() -> void:
@@ -281,6 +287,8 @@ func reset() -> void:
 	active_tick = 0
 	recovery.clear()
 	run_seed = randi()
+	visit_id = 0
+	book.reset(run_id, run_seed)
 	wave_id += 1
 	visit_open = false
 	enemies.clear()

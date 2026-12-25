@@ -1,0 +1,93 @@
+extends "res://scripts/spells/Battlefield.gd"
+## Refresh once per tick, then recheck the living target at every mutation.
+var _generation := -1
+var _player: CharacterBody2D
+
+func _init(player: CharacterBody2D, generation: int) -> void:
+	_player = player
+	_generation = generation
+	grid = GameManager.grid
+	recovery = GameManager.recovery
+	facts = GameManager.arena_facts
+	caster = player.global_position
+	before = caster
+	refresh()
+
+func valid() -> bool:
+	return active and GameManager.live(_generation) and is_instance_valid(_player) and not _player.is_dead
+
+func prepare() -> void:
+	refresh()
+
+func complete() -> void:
+	before = caster
+
+func refresh() -> void:
+	stamp = GameManager.active_tick
+	heading = _player.last_direction
+	caster = _player.global_position
+	hp = GameManager.player_stats.hp
+	max_hp = GameManager.player_stats.max_hp
+	aim = caster.direction_to(_player.get_global_mouse_position())
+	if aim.is_zero_approx(): aim = _player.last_direction
+	for id in foes.keys():
+		if not GameManager.enemies.has(id): foes.erase(id)
+	for id in GameManager.enemies:
+		var enemy = GameManager.enemies[id]
+		if not is_instance_valid(enemy) or enemy.is_queued_for_deletion() or enemy.is_dying:
+			foes.erase(id)
+			continue
+		if not foes.has(id): add(id, enemy.global_position, enemy.hp, enemy.is_boss)
+		foes[id].previous = enemy.previous
+		foes[id].pos = enemy.global_position
+		foes[id].hp = enemy.hp
+		foes[id].held = enemy.held
+
+func targetable(id: int) -> bool:
+	if not valid() or not super.targetable(id): return false
+	var enemy = GameManager.enemies.get(id)
+	return is_instance_valid(enemy) and enemy.targetable()
+
+func hit(id: int, damage: int, packet := 0, source := 0, credit := "spell") -> Dictionary:
+	if not targetable(id): return {"accepted": false}
+	var receipt: Dictionary = GameManager.enemies[id].take_hit(damage, true, packet, source, credit)
+	if not valid() or not receipt.accepted: return receipt
+	if receipt.killed:
+		foes.erase(id)
+	else:
+		foes[id].hp = receipt.after
+	return receipt
+
+func heal(amount: float) -> float:
+	if not valid(): return 0.0
+	var before := float(GameManager.player_stats.hp)
+	_player.heal(amount)
+	hp = GameManager.player_stats.hp
+	return hp - before
+
+func displace(id: int, delta: Vector2) -> float:
+	if not targetable(id): return 0.0
+	var enemy = GameManager.enemies[id]
+	enemy.displace(delta)
+	var old: Vector2 = foes[id].pos
+	foes[id].pos = enemy.global_position
+	return old.distance_to(foes[id].pos)
+
+func hold(id: int, held: bool, pos: Vector2) -> bool:
+	if not valid() or not GameManager.enemies.has(id) or not super.hold(id, held, pos):
+		return false
+	var enemy = GameManager.enemies[id]
+	enemy.held = held
+	enemy.visible = not held
+	enemy.damage_timer = 0.0
+	if not held:
+		enemy.global_position = foes[id].pos
+		enemy.previous = enemy.global_position
+	return true
+
+func control(id: int, slow: float, stagger: bool) -> void:
+	if not valid() or not GameManager.enemies.has(id): return
+	super.control(id, slow, stagger)
+	var enemy = GameManager.enemies[id]
+	enemy.slow_factor = 1.0 - slow / 100.0
+	enemy.immobilized = stagger

@@ -1,0 +1,423 @@
+extends RefCounted
+## Resolve bindings, then plan and commit each small tuple. A failed spatial
+## query, lost endpoint or unavailable spend leaves the whole tuple untouched.
+const Graph := preload("res://scripts/spells/SpellGraph.gd")
+const Links := preload("res://scripts/spells/InstanceLinks.gd")
+const Motion := preload("res://scripts/spells/SpellMotion.gd")
+const Dynamics := preload("res://scripts/spells/SpellDynamics.gd")
+const Effects := preload("res://scripts/spells/SpellEffects.gd")
+const C := preload("res://scripts/spells/SpellContract.gd")
+
+static func slot_key(engine, e: Dictionary, channel: int, target: int) -> Vector2i:
+	var slot: Dictionary = engine.d.channels[channel-1]
+	match slot.scope:
+		"instance": return Vector2i(channel, e.source)
+		"victim": return Vector2i(channel, target)
+	return Vector2i(channel, 0)
+
+static func read(engine, root: Dictionary, e: Dictionary, channel: int, target: int, fallback: Variant) -> Variant:
+	var key := slot_key(engine, e, channel, target)
+	if root.slots.has(key) and root.slots[key].end > engine.tick: return root.slots[key].value
+	return fallback
+
+static func write(engine, root: Dictionary, e: Dictionary, channel: int, target: int, value: Variant) -> void:
+	var key := slot_key(engine, e, channel, target)
+	var slot: Dictionary = engine.d.channels[channel-1]
+	root.slots[key] = {"value": value, "end": mini(root.deadline + 1, engine.tick + slot.life)}
+
+static func _context(engine, root: Dictionary, e: Dictionary, target: int) -> Dictionary:
+	var carrier: Dictionary = engine.bodies.get(e.source, {})
+	return {"refs": {"source": e.source, "target": target, "subject": e.subject,
+		"parent": e.parent, "owner": engine.OWNER, "carried": carrier.get("carried", 0)},
+		"points": {"cast": root.origin, "impact": e.pos}, "new": {}, "ops": [],
+		"links": [], "counts": {}, "dead": {}, "spend": {}, "e": e, "target": target}
+
+static func _ref(engine, root: Dictionary, ctx: Dictionary, name: String) -> int:
+	if name.begins_with("slot"):
+		var key := int(name.right(1))
+		var value = read(engine, root, ctx.e, key, ctx.target, engine.INVALID)
+		if value is int: return value
+		return engine.INVALID
+	return ctx.refs.get(name, engine.INVALID)
+
+static func _point(engine, root: Dictionary, ctx: Dictionary, name: String) -> Variant:
+	if ctx.points.has(name): return ctx.points[name]
+	if name.begins_with("slot"):
+		var key := int(name.right(1))
+		var value = read(engine, root, ctx.e, key, ctx.target, null)
+		if value is Vector2: return value
+	var h := _ref(engine, root, ctx, name)
+	if ctx.dead.has(h): return null
+	if ctx.new.has(h): return ctx.new[h].pos
+	if h == 0 and name in ["source", "target"]: return ctx.e.pos
+	if engine.exists(h): return engine.pos(h)
+	return null
+
+static func _body(engine, ctx: Dictionary, h: int) -> Dictionary:
+	if ctx.dead.has(h): return {}
+	return ctx.new.get(h, engine.bodies.get(h, {}))
+
+static func _filters(engine, root: Dictionary, r: Dictionary, e: Dictionary, target: int) -> bool:
+	for test in r.tests:
+		match test.kind:
+			"phase", "role":
+				var value: int = engine.bodies.get(e.source, e)[test.kind]
+				if value != test.value: return false
+			"leg":
+				if e.leg != test.value: return false
+			"before":
+				if e.age >= test.age: return false
+			"credit":
+				if test.value != "any" and e.credit != test.value: return false
+			"generation":
+				if e.gen > test.max: return false
+			"ordinary":
+				if target >= 0 or target == engine.OWNER or engine.world.foes.get(-target, {}).get("boss", false):
+					return false
+			"amount":
+				if read(engine, root, e, test.channel, target, 0) < test.min: return false
+			"mark":
+				if Effects.stacks(engine, root.id, e.source, target, test.channel) < test.min: return false
+			"exists":
+				if not engine.exists(_ref(engine, root, _context(engine, root, e, target), test.ref)): return false
+			"shot":
+				if e.get("damage", INF) > test.max_hp: return false
+			"distance":
+				if not engine.exists(target) or e.pos.distance_to(engine.pos(target)) > test.reach: return false
+	return true
+
+static func _select(engine, root: Dictionary, rid: int, r: Dictionary, e: Dictionary) -> Array:
+	var q: Dictionary = r.select
+	var result := []
+	var h: int = e.source
+	match q.kind:
+		"self": return [h]
+		"owner": return [engine.OWNER]
+		"subject": h = e.subject
+		"parent": h = e.parent
+		"carried": h = engine.bodies.get(h, {}).get("carried", 0)
+		"stored": h = read(engine, root, e, q.channel, e.subject, 0)
+		"incident": return Links.incident(root, h, q.group).slice(0, q.limit)
+		"partner":
+			for id in Links.incident(root, h, q.group):
+				if root.edges[id].def.relation == "pair": return [Links.other(root.edges[id], h)]
+			return []
+		"connected":
+			return Links.connected(engine, root, e.subject if e.subject < 0 else h, q.group, q.hops, q.limit)
+		"endpoints":
+			if root.edges.has(h): return [root.edges[h].a, root.edges[h].b]
+			return []
+		"members":
+			for id in root.members:
+				if engine.bodies[id].type == q.body: result.append(id)
+			if q.order == "last": result.reverse()
+			return result.slice(0, q.limit)
+		"near":
+			var skip: Dictionary = e.exclude.duplicate()
+			skip[h] = true
+			if q.order in ["other", "unvisited"]: skip[e.subject] = true
+			if q.order == "unvisited": skip.merge(root.visits)
+			if q.body == 0:
+				var ordinary := not Graph.named(r.tests, "ordinary").is_empty()
+				return engine.world.pick(e.pos, q.radius, q.limit, q.order, skip, ordinary)
+			for id in root.members:
+				if skip.has(id) or engine.bodies[id].type != q.body: continue
+				if q.order == "nonadjacent" and Links.between(root, h, id): continue
+				if q.order in ["nonadjacent", "free"] and root.incident.get(id, []).size() >= 4: continue
+				if e.pos.distance_squared_to(engine.pos(id)) <= q.radius*q.radius: result.append(id)
+			result.sort_custom(func(a,b):
+				var ad: float = e.pos.distance_squared_to(engine.pos(a))
+				var bd: float = e.pos.distance_squared_to(engine.pos(b))
+				return ad < bd or ad == bd and a < b)
+			return result.slice(0, q.limit)
+	if engine.exists(h): return [h]
+	return []
+
+static func _available(engine, root: Dictionary, rid: int, e: Dictionary) -> bool:
+	var used: int = root.per_rule.get(rid, 0)
+	if used >= engine.spell.bounds.rules[rid-1].quota: return false
+	var r: Dictionary = engine.d.rules[rid-1]
+	var key := Vector2i(rid, e.source)
+	var per_source: int = root.per_source.get(key, 0)
+	return per_source < r.each * (r.repeat if e.name == "timer" else 1)
+
+static func schedule(engine, root: Dictionary, rid: int, e: Dictionary) -> void:
+	if not _available(engine, root, rid, e): return
+	var r: Dictionary = engine.d.rules[rid-1]
+	var times: int = 1 if e.name == "timer" else r.repeat
+	for i in times:
+		var emission := e.duplicate()
+		if times > 1:
+			emission.ordinal = i+1
+			emission.series = rid
+		var delay: int = r.delay + i * r.gap
+		if delay == 0:
+			deliver(engine, root, rid, emission)
+		else:
+			var token := Vector2i(rid, e.source)
+			var key := Vector2i(-rid, e.source)
+			var waiting: int = root.per_source.get(key, 0)
+			if waiting + root.per_source.get(token, 0) >= r.each*r.repeat: break
+			if root.per_rule.get(rid, 0) + root.per_rule.get(-rid, 0) >= engine.spell.bounds.rules[rid-1].quota: break
+			if e.name not in ["timer", "spawn", "distance", "phase", "return", "turn", "threshold", "release"] \
+					and not _filters(engine, root, r, emission, e.subject): continue
+			root.per_source[key] = waiting+1
+			root.per_rule[-rid] = root.per_rule.get(-rid, 0)+1
+			emission.paid = true
+			engine.enqueue({"kind": "delivery", "due": engine.tick+delay, "root": root.id, "rid": rid,
+				"event": emission})
+
+static func _policy(rid: int, r: Dictionary, e: Dictionary, target: int) -> Vector4i:
+	var period: int = e.pass_id if r.policy == "pass" else (e.pulse if r.policy == "pulse" else 0)
+	return Vector4i(rid, e.source, target, period)
+
+static func _allowed(engine, root: Dictionary, rid: int, r: Dictionary, e: Dictionary, target: int) -> bool:
+	if r.policy == "event": return true
+	var key := _policy(rid, r, e, target)
+	if not root.policies.has(key): return true
+	return r.policy == "interval" and engine.tick - root.policies[key] >= r.rehit
+
+static func claim(engine, root: Dictionary, e: Dictionary, rid: int, shot) -> bool:
+	var r: Dictionary = engine.d.rules[rid-1]
+	if not _available(engine, root, rid, e) or not _filters(engine, root, r, e, e.source): return false
+	if not _allowed(engine, root, rid, r, e, e.source): return false
+	var plan := _prepare(engine, root, r, e, e.source)
+	if plan.is_empty() or not shot.claim(): return false
+	root.per_source[Vector2i(rid, e.source)] = root.per_source.get(Vector2i(rid, e.source), 0)+1
+	if not engine.reserve(root, "catches"): return false
+	engine.stats.blocked += e.damage
+	engine.record("catch", {"id": e.source, "pos": e.pos, "damage": e.damage})
+	_commit(engine, root, rid, r, e, plan)
+	return true
+
+static func deliver(engine, root: Dictionary, rid: int, e: Dictionary) -> void:
+	var r: Dictionary = engine.d.rules[rid-1]
+	if e.get("paid", false):
+		root.per_source[Vector2i(-rid, e.source)] -= 1
+		root.per_rule[-rid] -= 1
+		if e.source and e.type > 0 and e.name not in ["expire", "arrival", "contact", "release", "transfer"]:
+			if not engine.exists(e.source): return
+			if engine.bodies[e.source].phase != e.phase: return
+			if e.name in ["timer", "distance", "return", "spawn"]: e.pos = engine.pos(e.source)
+	if not _available(engine, root, rid, e): return
+	var picks := _select(engine, root, rid, r, e)
+	if engine.world.dense: return
+	var fired := false
+	for target in picks:
+		if engine.stopped or not engine.world.valid() or not _available(engine, root, rid, e): break
+		if not _filters(engine, root, r, e, target) or not _allowed(engine, root, rid, r, e, target): continue
+		var plan := _prepare(engine, root, r, e, target)
+		if plan.is_empty(): continue
+		_commit(engine, root, rid, r, e, plan)
+		fired = true
+	if fired:
+		var key := Vector2i(rid, e.source)
+		root.per_source[key] = root.per_source.get(key, 0)+1
+
+static func _heading(engine, root: Dictionary, ctx: Dictionary, a: Dictionary, at: Vector2) -> Vector2:
+	var aim: Vector2 = ctx.e.dir if a.heading == "tangent" else root.aim
+	if ctx.e.type == 100: aim = engine.spell.copy_aim
+	match a.heading:
+		"move": aim = engine.world.heading
+		"radial": aim = Vector2.RIGHT
+		"nearest", "strongest":
+			var targets: Array = engine.world.pick(at, 480, 1, a.heading, ctx.e.exclude)
+			if targets.is_empty(): return Vector2.ZERO
+			aim = Motion.direction(engine.pos(targets[0])-at, aim)
+		"toward":
+			var goal = _point(engine, root, ctx, "target")
+			if goal == null: return Vector2.ZERO
+			aim = Motion.direction(goal-at, aim)
+	return aim.rotated(a.angle * TAU/16.0)
+
+static func _edge_ok(engine, root: Dictionary, ctx: Dictionary, b: Dictionary, h: int, k: int) -> bool:
+	if h == k or h in [0, engine.OWNER] or k in [0, engine.OWNER]: return false
+	if Links.between(root, h, k, b.group): return false
+	for node in [h, k]:
+		if not ctx.new.has(node) and not engine.exists(node): return false
+		if node > 0 and _body(engine, ctx, node).get("def", {}).get("kind") == "link": return false
+		var degree := Links.incident(root, node, b.group).size()
+		for edge in ctx.links:
+			if edge.def.group == b.group and node in [edge.a, edge.b]:
+				if h in [edge.a,edge.b] and k in [edge.a,edge.b]: return false
+				degree += 1
+		if degree >= b.degree: return false
+	return true
+
+static func _prepare(engine, root: Dictionary, r: Dictionary, e: Dictionary, target: int) -> Dictionary:
+	var ctx := _context(engine, root, e, target)
+	var gen: int = e.gen + int(not Graph.named(r.tests, "generation").is_empty())
+	for i in r.actions.size():
+		var a: Dictionary = r.actions[i]
+		var op := {"a": a}
+		var out := "out%d" % (i+1)
+		match a.kind:
+			"create", "convert", "link":
+				var def: Dictionary = engine.d.bodies[a.body-1]
+				var at: Vector2 = e.pos
+				var heading: Vector2 = e.dir
+				var frame := 0
+				var h := 0
+				var k := 0
+				if a.kind == "convert":
+					if not e.has("defeat") or engine.world.spent_defeats.has(e.defeat) or e.credit == "ally": return {}
+					frame = engine.OWNER
+					if ctx.has("conversion"): return {}
+					ctx.conversion = true
+				elif a.kind == "link":
+					h = _ref(engine, root, ctx, a.a)
+					k = _ref(engine, root, ctx, a.b)
+					if not _edge_ok(engine, root, ctx, def, h, k): return {}
+					var pa = _point(engine, root, ctx, a.a)
+					var pb = _point(engine, root, ctx, a.b)
+					if pa == null or pb == null or pa.distance_to(pb) > def.span or pa.distance_to(pb) < 1: return {}
+					at = pa.lerp(pb, 0.5)
+				else:
+					var point = _point(engine, root, ctx, a.at)
+					if point == null: return {}
+					at = point
+					if a.frame != "world":
+						frame = _ref(engine, root, ctx, a.frame)
+						if not engine.exists(frame): return {}
+					heading = _heading(engine, root, ctx, a, at)
+					if heading.is_zero_approx(): return {}
+					if def.get("path", {}).get("kind") == "playback":
+						if not root.tracks.get(def.path.track, {}).get("sealed", false): return {}
+				op.instances = []
+				var n: int = a.get("count", 1)
+				for j in n:
+					var angle := 0.0
+					if n > 1:
+						angle = (TAU*j/n if not a.spread else deg_to_rad(a.spread)*(j/float(n-1)-0.5))
+					var dir := heading.rotated(angle)
+					var center: Vector2 = at + dir * a.get("offset", 0)
+					var b := Dynamics.build(engine, root, a.body, e, center, dir, frame, gen)
+					if a.kind == "link":
+						b.a = h
+						b.b = k
+						b.pa = _point(engine, root, ctx, a.a)
+						b.pb = _point(engine, root, ctx, a.b)
+						ctx.links.append(b)
+					if a.kind == "convert":
+						b.credit = "ally"
+						b.silhouette = e.get("silhouette", "fast")
+						b.defeat = e.defeat
+						b.formation = root.formations+1
+					if a.get("exclude", false) and e.subject: b.exclude[e.subject] = true
+					if j == 0: ctx.refs[out] = b.id
+					ctx.new[b.id] = b
+					op.instances.append(b)
+			"store":
+				if engine.d.channels[a.channel-1].type == "point":
+					op.value = _point(engine, root, ctx, a.ref)
+					if op.value == null: return {}
+				else:
+					op.value = _ref(engine, root, ctx, a.ref)
+					if not ctx.new.has(op.value) and not engine.exists(op.value): return {}
+			"add", "consume":
+				var before: int = ctx.counts.get(a.channel, read(engine, root, e, a.channel, target, 0))
+				var cap: int = engine.d.channels[a.channel-1].cap
+				if a.kind == "consume" and before < a.amount: return {}
+				if a.kind == "add" and before == cap: return {}
+				op.value = mini(cap, before+a.amount) if a.kind == "add" else before-a.amount
+				ctx.counts[a.channel] = op.value
+			"apply":
+				op.origin = _point(engine, root, ctx, a.origin)
+				if op.origin == null: return {}
+				if not Effects.eligible(engine, root, e, target, a.payload, ctx.spend): return {}
+			"swap":
+				op.h = _ref(engine, root, ctx, a.a)
+				op.k = _ref(engine, root, ctx, a.b)
+				if op.h == op.k or _body(engine, ctx, op.h).is_empty() or _body(engine, ctx, op.k).is_empty(): return {}
+			"phase", "role", "retire":
+				op.h = _ref(engine, root, ctx, a.ref)
+				if _body(engine, ctx, op.h).is_empty(): return {}
+				if a.kind == "retire": ctx.dead[op.h] = true
+			"travel":
+				op.seed = target
+				if not engine.exists(target) and not ctx.new.has(target): return {}
+				if target > 0:
+					var seed := _body(engine, ctx, target)
+					if seed.is_empty() or seed.def.get("group", a.group) != a.group: return {}
+			"settle", "turn", "depart", "anchor", "transfer":
+				if not engine.exists(e.source): return {}
+				var source: Dictionary = engine.bodies[e.source]
+				match a.kind:
+					"settle":
+						if not source.bank_open: return {}
+					"turn":
+						if source.leg != "out": return {}
+					"depart":
+						if source.leg != "rest" or source.pass_id >= 7: return {}
+					"anchor":
+						op.frame = 0 if a.frame == "world" else _ref(engine, root, ctx, a.frame)
+						if not Dynamics.legal_frame(engine, source, op.frame): return {}
+					"transfer":
+						op.route = Dynamics.route(engine, root, source, e.subject, a.group)
+						if op.route.is_empty(): return {}
+		ctx.ops.append(op)
+	return ctx
+
+static func _commit(engine, root: Dictionary, rid: int, r: Dictionary, e: Dictionary, ctx: Dictionary) -> void:
+	if not engine.reserve(root, "executions"): return
+	engine.work += 1
+	if engine.work > C.AGGREGATE.per_tick:
+		engine.fail("STEP_LIMIT")
+		return
+	root.per_rule[rid] = root.per_rule.get(rid, 0)+1
+	var target: int = ctx.target
+	if r.policy != "event": root.policies[_policy(rid, r, e, target)] = engine.tick
+	if r.select.get("order") == "unvisited": root.visits[target] = true
+	var spawn := []
+	for op in ctx.ops:
+		if engine.stopped or not engine.world.valid(): return
+		var a: Dictionary = op.a
+		match a.kind:
+			"create", "link", "convert":
+				for instance in op.instances:
+					if not engine.reserve(root, "link_creations" if a.kind == "link" else "created"): return
+					if a.kind == "convert":
+						if not engine.reserve(root, "conversions"): return
+						engine.world.spent_defeats[e.defeat] = true
+						root.formations += 1
+					Dynamics.install(engine, root, instance)
+					spawn.append(instance)
+			"store", "add", "consume":
+				write(engine, root, e, a.channel, target, op.value)
+				if a.kind == "add":
+					if engine.exists(e.source): engine.bodies[e.source].pips = op.value
+					engine.record("charge", {"id": e.source, "value": op.value, "pos": e.pos})
+					var next: Dictionary = e.duplicate()
+					next.name = "threshold"
+					engine.publish(next)
+			"apply": Effects.apply(engine, root, e, target, a.payload, op.origin, rid)
+			"retire": engine.retire(op.h)
+			"role", "phase":
+				if not engine.exists(op.h): continue
+				var instance: Dictionary = engine.bodies[op.h]
+				if instance[a.kind] != a.value:
+					instance[a.kind] = a.value
+					engine.record(a.kind, {"id": op.h, "value": a.value, "pos": instance.pos})
+					if a.kind == "phase": engine.publish(engine.event(instance, "phase", 0, instance.pos))
+			"swap":
+				if not engine.exists(op.h) or not engine.exists(op.k): continue
+				var role: int = engine.bodies[op.h].role
+				engine.bodies[op.h].role = engine.bodies[op.k].role
+				engine.bodies[op.k].role = role
+				engine.record("swap", {"a": op.h, "b": op.k, "pos": engine.pos(op.h)})
+			"travel": Links.start(engine, root, op.seed, a)
+			"transfer": Dynamics.transfer(engine, engine.bodies[e.source], op.route, e)
+			"turn", "depart": Dynamics.turn(engine, engine.bodies[e.source], a.kind == "depart", e.pos)
+			"settle": Effects.settle(engine, root, e, a.channel)
+			"anchor":
+				var b: Dictionary = engine.bodies[e.source]
+				b.frame = op.frame
+				b.center = b.pos
+				b.local = b.pos-engine.pos(b.frame) if b.frame else Vector2.ZERO
+	for b in spawn:
+		if engine.exists(b.id): engine.publish(engine.event(b, "spawn", 0, b.pos))
+	var copy: Dictionary = engine.d.copy
+	if not copy.is_empty() and rid == copy.rule and not root.copied and not engine.stopped:
+		root.copied = true
+		var h: int = engine.OWNER if copy.origin == "owner" else (e.source if copy.origin == "source" else 0)
+		engine.enqueue({"kind": "copy", "due": engine.tick+copy.delay, "root": root.id, "handle": h, "point": e.pos})

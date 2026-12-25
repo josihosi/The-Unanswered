@@ -7,7 +7,7 @@ const SFX_DIR := "res://assets/sfx/"
 
 const SFX_IDS := [
 	"pistol_fire", "shotgun_fire", "sniper_fire", "smg_fire", "flamer_fire", "minigun_fire",
-	"enemy_hit", "enemy_die", "player_hurt", "boss_die", "level_up", "combine", "buy",
+	"chime", "crack", "enemy_hit", "enemy_die", "player_hurt", "boss_die", "level_up", "combine", "buy",
 ]
 
 var _streams: Dictionary = {}
@@ -45,6 +45,8 @@ func _load_sfx(id: String) -> AudioStream:
 
 func _make_procedural(id: String) -> AudioStream:
 	match id:
+		"chime": return _make_tone(938.0, 0.16, 0.10)
+		"crack": return _make_noise(0.095, 0.16)
 		"pistol_fire":  return _make_tone(820.0, 0.06, 0.18)
 		"shotgun_fire": return _make_noise(0.14, 0.45)
 		"sniper_fire":  return _make_tone(240.0, 0.22, 0.30)

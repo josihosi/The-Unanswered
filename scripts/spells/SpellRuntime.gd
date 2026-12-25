@@ -1,0 +1,454 @@
+extends RefCounted
+## The same stepper drives preflight, tests and Main's pausable physics clock.
+## Positive handles are local instances. Negative handles name enemy serials.
+## Handles never repeat during an arena generation. Jobs contain values only.
+const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
+const C := preload("res://scripts/spells/SpellContract.gd")
+const World := preload("res://scripts/spells/Battlefield.gd")
+const Grid := preload("res://scripts/spells/SpatialIndex.gd")
+const Links := preload("res://scripts/spells/InstanceLinks.gd")
+const Motion := preload("res://scripts/spells/SpellMotion.gd")
+const Graph := preload("res://scripts/spells/SpellGraph.gd")
+const Actions := preload("res://scripts/spells/RuleActions.gd")
+const Effects := preload("res://scripts/spells/SpellEffects.gd")
+const Dynamics := preload("res://scripts/spells/SpellDynamics.gd")
+const OWNER := -2000000000
+const INVALID := 2000000000
+
+var spell: Dictionary
+var d: Dictionary
+var world: World
+var roots := {}
+var bodies := {}
+var queue := []
+var events := []
+var statuses := {}
+var holds := {}
+var immunity := {}
+var intervals := {}
+var forced := {}
+var inspections := 0
+var pieces := 0
+var work := 0
+var packet := 0
+var tick := -1
+var ready_at := 0
+var stopped := false
+var fault := ""
+var stats := {"casts": 0, "damage": 0.0, "attempt": 0, "hits": 0, "overkill": 0.0, "kills": 0,
+	"control": 0, "slow": 0.0, "displacement": 0.0, "healing": 0.0, "blocked": 0.0,
+	"peak_live": 0, "peak_links": 0, "peak_queue": 0, "peak_queries": 0,
+	"peak_tests": 0, "peak_pieces": 0, "peak_work": 0, "peak_adjacency": 0, "peak_states": 0}
+var _id := 0
+var _order := 0
+var _invoked := false
+var _hurt := -1
+var _todo := []
+var _fact := 0
+var _retiring := {}
+var _dense_tick := false
+var _seen_packets := {}
+var coverage := {}
+var last_launch := {}
+
+func _init(compiled: Compiler.Compiled, field: World) -> void:
+	spell = compiled.data
+	d = spell.effective
+	world = field
+
+func next_id() -> int:
+	_id += 1
+	return _id
+
+func exists(h: int) -> bool:
+	if h == OWNER: return world.valid()
+	if h < 0: return world.targetable(-h)
+	return bodies.has(h) and not bodies[h].gone
+
+func pos(h: int) -> Vector2:
+	if h == OWNER: return world.caster
+	if h < 0: return world.foes[-h].pos
+	return bodies[h].pos
+
+func record(type: String, data := {}) -> void:
+	if stopped: return
+	data.kind = type
+	data.tick = tick
+	events.append(data)
+
+func reserve(root: Dictionary, key: String, amount := 1) -> bool:
+	if stopped or not roots.has(root.id): return false
+	var used: int = root.used.get(key, 0) + amount
+	if used > spell.bounds[key]:
+		fail("OVER_" + key.to_upper())
+		return false
+	root.used[key] = used
+	return true
+
+func fail(reason: String) -> void:
+	if stopped: return
+	fault = reason
+	record("fault", {"code": reason})
+	stop()
+
+func stop() -> void:
+	if stopped: return
+	stopped = true
+	clear_input()
+	for id in holds.keys(): Effects.release(self, id, false)
+	for id in world.foes:
+		if world.foes[id].slow or world.foes[id].stagger: world.control(id, 0.0, false)
+	queue.clear()
+	_todo.clear()
+	roots.clear()
+	bodies.clear()
+	statuses.clear()
+	holds.clear()
+	coverage.clear()
+	intervals.clear()
+	immunity.clear()
+	_retiring.clear()
+	_seen_packets.clear()
+	world.active = false
+
+func invoke() -> void:
+	_invoked = true
+
+func hurt() -> void:
+	_hurt = tick + 1
+
+func clear_input() -> void:
+	_invoked = false
+	_hurt = -1
+
+func before_movement() -> void:
+	if stopped: return
+	tick += 1
+	events.clear()
+	_seen_packets.clear()
+	forced.clear()
+	pieces = 0
+	work = 0
+	inspections = 0
+	_fact = 0
+	world.dense = false
+	world.queries = 0
+	world.target_tests = 0
+	_dense_tick = false
+	Effects.advance(self)
+
+func stage(previous: Vector2, contacts: Array) -> void:
+	if stopped: return
+	world.before = previous
+	world.prepare()
+	if not world.valid():
+		stop()
+		return
+	Dynamics.stage(self, contacts)
+	if stopped: return
+	var intent: bool = spell.trigger == "auto" or (spell.trigger == "invoke" and _invoked) \
+			or (spell.trigger == "hurt" and _hurt == tick)
+	_invoked = false
+	if intent and tick >= ready_at:
+		if d.cast.requires_target and world.pick(world.caster, 480, 1).is_empty():
+			if spell.trigger == "auto": ready_at = tick + 6
+			record("waiting")
+		elif not world.dense:
+			_launch()
+	if world.dense: _density()
+
+func _density() -> void:
+	if _dense_tick: return
+	_dense_tick = true
+	# Queries are complete or empty. Do not continue a partially inspected cast.
+	fail("DENSE")
+
+func stage_hostile(shot, before: Vector2, after: Vector2, contacts: Array) -> void:
+	if stopped: return
+	Dynamics.hostile(self, shot, before, after, contacts)
+
+func resolve(item: Dictionary) -> void:
+	if stopped or not world.valid(): return
+	var h: int = item.body
+	if not exists(h): return
+	var b: Dictionary = bodies[h]
+	if b.cutoff or b.born == tick: return
+	if item.kind == "shield":
+		if item.shot.done: return
+		var e := event(b, "catch", 0, item.pos)
+		e.damage = item.shot.damage
+		e.time = item.time
+		# The live claim is synchronous, never retained in a rule or a job.
+		for rid in rules(b.type, "catch"):
+			if item.shot.done: break
+			if Actions.claim(self, roots[b.root], e, rid, item.shot): break
+		return
+	if item.kind == "return":
+		if b.leg != "back": return
+		b.leg = "rest"
+		b.cutoff = true
+		b.pos = world.caster
+		b.bank_open = true
+		record("return", {"id": h, "pos": b.pos, "pass": b.pass_id})
+		publish(event(b, "return", OWNER, b.pos))
+		return
+	if item.subject and not exists(item.subject): return
+	var e := event(b, item.event, item.subject, item.pos)
+	e.time = item.time
+	e.dir = item.get("dir", b.dir)
+	e.encounter = item.get("encounter", 0)
+	e.gate = item.kind == "gate"
+	e.required = item.get("rule", 0)
+	dispatch(e)
+	if not exists(h): return
+	if item.event == "exit":
+		Effects.leave(self, b, item.subject)
+	if item.event == "contact" and not e.gate and item.subject < 0:
+		if b.def.get("path", {}).get("kind") == "rebound" and not b.visited.has(item.subject):
+			Dynamics.bounce(self, b, item.subject, item.pos)
+
+func finish() -> void:
+	if stopped: return
+	# Seal movement before displacements so impulses enter the next sweep.
+	world.complete()
+	for b in bodies.values():
+		if b.gone or b.born >= tick: continue
+		Dynamics.sample(self, b)
+		_timers(b)
+	for root in roots.values():
+		_root_timer(root, 0)
+		if root.get("copy_at", -1) >= 0: _root_timer(root, 100)
+	Effects.periodic(self)
+	_due()
+	_drain()
+	if stopped: return
+	var dying := []
+	for b in bodies.values():
+		if b.gone: continue
+		if tick >= b.end:
+			dying.append(b.id)
+			if b.def.get("track", 0):
+				roots[b.root].tracks[b.def.track].sealed = true
+			publish(event(b, "expire", 0, b.pos))
+		elif b.get("outside", false): retire(b.id)
+	_drain()
+	for id in dying: retire(id)
+	_clean_links()
+	for id in roots.keys():
+		if tick >= roots[id].deadline:
+			for h in roots[id].members.keys(): retire(h)
+			Effects.clear_root(self, id)
+			roots.erase(id)
+			for key in coverage.keys():
+				if key.x == id: coverage.erase(key)
+	queue = queue.filter(_live_job)
+	if world.dense: _density()
+	if stopped: return
+	var edges := 0
+	for root in roots.values(): edges += root.edges.size()
+	stats.peak_live = maxi(stats.peak_live, bodies.size() - edges)
+	stats.peak_links = maxi(stats.peak_links, edges)
+	stats.peak_queue = maxi(stats.peak_queue, queue.size())
+	stats.peak_queries = maxi(stats.peak_queries, world.queries)
+	stats.peak_tests = maxi(stats.peak_tests, world.target_tests)
+	stats.peak_pieces = maxi(stats.peak_pieces, pieces)
+	stats.peak_work = maxi(stats.peak_work, work)
+	stats.peak_adjacency = maxi(stats.peak_adjacency, inspections)
+	stats.peak_states = maxi(stats.peak_states, statuses.size())
+	if pieces > C.AGGREGATE.pieces or inspections > C.AGGREGATE.adjacency: fail("GEOMETRY_LIMIT")
+
+func step(press := false, damaged := false, hostiles := []) -> void:
+	if stopped: return
+	if press: invoke()
+	if damaged: hurt()
+	before_movement()
+	var contacts := []
+	stage(world.before, contacts)
+	for shot in hostiles:
+		stage_hostile(shot, shot.before, shot.after, contacts)
+		var t := Grid.impact(shot.before - world.before, shot.after - world.caster, 24)
+		if t < INF:
+			contacts.append({"kind": "hostile", "time": Grid.time_key(t), "priority": 0,
+				"source": shot.serial, "target": 0, "shot": shot})
+	contacts.sort_custom(Grid.order)
+	for item in contacts:
+		if item.kind == "hostile":
+			if item.shot.claim(): world.hp -= item.shot.damage
+		else: resolve(item)
+	finish()
+	world.facts.clear()
+
+func rules(type: int, name: String) -> Array:
+	return spell.children.get(type, {}).get(name, [])
+
+func _launch() -> void:
+	var id := next_id()
+	var root := {"id": id, "born": tick, "deadline": tick + spell.bounds.last,
+		"origin": Motion.quantize(world.caster), "aim": Motion.direction(world.aim, world.heading),
+		"members": {}, "edges": {}, "incident": {}, "tracks": {}, "slots": {}, "used": {},
+		"per_rule": {}, "per_source": {}, "policies": {}, "visits": {}, "claimed": {},
+		"copied": false, "copy_at": -1, "formations": 0, "hard": 0, "encounters": 0}
+	roots[id] = root
+	ready_at = tick + spell.cooldown
+	stats.casts += 1
+	last_launch = {"cast": id, "aim": root.aim, "tick": tick, "origin": root.origin}
+	record("cast", last_launch.duplicate())
+	publish(_cast_event(root, 0, "cast"))
+
+func _cast_event(root: Dictionary, type: int, name: String) -> Dictionary:
+	var copied := type == 100
+	return {"root": root.id, "source": 0, "type": type, "name": name,
+		"pos": root.copy_origin if copied else root.origin, "dir": spell.copy_aim if copied else root.aim,
+		"subject": 0, "gen": 0, "leg": "out", "pass_id": 0, "phase": 0, "role": 0, "parent": 0,
+		"ordinal": 1, "time": 65536, "credit": "spell", "age": tick - root.born, "exclude": {},
+		"routes": {}, "series": 0, "pulse": 0, "encounter": 0}
+
+func event(b: Dictionary, name: String, subject: int, at: Vector2) -> Dictionary:
+	return {"root": b.root, "source": b.id, "type": b.type, "name": name, "pos": at, "dir": b.dir,
+		"subject": subject, "gen": b.gen, "leg": b.leg, "pass_id": b.pass_id, "phase": b.phase,
+		"role": b.role, "parent": b.parent, "ordinal": b.ordinal, "time": 65536, "credit": b.credit,
+		"age": tick - b.born, "exclude": b.exclude, "routes": b.routes, "series": b.series,
+		"pulse": b.id, "encounter": 0}
+
+func _root_timer(root: Dictionary, type: int) -> void:
+	var age: int = tick - (root.born if type == 0 else root.copy_at)
+	for rid in rules(type, "timer"):
+		_scheduled(_cast_event(root, type, "timer"), rid, age)
+
+func _timers(b: Dictionary) -> void:
+	for rid in rules(b.type, "timer"):
+		_scheduled(event(b, "timer", 0, b.pos), rid, tick - b.born)
+	for rid in rules(b.type, "distance"):
+		var r: Dictionary = d.rules[rid-1]
+		var last: Dictionary = b.progress.get(rid, {"at": 0, "tick": b.born - 6})
+		if tick - last.tick >= 6 and b.travelled >= last.at + r.at:
+			b.progress[rid] = {"at": last.at + r.at, "tick": tick}
+			var e := event(b, "distance", 0, b.pos)
+			e.required = rid
+			publish(e)
+
+func _scheduled(e: Dictionary, rid: int, age: int) -> void:
+	var r: Dictionary = d.rules[rid-1]
+	var offset: int = age - r.at
+	if offset < 0 or offset and (not r.gap or offset % r.gap != 0): return
+	var ordinal := 1 + floori(offset / float(maxi(1, r.gap)))
+	if ordinal > r.repeat: return
+	e.ordinal = ordinal
+	e.series = rid
+	e.required = rid
+	publish(e)
+
+func publish(e: Dictionary) -> void:
+	if stopped or rules(e.type, e.name).is_empty(): return
+	_todo.append({"kind": "emit", "root": e.root, "event": e})
+
+func dispatch(e: Dictionary) -> void:
+	if stopped or not roots.has(e.root): return
+	for rid in rules(e.type, e.name):
+		if e.get("required", 0) and e.required != rid: continue
+		var r: Dictionary = d.rules[rid-1]
+		if e.get("gate", false) != (not Graph.named(r.actions, "transfer").is_empty()): continue
+		if e.source and not exists(e.source) and e.type > 0 and e.name not in ["arrival", "expire"]: continue
+		if not roots.has(e.root): return
+		Actions.schedule(self, roots[e.root], rid, e)
+
+func enqueue(job: Dictionary) -> void:
+	if stopped: return
+	if job.due <= tick:
+		_todo.append(job)
+		return
+	if queue.size() >= C.AGGREGATE.queued:
+		fail("QUEUE_LIMIT")
+		return
+	_order += 1
+	job.order = _order
+	queue.append(job)
+
+func _live_job(job: Dictionary) -> bool:
+	if not roots.has(job.root) or job.due > roots[job.root].deadline: return false
+	if job.kind == "hop":
+		if not exists(job.dest): return false
+		if job.from and (not exists(job.from) or not exists(job.via)):
+			if job.dest > 0: bodies[job.dest].lit = "cold"
+			return false
+	return true
+
+func _due() -> void:
+	var pending := []
+	var due := []
+	for job in queue:
+		if not _live_job(job): continue
+		if job.due <= tick: due.append(job)
+		else: pending.append(job)
+	queue = pending
+	due.sort_custom(func(a, b):
+		if a.due != b.due: return a.due < b.due
+		if a.root != b.root: return a.root < b.root
+		if a.kind != b.kind: return a.kind < b.kind
+		if a.kind == "hop" and a.dest != b.dest: return a.dest < b.dest
+		return a.order < b.order)
+	_todo.append_array(due)
+
+func _facts() -> void:
+	while _fact < world.facts.size():
+		var fact: Dictionary = world.facts[_fact]
+		_fact += 1
+		if fact.boss: continue
+		var name := "arena_death" if fact.kind == "death" else "arena_birth"
+		for b in bodies.values():
+			if rules(b.type, name).is_empty() or b.born >= tick or b.gone: continue
+			if not Dynamics.contains(b, fact.pos, tick): continue
+			var e := event(b, name, -fact.enemy, fact.pos)
+			e.silhouette = fact.get("silhouette", "fast")
+			e.credit = fact.get("credit", "any")
+			e.defeat = fact.enemy
+			e.time = fact.get("time", 65536)
+			publish(e)
+
+func _drain() -> void:
+	_facts()
+	var layer := 0
+	while not _todo.is_empty() and not stopped:
+		layer += 1
+		if layer > 20:
+			fail("DEPTH")
+			return
+		var current := _todo
+		_todo = []
+		for job in current:
+			if stopped or not world.valid(): return
+			if not roots.has(job.root): continue
+			var root: Dictionary = roots[job.root]
+			match job.kind:
+				"emit": dispatch(job.event)
+				"hop": Links.arrive(self, root, job)
+				"delivery": Actions.deliver(self, root, job.rid, job.event)
+				"copy":
+					if job.handle and not exists(job.handle): continue
+					root.copy_at = tick
+					root.copy_origin = pos(job.handle) if job.handle else job.point
+					record("copy", {"pos": root.copy_origin, "id": spell.copy_id})
+					publish(_cast_event(root, 100, "cast"))
+		_clean_links()
+		_facts()
+
+func _clean_links() -> void:
+	for root in roots.values():
+		for edge in root.edges.values():
+			if not exists(edge.a) or not exists(edge.b) or pos(edge.a).distance_to(pos(edge.b)) > edge.def.span:
+				retire(edge.id)
+
+func retire(id: int) -> void:
+	if not bodies.has(id) or _retiring.has(id): return
+	_retiring[id] = true
+	var b: Dictionary = bodies[id]
+	var root: Dictionary = roots[b.root]
+	b.gone = true
+	if b.carried: Effects.release(self, -b.carried, false)
+	if b.def.kind == "link": Links.remove(root, b)
+	for edge in root.incident.get(id, []).duplicate(): retire(edge)
+	Effects.lost(self, b)
+	root.members.erase(id)
+	bodies.erase(id)
+	_retiring.erase(id)
+	record("retire", {"id": id, "pos": b.pos, "type": b.type})

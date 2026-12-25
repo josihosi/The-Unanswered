@@ -56,11 +56,28 @@ var age := 0
 var timeout_tick := 0
 var deadlines := []
 var _order := 0
+const Runtime := preload("res://scripts/spells/SpellRuntime.gd")
+const Bridge := preload("res://scripts/spells/ArenaBridge.gd")
+const View := preload("res://scripts/spells/SpellView.gd")
 var magic
+var spell_view
 var last_step_usec := 0
 
 func _ready() -> void:
 	GameManager.boss_killed.connect(_on_boss_killed)
+	player.survived_hit.connect(_hurt)
+
+func _hurt() -> void:
+	if magic != null: magic.hurt()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if magic != null and GameManager.live(_wave_id) and not get_tree().paused and event.is_action_pressed("cast_spell"):
+		magic.invoke()
+		get_viewport().set_input_as_handled()
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_PAUSED] and magic != null:
+		magic.clear_input()
 
 func seconds_left() -> float:
 	return maxf(0.0, (timeout_tick - age) / 60.0)
@@ -78,6 +95,12 @@ func start_wave(rect: Rect2) -> void:
 	assert(Engine.physics_ticks_per_second == 60)
 	_wave_id = GameManager.wave_id
 	arena_rect = rect
+	if GameManager.book.equipped != null:
+		magic = Runtime.new(GameManager.book.equipped, Bridge.new(player, _wave_id))
+		spell_view = View.new()
+		spell_view.name = "SpellView"
+		player.get_parent().add_child(spell_view)
+		spell_view.setup(magic, GameManager.reduced_motion)
 	_boss_spawned = false
 	age = 0
 	_order = 0
@@ -92,6 +115,8 @@ func stop_wave() -> void:
 	deadlines.clear()
 	if magic != null: magic.stop()
 	magic = null
+	if is_instance_valid(spell_view): spell_view.queue_free()
+	spell_view = null
 
 func _physics_process(delta: float) -> void:
 	if not GameManager.live(_wave_id): return
@@ -113,7 +138,10 @@ func _physics_process(delta: float) -> void:
 	var guns := get_tree().get_nodes_in_group("player_bullets")
 	var hostile := get_tree().get_nodes_in_group("enemy_bullets")
 	for shot in guns: shot.stage(delta, contacts)
-	if magic != null: magic.stage(before, contacts)
+	if magic != null:
+		magic.stage(before, contacts)
+		if magic.last_launch.get("tick", -2) == magic.tick:
+			GameManager.book.witness(magic.last_launch, GameManager.book.equipped)
 	for shot in hostile: shot.stage(delta, before, player.global_position, contacts, magic)
 	contacts.sort_custom(Grid.order)
 	for item in contacts:
@@ -129,7 +157,9 @@ func _physics_process(delta: float) -> void:
 		if shot.lifetime <= 0.000001: shot.queue_free()
 	for enemy in GameManager.enemies.values():
 		enemy.previous = enemy.global_position
-	if magic != null: magic.finish()
+	if magic != null:
+		magic.finish()
+		if is_instance_valid(spell_view): spell_view.consume()
 	if not GameManager.live(_wave_id): return
 	GameManager.arena_facts.clear()
 	_deliver()
