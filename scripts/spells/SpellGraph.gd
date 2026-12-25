@@ -150,7 +150,7 @@ static func _action(a: Dictionary, r: Dictionary, d: Dictionary, i: int) -> Stri
 			elif r.select.kind not in ["subject", "near", "stored", "connected", "endpoints", "carried"] or r.select.get("body", 0) != 0:
 				return "ENEMY_RECIPIENT"
 			if not named(p.effects, "hold").is_empty():
-				if r.source <= 0 or d.bodies[r.source-1].kind != "actor" or r.delay > 0 or r.repeat > 1:
+				if r.source <= 0 or r.source > d.bodies.size() or d.bodies[r.source-1].kind != "actor" or r.delay > 0 or r.repeat > 1:
 					return "HOLD_CARRIER"
 		"add", "consume":
 			if not _channel(d, a.channel, "count"): return "COUNT"
@@ -162,7 +162,7 @@ static func _action(a: Dictionary, r: Dictionary, d: Dictionary, i: int) -> Stri
 		"travel":
 			if r.select.kind not in ["members", "self", "near"]: return "NEED_SEED"
 		"transfer":
-			if r.source <= 0 or r.event != "contact" or d.bodies[r.source-1].kind != "shot" or r.delay or r.repeat > 1:
+			if r.source <= 0 or r.source > d.bodies.size() or r.event != "contact" or d.bodies[r.source-1].kind != "shot" or r.delay or r.repeat > 1:
 				return "TRANSIT"
 		"depart":
 			if r.event != "return" or r.delay == 0 or r.each > 3: return "TRIPS"

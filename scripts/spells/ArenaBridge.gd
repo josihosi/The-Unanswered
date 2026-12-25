@@ -28,7 +28,7 @@ func refresh() -> void:
 	caster = _player.global_position
 	hp = GameManager.player_stats.hp
 	max_hp = GameManager.player_stats.max_hp
-	aim = caster.direction_to(_player.get_global_mouse_position())
+	aim = caster.direction_to(_player.aim_position())
 	if aim.is_zero_approx(): aim = _player.last_direction
 	for id in foes.keys():
 		if not GameManager.enemies.has(id): foes.erase(id)
@@ -42,6 +42,7 @@ func refresh() -> void:
 		foes[id].pos = enemy.global_position
 		foes[id].hp = enemy.hp
 		foes[id].held = enemy.held
+		foes[id].silhouette = enemy.silhouette
 
 func targetable(id: int) -> bool:
 	if not valid() or not super.targetable(id): return false

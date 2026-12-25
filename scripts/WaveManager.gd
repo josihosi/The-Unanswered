@@ -197,6 +197,9 @@ func _prepare_spawn(boss := false) -> void:
 	if boss and _boss_spawned: return
 	var pos := _random_offscreen_pos()
 	var warning := SpawnIndicator.new()
+	warning.born = age
+	warning.clock = self
+	warning.z_index = 4
 	get_parent().get_node("GameObjects").add_child(warning)
 	warning.global_position = pos
 	var t: Dictionary
@@ -282,16 +285,22 @@ func _random_offscreen_pos() -> Vector2:
 
 
 class SpawnIndicator extends Node2D:
-	var radius   := 22.0
-	const BLINK_HZ := 7.0
-	var _elapsed := 0.0
-	var _alpha   := 0.0
+	var radius := 22.0
+	var born := 0
+	var clock: Node
 
 	func _draw() -> void:
-		draw_circle(Vector2.ZERO, radius, Color(1.0, 0.15, 0.15, _alpha))
-		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 32, Color(1.0, 0.4, 0.4, minf(_alpha * 1.8 + 0.1, 1.0)), 2.5)
+		if not is_instance_valid(clock): return
+		var progress := clampf((clock.age-born)/(90.0 if radius>22 else 51.0),0.0,1.0)
+		var fill := Color("ff4359")
+		fill.a = 0.18 + progress*0.20
+		draw_circle(Vector2.ZERO,radius,fill)
+		draw_arc(Vector2.ZERO,radius,0,TAU,40,Color("672438"),4)
+		draw_arc(Vector2.ZERO,radius,0,TAU,40,Color("ff6e60"),1.5)
+		draw_arc(Vector2.ZERO,radius,-PI/2,-PI/2+TAU*progress,40,Color("fff2c9"),3.0)
+		var r := 6.0 if GameManager.reduced_motion else 4.0+progress*4.0
+		for side in [-1,1]:
+			draw_line(Vector2(-r,r*side),Vector2(r,-r*side),Color("fff2c9"),2.5)
 
-	func _process(delta: float) -> void:
-		_elapsed += delta
-		_alpha = abs(sin(_elapsed * BLINK_HZ * PI)) * 0.72
+	func _process(_delta: float) -> void:
 		queue_redraw()

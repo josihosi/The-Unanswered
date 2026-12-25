@@ -6,6 +6,10 @@ var max_lifetime: float = 0.4
 var velocities: Array[Vector2] = []
 
 func _ready() -> void:
+	if GameManager.reduced_motion:
+		hide()
+		queue_free()
+		return
 	velocities.clear()
 	for child in get_children():
 		var dir := Vector2(GameManager.visual_rng.randf_range(-1, 1), GameManager.visual_rng.randf_range(-1, 1))

@@ -52,14 +52,16 @@ func begin(label: String, request: Dictionary, preserve := false) -> bool:
 		session.enable(true)
 	var local: Scripted = session.provider
 	local.plan(request)
+	if t.has_method("preview"): main.shop.tab_prayer_btn.pressed.emit()
 	var started := Time.get_ticks_msec()
 	var accepted: bool = session.submit("Arena test")
-	if not accepted or not await Scripted.until(t,session,["composing","checking"]) or session.phase!="offered":
+	if not accepted or not await Scripted.until(t.root.get_tree(),session,["composing","checking"]) or session.phase!="offered":
 		t.check(false,label+" rejected "+session.notice+" "+str(local.last_feedback.get("code","")))
 		return false
 	var offer: Dictionary = session.current_offer()
 	t.check(local.valid_request and offer.report.samples==12 and local.script_calls.is_empty() and
 		local.last_feedback.get("simulation",{}).get("ok",false) and session.repairs==0,label+" serial quote and 12 comparisons")
+	if t.has_method("preview"): await t.preview(self)
 	if not session.bind(preserve) or not session.skip():
 		t.check(false,label+" bind")
 		return false
@@ -119,25 +121,34 @@ func press() -> void:
 	t.root.push_input(key)
 
 func step() -> void:
-	if rt.tick < 0 and rt.spell.trigger == "invoke": press()
+	if rt.tick < 0:
+		var motion := InputEventMouseMotion.new()
+		motion.position = main.player.get_canvas_transform() * (main.player.global_position+Vector2.RIGHT*80)
+		t.root.push_input(motion,true)
+		if rt.spell.trigger == "invoke": press()
 	wm._physics_process(1.0/60.0)
 	peak_us = maxi(peak_us,wm.last_step_usec)
 	log.append_array(rt.events)
 	if not game.live(wm._wave_id): return
 	var data := []
-	for f in game.enemies.values(): data.append([f.serial,f.global_position,f.hp,f.held])
-	for b in rt.bodies.values(): data.append([b.id,b.type,b.pos,b.phase,b.role])
+	for f in game.enemies.values(): data.append([f.serial,f.global_position,f.hp,f.held,f.immobilized,f.slow_factor])
+	for b in rt.bodies.values(): data.append([b.id,b.type,b.pos,b.phase,b.role,b.credit,b.root,b.get("frame",0)])
 	sequence.append(data)
+	if t.has_method("capture"): await t.capture(self)
 
 func drain() -> void:
-	while rt.tick <= span and not rt.stopped and rt.spell.trigger != "auto": step()
+	while rt.tick <= span and not rt.stopped and rt.spell.trigger != "auto": await step()
 
 func finish() -> void:
-	drain()
+	await drain()
 	t.check(rt.stats.casts == 1 and rt.fault.is_empty(), name+" casts once without overflow "+rt.fault)
 	t.check(rt.roots.is_empty() and rt.bodies.is_empty() and rt.queue.is_empty() and rt.holds.is_empty()
 		and rt.statuses.is_empty() and rt._todo.is_empty(),name+" complete cleanup")
-	var digest := C.fingerprint([log,sequence,rt.stats,game.player_stats.total_damage,game.player_stats.total_kills])
+	var stats: Dictionary = game.player_stats
+	var digest := C.fingerprint([log,sequence,rt.stats,stats.total_damage,stats.total_kills,stats.level,stats.xp,stats.materials])
+	if t.has_method("witness"): t.witness(name,digest)
 	print("TRACE ",name," ",digest.left(16)," hp=",rt.stats.damage," bodies=",rt.stats.peak_live,
-		" queue=",rt.stats.peak_queue," work=",rt.stats.peak_work," links=",rt.stats.peak_links)
+		" queue=",rt.stats.peak_queue," work=",rt.stats.peak_work," links=",rt.stats.peak_links,
+		" kills=",stats.total_kills," materials=",stats.materials," xp=",stats.xp," healed=",rt.stats.healing,
+		" controlled=",rt.stats.control," tested=",rt.stats.peak_tests," pieces=",rt.stats.peak_pieces)
 	wm.set_physics_process(true)

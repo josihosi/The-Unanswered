@@ -15,7 +15,7 @@ func run(t):
 			if clock == 15: a.units[10].take_hit(10)
 			if clock == 29 and miss:
 				for j in range(1,4): a.place(j,Vector2(j*76-20,-350),false)
-			a.step()
+			await a.step()
 		var growth := a.events("spawn").filter(func(e):return e.type==2)
 		var shots := a.events("spawn").filter(func(e):return e.type==3)
 		if miss: t.check(growth.size()==4 and shots.size()==4,"one missed seed stops only its own lineage")
@@ -23,7 +23,7 @@ func run(t):
 			t.check(growth.map(func(e):return e.tick)==[10,15,35,40,60,65],"prepaid germination "+str(growth.map(func(e):return e.tick)))
 			t.check(growth.map(func(e):return e.gen)==[0,0,1,1,2,2] and shots.size()==6,"three generations, all fire")
 			t.check(a.ticks("payment").front()==34 and a.rt.stats.kills==6,"lethal seed retires and prepays")
-		a.finish()
+		await a.finish()
 		await t.process_frame
 
 	for lost in [false,true]:
@@ -36,7 +36,7 @@ func run(t):
 				if lost: a.units[1].take_hit(300)
 				else: a.place(1,Vector2(86,111))
 				a.place(2,Vector2(-139,96))
-			a.step()
+			await a.step()
 			if clock in [24,48]:
 				t.check(a.targets(2).back().pos==a.targets(1)[0].pos,"child born at live parent "+str(clock))
 			if clock==49:
@@ -49,7 +49,7 @@ func run(t):
 					t.check(absf(center.distance_to(b.pos)-32)<0.02,"orbit follows host")
 					a.unit(b.id+100,b.pos-a.origin+Vector2(0,5))
 		t.check(a.rt.stats.hits>0,"released moons can harm other enemies")
-		a.finish()
+		await a.finish()
 		await t.process_frame
 
 	for flee in [false,true]:
@@ -63,14 +63,14 @@ func run(t):
 				t.check(a.game.player_stats.hp==40,"no heal before return")
 				if flee: a.main.player.global_position = a.origin+Vector2(581,-574)
 			if clock==26 and not flee: a.unit(3,Vector2(108,0))
-			a.step()
+			await a.step()
 		var settled := a.events("recovery")
 		if flee: t.check(settled.is_empty() and a.game.player_stats.hp==40,"moving owner can escape catch")
 		else:
 			t.check(a.ticks("return").size()==4 and a.ticks("depart").size()==2,"two physical trips for each actor "+str(a.ticks("return")))
 			t.check(a.events("bank").map(func(e):return e.value).slice(0,2)==[15,20],"credit actual tenths")
 			t.check(a.rt.stats.healing==7.5 and a.game.player_stats.hp==47.5,"two returns settle actual loss "+str(settled))
-		a.finish()
+		await a.finish()
 		await t.process_frame
 
 	if not await a.begin("P15",F.procession()): return false
@@ -81,7 +81,7 @@ func run(t):
 		if tick==4: a.units[1].take_hit(200)
 		if tick==8: a.units[2].take_hit(200)
 		if tick==45: a.main.player.last_direction = Vector2.UP
-		a.step()
+		await a.step()
 		if tick==42:
 			t.check(a.targets(2).map(func(b):return b.pos-a.origin)==[Vector2(-36,0),Vector2(-72,0)],"ordered trailing slots")
 		if tick==86:
@@ -89,6 +89,6 @@ func run(t):
 			t.check(a.targets(2).all(func(b):return b.credit=="ally" and b.has("silhouette")),"defeated silhouettes retained")
 			t.check(a.game.enemies.size()==1 and a.rt.world.spent_defeats.size()==2,"no hostile allies")
 	t.check(a.units[3].hp==84 and a.game.player_stats.total_kills==2,"ally payments and no recursive rewards")
-	a.finish()
+	await a.finish()
 	await t.process_frame
 	return true

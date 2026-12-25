@@ -49,7 +49,11 @@ func consume() -> void:
 				_animate(e.parent,"action",12)
 				if e.parent and game.exists(e.parent):
 					_cue("thread",e,10,{"parent":e.parent})
-			"catch","hit","phase","charge","turn","depart","swap","rebound","copy":
+			"swap":
+				for partner in [e.a,e.b]:
+					_animate(partner,"action",12)
+					if game.exists(partner): _cue("rim",{"pos":game.pos(partner)},12)
+			"catch","hit","phase","charge","turn","depart","rebound","copy":
 				_animate(h,"impact" if e.kind in ["catch","hit"] else "action",9)
 				_cue("flash",e,9)
 			"arrival":
@@ -149,9 +153,13 @@ func _sprite(b: Dictionary, frame: Dictionary) -> void:
 	if b.carried:
 		var anchor := at+Vector2(0,-side*0.5-9)
 		draw_circle(anchor,9,INK)
-		draw_texture_rect(ALLIES.fast,Rect2(anchor-Vector2(6,6),Vector2(12,12)),false,Color(FRIEND,0.9))
-		var left: float = game.holds.get(-b.carried,{}).get("end",game.tick)-game.tick
-		draw_arc(anchor,9,-PI/2,-PI/2+TAU*minf(1,left/60),20,WARM,2)
+		var victim: Dictionary = game.world.foes.get(-b.carried,{})
+		draw_texture_rect(ALLIES.get(victim.get("silhouette","fast"),ALLIES.fast),
+			Rect2(anchor-Vector2(7,7),Vector2(14,14)),false,Color.WHITE)
+		var hold: Dictionary = game.holds[-b.carried]
+		var left: float = (hold.end-game.tick)/float(hold.end-hold.start)
+		draw_arc(anchor,9,-PI/2,-PI/2+TAU*left,20,WARM,2)
+		if hold.end-game.tick <= 6: draw_arc(anchor,12,0,TAU,20,Color.WHITE,1)
 	if b.pips: _pips(at+Vector2(0,-side*0.5-8),b.pips,WARM)
 	for entry in b.banks.values():
 		if entry.amount > 0: _label(at+Vector2(-6,-side*0.5),"+%.1f" % (entry.amount/10.0),FRIEND)
@@ -161,6 +169,8 @@ func _trail(b: Dictionary) -> void:
 	var playback: bool = b.def.path.kind == "playback"
 	if reduced or b.trail.size() < 2 or mode == "none" and not playback: return
 	var color: Color = frames[b.id].color
+	if frames[b.id].sockets.has("trail"):
+		draw_line(b.trail[-2],frames[b.id].sockets.trail,Color(color,0.55),2)
 	for i in range(1,b.trail.size()):
 		var alpha: float = 0.7*i/b.trail.size()
 		if playback or mode == "dots": draw_circle(b.trail[i-1],2,Color(color,alpha))
@@ -198,9 +208,10 @@ func _shape(b: Dictionary) -> void:
 			var active: bool = game.tick-b.born > s.windup and game.tick-b.born <= s.windup+s.active
 			var angle := deg_to_rad(s.angle)
 			draw_arc(b.center,s.reach,b.base-angle/2,b.base+angle/2,32,Color(color,0.35),2)
-			draw_line(b.center,b.pos,INK,9 if active else 4)
-			draw_line(b.center,b.pos,color if active else Color(color,0.45),5 if active else 2)
-			if active: draw_line(b.center,b.pos,Color.WHITE,1)
+			var grip: Vector2 = frames[b.id].sockets.get("grip",b.pos)
+			draw_line(b.center,grip,INK,9 if active else 4)
+			draw_line(b.center,grip,color if active else Color(color,0.45),5 if active else 2)
+			if active: draw_line(b.center,grip,Color.WHITE,1)
 
 func _link(b: Dictionary) -> void:
 	if b.pa == b.pb: return

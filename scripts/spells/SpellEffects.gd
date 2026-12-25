@@ -180,7 +180,7 @@ static func _apply_status(engine, root: Dictionary, e: Dictionary, target: int, 
 			root.hard = id
 			engine.bodies[e.source].carried = target
 		engine.holds[id] = {"kind": kind, "id": e.source, "root": root.id, "target": id,
-			"end": engine.tick+effect.duration+1, "pos": e.pos}
+			"start": engine.tick, "end": engine.tick+effect.duration+1, "pos": e.pos}
 		engine.record(kind, engine.holds[id].duplicate())
 		return 1
 	if kind == "slow":

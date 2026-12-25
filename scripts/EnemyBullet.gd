@@ -16,6 +16,7 @@ var serial := 0
 var born := -1
 
 func _ready() -> void:
+	z_index = 5
 	generation = GameManager.wave_id
 	serial = GameManager.next_serial()
 	born = GameManager.active_tick
@@ -46,3 +47,8 @@ func claim() -> bool:
 	done = true
 	queue_free()
 	return true
+
+func _draw() -> void:
+	draw_circle(Vector2.ZERO,10,Color("50152b"))
+	draw_arc(Vector2.ZERO,9.0,0,TAU,24,Color("ff8170"),2.0)
+	draw_circle(Vector2.ZERO,6.5,Color("fff0d8"))

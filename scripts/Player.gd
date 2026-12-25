@@ -3,6 +3,7 @@ extends CharacterBody2D
 
 signal survived_hit
 var last_direction := Vector2.RIGHT
+var pointer := Vector2.INF
 
 @onready var sprite: Sprite2D            = $Sprite
 @onready var collision: CollisionShape2D = $Collision
@@ -19,13 +20,24 @@ var weapon_cooldowns: Array[float] = []
 var is_dead: bool = false
 
 func _ready() -> void:
+	z_index = 2
 	_sync_stats()
 	if camera:
 		camera.enabled = true
 		camera.make_current()
 
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion: pointer = event.position
+
+func aim_position() -> Vector2:
+	# Sample the last viewport event in the current camera transform. Input
+	# replays can use the same path even without a hardware mouse.
+	if not pointer.is_finite(): return get_global_mouse_position()
+	return get_canvas_transform().affine_inverse() * pointer
+
 func _sync_stats() -> void:
 	is_dead = false
+	pointer = Vector2.INF
 	last_direction = Vector2.RIGHT
 	weapon_cooldowns.clear()
 	for _w in GameManager.player_weapons:
@@ -41,7 +53,7 @@ func advance(delta: float) -> void:
 	_handle_movement(delta)
 	_clamp_to_arena()
 
-func _handle_movement(_delta: float) -> void:
+func _handle_movement(delta: float) -> void:
 	var dir := Vector2(
 		Input.get_axis("move_left", "move_right"),
 		Input.get_axis("move_up", "move_down")
@@ -50,7 +62,7 @@ func _handle_movement(_delta: float) -> void:
 		dir = dir.normalized()
 		last_direction = dir
 	velocity = dir * float(GameManager.player_stats["speed"])
-	move_and_slide()
+	move_and_collide(velocity * delta)
 
 func _clamp_to_arena() -> void:
 	global_position.x = clampf(global_position.x, ARENA_MIN.x + HALF.x, ARENA_MAX.x - HALF.x)
@@ -143,3 +155,11 @@ func heal(amount: float) -> void:
 		float(GameManager.player_stats["hp"]) + amount,
 		float(GameManager.player_stats["max_hp"])
 	)
+
+func _draw() -> void:
+	# Fixed notch and shadow locate the player when an ally overlaps it.
+	draw_set_transform(Vector2(0,17),0,Vector2(1,0.35))
+	draw_circle(Vector2.ZERO,19,Color("0b1020a6"))
+	draw_set_transform(Vector2.ZERO)
+	draw_polyline(PackedVector2Array([Vector2(-6,-31),Vector2(0,-27),Vector2(6,-31)]),Color("131525"),6)
+	draw_polyline(PackedVector2Array([Vector2(-6,-31),Vector2(0,-27),Vector2(6,-31)]),Color("ffdb8c"),3)

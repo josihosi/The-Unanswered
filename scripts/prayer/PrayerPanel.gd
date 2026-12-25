@@ -191,7 +191,7 @@ func _refresh() -> void:
 	status.add_theme_color_override("font_color",Ui.MINT if details.configured else Ui.GOLD)
 	connect_btn.text = Ui.sentence("disconnect" if details.enabled else "connect")
 	connect_btn.disabled = not details.configured or settled or waiting()
-	price.visible = details.configured
+	price.visible = details.configured and not details.get("test_double",false)
 	action_row.visible = not settled
 	modes.reshape.disabled = session.book.equipped==null
 	modes.counter.visible = session.selected>=0

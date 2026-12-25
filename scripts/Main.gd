@@ -21,6 +21,7 @@ const SHAKE_DECAY := 12.0
 const SHAKE_MAX   := 14.0
 
 func _ready() -> void:
+	$Arena.add_child(preload("res://scripts/ui/ArenaFloor.gd").new())
 	title_screen.get_node("Panel/VBox/StartBtn").pressed.connect(start_game)
 	gameover_screen.get_node("Panel/VBox/RestartBtn").pressed.connect(start_game)
 	win_screen.get_node("Panel/VBox/RestartBtn").pressed.connect(start_game)

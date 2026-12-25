@@ -19,11 +19,11 @@ func run(t):
 			a.place(4,Vector2(100,60))
 			a.place(5,Vector2(100,-15))
 		if tick==21: a.place(4,Vector2(100,120))
-		a.step()
+		await a.step()
 		if tick==13: t.check(a.targets(1).size()==2,"two live arcs")
 	t.check(a.ticks("payment")==[0,6,12,20],"three unique hits and one moved crossing "+str(a.ticks("payment")))
 	t.check(a.units[4].hp==98 and a.units[5].hp==100,"crossing the old location is safe")
-	a.finish()
+	await a.finish()
 	await t.process_frame
 
 	for variant in ["two","one","none","loop","lethal"]:
@@ -42,7 +42,7 @@ func run(t):
 				a.place(2,Vector2(115,64))
 				if variant in ["one","none"]: a.rt.retire(a.targets(2).back().id)
 				if variant=="none": a.rt.retire(a.targets(2).front().id)
-			a.step()
+			await a.step()
 			if tick==11 and variant=="two":
 				t.check(a.targets(2)[0].pb==a.units[2].global_position,"moving endpoint visible")
 		var amounts := a.events("payment").map(func(e):return int(e.amount))
@@ -52,6 +52,6 @@ func run(t):
 		if variant=="lethal":
 			t.check(a.events("bank").size()==1 and a.events("bank")[0].value==50 and a.rt.stats.kills==2,
 				"one bank on combined applied loss")
-		a.finish()
+		await a.finish()
 		await t.process_frame
 	return true

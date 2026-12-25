@@ -60,7 +60,11 @@ func _visit(source: int, when: String, time: int, generation: int, trail: Array,
 		if token in trail:
 			error = {"code": "CYCLE", "rule": id}
 			return
-		var due: int = time + r.delay + (r.repeat - 1) * r.gap
+		var latest := time
+		if when in ["catch", "arena_death", "arena_birth"]:
+			var cap := Graph.named(r.tests, "before")
+			if not cap.is_empty(): latest = mini(latest, cap.age)
+		var due: int = latest + r.delay + (r.repeat - 1) * r.gap
 		if when == "timer": due += r.at
 		var height := 1 if due != time else instant + 1
 		if height > 8 or trail.size() >= 32 or anchors > 4:
@@ -92,10 +96,6 @@ func _visit(source: int, when: String, time: int, generation: int, trail: Array,
 						var time_bound := due if event in ["timer", "spawn"] else end
 						if event == "cross" and b.get("sense_until", 0):
 							time_bound = mini(time_bound, b.sense_until - 1)
-						if event in ["catch", "arena_death", "arena_birth"]:
-							for child in graph.children[a.body][event]:
-								var cap := Graph.named(definition.rules[child-1].tests, "before")
-								if not cap.is_empty(): time_bound = mini(time_bound, cap.age)
 						_visit(a.body, event, time_bound, gen, next, height if time_bound == due else 0, links)
 				"apply":
 					var p: Dictionary = definition.payloads[a.payload-1]
@@ -138,6 +138,7 @@ func price(d: Dictionary, links: Dictionary, cooldown: int, upgrades: int, final
 	var routes := {}
 	var live_types := {}
 	var readers := {}
+	var writers := {}
 	var action_flags := {}
 	for i in d.rules.size():
 		var r: Dictionary = d.rules[i]
@@ -203,6 +204,8 @@ func price(d: Dictionary, links: Dictionary, cooldown: int, upgrades: int, final
 					total.pieces += count * pieces
 					if path.get("kind") in ["seek", "sortie", "rebound"]: total.requests += count
 					if b.get("track", 0):
+						if writers.has(b.track) or count > 1: return {"code": "ONE_WRITER", "rule": id}
+						writers[b.track] = true
 						var samples: int = b.life + 1 + mini(2, routes.get(a.body, 0))
 						if samples > 121: return _over("track", samples, 121, id)
 						total.samples += count * samples

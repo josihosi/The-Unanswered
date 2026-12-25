@@ -5,6 +5,11 @@ var game
 var failed := 0
 var checks := 0
 var suites := 0
+var traces := {}
+
+func witness(label: String, digest: String) -> void:
+	check(not traces.has(label),"unique arena case "+label)
+	traces[label] = digest
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -21,7 +26,7 @@ func _run() -> void:
 	root.add_child(main)
 	current_scene = main
 	await process_frame
-	var selected := ["Clock", "Boundary", "FirstSpells", "MovingShots", "Fields", "Control", "Descendants", "Links", "History", "Audience"]
+	var selected := ["Clock", "Boundary", "Art", "FirstSpells", "MovingShots", "Fields", "Control", "Descendants", "Links", "History", "Invariants", "Audience"]
 	var only := OS.get_cmdline_user_args()
 	if not only.is_empty():
 		selected = selected.filter(func(name): return name in only)
@@ -37,6 +42,12 @@ func _run() -> void:
 			print("PASS " if failed == 0 else "DONE ", suite, " · ", checks - before, " checks")
 		else:
 			check(false, suite + " aborted")
+	if only.is_empty():
+		for i in range(1,24):
+			var prefix := "P%02d"%i
+			check(traces.keys().any(func(id):return id.get_slice("/",0)==prefix),"required combat trace "+prefix)
+	else:
+		check(only.size()==selected.size(),"valid suite selection")
 	check(suites > 0 and suites == selected.size(), "Every suite returned")
 	main.queue_free()
 	await process_frame

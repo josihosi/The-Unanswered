@@ -29,6 +29,7 @@ const TEXT := {
 	"move":["Move","Движение"],"aim":["Aim with the mouse","Мышь — прицел"],
 	"shoot":["Weapons fire automatically","Оружие стреляет само"],
 	"offline":["Luna offline","Луна недоступна"],"available":["Luna available","Луна доступна"],
+	"scripted":["Offline · scripted test","Тест без сети"],
 	"connected":["Luna enabled","Луна включена"],"verified":["Luna verified","Луна на связи"],
 	"disclose":["Only prayers you submit and relevant game details go to OpenAI. Play offline at any time.",
 		"В OpenAI отправляются только твои молитвы и данные о бое. Можно играть без сети."],
@@ -96,6 +97,7 @@ static func trigger(id: String) -> String:
 
 static func connection(adapter) -> String:
 	var details: Dictionary = adapter.capabilities()
+	if details.get("test_double",false): return word("scripted")
 	if not details.configured: return word("offline")
 	if not details.enabled: return word("available")
 	return word("verified" if details.verified else "connected")

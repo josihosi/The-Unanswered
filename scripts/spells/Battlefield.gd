@@ -27,7 +27,7 @@ func valid() -> bool:
 
 func add(id: int, pos: Vector2, health := 100.0, boss := false) -> void:
 	foes[id] = {"pos": pos, "previous": pos, "hp": health, "boss": boss, "radius": 40.0 if boss else 16.0,
-		"held": false, "slow": 0.0, "stagger": false}
+		"held": false, "silhouette": "fast", "slow": 0.0, "stagger": false}
 
 func targetable(id: int) -> bool:
 	return foes.has(id) and not foes[id].held and foes[id].hp > 0
@@ -39,10 +39,11 @@ func hit(id: int, damage: int, packet := 0, source := 0, credit := "spell") -> D
 	var amount := minf(victim.hp, damage)
 	victim.hp -= amount
 	var receipt := {"accepted": true, "applied": amount, "killed": victim.hp <= 0.0,
-		"serial": id, "position": victim.pos}
+		"serial": id, "position": victim.pos, "boss": victim.boss, "silhouette": victim.silhouette,
+		"after": victim.hp, "credit": credit, "packet": packet, "source": source}
 	if receipt.killed:
 		facts.append({"kind": "death", "enemy": id, "pos": victim.pos, "boss": victim.boss,
-			"credit": credit, "packet": packet, "source": source, "silhouette": "fast"})
+			"credit": credit, "packet": packet, "source": source, "silhouette": victim.silhouette})
 		foes.erase(id)
 	return receipt
 

@@ -12,7 +12,7 @@ func run(t):
 				a.unit(2,Vector2(65,18))
 				a.unit(3,Vector2(65,30),100,true)
 			if tick==20 and cut: a.rt.retire(a.targets(1)[0].id)
-			a.step()
+			await a.step()
 			if tick==18:
 				t.check(a.units[1].held and not a.units[1].targetable() and not a.units[1].visible,"held and hidden")
 				t.check(not a.units[2].held and not a.units[3].held,"one ordinary hold")
@@ -20,7 +20,7 @@ func run(t):
 		t.check(a.units[2].hp<100 and a.targets(2).is_empty(),"later entrant and finite cloud")
 		var release_hits := a.events("hit").filter(func(e):return e.payload==3)
 		t.check(release_hits.size()==int(not cut) and a.rt.stats.control==(6 if cut else 36),"no bonus on carrier loss "+str([a.ticks("hold"),a.rt.stats.control,release_hits.size()]))
-		a.finish()
+		await a.finish()
 		await t.process_frame
 
 	if not await a.begin("P06",F.blade()): return false
@@ -32,14 +32,14 @@ func run(t):
 	for tick in 31:
 		if tick==9: a.place(3,Vector2(-160,70),false)
 		if tick==23: a.unit(4,Vector2(50,30))
-		a.step()
+		await a.step()
 		if tick==16:
 			var tip: Vector2 = a.targets(1)[0].pos
 			t.check(tip.distance_to(a.origin+Vector2(110,0))<0.01,"pose and swept angle agree")
 	t.check(a.ticks("push").size()==1 and a.units[1].hp==96 and a.units[1].global_position.x==1274,
 		"single radial push clamped to wall")
 	t.check(a.units[2].hp==100 and a.units[3].hp==100 and a.units[4].hp==100,"windup, back and recovery safe")
-	a.finish()
+	await a.finish()
 	await t.process_frame
 
 	a = A.new(t)
@@ -48,7 +48,7 @@ func run(t):
 	a.unit(2,Vector2(126,0))
 	a.unit(3,Vector2(240,0))
 	for tick in 111:
-		a.step()
+		await a.step()
 		if tick==25:
 			t.check(a.units[1].global_position.x==a.origin.x+50 and a.units[2].global_position.x==a.origin.x+106,
 				"two inward pulls")
@@ -56,7 +56,7 @@ func run(t):
 	t.check(pushes.size()==4 and pushes[0]<pushes[1] and pushes[1]<pushes[2] and pushes[2]<pushes[3],
 		"two fronts travel to near then far")
 	t.check(a.units[3].global_position.x==a.origin.x+240 and a.ticks("phase")==[30],"bounded fronts")
-	a.finish()
+	await a.finish()
 	await t.process_frame
 
 	for missing in [false,true]:
@@ -70,13 +70,13 @@ func run(t):
 				a.unit(1,Vector2(-120,0))
 				a.unit(2,Vector2(120,0))
 			if tick==50 and missing: a.rt.retire(a.targets(1)[1].id)
-			a.step()
+			await a.step()
 			if tick in [12,72,132]: order.append(a.targets(1).map(func(b):return b.role))
 		if missing:
 			t.check(order==[[0,1],[0],[0]] and a.ticks("swap").is_empty(),"missing partner leaves survivor unchanged")
 		else:
 			t.check(order==[[0,1],[1,0],[0,1]] and a.ticks("swap")==[60,120],"identity-preserving periodic swap")
 			t.check(a.ticks("stun")==[12,72,132] and a.ticks("pull")==[12,72,132],"roles change the actual effects")
-		a.finish()
+		await a.finish()
 		await t.process_frame
 	return true

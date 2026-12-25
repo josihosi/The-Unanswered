@@ -97,7 +97,7 @@ func advance(delta: float) -> void:
 	if _dashing:
 		_update_dash(delta)
 	elif not immobilized:
-		_seek_player()
+		_seek_player(delta)
 	else:
 		velocity = Vector2.ZERO
 	_clamp_to_arena()
@@ -106,12 +106,12 @@ func advance(delta: float) -> void:
 	if is_boss and not _dashing and targetable():
 		_boss_ai(delta)
 
-func _seek_player() -> void:
+func _seek_player(delta: float) -> void:
 	var player := get_tree().get_first_node_in_group("player") as Node2D
 	if player == null:
 		return
 	velocity = (player.global_position - global_position).normalized() * speed * slow_factor
-	move_and_slide()
+	move_and_collide(velocity * delta)
 
 func _clamp_to_arena() -> void:
 	var half := HALF_BOSS if is_boss else HALF_E

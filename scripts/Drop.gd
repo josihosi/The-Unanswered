@@ -31,3 +31,10 @@ func _physics_process(delta: float) -> void:
 	if dist < 22.0:
 		GameManager.player_stats["materials"] += 1
 		queue_free()
+
+func _draw() -> void:
+	draw_rect(Rect2(-5,6,10,3),Color("0d1223a0"))
+	draw_colored_polygon(PackedVector2Array([Vector2(0,-9),Vector2(8,-1),Vector2(0,9),Vector2(-8,-1)]),Color("191929"))
+	draw_colored_polygon(PackedVector2Array([Vector2(0,-7),Vector2(6,-1),Vector2(0,7),Vector2(-6,-1)]),Color("9862eb"))
+	draw_colored_polygon(PackedVector2Array([Vector2(0,-7),Vector2(6,-1),Vector2(-6,-1)]),Color("ca9aff"))
+	draw_rect(Rect2(-2,-5,3,3),Color("f9e9ff"))
