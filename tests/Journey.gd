@@ -4,7 +4,9 @@ extends Node
 const Pilot := preload("res://tests/Pilot.gd")
 const Scripted := preload("res://tests/ScriptedTransport.gd")
 const F := preload("res://tests/Fixtures.gd")
+const Lines := preload("res://scripts/prayer/DeityLines.gd")
 const LIVE_LIMIT := 16
+const SINGLE_LIMIT := 12
 const QUESTION_LIMIT := 2
 @export var record_run := false
 const WISH := "When I press the cast key, a little clockwork spider should circle me, pin a branching web that slows enemies crossing it, then disappear. Ignite the oldest thread first. I want to see small damaging blasts spread from thread to thread after the spider has gone."
@@ -40,6 +42,12 @@ var crossings := 0
 var frame_times := []
 var last_draw := 0
 var replies := 0
+var open_prayer := false
+var custom_wish := ""
+var custom_change := ""
+var request_cap := LIVE_LIMIT
+var combat_evidence := false
+var answered_offer := false
 
 func _post_draw() -> void:
 	var now := Time.get_ticks_usec()
@@ -60,8 +68,9 @@ func _run() -> void:
 	if record_run and not args.is_empty():
 		get_tree().quit(2)
 		return
-	live = args==PackedStringArray(["--live-smoke"])
-	early = record_run or live or args==PackedStringArray(["--two-waves"])
+	open_prayer = args==PackedStringArray(["--live-prayer"]) or args==PackedStringArray(["--two-waves-open"])
+	live = args==PackedStringArray(["--live-smoke"]) or args==PackedStringArray(["--live-prayer"])
+	early = record_run or live or open_prayer or args==PackedStringArray(["--two-waves"])
 	if not early and not args.is_empty():
 		get_tree().quit(2)
 		return
@@ -79,16 +88,27 @@ func _run() -> void:
 	session = panel.session
 	session.decision_complete.connect(_decision)
 	if live:
-		route = "live-smoke"
+		route = "live-prayer" if open_prayer else "live-smoke"
 		if not session.provider.capabilities().configured:
 			_note("BLOCKED no configured credential | requests=0")
 			_finish(false)
 			return
-		session.provider.request_limit = LIVE_LIMIT
+		if open_prayer:
+			if not _read_prayer():
+				_note("BLOCKED invalid prayer or change | requests=0")
+				_finish(false)
+				return
+			if custom_change=="": request_cap = SINGLE_LIMIT
+		session.provider.request_limit = request_cap
 	else:
 		session.configure(Scripted.new())
 		session.provider.pretty_echo = true
-		if early: session.provider.request_limit = LIVE_LIMIT
+		if early: session.provider.request_limit = request_cap
+		if open_prayer:
+			route = "offline-open-control"
+			custom_wish = "Launch a small frost bolt and slow what it hits."
+			custom_change = "Launch it automatically."
+		main.front.refresh()
 		if screenshot and not record_run:
 			var layer := CanvasLayer.new()
 			layer.layer = 30
@@ -108,6 +128,10 @@ func _run() -> void:
 		return
 	seed(1)
 	await _still("title",1.6)
+	if record_run:
+		main.front.header.get_node("Settings").pressed.emit()
+		await _still("settings",1.9)
+		main.front.options.find_child("Return",true,false).pressed.emit()
 	main.front.cards.get_node("CharCard_tank").pressed.emit()
 	await _still("character",1.8)
 	main.front.start.pressed.emit()
@@ -135,21 +159,33 @@ func _run() -> void:
 	pilot.release()
 	await get_tree().process_frame
 	if screenshot: await _frame("result")
-	_note("WEB links=%d arrivals=%d slow_units=%d applied=%.1f"%[web_links,web_trips,crossings,web_damage])
+	if not open_prayer:
+		_note("WEB links=%d arrivals=%d slow_units=%d applied=%.1f"%[web_links,web_trips,crossings,web_damage])
 	var success: bool = web_seed and web_links>=3 and web_trips>=2 and web_damage>0 and game.game_state=="win" and visits==19 and cleanup==19 and bosses==[5,10,15,20] and pilot.purchases>0 and casts>0
 	if early:
-		success = game.game_state=="shop" and game.wave==2 and visits==1 and (not live or session.provider.capabilities().verified) \
-			and web_seed and web_links>=3 and web_trips>=2 and casts>0 and web_damage>0
+		var proof: bool = answered_offer and combat_evidence if open_prayer else web_seed and web_links>=3 and web_trips>=2 and web_damage>0
+		success = game.game_state=="shop" and game.wave==2 and visits==1 and cleanup==2 \
+			and (not live or session.provider.capabilities().verified) and casts>0 and proof
 	_finish(success and abort=="" and errors==0)
 
+func _read_prayer() -> bool:
+	# Only this opt-in headless test reads two lines. No input on the command
+	# line, in environment variables, files, screenshots or diagnostic output.
+	print("Enter one fictional game prayer (up to 400 characters), then one optional change (up to 240, blank for none).")
+	custom_wish = OS.read_string_from_stdin(1700).strip_edges()
+	custom_change = OS.read_string_from_stdin(1700).strip_edges()
+	return custom_wish!="" and custom_wish.length()<=session.FIRST and custom_change.length()<=session.REPLY
+
 func _finish(ok: bool) -> void:
+	custom_wish = ""
+	custom_change = ""
 	var elapsed := Time.get_ticks_msec()-started if started else 0
 	_note("END %s | %s visits=%d cleanup=%d bosses=%s purchases=%d casts=%d physics_errors=%d peak_MB=%.1f elapsed_ms=%d audience_ms=%d reason=%s"%[
 		route,"PASS" if ok else "INCOMPLETE",visits,cleanup,str(bosses),pilot.purchases,casts,errors,peak_memory/1048576.0,elapsed,wait_ms,abort])
 	if live:
 		var nominal: float = (session.totals.input_tokens*0.10+session.totals.output_tokens*0.50)/1000000.0
 		_note("LIVE requests=%d limit=%d model=%s proxy=%s input_tokens=%d output_tokens=%d metered_requests=%d missing_usage=%d known_list_usd=%.7f phase=%s status=%s cause=%s"%[
-			session.provider.requests,LIVE_LIMIT,session.provider.observed_model,str(session.provider.used_proxy),
+			session.provider.requests,request_cap,session.provider.observed_model,str(session.provider.used_proxy),
 			session.totals.input_tokens,session.totals.output_tokens,session.metered_requests,
 			session.provider.requests-session.metered_requests,nominal,session.phase,session.notice,session.cause])
 	else:
@@ -233,18 +269,27 @@ func _wave() -> void:
 				crossings = runtime.stats.slow
 				web_links = maxi(web_links,runtime.stats.peak_links)
 				for event in runtime.events:
-					if event.kind=="arrival": web_trips += 1
+					if event.kind=="arrival":
+						web_trips += 1
+						if record_run and web_trips in [1,7,13,19]:
+							_still("signal-"+str(web_trips))
 		if wave%5==0 and first_boss==0 and not get_tree().get_nodes_in_group("bosses").is_empty():
 			first_boss = wm.age
 			_note("SPAWN wave=%d boss_at=%d"%[wave,first_boss])
 		if record_run and screenshot and game.game_state=="fight":
-			if wm.age in [520,750,900,1020,1180,1275]:
+			if wm.age in [260,520,750,900,1020,1140,1180,1275]:
 				_still("arena-%d-%d"%[wave,wm.age])
 		elif screenshot and game.game_state=="fight" and wave in [1,2,5,10,15,19,20]:
 			var capture: bool = wave in [2,19] and wm.age>=600 and wm.age<=841 and wm.age%6==0
 			if first_boss>0 and wm.age-first_boss<=180 and wm.age%9==0: capture = true
 			if capture or wm.age in [360,750,1200]: _frame("w%02d-%05d"%[wave,wm.age])
 	var summary: Dictionary = runtime.stats if runtime!=null else {}
+	if open_prayer and wave==2 and not summary.is_empty():
+		combat_evidence = summary.damage>0 or summary.blocked>0 or summary.slow>0 or summary.control>0 or summary.displacement>0 or summary.healing>0
+		_note("EVIDENCE casts=%d active=%d links=%d hits=%d damage=%.1f slow=%.1f displacement=%.1f control=%d blocked=%.1f healing=%.1f"%[
+			summary.casts,summary.peak_live,summary.peak_links,summary.hits,summary.damage,summary.slow,
+			summary.displacement,summary.control,summary.blocked,summary.healing])
+		if not combat_evidence: _note("EVIDENCE no measured combat payoff in this wave. Review the card and launch.")
 	casts += int(summary.get("casts",0))
 	samples.sort()
 	render.sort()
@@ -313,6 +358,7 @@ func _negotiate() -> bool:
 	if session.provider.requests!=0 or session.provider.enabled or panel.connect_btn.disabled: return false
 	await _still("greeting",2.0)
 	panel.connect_btn.pressed.emit()
+	if open_prayer: return await _negotiate_open()
 	if not live:
 		session.provider.plan(F.mesh())
 		session.provider.script_calls.insert(2,["ask",{"axis":"timing"}])
@@ -337,6 +383,38 @@ func _negotiate() -> bool:
 	await _frame("counter")
 	await _still("counter",3.9)
 	return _click("Bind")
+
+func _negotiate_open() -> bool:
+	# No checking player words or expecting a particular kind of weapon.
+	# This tests transport→verified card→equip→cast. A human must judge fit.
+	if not live:
+		var control := F.frost()
+		control.rules[0].actions[0].heading = "nearest"
+		session.provider.plan(control)
+	if not await _send(custom_wish): return false
+	if live and not session.provider.capabilities().verified: return false
+	if not live and not session.provider.handled: return false
+	var first: Dictionary = session.current_offer().spell.data
+	_evidence(first)
+	if custom_change!="":
+		if session.provider.remaining(2)<2: return false
+		if not live:
+			session.provider.script_calls = [["set_cast",first.source.cast.merged({"trigger":"auto"},true)],["present",F.STYLE]]
+		if not await _send(custom_change): return false
+		var altered: Dictionary = session.current_offer().spell.data
+		if session.offers.size()!=2 or altered.id==first.id: return false
+		_evidence(altered)
+		_note("CHANGE mechanics=%s appearance=%s"%[str(first.mechanics!=altered.mechanics),str(first.art!=altered.art)])
+	answered_offer = true
+	return _click("Bind")
+
+func _evidence(spell: Dictionary) -> void:
+	# Game-authored facts from the immutable card only, never provider text.
+	_note("CARD fit=%s trigger=%s cooldown=%d parts=%d rules=%d power=%d/%d"%[
+		spell.style.fit,spell.trigger,spell.cooldown,spell.effective.bodies.size(),spell.effective.rules.size(),
+		spell.bounds.power,spell.bounds.budget])
+	_note("CARD "+Lines.summary(spell))
+	if spell.style.fit!="direct": _note("CARD "+Lines.omission(spell))
 
 func _replace() -> bool:
 	# No speculative live calls. This visit exists only on the offline route.
@@ -381,7 +459,7 @@ func _shop() -> bool:
 			await _still("upgrades",3.9)
 		if not _click("Choose"+str(pick)) or session.phase!="settled": return false
 		_note("UPGRADE visit=%d field=%s before=%d after=%d"%[visits,selected.change.field,was,game.book.equipped.data.bounds.power])
-		if visits==1 and selected.change.id<0: return false
+		if visits==1 and not open_prayer and selected.change.id<0: return false
 	if not live and visits==5:
 		session.enable(false)
 		_note("DISCONNECTED retaining the equipped spell")

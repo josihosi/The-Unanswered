@@ -32,6 +32,7 @@ var _choice_widgets := []
 var _stripped := false
 var _focus_fallback: Button
 var _menu: Button
+var _toolbar: HBoxContainer
 var _messages := []
 var _scroll: ScrollContainer
 var _composer: HBoxContainer
@@ -64,6 +65,7 @@ func open() -> void:
 	page.size_flags_horizontal = SIZE_EXPAND_FILL
 	page.size_flags_vertical = SIZE_EXPAND_FILL
 	var top := Ui.row(page,10)
+	_toolbar = top
 	var title := Ui.label(top,Ui.lang("Luna","Луна"),30,AMBER)
 	title.size_flags_horizontal = SIZE_EXPAND_FILL
 	status = Ui.label(top,"",15,FAINT)
@@ -243,12 +245,16 @@ func _refresh() -> void:
 		_phase = session.phase
 	status.text = Ui.word("scripted") if mock else ("" if details.configured else Ui.lang("Offline","Без сети"))
 	status.visible = status.text!=""
+	# Keep connection management and editing modes in one on-demand row.
+	var controls := action_row if details.enabled else _toolbar
+	if connect_btn.get_parent()!=controls: connect_btn.reparent(controls,false)
 	connect_btn.text = Ui.sentence("disconnect" if details.enabled else "connect")
+	if mock: connect_btn.text = Ui.lang("Disconnect","Отключить") if details.enabled else Ui.lang("Begin chat","Начать диалог")
 	connect_btn.visible = details.configured and not settled and not waiting()
 	connect_btn.disabled = not connect_btn.visible
 	Ui.decor(connect_btn,"quiet" if details.enabled else "gold",15)
 	_disclosure.visible = details.configured and not details.enabled and not mock and not settled
-	_menu.visible = can_edit and (session.book.equipped!=null or session.selected>=0 or session.mode in ["continue","reply"])
+	_menu.visible = can_edit and (details.enabled or session.book.equipped!=null or session.selected>=0 or session.mode in ["continue","reply"])
 	if not _menu.visible: action_row.hide()
 	modes.reshape.visible = session.book.equipped!=null
 	modes.counter.visible = session.selected>=0
@@ -342,7 +348,7 @@ func _card(s: Dictionary, proposal: bool) -> void:
 	var first: Dictionary = s.art[0]
 	var atlas := Art.atlas(first)
 	var icon := Ui.icon(row,atlas.idle[0].texture,68)
-	portrait = [icon,icon,atlas,first]
+	portrait = [icon,null,atlas,first]
 	var labels := Ui.column(row,3)
 	labels.size_flags_horizontal = SIZE_EXPAND_FILL
 	Ui.label(labels,Lines.spell_name(s),20,AMBER,true)
@@ -450,7 +456,8 @@ func _process(_delta: float) -> void:
 	var elapsed := floori(now*60.0/1000.0)
 	var frame := floori(elapsed*4.0/a.period)%4
 	var track: String = ["idle",a.motion if a.motion!="still" else "idle","action","impact"][floori(elapsed/float(a.period))%4]
-	for i in 2: portrait[i].texture = portrait[2][track][frame].texture
+	for i in 2:
+		if portrait[i]!=null: portrait[i].texture = portrait[2][track][frame].texture
 	next_preview = now+33
 
 func _upgrade_view() -> void:
@@ -466,8 +473,7 @@ func _upgrade_view() -> void:
 			var row := Ui.row(audience,8)
 			var v := Ui.column(row,3)
 			v.size_flags_horizontal = SIZE_EXPAND_FILL
-			var scope := Ui.sentence("run" if c.id<0 else "magic")
-			if c.id>0: scope += "  "+str(c.id)
+			var scope := Lines.scope(c,session.book.equipped)
 			Ui.label(v,Ui.word(c.field)+"   ·   "+scope,17,INK,true)
 			var line := Ui.label(v,Lines.delta(card,GameManager.player_stats),16,FAINT,true)
 			_choice_widgets.append([line,card])

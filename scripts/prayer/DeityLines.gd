@@ -41,8 +41,8 @@ static func suggestion(axis: String) -> String:
 	return ""
 
 static func greeting() -> String:
-	return say("I’m listening. What magic would you carry into the next wave?",
-		"Я слушаю. Какую магию ты возьмёшь с собой в следующую волну?")
+	return say("I’m listening.\nWhat magic do you wish for?",
+		"Я слушаю.\nО какой магии ты мечтаешь?")
 
 static func refuse(code: String) -> String:
 	match code:
@@ -139,7 +139,7 @@ static func brief(s: Dictionary) -> String:
 			description += ", ".join(actions.slice(0,mini(2,actions.size()-1)))+say(" and "," и ")
 		description += last+"."
 	if s.bounds.arrivals>0:
-		description += say(" Signals spread along links."," Сигналы бегут по связям.")
+		description += say(" A pulse travels along the threads."," Импульс бежит по нитям.")
 		for r in s.effective.rules:
 			if r.select.get("order","") in ["first","last"] and r.actions.any(func(a):return a.kind=="travel"):
 				var newest: bool = r.select.order=="last"
@@ -219,7 +219,19 @@ static func delta(card: Dictionary, stats: Dictionary) -> String:
 	else:
 		before = card.before
 		after = card.after
+	if field in ["cadence","life","hop"]: return Ui.seconds(before)+"   →   "+Ui.seconds(after)
 	return change_value(field,before)+"   →   "+change_value(field,after)
+
+static func scope(c: Dictionary, spell) -> String:
+	if c.id<0: return Ui.sentence("run")
+	if c.field=="cadence" or spell==null: return Ui.sentence("magic")
+	var d: Dictionary = spell.data.effective
+	if c.field in ["life","reach","radius"]: return term(d.bodies[c.id-1].kind)
+	if c.field=="hop": return say("Chain reaction","Цепная реакция")
+	for rule in d.rules:
+		if rule.actions.any(func(a):return a.get("payload",0)==c.id):
+			return term(rule.event)
+	return Ui.sentence("magic")
 
 static func differences(s: Dictionary, prior, replacing := true) -> String:
 	if prior==null: return say("Uses this visit’s free binding. Your weapons stay equipped.",

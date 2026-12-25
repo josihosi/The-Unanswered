@@ -3,8 +3,8 @@
 # No retries, no model substitution, no raw API inputs/outputs or key copies.
 set -eu
 cd "$(dirname "$0")/.."
-if [ "$#" != 1 ] || [ "$1" != "--live-smoke" ]; then
-  printf '%s\n' 'Use tools/verify-live.sh --live-smoke only with authorized OpenAI access. This submits one game prayer and one counter, up to 16 billable gpt-6-luna requests in total. No other requests.'
+if [ "$#" != 1 ] || { [ "$1" != "--live-smoke" ] && [ "$1" != "--live-prayer" ]; }; then
+  printf '%s\n' 'Requires authorized paid OpenAI access. Use --live-smoke for the web and one change. Use --live-prayer for a custom prayer and optional change from standard input. At most 12 requests for a custom prayer alone or 16 combined, including up to two clarification replies.'
   exit 2
 fi
 python3 - <<'PY'
@@ -28,4 +28,4 @@ if proxy:
         sys.exit(4)
 print("HTTPS route configured | proxy=%s | destination=api.openai.com | max_requests=16" % bool(proxy))
 PY
-exec timeout 660 godot --headless --path . res://tests/Journey.tscn -- --live-smoke
+exec timeout 780 godot --headless --path . res://tests/Journey.tscn -- "$1"

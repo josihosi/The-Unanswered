@@ -420,6 +420,12 @@ func run(runner):
 	prayer.connect_btn.grab_focus()
 	await _key(KEY_ENTER)
 	t.check(s.provider.enabled and t.root.gui_get_focus_owner()==prayer.editor,"keyboard opt-in")
+	t.check(prayer._menu.visible and not prayer.connect_btn.is_visible_in_tree(),"connection settings collapsed after opt-in")
+	prayer._menu.pressed.emit()
+	await _frame()
+	t.check(prayer.connect_btn.is_visible_in_tree() and prayer.modes.new.is_visible_in_tree(),"editing controls on demand")
+	_layout("options")
+	prayer._menu.pressed.emit()
 	t.check(not s.submit("A".repeat(401)) and speaker.requests==0,"input limit")
 	await _purchases()
 	var wallet: int = game.player_stats.materials

@@ -65,6 +65,7 @@ var _resume := {}
 var _evidence := []
 var _pending_change := ""
 var _answered := []
+var _answers := {}
 var _last_input := ""
 var _balance_only := false
 var _language := "en"
@@ -153,12 +154,13 @@ func _clear_turn() -> void:
 	_evidence = []
 	_pending_change = ""
 	_answered = []
+	_answers = {}
 
 func _save_draft() -> void:
 	# The next player submission is a new Responses conversation. Carry only
 	# the accepted graph, edit origin and a bounded local proof of handle use.
 	_resume = {"draft":draft.duplicate(true),"base":_start_draft,"evidence":_evidence,
-		"page":_page,"change":_pending_change,"answered":_answered}
+		"page":_page,"change":_pending_change,"answered":_answered,"answers":_answers}
 
 static func filter_controls(value: String) -> String:
 	var out := ""
@@ -230,7 +232,7 @@ func _snapshot() -> Dictionary:
 		"editing":draft,"equipped":current,"previous_launch":remembered,"last_wave":book.last_wave,
 		"next_wave":_next_wave,"boss":_next_wave%5==0,"rules":C.RULES,"decision_limit":turn_limit,
 		"pending_change":_pending_change if mode in ["reply","continue"] else "",
-		"answered_axes":_answered.duplicate()}
+		"answered_axes":_answered.duplicate(),"previous_answers":_answers.duplicate()}
 
 func submit(raw: String) -> bool:
 	if not _current() or phase in WAIT or book.settled: return false
@@ -287,10 +289,14 @@ func submit(raw: String) -> bool:
 		_start_draft = _resume.base
 		_pending_change = _resume.change
 		_answered = _resume.answered.duplicate()
+		_answers = _resume.answers.duplicate()
 		_evidence = _resume.get("evidence",[]).duplicate()
 		for item in _evidence: _used[item.id] = true
 		if axis!="" and axis not in _answered: _answered.append(axis)
 	_context = _snapshot()
+	# Keep at most one short answer per closed axis, only while a draft is
+	# being edited. A follow-up cannot erase an earlier design choice.
+	if mode=="reply" and axis!="": _answers[axis] = text
 	phase = "composing"
 	notice = ""
 	axis = ""
