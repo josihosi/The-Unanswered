@@ -1,13 +1,24 @@
-# Assets
+# Asset provenance
 
-The original sprites, weapon and shop icons, floor and fonts were imported
-unchanged from Brotato Mini by BLXCKBXXST at
-`ab52774144f321c5e68336f6a8bf4dbc2d56a734`. See [the original asset
-credits](../assets/CREDITS.md) for sources and the upstream CC0 designation.
-The inherited audio fallback generates sound effects at runtime.
+| Material | Source and author | Changes and distribution |
+| --- | --- | --- |
+| Player, enemy and boss PNGs | Kenney, [Tiny Dungeon](https://kenney.nl/assets/tiny-dungeon), via Brotato Mini | Upstream 16 × 16 tile selections retained. CC0 1.0 |
+| Kenney fonts | Kenney, [Kenney Fonts](https://kenney.nl/assets/kenney-fonts), via Brotato Mini | Imported without changes. CC0 1.0 |
+| Weapon and shop icons, bullets and floor texture | BLXCKBXXST, Brotato Mini, generated with Pillow | Original files retained. CC0 per upstream credits |
+| Application icon | Brotato Mini project icon | Original SVG from upstream. CC0 per upstream license |
+| Sounds | Brotato Mini AudioBus and new procedural cues | Generated at runtime. No external recordings or songs |
+| Spell frames, poses, portraits, arena markings, pickups and interface ornaments | The Unanswered contributors at the revision recorded in BUILD.txt | Original MIT renderer and authored shapes. Generated in memory from palettes, geometry and motion parameters |
 
-The Unanswered generates interface ornaments, spell silhouettes, animated
-frames and effects in code from bounded shapes. No external pictures,
-font files, model output or sound recordings were added. The renderer is
-part of the MIT-licensed code. No rights in a player's or provider's
-input are asserted.
+The import is [Brotato Mini](https://github.com/BLXCKBXXST/brotato-mini)
+at `ab52774144f321c5e68336f6a8bf4dbc2d56a734` via The Unanswered
+at `ba5df2d2e721514087f50ad84863f8242de72862`. The shipped
+`assets/CREDITS.md` retains the original credits in Russian.
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/legalcode) permits
+reuse, modification and redistribution without attribution. The original MIT
+notice for code is in `LICENSE`.
+
+No external images or sound recordings were added. The rendering code never
+downloads art. A familiar uses bounded in-game primitive drawings. Player and
+provider contributions remain subject to their own rights and applicable terms.
+No rights in those inputs or blanket license for their outputs are asserted.
+This release contains no such generated provider material.

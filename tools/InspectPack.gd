@@ -1,0 +1,45 @@
+extends SceneTree
+## Run outside the source tree. Only the built pack supplies game resources.
+var entries := []
+var bad := false
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size()!=2 or not ProjectSettings.load_resource_pack(args[0]):
+		quit(1)
+		return
+	_walk("res://")
+	entries.sort()
+	var file := FileAccess.open(args[1],FileAccess.WRITE)
+	for path in entries:
+		file.store_line(path)
+		var lower: String = path.to_lower()
+		for forbidden in ["res://tests/", "res://tools/", "res://docs/", "res://.local/", "res://.env",
+				".sh", ".pem", ".key", ".log", "scriptedtransport", "fixtures.gd", "journey.gd", "showcase.gd",
+				"spell-synthesis-prototype", "arena-replay", "override.cfg", "export_presets.cfg"]:
+			if lower.contains(forbidden):
+				printerr("Unexpected resource ",path)
+				bad = true
+	file.close()
+	for required in ["scenes/Main.tscn","scenes/PrayerPanel.tscn","scripts/prayer/LunaAdapter.gd",
+			"scripts/spells/SpellRuntime.gd","assets/sprites/player.png"]:
+		if not entries.any(func(path):return path.begins_with("res://"+required)):
+			printerr("Missing game resource ",required)
+			bad = true
+	print("Checked %d pack entries" % entries.size())
+	quit(1 if bad else 0)
+
+func _walk(path: String) -> void:
+	var dir := DirAccess.open(path)
+	if dir==null:
+		bad = true
+		return
+	dir.include_hidden = true
+	dir.list_dir_begin()
+	var name := dir.get_next()
+	while name!="":
+		if name not in [".",".."]:
+			var item := path.path_join(name)
+			if dir.current_is_dir(): _walk(item)
+			else: entries.append(item)
+		name = dir.get_next()
+	dir.list_dir_end()
