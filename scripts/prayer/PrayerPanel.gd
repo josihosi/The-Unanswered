@@ -269,7 +269,7 @@ func _refresh() -> void:
 	send_btn.visible = _composer.visible
 	pass_btn.disabled = not can_edit
 	pass_btn.text = Ui.sentence("pass" if session.book.equipped==null else "keep")
-	if session.phase=="failed" and session.notice not in ["ALLOWANCE","STALE"] and editor.text=="":
+	if session.phase=="failed" and session.mode!="continue" and session.notice not in ["ALLOWANCE","STALE"] and editor.text=="":
 		editor.text = session.retry_text()
 		editor.set_caret_column(editor.text.length())
 	_redraw_audience()

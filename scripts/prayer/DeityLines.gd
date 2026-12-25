@@ -62,7 +62,10 @@ static func system_error(code: String) -> String:
 		"BAD_RESPONSE","INCOMPATIBLE": return say("Luna returned an unsupported response. No changes were applied.","Ответ Луны не поддерживается. Изменений нет.")
 		"REFUSED": return say("Luna declined the request. Your spell is unchanged.","Луна отклонила запрос. Заклинание не изменилось.")
 		"STALE": return say("This offer has expired. Your spell is unchanged.","Срок предложения истёк. Заклинание не изменилось.")
-		"ALLOWANCE": return say("Decision limit reached. Continue from the saved draft with another message.","Достигнут лимит решений. Продолжи работу с черновиком в новом сообщении.")
+		"ALLOWANCE": return say("No new spell is ready yet. Your last draft is saved. Send a change or keep playing.","Новое заклинание ещё не готово. Черновик сохранён. Внеси изменение или играй дальше.")
+		"CANNOT_COMPLETE": return say("I couldn't connect those effects into a working spell. Tell me which part matters most, or keep playing.","Не получилось соединить эффекты. Скажи, что важнее всего, или играй дальше.")
+		"UNPROVEN": return say("The trial spell had no effect in battle. Try a wider reach or a different trigger.","В испытании заклинание не сработало. Попробуй увеличить дальность или изменить условие.")
+		"TOO_EXPENSIVE": return say("That combination exceeds the spell limits. Try fewer targets or fewer repeats.","Такое сочетание превышает лимит. Попробуй меньше целей или повторов.")
 	return say("Luna unavailable. Your spell is unchanged. You can play the next wave.","Луна недоступна. Заклинание не изменилось. Можно идти в следующую волну.")
 
 const WORDS := {

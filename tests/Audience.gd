@@ -155,7 +155,7 @@ func _purchases() -> void:
 func _offer_and_counter() -> bool:
 	var original := F.mesh()
 	speaker.plan(original)
-	speaker.script_calls.push_front(["set_cast",original.cast.merged({"cooldown":301},true)])
+	speaker.script_calls.push_front(["precision_cast",original.cast.merged({"cooldown":301},true)])
 	await _submit("Weave a ring of knots and send a pulse through the links")
 	if not await _await_offer("web"): return false
 	var first: Dictionary = s.current_offer()
@@ -301,7 +301,7 @@ func _adverse_packets() -> bool:
 	var diamond := F.definition([F.SHOT],[F.packet([F.damage(6)])],
 		[F.cast([F.make(1)]),F.rule(1,"contact",F.SUBJECT,[F.apply(),F.RETIRE])],
 		{"drawings":[F.art("still","amber")]})
-	var operations := F.edits(diamond)
+	var operations := Scripted.precision(diamond)
 	operations.insert(2,["quote",{}])
 	speaker.failure_at = 5
 	speaker.script_calls = operations.duplicate(true)
@@ -330,7 +330,7 @@ func _adverse_packets() -> bool:
 		[F.cast([F.make(1,{"frame":"owner"})]),F.rule(1,"enter",F.SUBJECT,[F.apply()],3,{"each":3,"policy":"once"})])
 	pulse.cast.trigger = "auto"
 	var paths := F.edits(pulse)
-	speaker.script_calls = [paths[0]]
+	speaker.script_calls = [["precision_cast",paths[0][1]]]
 	for key in ["role","mirror","parent"]:
 		var rig := F.art()
 		if key=="parent": rig.parts[1].parent = 0
@@ -374,7 +374,7 @@ func _adverse_packets() -> bool:
 	# Navigate both schema pages, then ask after the last effective edit.
 	# A clarification must not make this unchanged accepted draft ineligible.
 	await _new_visit(10)
-	var sequence := F.edits(diamond)
+	var sequence := Scripted.precision(diamond)
 	sequence.insert(3,["browse",{"section":"parts"}])
 	sequence.insert(4,["browse",{"section":"logic"}])
 	sequence.insert(sequence.size()-1,["ask",{"axis":"trade"}])

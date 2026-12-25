@@ -14,6 +14,7 @@ const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
 const Worker := preload("res://scripts/spells/BalanceWorker.gd")
 const Book := preload("res://scripts/spells/Grimoire.gd")
 const Upgrades := preload("res://scripts/spells/UpgradeDraft.gd")
+const Design := preload("res://scripts/prayer/DesignTools.gd")
 const TURN_MSEC := 240000
 const CALL_MSEC := 42000
 const FIRST := 400
@@ -30,6 +31,9 @@ var latest := ""
 var draft := {}
 var offers := []
 var _offer_origins := []
+var _offer_plans := []
+var _plan := {}
+var _limitation := ""
 var selected := -1
 var attempt := 0
 var turn := 0
@@ -135,6 +139,7 @@ func close() -> void:
 	draft = {}
 	offers.clear()
 	_offer_origins.clear()
+	_offer_plans.clear()
 	selected = -1
 	notice = ""
 	axis = ""
@@ -145,6 +150,8 @@ func _exit_tree() -> void:
 	_worker.shutdown()
 
 func _clear_turn() -> void:
+	_plan = {}
+	_limitation = ""
 	_context = {}
 	_transcript = []
 	_legal = []
@@ -160,7 +167,7 @@ func _save_draft() -> void:
 	# The next player submission is a new Responses conversation. Carry only
 	# the accepted graph, edit origin and a bounded local proof of handle use.
 	_resume = {"draft":draft.duplicate(true),"base":_start_draft,"evidence":_evidence,
-		"page":_page,"change":_pending_change,"answered":_answered,"answers":_answers}
+		"page":_page,"plan":_plan,"change":_pending_change,"answered":_answered,"answers":_answers}
 
 static func filter_controls(value: String) -> String:
 	var out := ""
@@ -229,7 +236,7 @@ func _snapshot() -> Dictionary:
 			"payloads":previous.effective.payloads,"rules":previous.effective.rules,
 			"channels":previous.effective.channels,"art_count":previous.art.size()}
 	return {"wish":initial,"latest":latest,"mode":mode,"clarification_axis":axis,"language":_language,
-		"editing":draft,"equipped":current,"previous_launch":remembered,"last_wave":book.last_wave,
+		"editing":_plan if _page=="design" else draft,"equipped":current,"previous_launch":remembered,"last_wave":book.last_wave,
 		"next_wave":_next_wave,"boss":_next_wave%5==0,"rules":C.RULES,"decision_limit":turn_limit,
 		"pending_change":_pending_change if mode in ["reply","continue"] else "",
 		"answered_axes":_answered.duplicate(),"previous_answers":_answers.duplicate()}
@@ -282,10 +289,13 @@ func submit(raw: String) -> bool:
 	_last_input = text
 	draft = base
 	_start_draft = base.duplicate(true)
-	_page = "edit" if mode in ["reshape","counter"] else "parts"
+	if mode=="counter" and selected>=0: _plan = _offer_plans[selected].duplicate(true)
+	elif mode=="reshape": _plan = book.design.duplicate(true)
+	_page = "design" if not _plan.is_empty() or draft.cast.is_empty() else "edit"
 	if mode=="counter": _pending_change = text
 	if mode in ["reply","continue"] and not _resume.is_empty():
 		_page = _resume.page
+		_plan = _resume.get("plan",{}).duplicate(true)
 		_start_draft = _resume.base
 		_pending_change = _resume.change
 		_answered = _resume.answered.duplicate()
@@ -310,10 +320,17 @@ func _make_ticket() -> Dictionary:
 		"revision":revision,"provider":provider.generation}
 
 func _surface(left: int) -> Dictionary:
+	if _page=="design":
+		return Design.surface(_plan,_start_draft!=draft,left)
 	var legal := Compiler.legal(draft,book.history)
 	if not _start_draft.cast.is_empty() and _start_draft==draft: legal.erase("present")
+	if "present" in legal:
+		var preview := Compiler.compile(draft,false,book.history,[],false)
+		if not preview.get("open",[]).is_empty(): legal.erase("present")
 	if left<=1: legal = legal.filter(func(tool):return tool in ["ask","decline","present"])
-	return C.surface(legal,_page,left)
+	var surface := C.surface(legal,_page,left)
+	if "draw_sprite" in surface.names: surface.names.push_front("draw_figure")
+	return surface
 
 func _next() -> void:
 	if not _current() or phase!="composing" or not _ticket.is_empty(): return
@@ -333,7 +350,8 @@ func _next() -> void:
 	_deadline = mini(_turn_deadline,Time.get_ticks_msec()+CALL_MSEC)
 	_legal = available.names
 	_sections = available.sections
-	var request := {"context":_context,"history":_transcript.duplicate(true),"sections":_sections}
+	var request := {"context":_context,"history":_transcript.duplicate(true),"sections":_sections,
+		"design":_page=="design","handle":_plan.get("handle",0)}
 	provider.submit(_ticket.duplicate(),request,_legal.duplicate())
 	changed.emit()
 
@@ -368,7 +386,8 @@ func _complete(ticket: Dictionary, reply: Dictionary) -> void:
 		_page = reply.args.section
 		_feedback(reply,{"ok":true,"draft":draft,"feedback":{"ok":true,"section":_page}})
 		return
-	var result := Compiler.edit(draft,reply.name,reply.args,book.history)
+	var result := Design.edit(draft,_plan,revision,reply.name,reply.args,book.history) if Design.DESCRIPTIONS.has(reply.name) \
+		else Compiler.edit(draft,reply.name,reply.args,book.history)
 	if result.ok and result.has("terminal"):
 		decision_complete.emit(reply.name,"OK")
 		if result.terminal=="ask":
@@ -383,13 +402,13 @@ func _complete(ticket: Dictionary, reply: Dictionary) -> void:
 		changed.emit()
 		focus_requested.emit("editor")
 		return
-	if result.ok and reply.name=="present" and not _start_draft.cast.is_empty():
+	if result.ok and reply.name in ["present","offer"] and not _start_draft.cast.is_empty():
 		var previous := _start_draft.duplicate(true)
 		if previous == result.draft:
 			result = {"ok":false,"feedback":{"ok":false,"code":"UNCHANGED"}}
 	if result.ok and (result.has("spell") or result.has("review")):
 		phase = "checking"
-		_balance_only = reply.name=="quote"
+		_balance_only = result.has("review")
 		_verdict = {"call":reply,"edit":result}
 		_ticket = _make_ticket()
 		_deadline = _turn_deadline
@@ -402,6 +421,7 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 	var feedback: Dictionary = result.feedback.duplicate(true)
 	if result.ok:
 		draft = result.draft
+		_limitation = ""
 		last_edit = reply.name
 		if reply.name not in ["quote","browse"]:
 			revision += 1
@@ -413,9 +433,13 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 			if reply.name=="define_bodies" and reply.args.bodies.size()==4 and draft.bodies.size()<C.LIMITS.bodies:
 				_page = "parts"
 			if reply.name=="replace_node": _page = "edit"
+			if result.has("plan"):
+				_plan = result.plan
+				_page = "design"
 			_record_evidence(reply,feedback)
 	else:
 		repairs += 1
+		_limitation = feedback.get("code","")
 		if not feedback.has("hint") and C.HINTS.has(feedback.get("code","")):
 			feedback.hint = C.HINTS[feedback.code]
 		if reply.name=="present" and feedback.get("code")!="INCOMPLETE": _page = "edit"
@@ -434,13 +458,20 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 	_next.call_deferred()
 
 func _record_evidence(reply: Dictionary, feedback: Dictionary) -> void:
-	# Accepted append-only operations have at most 1 + 4 + 12 + 24 entries.
-	# No previous arguments or drawings need to be echoed on a new turn.
+	# Keep only accepted reference edges. A new sketch starts a fresh proof.
 	var item := {"id":reply.id,"name":reply.name,"model":reply.get("model",""),"args":{},"feedback":{"ok":true}}
 	match reply.name:
-		"set_cast":
+		"sketch":
+			_evidence = []
+			item.feedback.drawing = feedback.drawing
+			item.feedback.silhouette = feedback.silhouette
+		"compose","adjust_cast":
+			var ref := "drawing" if reply.name=="compose" else "proposal"
+			item.args[ref] = reply.args[ref]
+			for key in ["drawing","rules","proposal"]: item.feedback[key] = feedback[key]
+		"set_cast","precision_cast":
 			if not _evidence.is_empty(): return
-		"draw_sprite":
+		"draw_sprite","draw_figure":
 			item.feedback.drawing = feedback.drawing
 			item.feedback.silhouette = feedback.silhouette
 		"define_bodies":
@@ -455,6 +486,12 @@ func _balanced(proof: Dictionary) -> void:
 	var call: Dictionary = _verdict.call
 	var edit: Dictionary = _verdict.edit
 	_verdict = {}
+	if proof.get("ok",false) and call.name in ["compose","adjust_cast"]:
+		var witnessed: bool = proof.damage>0 or proof.control>0 or proof.displacement>0 or proof.healing>0 or proof.slow>0 or proof.cues.has("catch")
+		if not witnessed:
+			_feedback(call,{"ok":false,"feedback":{"ok":false,"code":"NO_PAYOFF",
+				"hint":"No effect in twelve combat checks. Try longer reach, nearest aim, wider contact or an earlier reaction. Decline if the core request cannot be delivered."}})
+			return
 	if not proof.get("ok",false):
 		_feedback(call,{"ok":false,"feedback":{"ok":false,"code":proof.get("code","SIMULATION"),
 			"weaker":proof.get("weaker",{})}})
@@ -473,16 +510,18 @@ func _balanced(proof: Dictionary) -> void:
 	draft = edit.draft
 	_resume = {}
 	provider.accepted_offer(_evidence,call)
-	decision_complete.emit("present","OK")
+	decision_complete.emit(call.name,"OK")
 	offers.append(offer)
 	_offer_origins.append(initial)
+	_offer_plans.append(_plan)
 	if offers.size()>2:
 		offers.pop_front()
 		_offer_origins.pop_front()
+		_offer_plans.pop_front()
 	selected = offers.size()-1
 	phase = "offered"
 	mode = "counter"
-	last_edit = "present"
+	last_edit = call.name
 	notice = ""
 	_clear_turn()
 	changed.emit()
@@ -514,6 +553,10 @@ func _fail(reason: String) -> void:
 	if mode=="reply": axis = _previous_axis
 	notice = reason if reason in ["UNAVAILABLE","BUSY","TIMEOUT","BAD_RESPONSE","INCOMPATIBLE","REFUSED",
 		"ALLOWANCE","CANCELLED","UNAUTHORIZED","STALE"] else "BAD_RESPONSE"
+	if reason=="ALLOWANCE" and _limitation!="":
+		notice = "CANNOT_COMPLETE"
+		if _limitation.begins_with("OVER_"): notice = "TOO_EXPENSIVE"
+		if _limitation=="NO_PAYOFF": notice = "UNPROVEN"
 	_clear_turn()
 	changed.emit()
 	focus_requested.emit("editor")
@@ -533,6 +576,7 @@ func bind(confirm: bool) -> bool:
 	if not _current() or phase in WAIT or selected<0 or book.settled: return false
 	var offer := current_offer()
 	if not book.bind(offer.id,offer.edit,confirm): return false
+	book.design = C.freeze(_offer_plans[selected].duplicate(true))
 	_upgrades()
 	return true
 

@@ -27,8 +27,13 @@ func accepted_offer(history: Array, terminal: Dictionary) -> void:
 func capabilities() -> Dictionary:
 	return {"configured":true,"enabled":enabled,"verified":false,"test_double":true}
 
+static func precision(request: Dictionary) -> Array:
+	var steps := F.edits(request)
+	steps[0][0] = "precision_cast"
+	return steps
+
 func plan(request: Dictionary) -> void:
-	script_calls = F.edits(request)
+	script_calls = precision(request)
 	script_calls.insert(script_calls.size()-1,["quote",{}])
 
 func cancel(ticket: Dictionary) -> void:

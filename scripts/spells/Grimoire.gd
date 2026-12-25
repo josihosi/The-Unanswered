@@ -4,6 +4,7 @@ const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
 const C := preload("res://scripts/spells/SpellContract.gd")
 
 var equipped: Compiler.Compiled
+var design := {} # Compact typed choices only. No conversation or tool transcript.
 var history := {}
 var last_wave := {}
 var copy_source := {}
@@ -24,6 +25,7 @@ func reset(id: int, seed_value: int) -> void:
 	run_seed = seed_value
 	visit = 0
 	equipped = null
+	design = {}
 	history = {}
 	last_wave = {}
 	copy_source = {}
@@ -71,6 +73,7 @@ func bind(id: String, edit: int, replace: bool) -> bool:
 	var check := Compiler.compile(offer.spell.data.source, true, history)
 	if not check.has("spell") or check.spell.data.id != offer.spell.data.id or check.bounds != offer.quote: return false
 	copy_source = history if check.spell.data.copy_id != "" else {}
+	design = {}
 	equipped = check.spell
 	revision += 1
 	return keep()

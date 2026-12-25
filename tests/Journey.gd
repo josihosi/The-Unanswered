@@ -4,6 +4,7 @@ extends Node
 const Pilot := preload("res://tests/Pilot.gd")
 const Scripted := preload("res://tests/ScriptedTransport.gd")
 const F := preload("res://tests/Fixtures.gd")
+const Samples := preload("res://tests/CompositionSamples.gd")
 const Lines := preload("res://scripts/prayer/DeityLines.gd")
 const LIVE_LIMIT := 16
 const SINGLE_LIMIT := 12
@@ -360,8 +361,8 @@ func _negotiate() -> bool:
 	panel.connect_btn.pressed.emit()
 	if open_prayer: return await _negotiate_open()
 	if not live:
-		session.provider.plan(F.mesh())
-		session.provider.script_calls.insert(2,["ask",{"axis":"timing"}])
+		session.provider.script_calls = Samples.spinner()
+		session.provider.script_calls.insert(1,["ask",{"axis":"timing"}])
 	var prayer := WISH
 	if record_run: prayer = "can i get a little spider that runs around me and makes a web? it should slow stuff down then go boom from the oldest thread to the next one"
 	if not await _send(prayer): return false
@@ -371,8 +372,7 @@ func _negotiate() -> bool:
 	await _still("offer",4.1)
 	if _web_order(original)!="first" or original.style.fit!="direct": return false
 	if not live:
-		var change := {"id":6,"kind":"rule","record":F.mesh("last").rules[5]}
-		session.provider.script_calls = [["replace_node",{"changes":[change]}],["quote",{}],["present",F.STYLE]]
+		session.provider.script_calls = [["compose",Samples.threads("newest",2)],["offer",Samples.offer(4)]]
 	if session.provider.remaining(2)<2: return false
 	if not await _send("wait can the newest thread blow up first instead?" if record_run else COUNTER): return false
 	var altered: Dictionary = session.current_offer().spell.data
@@ -388,9 +388,7 @@ func _negotiate_open() -> bool:
 	# No checking player words or expecting a particular kind of weapon.
 	# This tests transport→verified card→equip→cast. A human must judge fit.
 	if not live:
-		var control := F.frost()
-		control.rules[0].actions[0].heading = "nearest"
-		session.provider.plan(control)
+		session.provider.script_calls = Samples.frost()
 	if not await _send(custom_wish): return false
 	if live and not session.provider.capabilities().verified: return false
 	if not live and not session.provider.handled: return false
@@ -399,7 +397,8 @@ func _negotiate_open() -> bool:
 	if custom_change!="":
 		if session.provider.remaining(2)<2: return false
 		if not live:
-			session.provider.script_calls = [["set_cast",first.source.cast.merged({"trigger":"auto"},true)],["present",F.STYLE]]
+			session.provider.script_calls = [["adjust_cast",{"proposal":2,"trigger":"auto","cadence":"adaptive"}],
+				["offer",Samples.offer(4)]]
 		if not await _send(custom_change): return false
 		var altered: Dictionary = session.current_offer().spell.data
 		if session.offers.size()!=2 or altered.id==first.id: return false

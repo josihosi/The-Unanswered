@@ -1,0 +1,304 @@
+extends RefCounted
+## Translate one closed, relative composition into the same bodies, rules and
+## effect ledger used by precision edits. No player words, RNG or run state.
+## Each instance is one transaction. Never expose a partially built definition.
+const C := preload("res://scripts/spells/SpellContract.gd")
+const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
+const Layout := preload("res://scripts/spells/SpriteLayout.gd")
+const SELF := {"kind":"self"}
+const SUBJECT := {"kind":"subject"}
+const TEMP_STYLE := {"trail":"none","sound":"quiet","emphasis":"motion","fit":"direct","omissions":[]}
+const LENGTH := {"brief":48,"medium":90,"lasting":150}
+const RADII := {"small":48,"medium":76,"large":108}
+const SPEED := {"slow":210,"normal":390,"fast":600}
+const ROTATION := {"slow":120,"normal":210,"fast":330}
+const TYPES := {"projectile":"shot","companion":"actor","field":"zone","ring":"zone",
+	"trail":"zone","sweep":"blade","thrust":"blade","pin":"point"}
+var _d := Compiler.blank()
+var _nodes := []
+var _art := {"reuse":1}
+var _problem := {}
+var _part := "main"
+var _used := {}
+var _origins := {}
+
+func _fail(code: String, field: String, hint: String) -> void:
+	if _problem.is_empty(): _problem = {"code":code,"field":_part+"."+field,"hint":hint}
+
+static func cooldown(cadence: String) -> int:
+	return 360 if cadence=="adaptive" else int(cadence.trim_suffix("s"))*60
+
+static func _path(form: Dictionary, size: String, life: int, hits: int) -> Dictionary:
+	var speed: int = SPEED[form.speed]
+	var angular: int = ROTATION[form.speed]
+	match form.path:
+		"fixed","follow_owner": return {"kind":"fixed"}
+		"straight": return {"kind":"line","speed":speed}
+		"homing": return {"kind":"seek","speed":speed,"turn":540,"reach":480}
+		"bounce","homing_bounce":
+			return {"kind":"rebound","speed":speed,"turn":540 if form.path=="homing_bounce" else 0,
+				"reach":360,"legs":maxi(1,hits)}
+		"return": return {"kind":"return","speed":speed,"age":floori(life*0.36)}
+		"seek_return": return {"kind":"sortie","speed":speed,"turn":540,"reach":360,
+			"out":floori(life*0.35),"back":floori(life*0.55)}
+		"orbit","reverse_orbit":
+			return {"kind":"orbit","radius":RADII[size],"angular":angular if form.path=="orbit" else -angular,"approach":0}
+		"spiral": return {"kind":"spiral","radius":6,"angular":angular,
+			"growth":{"slow":72,"normal":120,"fast":174}[form.speed]}
+	return {}
+
+func _body(part: Dictionary, art: int) -> Dictionary:
+	var form: Dictionary = part.form
+	var type: String = TYPES[form.kind]
+	var tier: String = part.size
+	var life: int = LENGTH[part.duration]
+	if type=="point": return {"kind":type,"life":life,"art":art}
+	var motion := {}
+	var shape := {}
+	if type=="blade":
+		var active: int = {"brief":8,"medium":14,"lasting":22}[part.duration]
+		life = active+10
+		shape = {"kind":"sector","reach":{"small":64,"medium":96,"large":136}[tier],
+			"angle":120 if form.kind=="sweep" else 15,"active":active,"windup":4,"recovery":6}
+		motion = {"kind":"swing" if form.kind=="sweep" else "thrust"}
+	else:
+		motion = _path(form,tier,life,part.contact.get("hits",1))
+		match form.kind:
+			"ring": shape = {"kind":"annulus","start":6,"end":{"small":80,"medium":128,"large":168}[tier],"width":12}
+			"trail": shape = {"kind":"strip","points":8,"width":{"small":6,"medium":12,"large":20}[tier]}
+			"field": shape = {"kind":"disk","radius":RADII[tier]}
+			"projectile": shape = {"kind":"disk","radius":{"small":5,"medium":9,"large":15}[tier]}
+			"companion": shape = {"kind":"disk","radius":{"small":9,"medium":15,"large":22}[tier]}
+	return {"kind":type,"life":life,"art":art,"shape":shape,"path":motion,"loss":"expire","track":0}
+
+func _art_id(look: String) -> int:
+	if not _art.has(look):
+		_d.drawings.append(Layout.accent(look,_d.drawings[0].palette))
+		_art[look] = _d.drawings.size()
+	return _art[look]
+
+func _rule(source: int, event: String, select: Dictionary, actions: Array, quota: int, opts := {}) -> void:
+	var r := {"source":source,"event":event,"at":0,"tests":[],"select":select,"delay":0,
+		"repeat":1,"gap":0,"each":1,"quota":quota,"policy":"event","rehit":0,"actions":actions}
+	_d.rules.append(r.merged(opts,true))
+	_origins[_d.rules.size()] = _part
+
+# Amounts are derived from the paid multiplicity, never parsed from prose.
+# No selected effect or target is removed to balance an expensive combination.
+func _payload(effects: Array, element: String, uses: int) -> int:
+	var list := []
+	var seen := {}
+	for name in effects:
+		if seen.has(name):
+			_fail("DUPLICATE_EFFECT","effects","Choose each effect once. Increase hits for more applications.")
+			return 0
+		seen[name] = true
+		match name:
+			"damage": list.append({"kind":"damage","amount":clampi(floori(14.0/uses),1,12)})
+			"push","pull": list.append({"kind":name,"amount":15 if uses<=3 else 10})
+			"slow": list.append({"kind":"slow","duration":24,"amount":25 if uses<=4 else 15})
+			"stun": list.append({"kind":"stun","duration":12 if uses<=3 else 6})
+			"hold": list.append({"kind":"hold","duration":30})
+			"burn":
+				_d.channels.append({"scope":"victim","type":"status","cap":1,"life":37,"stack":"target","loss":"time"})
+				list.append({"kind":"burn","channel":_d.channels.size(),"ticks":3,"interval":12,"amount":2 if uses<=3 else 1})
+	if seen.has("push") and seen.has("pull"):
+		_fail("IMPULSE_CONFLICT","effects","Choose push or pull on one contact. Put an opposite force on a later reaction.")
+		return 0
+	_d.payloads.append({"recipient":"enemy","element":element,"scale":100,"extra":0,"share":0,
+		"neighbors":0,"group":0,"leech":0,"bank":0,"effects":list})
+	return _d.payloads.size()
+
+static func _apply(id: int) -> Dictionary:
+	return {"kind":"apply","origin":"source","payload":id}
+
+func _contact(node: Dictionary, spec: Dictionary) -> void:
+	var b: Dictionary = _d.bodies[node.id-1]
+	if spec.kind=="passive": return
+	if b.kind=="point":
+		_fail("PIN_SENSOR","contact","Pins are anchors. Choose passive and connect them, or use a field to contact enemies.")
+		return
+	_used[node.id] = true
+	if spec.kind=="intercept":
+		if b.kind not in ["actor","zone"] or b.shape.kind!="disk":
+			_fail("INTERCEPT_SHAPE","contact","Use intercept on a companion or a disk field.")
+			return
+		_rule(node.id,"catch",SELF,[{"kind":"phase","ref":"source","value":1}],spec.shots*node.count,
+			{"each":spec.shots,"tests":[{"kind":"shot","max_hp":16}]})
+		return
+	if spec.kind=="capture" and b.kind!="actor":
+		_fail("HOLD_CARRIER","contact","Capture needs a companion to carry the foe.")
+		return
+	var hits: int = spec.get("hits",1)
+	var uses: int = node.count*hits
+	var packet := _payload(spec.get("effects",["hold"]),spec.get("element","neutral"),uses)
+	if not _problem.is_empty(): return
+	node.packet = packet
+	node.hits = hits
+	var opts := {"each":hits,"policy":"once"}
+	if spec.kind=="repeat":
+		opts.policy = "interval"
+		opts.rehit = 12
+	if spec.kind=="capture": opts.tests = [{"kind":"ordinary"}]
+	if b.get("path",{}).get("kind")=="rebound" and hits<2:
+		_fail("BOUNCE_COUNT","contact.hits","Choose at least two hits for a bounce, or choose homing for one target.")
+		return
+	_rule(node.id,"contact",SUBJECT,[_apply(packet)],uses,opts)
+
+func _emit(part: Dictionary, look: String, parent: Dictionary, when: String) -> void:
+	var form: Dictionary = part.form
+	var body := _body(part,_art_id(look))
+	_d.bodies.append(body)
+	var id: int = _d.bodies.size()
+	var path: String = form.get("path","")
+	var action := {"kind":"create","body":id,"at":"impact","frame":"world",
+		"heading":{"cursor":"aim","movement":"move","forward":"tangent"}.get(part.aim,part.aim),
+		"angle":0,"offset":0,"count":part.copies,"spread":0,"exclude":false}
+	if part.copies>1 and part.aim!="radial": action.spread = 40
+	if part.copies>1 and (path in ["fixed","follow_owner"] or body.kind=="point"): action.offset = 36
+	if path in ["follow_owner","orbit","reverse_orbit","spiral"] or body.kind=="blade":
+		action.frame = "owner"
+	if path=="follow_owner": action.at = "owner"
+	var source := 0
+	var event := "cast"
+	var opts := {}
+	var calls := 1
+	var last := 0
+	var origin_end := 0
+	if when=="on_cast":
+		if action.heading in ["nearest","strongest"]: _d.cast.requires_target = true
+	else:
+		_used[parent.id] = true
+		source = parent.id
+		calls = parent.count
+		last = parent.last
+		var owner: Dictionary = _d.bodies[parent.id-1]
+		origin_end = parent.last+owner.life
+		var motion: String = owner.get("path",{}).get("kind","")
+		match when:
+			"on_touch":
+				if owner.kind=="point":
+					_fail("NO_CONTACT","when","A pin cannot touch a foe. Choose a moving body or another event.")
+					return
+				event = "contact"
+				last += owner.life
+				if form.kind=="trail" and path=="fixed":
+					action.at = "subject"
+					action.frame = "subject"
+					action.exclude = true
+				elif form.kind=="projectile": action.exclude = true
+			"on_defeat":
+				if not parent.get("packet",0) or not parent.damaging:
+					_fail("NO_DAMAGE","when","A defeat needs damage or burn on the parent. Use on_touch for contact alone.")
+					return
+				event = "death"
+				source = -parent.packet
+				calls *= parent.hits
+				last += owner.life+parent.tail
+			"on_expiry":
+				event = "expire"
+				last += owner.life
+			"on_release":
+				if parent.contact!="capture":
+					_fail("NO_CAPTURE","when","Only a companion with capture releases a foe.")
+					return
+				event = "release"
+				last += owner.life
+			"on_return":
+				if motion not in ["return","sortie"]:
+					_fail("NO_RETURN","when","Use return or seek_return on the parent, or choose another event.")
+					return
+				event = "return"
+				last += owner.life
+			"after_half_second","drop_three","drop_five":
+				event = "timer"
+				var times: int = {"after_half_second":1,"drop_three":3,"drop_five":5}[when]
+				var gap := 30 if times==1 else floori(owner.life/float(times+1))
+				if gap<6 or times*gap>owner.life:
+					_fail("TIMER_LIFE","when","The parent must last long enough for this sequence. Choose a longer duration or fewer drops.")
+					return
+				opts = {"at":gap,"gap":gap if times>1 else 0,"repeat":times}
+				calls *= times
+				last += times*gap
+	if calls>64 or calls*part.copies>C.ROOT.live:
+		_fail("MULTIPLICITY","copies","Too many descendants. Reduce copies or use a single reaction.")
+		return
+	_rule(source,event,SELF,[action],calls,opts)
+	var effects: Array = part.contact.get("effects",[])
+	var node := {"id":id,"last":last,"origin_end":origin_end,"count":calls*part.copies,"field":_part,
+		"contact":part.contact.kind,"damaging":"damage" in effects or "burn" in effects,"tail":36 if "burn" in effects else 0}
+	_nodes.append(node)
+	_contact(node,part.contact)
+
+# Join existing instances of any chosen type. A connection is independent of
+# how its endpoints were created. A pulse requires live edges at every hop.
+func _join(spec: Dictionary) -> void:
+	var node: Dictionary = _nodes[0] if spec.among=="main" else _nodes.back()
+	if node.count<2:
+		_fail("NEED_INSTANCES","among","Join at least two copies. Emit several bodies or use drop_three or drop_five.")
+		return
+	if spec.crossing.is_empty() and spec.pulse.is_empty():
+		_fail("NO_LINK_EFFECT","crossing","Choose a crossing effect or a pulse, or omit the connection.")
+		return
+	var b: Dictionary = _d.bodies[node.id-1]
+	var limit: int = spec.neighbors
+	var edges: int = (node.count-1)*limit
+	if edges>C.ROOT.links:
+		_fail("OVER_LINKS","neighbors","Reduce neighbors or the number of emitted bodies.")
+		return
+	_used[node.id] = true
+	var link: int = _d.bodies.size()+1
+	_d.bodies.append({"kind":"link","art":b.art,"life":b.life,"group":1,"width":4,"span":240,
+		"degree":4,"relation":"both","sense_until":0})
+	_rule(node.id,"spawn",{"kind":"near","body":node.id,"order":"nonadjacent","radius":240,"limit":limit},
+		[{"kind":"link","body":link,"a":"source","b":"target"}],edges)
+	if not spec.crossing.is_empty():
+		var payload := _payload(spec.crossing,spec.element,edges)
+		if not _problem.is_empty(): return
+		_rule(link,"cross",SUBJECT,[_apply(payload)],edges,{"policy":"once"})
+	if spec.pulse.is_empty(): return
+	var p: Dictionary = spec.pulse[0]
+	var delay: int = {"slow":18,"normal":12,"fast":6}[p.speed]
+	var order := "first" if p.start=="oldest" else "last"
+	var start: int = maxi(node.last,node.origin_end if p.after=="source_expires" else 0)+6
+	# If all possible endpoints have expired there is no honest seed.
+	if start>360 or start>=node.last+b.life:
+		_fail("PULSE_TIME","pulse","Choose longer lived nodes or an earlier emission.")
+		return
+	_rule(0,"timer",{"kind":"members","body":link,"order":order,"limit":1},
+		[{"kind":"travel","group":1,"hops":clampi(edges-1,1,8),"delay":delay,"visits":edges,"fan":4}],1,{"at":start})
+	var packet := _payload(p.effects,spec.element,edges)
+	if not _problem.is_empty(): return
+	_rule(link,"arrival",{"kind":"near","body":0,"order":"nearest","radius":60,"limit":1},[_apply(packet)],edges)
+
+func build(behavior: Dictionary, root: Dictionary, trigger: String, cadence: String) -> Dictionary:
+	_d.cast = {"trigger":trigger,"cooldown":cooldown(cadence),"requires_target":false}
+	_d.drawings = [root]
+	_d.style = TEMP_STYLE.duplicate(true)
+	_emit(behavior.main,"reuse",{},"on_cast")
+	if not _problem.is_empty(): return _problem
+	for i in behavior.reactions.size():
+		var r: Dictionary = behavior.reactions[i]
+		_part = "reactions[%d]"%i
+		_emit(r.part,r.appearance,_nodes[0] if r.from=="main" else _nodes.back(),r.when)
+		if not _problem.is_empty(): return _problem
+	for spec in behavior.connections:
+		_part = "connections"
+		_join(spec)
+		if not _problem.is_empty(): return _problem
+	for node in _nodes:
+		if not _used.has(node.id):
+			_part = node.field
+			_fail("UNUSED_BODY","contact","A passive body needs a child or connection. Give it a contact effect or remove it.")
+			return _problem
+	var result := Compiler.compile(_d,true)
+	if result.has("code"):
+		if _origins.has(result.get("rule",0)): result.stage = _origins[result.rule]
+		return result
+	if cadence=="adaptive":
+		_d.cast.cooldown = maxi(90,result.bounds.min_cooldown)
+		if _d.cast.cooldown<360:
+			result = Compiler.compile(_d,true)
+			if result.has("code"): return result
+	result.draft = _d
+	return result
