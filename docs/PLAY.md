@@ -21,7 +21,8 @@ with `chmod +x TheUnanswered.x86_64`. The game uses OpenGL Compatibility.
 | Arena | Mouse, Q | Aim directional spells and invoke an equipped manual spell |
 | Arena | Esc | Pause or resume |
 | Shop | F1, F2, F3, F4 | Weapons, training, relics, prayer |
-| Pray | Ctrl+Enter, Esc | Send a prayer or cancel a pending request |
+| Pray | Ctrl+Enter | Send the current message |
+| Pray | Esc | Cancel a request or a replacement confirmation. When idle, go back to the shop |
 | Shop | Ctrl+N | Go to the next wave. Any pending request and unclaimed upgrade are lost |
 
 ## At the moon's altar
@@ -30,15 +31,19 @@ Prayer is optional. On the first visit you can always select **Pass & upgrade**.
 Pick one of three free improvements, then make purchases in any tab. Keep an eye on
 the six weapon slots. Combining identical weapon tiers can free a slot.
 
-A connected game lets you describe what should appear, how it moves, when it acts
-and what happens afterward. Try asking for an ally that catches one foe and leaves
-a lingering mist. Read **What happens**, **When** and **Limits**. **Show timeline**
-gives more detail. The card describes what the engine accepted. A damage limit is
-a maximum, so an empty cast can still miss.
+A connected game lets you ask for magic in your own words. Try asking for an
+ally that catches one foe and leaves a lingering mist. You have 400 characters
+for a new wish and 240 for a follow-up. When Luna asks a question, write your
+own answer or select **Suggest a reply**. You can edit that suggestion before
+pressing **Send**. Your draft stays available while you switch shop tabs.
 
-**Counter** revises a selected offer. Compare it with the earlier version, then
-**Bind spell** to equip one. Later you can reshape it, keep it and upgrade, or
-confirm its replacement. Replacing it also removes its spell-specific improvements.
+Read the card for the trigger, cooldown, effects and any parts left out. Select
+**Details** for the timeline, limits and comparison. An upper damage limit
+assumes successful hits. A spell can still miss. To change an offer, describe
+the change and press **Send**. Use **Earlier** and **Latest** to compare.
+Choose **Accept spell** to equip one. Use **Options** to begin a new prayer,
+reshape an equipped spell or go offline. Replacing a spell needs a second
+confirmation and removes its spell-specific upgrades.
 A run has one spell slot. A new run starts empty. Watch the trigger and cooldown
 in the arena. Some casts are automatic or require taking a hit.
 
@@ -57,8 +62,9 @@ a prayer or a command line. The only service destination is
 through `HTTPS_PROXY` with an HTTP host and port. TLS verification stays enabled.
 
 Open **Pray**, select **Enable Luna**, then **Send**. Enable alone sends nothing.
-One submitted message can use up to 20 billable API calls. Your prayer, relevant
-spell details and recent combat totals go to OpenAI. Keep personal information out.
+One submitted message can use up to 20 billable API calls. Your prayer, replies
+for the current draft, relevant spell details and recent combat totals go to
+OpenAI. Keep personal information out. Closing the visit clears the conversation.
 The game requests `store=false`. Provider retention rules and current API pricing
 still apply. Cancelling cannot undo charges for a request already sent.
 A configured key alone does not establish that live spell synthesis works.

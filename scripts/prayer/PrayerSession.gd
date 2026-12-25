@@ -411,6 +411,8 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 			_record_evidence(reply,feedback)
 	else:
 		repairs += 1
+		if not feedback.has("hint") and C.HINTS.has(feedback.get("code","")):
+			feedback.hint = C.HINTS[feedback.code]
 		if reply.name=="present" and feedback.get("code")!="INCOMPLETE": _page = "edit"
 	decision_complete.emit(reply.name,feedback.get("code","OK"))
 	feedback.revision = revision

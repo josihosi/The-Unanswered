@@ -19,7 +19,9 @@ Use WASD or the arrows to move. Weapons fire automatically. After the first wave
 press **F4** in the shop. **Pass & upgrade** works offline. With authorized API
 access, **Enable Luna** lets you send a prayer. Ask what should appear, how it
 should move, and what should trigger its effect. Read the offer, counter it if
-needed, bind it and choose a free improvement. Press **Ctrl+N** to continue.
+needed, choose **Accept spell** and take a free improvement. Press **Ctrl+N**
+to continue. A clarification keeps the accepted parts of the draft. Suggested
+answers stay editable until the player presses **Send**.
 Invoke a manual cast with **Q**. Pause with **Esc**.
 
 ## How it works
@@ -82,16 +84,25 @@ tools/test.sh
 tools/arena-check.sh ../checks
 tools/test.sh -- Crowd
 godot --headless --path . --fixed-fps 60 res://tests/Journey.tscn -- --two-waves
+godot --headless --path . --fixed-fps 60 res://tests/Journey.tscn -- --two-waves-open
 ```
 
 The second command runs the ordinary suite at 30 and 120 simulated presentation
 rates and compares the ordered combat digests for all 23 cases and their controls.
 The isolated crowd check pairs identical late-wave lanes with and without a spell.
+The two short routes use synthetic tool responses. One exercises a question and
+a counter that changes a chain reaction. The other exercises the general
+offer, revision and cast path with a change of trigger. Both require a measured
+effect during wave two. Neither interprets arbitrary player text offline.
 For the rendered fixtures, open `tests/Showcase.tscn` and press **F6**. For a
 normal-speed scripted playthrough, open `tests/Journey.tscn` and press **F6**.
 They run the production Main scene and shop with an offline test transport.
-Recordings stay in `.godot/arena-replay/` and `.godot/journey/`. Neither test
-scene is the release entry point.
+For a continuous two-wave capture with original audio, enable Godot's Movie
+Maker mode, open `tests/RawGameplay.tscn` and press **F6**. The recording scene
+refuses command-line arguments and only uses the offline transport. The
+movie goes to `.godot/raw-gameplay.avi`, screenshots to `.godot/journey/`
+and the fixture frames to `.godot/arena-replay/`. Test scenes and the scripted
+provider are excluded from the release.
 
 ### Optional live check
 
@@ -99,10 +110,21 @@ Only with explicit approval for paid OpenAI usage, a configured runtime credenti
 and Python 3 available, run `tools/verify-live.sh --live-smoke`. This uses the
 production adapter to negotiate one branching web, request one change, bind an
 offer, choose an upgrade and exercise it in wave two. It stops at a combined
-16-request ceiling. No automatic rerun or fallback model is used. A failed
-structural check or a missed collision needs review. The smoke is a narrow
-integration test and does not measure generalization. The default offline tests
-make zero provider calls.
+16-request ceiling. For an independent prayer, use `tools/verify-live.sh --live-prayer`
+instead. Type one fictional wish and one optional revision on separate lines.
+Leave the second line empty for a single wish with a 12-request ceiling. A
+revision shares the 16-request ceiling. The test pilot can accept up to two
+editable suggestions in response to distinct clarification questions. In the
+game, each message waits for the player to press Send.
+
+Neither route retries a transport failure or substitutes another model. The
+runner reports per-turn decisions, validated operation names, error categories,
+HTTP status, byte counts, usage and estimated list cost for metered calls.
+Missing usage and cache discounts make the estimate different from a bill.
+It deliberately excludes entered text, raw provider output and authorization
+data. Review the first result, including refusals, partial offers, timing and
+actual combat effects. A technical pass alone cannot establish whether the
+spell matched the player's idea. Default offline tests make zero provider calls.
 
 ## Credits
 

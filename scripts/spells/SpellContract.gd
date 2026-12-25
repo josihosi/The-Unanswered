@@ -28,7 +28,7 @@ const DESCRIPTIONS := {
 	"revise_sprite": "Redraw an existing rig with its original drawing ID.",
 	"define_bodies": "Declare friendly bodies. Shots contact, actors move, zones sense, links attach. Life ticks. Art is a returned drawing ID. Center anchor chosen on creation. speed in px/s, angular in degrees/s.",
 	"define_payloads": "Declare effects on enemies, or heal owner at return only. Neutral defaults scale=100 extra=0 share=0 neighbors=0 group=0 leech=0 bank=0. Share conserves damage; leech credits actual loss in a bank channel.",
-	"add_rules": "Append channels and 1..4 rules. Source 0=root, positive body ID, negative payload ID for receipts. at=0 except timer age or distance. Each source fires <=each, <=quota total selected executions per cast. delay=0 repeat=1 gap=0 rehit=0 for immediate once. self for creation, subject for contacts. body 0 in queries means foes. store refers to a handle channel. Outputs out1..out3 refer to earlier tuple actions.",
+	"add_rules": "Append channels and 1..4 rules. Source 0=root, positive body ID, negative payload ID for receipts. at=0 except timer age or distance. Each source fires <=each, <=quota total selected executions per cast. delay=0 repeat=1 gap=0 rehit=0 for immediate once. self for creation, subject for contacts. body 0 in queries means foes. Heading nearest aims at a nearby foe, aim follows the mouse, radial starts at world right. Single create count=1 spread=0 offset=0 angle=0 exclude=false. store refers to a handle channel. Outputs out1..out3 refer to earlier tuple actions.",
 	"copy_ability": "Replay the latest actual non-copy launch once after the selected rule, from its live source or captured point. Change one rider or scale direct power.",
 	"replace_node": "Atomically replace existing body, payload or rule records. Keep IDs. All references must remain valid.",
 	"quote": "Optional detailed price check. Edits already report price. Skip this when ready to present.",
@@ -36,6 +36,42 @@ const DESCRIPTIONS := {
 	"ask": "End the turn with an authored question only for a blocking ambiguity or trade. Never repeat an answered question.",
 	"decline": "Decline an unsupported, out-of-scope or unaffordable wish. Ends this turn.",
 	"browse": "Show another set of legal tools next decision. No edit. parts for art/bodies/payloads, logic for rules/copy, edit for replacement. Only if a needed tool is absent.",
+}
+
+# Corrections are emitted only for the failed constraint. They do not
+# mutate a draft, add rules or choose a behavior on the player's behalf.
+const HINTS := {
+	"COOLDOWN_GRID":"Use a cooldown divisible by 6 in 60..360 ticks.",
+	"SECTOR_BODY":"Use a sector only with a blade. Other bodies use a point, disk, annulus or strip.",
+	"SECTOR_PATH":"Pair sector with swing or thrust. Other shapes need another path.",
+	"SWEEP_TIME":"Set life to windup + active + recovery.",
+	"BAND_MOTION":"Moving rings require different start and end radii. For a filled area use disk.",
+	"SLOW_GRID":"Choose a slow percentage from 10 to 50 in steps of 5.",
+	"SHORT_STATUS":"Give the victim status channel life greater than ticks times interval.",
+	"CHANNEL":"Declare channels in add_rules. Use one-based IDs and matching channel types.",
+	"ROOT_EVENT":"A cast uses source 0, event cast. Body events need a positive body ID.",
+	"BODY_EVENT":"Use a declared positive body ID for spawn, contact, enter, cross or expire. Use a negative payload ID for hit or death.",
+	"RECEIPT_EVENT":"Use a negated payload ID for hit, death, threshold or tick only.",
+	"TIMER_LIFE":"Last timer age at + (repeat-1)*gap must fit the source lifetime.",
+	"TIMER_AGE":"Use a positive at tick for timer. For immediate activation use cast or spawn.",
+	"UNUSED_AGE":"Only timer age or distance step uses at. For a delayed reaction use delay.",
+	"GAP":"For repeat=1 use gap=0. For repeats use gap>=6 ticks.",
+	"UNUSED_REHIT":"Only interval uses rehit. Set rehit to zero for other policies.",
+	"REHIT":"Interval requires rehit of at least 6 ticks.",
+	"NO_SUBJECT":"Root casts and timers have no subject. Use self to create or near with body 0 to select enemies.",
+	"NO_LIVE_SOURCE":"Source 0 has no body to follow. Choose world for a fixed point or owner to follow the player.",
+	"ENEMY_RECIPIENT":"Apply enemy payloads to the subject of contact/enter/cross, or select near with body 0 for enemies.",
+	"FAN":"A single creation uses spread 0. A fan needs count>=2 and spread>=5.",
+	"OUTPUT_ORDER":"outN means the Nth earlier action of this rule. It must create, link or convert.",
+	"HANDLE":"Use returned IDs only. For slots declare a handle or point channel and store a value first.",
+	"LINK_BODY":"Link bodies require a link action with two distinct live endpoints. Other bodies require create or convert.",
+	"NEED_SEED":"Travel starts from a live type. Use members with its body ID and a limit, or self on that body.",
+	"NEED_ART_AND_BODY":"Draw a visible form and use its drawing ID in a body before presenting.",
+	"INCOMPLETE":"Resolve open dependencies first. Create each body, apply each payload and use each drawing. Add a source 0 rule.",
+	"OVER_POWER":"The rejected edit was not saved. Reduce quotas or effect values, or raise cooldown to min_cooldown when nonzero. Retry the corrected edit.",
+	"OVER_HORIZON":"The last possible effect including delays and status tails must end by tick 480.",
+	"UNCHANGED":"Change the selected draft with an edit before presenting it again.",
+	"OMISSION":"Use direct only with no omissions. Use approximate and list every changed or missing part otherwise."
 }
 
 # Staging avoids echoing both the rule and replacement unions on every
@@ -259,8 +295,10 @@ static func _compact(shape: Dictionary, defs: Dictionary) -> Dictionary:
 			return {"$ref":"#/$defs/handle"}
 		if shape.get("enum",[]).size()==1:
 			return {"type":shape.type, "const":shape.enum[0]}
-		if shape.has("minimum") and shape.minimum==1 and shape.maximum in [8,12,16,24,360]:
-			var key := "n"+str(shape.maximum)
+		if shape.has("minimum") and shape.size()==3 and [shape.minimum,shape.maximum] in [
+				[1,8],[1,12],[1,16],[1,24],[1,360],[1,4],[1,5],[2,32],[2,180],
+				[0,3],[0,180],[16,480],[30,900]]:
+			var key := "n%d_%d"%[shape.minimum,shape.maximum]
 			defs[key] = shape
 			return {"$ref":"#/$defs/"+key}
 		return shape

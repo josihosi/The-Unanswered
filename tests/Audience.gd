@@ -160,6 +160,8 @@ func _offer_and_counter() -> bool:
 	if not await _await_offer("web"): return false
 	var first: Dictionary = s.current_offer()
 	t.check(s.repairs==1 and s.accepted==8 and s.revision==8 and first.quote.power==55 and speaker.valid_request,"one invalid grid decision repaired")
+	t.check(speaker.rejected.any(func(f): return f.code=="COOLDOWN_GRID" and "divisible by 6" in f.get("hint","")),
+		"a rejected cast carries a bounded actionable repair")
 	var before: int = speaker.requests
 	surface.find_child("Timeline",true,false).pressed.emit()
 	await _frame()
@@ -371,11 +373,12 @@ func _adverse_packets() -> bool:
 	print("SYNTHETIC pulse calls=",speaker.requests," peak_bytes=",speaker.largest_echo)
 	# Navigate both schema pages, then ask after the last effective edit.
 	# A clarification must not make this unchanged accepted draft ineligible.
-	await _new_visit(9)
+	await _new_visit(10)
 	var sequence := F.edits(diamond)
 	sequence.insert(3,["browse",{"section":"parts"}])
 	sequence.insert(4,["browse",{"section":"logic"}])
 	sequence.insert(sequence.size()-1,["ask",{"axis":"trade"}])
+	sequence.insert(sequence.size()-1,["ask",{"axis":"appearance"}])
 	speaker.script_calls = sequence
 	await _submit("A bright spark from my hand.")
 	await Scripted.until(t,s,Session.WAIT)
@@ -383,9 +386,17 @@ func _adverse_packets() -> bool:
 		s.repairs==0 and speaker.valid_request,"two tool page changes consume rounds without mutating the draft")
 	var revision: int = s.revision
 	await _submit("Keep its shape and the hit.")
+	await Scripted.until(t,s,Session.WAIT)
+	t.check(s.phase=="clarify" and s.axis=="appearance" and s.revision==revision and
+		speaker.context.wish=="A bright spark from my hand.","two questions retain the original intent")
+	await _submit("A warm amber diamond.")
 	if not await _await_offer("final answer"): return false
-	t.check(s.turn_limit==1 and s.revision==revision+1 and speaker.handled and speaker.requests==9
-		and speaker.context.answered_axes==["trade"],"last decision can directly present a complete saved draft")
+	t.check(s.turn_limit==1 and s.revision==revision+1 and speaker.handled and speaker.requests==10
+		and speaker.context.answered_axes==["trade","appearance"] and
+		speaker.context.previous_answers=={"trade":"Keep its shape and the hit."} and
+		speaker.context.latest=="A warm amber diamond.","last decision can directly present a complete saved draft")
+	t.check(s._answers.is_empty() and s._resume.is_empty() and s._context.is_empty(),
+		"answered axes are released when the offer is issued")
 	return true
 
 func run(runner):
