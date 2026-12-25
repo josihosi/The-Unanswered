@@ -5,6 +5,8 @@ const Pilot := preload("res://tests/Pilot.gd")
 const Scripted := preload("res://tests/ScriptedTransport.gd")
 const F := preload("res://tests/Fixtures.gd")
 const LIVE_LIMIT := 16
+const QUESTION_LIMIT := 2
+@export var record_run := false
 const WISH := "When I press the cast key, a little clockwork spider should circle me, pin a branching web that slows enemies crossing it, then disappear. Ignite the oldest thread first. I want to see small damaging blasts spread from thread to thread after the spider has gone."
 const COUNTER := "Keep the same web, but start the chain from the newest thread, so the last part to be built bursts first."
 const DIR := "res://.godot/journey/"
@@ -37,6 +39,7 @@ var web_damage := 0.0
 var crossings := 0
 var frame_times := []
 var last_draw := 0
+var replies := 0
 
 func _post_draw() -> void:
 	var now := Time.get_ticks_usec()
@@ -54,8 +57,11 @@ func _note(line: String) -> void:
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
+	if record_run and not args.is_empty():
+		get_tree().quit(2)
+		return
 	live = args==PackedStringArray(["--live-smoke"])
-	early = live or args==PackedStringArray(["--two-waves"])
+	early = record_run or live or args==PackedStringArray(["--two-waves"])
 	if not early and not args.is_empty():
 		get_tree().quit(2)
 		return
@@ -71,6 +77,7 @@ func _run() -> void:
 	wm = main.wave_manager
 	panel = main.shop.prayer
 	session = panel.session
+	session.decision_complete.connect(_decision)
 	if live:
 		route = "live-smoke"
 		if not session.provider.capabilities().configured:
@@ -80,7 +87,9 @@ func _run() -> void:
 		session.provider.request_limit = LIVE_LIMIT
 	else:
 		session.configure(Scripted.new())
-		if screenshot:
+		session.provider.pretty_echo = true
+		if early: session.provider.request_limit = LIVE_LIMIT
+		if screenshot and not record_run:
 			var layer := CanvasLayer.new()
 			layer.layer = 30
 			add_child(layer)
@@ -98,7 +107,9 @@ func _run() -> void:
 		_finish(false)
 		return
 	seed(1)
+	await _still("title",1.6)
 	main.front.cards.get_node("CharCard_tank").pressed.emit()
+	await _still("character",1.8)
 	main.front.start.pressed.emit()
 	started = Time.get_ticks_msec()
 	game.boss_killed.connect(_boss)
@@ -114,7 +125,9 @@ func _run() -> void:
 			else:
 				abort = "uncleared arena"
 				break
-			if early and game.wave==2: break
+			if early and game.wave==2:
+				await _still("market",2.2)
+				break
 			if not await _shop():
 				abort = "audience "+session.phase+" "+session.notice
 				break
@@ -134,11 +147,38 @@ func _finish(ok: bool) -> void:
 	_note("END %s | %s visits=%d cleanup=%d bosses=%s purchases=%d casts=%d physics_errors=%d peak_MB=%.1f elapsed_ms=%d audience_ms=%d reason=%s"%[
 		route,"PASS" if ok else "INCOMPLETE",visits,cleanup,str(bosses),pilot.purchases,casts,errors,peak_memory/1048576.0,elapsed,wait_ms,abort])
 	if live:
-		_note("LIVE requests=%d limit=%d model=%s proxy=%s input_tokens=%d output_tokens=%d phase=%s status=%s"%[
+		var nominal: float = (session.totals.input_tokens*0.10+session.totals.output_tokens*0.50)/1000000.0
+		_note("LIVE requests=%d limit=%d model=%s proxy=%s input_tokens=%d output_tokens=%d metered_requests=%d missing_usage=%d known_list_usd=%.7f phase=%s status=%s cause=%s"%[
 			session.provider.requests,LIVE_LIMIT,session.provider.observed_model,str(session.provider.used_proxy),
-			session.totals.input_tokens,session.totals.output_tokens,session.phase,session.notice])
+			session.totals.input_tokens,session.totals.output_tokens,session.metered_requests,
+			session.provider.requests-session.metered_requests,nominal,session.phase,session.notice,session.cause])
+	else:
+		_note("OFFLINE synthetic_decisions=%d replies=%d peak_bytes=%d api_requests=0 spend_usd=0"%[
+			session.provider.requests,replies,session.provider.largest_echo])
 	if report!=null: report.close()
 	get_tree().quit(0 if ok else 1)
+
+func _decision(operation: String, outcome: String) -> void:
+	# Operation is validated against the sent tool list. Outcome comes only
+	# from closed codes. Never print the prayer, arguments or provider body.
+	var line := "DECISION %s turn=%d round=%d/%d total=%d op=%s result=%s"%[
+		route,session.turn,session.decisions,session.turn_limit,session.provider.requests,operation,outcome]
+	if live:
+		line += " http=%d tx=%d rx=%d in=%d out=%d"%[session.provider.last_http,session.provider.sent_bytes,
+			session.provider.received_bytes,session.totals.input_tokens,session.totals.output_tokens]
+	_note(line)
+
+func _pause_for(seconds: float) -> void:
+	if record_run: await get_tree().create_timer(seconds).timeout
+
+func _still(label: String, seconds := 0.0) -> void:
+	if not record_run or not screenshot: return
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	if img.save_png(DIR+label+".png")!=OK: errors += 1
+	if seconds>0: await _pause_for(seconds)
 
 func _boss(_kind: String) -> void:
 	bosses.append(game.wave)
@@ -197,7 +237,10 @@ func _wave() -> void:
 		if wave%5==0 and first_boss==0 and not get_tree().get_nodes_in_group("bosses").is_empty():
 			first_boss = wm.age
 			_note("SPAWN wave=%d boss_at=%d"%[wave,first_boss])
-		if screenshot and game.game_state=="fight" and wave in [1,2,5,10,15,19,20]:
+		if record_run and screenshot and game.game_state=="fight":
+			if wm.age in [520,750,900,1020,1180,1275]:
+				_still("arena-%d-%d"%[wave,wm.age])
+		elif screenshot and game.game_state=="fight" and wave in [1,2,5,10,15,19,20]:
 			var capture: bool = wave in [2,19] and wm.age>=600 and wm.age<=841 and wm.age%6==0
 			if first_boss>0 and wm.age-first_boss<=180 and wm.age%9==0: capture = true
 			if capture or wm.age in [360,750,1200]: _frame("w%02d-%05d"%[wave,wm.age])
@@ -219,17 +262,36 @@ static func percentile(samples: Array, part: float) -> int:
 	return 0 if samples.is_empty() else samples[maxi(0,ceili(part*samples.size())-1)]
 
 func _send(text: String) -> bool:
-	panel.editor.text = text
-	panel.editor.text_changed.emit()
-	if panel.send_btn.disabled: return false
-	panel.send_btn.pressed.emit()
-	await get_tree().process_frame
-	var deadline := Time.get_ticks_msec()+245000
-	while panel.waiting() and Time.get_ticks_msec()<deadline:
-		if DisplayServer.get_name()=="headless": OS.delay_msec(4)
+	panel.editor.grab_focus()
+	if record_run:
+		for i in range(0,text.length(),2):
+			panel.editor.insert_text_at_caret(text.substr(i,2))
+			await _pause_for(0.07)
+		await _pause_for(0.8)
+	else:
+		panel.editor.text = text
+		panel.editor.text_changed.emit()
+	var answered := []
+	while true:
+		if panel.send_btn.disabled or not panel.send_btn.is_visible_in_tree() or session.provider.remaining(1)==0: return false
+		panel.send_btn.pressed.emit()
 		await get_tree().process_frame
-	_note("OFFER %s phase=%s decisions=%d repairs=%d status=%s"%[route,session.phase,session.decisions,session.repairs,session.notice])
-	return session.phase=="offered"
+		var deadline := Time.get_ticks_msec()+245000
+		while panel.waiting() and Time.get_ticks_msec()<deadline:
+			if DisplayServer.get_name()=="headless": OS.delay_msec(4)
+			await get_tree().process_frame
+		_note("TURN %s phase=%s decisions=%d repairs=%d status=%s cause=%s"%[
+			route,session.phase,session.decisions,session.repairs,session.notice,session.cause])
+		if session.phase=="offered": return true
+		if session.phase!="clarify" or replies>=QUESTION_LIMIT or session.axis in answered or session.provider.remaining(1)==0:
+			return false
+		replies += 1
+		answered.append(session.axis)
+		await _still("prayer",2.7)
+		var count: int = session.provider.requests
+		if not _click("Suggest") or panel.editor.text.is_empty() or count!=session.provider.requests: return false
+		await _still("reply",2.1)
+	return false
 
 func _click(name_id: String) -> bool:
 	var b := panel.audience.find_child(name_id,true,false) as Button
@@ -249,22 +311,31 @@ func _web_order(spell: Dictionary) -> String:
 
 func _negotiate() -> bool:
 	if session.provider.requests!=0 or session.provider.enabled or panel.connect_btn.disabled: return false
+	await _still("greeting",2.0)
 	panel.connect_btn.pressed.emit()
-	if not live: session.provider.plan(F.mesh())
-	if not await _send(WISH): return false
+	if not live:
+		session.provider.plan(F.mesh())
+		session.provider.script_calls.insert(2,["ask",{"axis":"timing"}])
+	var prayer := WISH
+	if record_run: prayer = "can i get a little spider that runs around me and makes a web? it should slow stuff down then go boom from the oldest thread to the next one"
+	if not await _send(prayer): return false
 	var original: Dictionary = session.current_offer().spell.data
 	if live and not session.provider.capabilities().verified: return false
+	if not live and (not session.provider.handled or not session.provider.valid_request or replies!=1): return false
+	await _still("offer",4.1)
 	if _web_order(original)!="first" or original.style.fit!="direct": return false
 	if not live:
 		var change := {"id":6,"kind":"rule","record":F.mesh("last").rules[5]}
 		session.provider.script_calls = [["replace_node",{"changes":[change]}],["quote",{}],["present",F.STYLE]]
-	if not await _send(COUNTER): return false
+	if session.provider.remaining(2)<2: return false
+	if not await _send("wait can the newest thread blow up first instead?" if record_run else COUNTER): return false
 	var altered: Dictionary = session.current_offer().spell.data
 	web_seed = _web_order(altered)=="last" and altered.mechanics!=original.mechanics and altered.style.fit=="direct"
 	if not web_seed or session.offers.size()!=2: return false
 	_note("COUNTER source=first revised=last power=%d -> %d"%[original.bounds.power,altered.bounds.power])
 	await get_tree().process_frame
 	await _frame("counter")
+	await _still("counter",3.9)
 	return _click("Bind")
 
 func _replace() -> bool:
@@ -307,6 +378,7 @@ func _shop() -> bool:
 		if visits in [1,4]:
 			await get_tree().process_frame
 			await _frame("upgrade-"+str(visits))
+			await _still("upgrades",3.9)
 		if not _click("Choose"+str(pick)) or session.phase!="settled": return false
 		_note("UPGRADE visit=%d field=%s before=%d after=%d"%[visits,selected.change.field,was,game.book.equipped.data.bounds.power])
 		if visits==1 and selected.change.id<0: return false
@@ -315,6 +387,14 @@ func _shop() -> bool:
 		_note("DISCONNECTED retaining the equipped spell")
 	promise = game.book.identity()
 	if promise=="": return false
+	if record_run:
+		await _still("equipped",2.8)
+		main.shop.cancel_btn.pressed.emit()
+		await _still("weapons",2.1)
+		main.shop.tab_body_btn.pressed.emit()
+		await _still("training",1.8)
+		main.shop.tab_item_btn.pressed.emit()
+		await _still("relics",1.8)
 	main.shop.continue_btn.pressed.emit()
 	await get_tree().process_frame
 	wait_ms += Time.get_ticks_msec()-before
