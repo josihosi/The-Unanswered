@@ -1,4 +1,5 @@
 extends RefCounted
+const Options := preload("res://scripts/spells/SpellOptions.gd")
 ## All handles are draft-local. Source 0 is this cast, positive IDs are
 ## body types and negative IDs are receipts from the corresponding payload.
 const C := preload("res://scripts/spells/SpellContract.gd")
@@ -251,7 +252,7 @@ static func _causes(d: Dictionary, r: Dictionary, a: Dictionary, listeners: Dict
 			var b: Dictionary = d.bodies[a.body-1]
 			for event in listeners.get(a.body,{}):
 				if event in ["phase","transfer","arrival","release","threshold"]: continue
-				if event in ["return","turn"] and b.get("path",{}).get("kind") not in ["return","sortie"]: continue
+				if event in ["return","turn"] and not Options.returns(b): continue
 				targets.append([a.body,event,event=="spawn"])
 		"apply":
 			var p: Dictionary = d.payloads[a.payload-1]

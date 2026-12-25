@@ -391,6 +391,11 @@ static func _body(d: Dictionary, id: int) -> String:
 		var path: Dictionary = b.path
 		var shape: Dictionary = b.shape
 		parts.append(term(_motion(d,id)))
+		if b.get("only_victim",false): parts.append(say("only the attached foe","только выбранный враг"))
+		for step in b.get("steps",[]):
+			var label: String = {"dwell":say("pause","пауза"),"straight":term("line"),
+				"homing":term("seek"),"return":term("return")}[step.motion]
+			parts.append(Ui.seconds(step.age)+" → "+label)
 		if path.has("speed"): parts.append(say("%d px/s","%d пкс/с")%path.speed)
 		if path.has("angular"): parts.append(say("%d°/s","%d°/с")%path.angular)
 		if path.has("legs"): parts.append(say("up to %d legs","до %d отрезков")%path.legs)

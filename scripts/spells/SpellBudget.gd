@@ -1,4 +1,5 @@
 extends RefCounted
+const Options := preload("res://scripts/spells/SpellOptions.gd")
 ## Upper bounds over typed production edges. The runtime spends the same
 ## per-rule reservations even when a selected action later loses its target.
 const C := preload("res://scripts/spells/SpellContract.gd")
@@ -202,7 +203,7 @@ func price(d: Dictionary, links: Dictionary, cooldown: int, upgrades: int, final
 					var pieces := 4 if path.get("kind") in ["spiral", "orbit"] else 1
 					if shape.get("kind") == "strip": pieces = shape.points
 					total.pieces += count * pieces
-					if path.get("kind") in ["seek", "sortie", "rebound"]: total.requests += count
+					if path.get("kind") in ["seek", "sortie", "rebound"] or Options.guided(b): total.requests += count
 					if b.get("track", 0):
 						if writers.has(b.track) or count > 1: return {"code": "ONE_WRITER", "rule": id}
 						writers[b.track] = true
@@ -224,7 +225,7 @@ func price(d: Dictionary, links: Dictionary, cooldown: int, upgrades: int, final
 					if r.select.get("radius", 0) > 300: total.power += quota
 					if r.select.get("order") == "strongest" or live_types.has(r.source): total.power += quota
 					var m: String = source.get("path", {}).get("kind", "")
-					if r.event == "contact" and (m in ["seek", "sortie", "rebound", "return"] \
+					if r.event == "contact" and (m in ["seek", "sortie", "rebound", "return"] or Options.guided(source) or Options.returns(source) \
 							or source.get("path", {}).get("approach", 0) > 0 or action_flags.has(r.source)):
 						total.power += quota
 					if source_kind == "shot" and r.event == "contact":

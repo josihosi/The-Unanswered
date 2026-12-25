@@ -19,7 +19,7 @@ static func piece(kind: String, path: String, contact: Dictionary, opts := {}) -
 		form.path = path
 		form.speed = "normal"
 	return {"form":form,"aim":"nearest","copies":1,"duration":"medium",
-		"size":"medium","contact":contact}.merged(opts,true)
+		"size":"medium","contact":contact,"options":[]}.merged(opts,true)
 
 static func child(when: String, part: Dictionary, look := "reuse", source := "previous") -> Dictionary:
 	return {"from":source,"when":when,"part":part,"appearance":look}

@@ -38,6 +38,10 @@ Invoke a manual cast with **Q**. Pause with **Esc**.
   `offer` references a tested proposal and declares any omissions. A timing
   change can reuse the whole design. `precision_cast` opens the detailed
   editor for custom channels, gates, shared damage and previous launches.
+* Each compact part takes a short list of options. A delayed field can follow
+  its first victim and ignore bystanders. A shot can fly, dwell and seek home.
+  A child can carry an independent figure or palette. Combat events can change
+  a pose and emit a visual cue without changing the price or collision shape.
 * `SpriteLayout.gd` fits geometric parts to sockets. `SpellComposer.gd`
   derives valid paths, references, recipients and finite execution limits
   from each group. Neither reads player words or selects named recipes.
@@ -101,8 +105,8 @@ godot --headless --path . --fixed-fps 60 res://tests/Journey.tscn -- --two-waves
 godot --headless --path . --fixed-fps 60 res://tests/Journey.tscn -- --two-waves-open
 ```
 
-The second command runs the ordinary suite at 30 and 120 simulated presentation
-rates and compares the ordered combat digests for all 23 cases and their controls.
+The second command runs the ordinary suite at 30, 60 and 120 simulated FPS
+and compares the combat digests for the original 23 cases, new spells and controls.
 The isolated crowd check pairs identical late-wave lanes with and without a spell.
 The separate Variety suite submits twenty distinct sets of scripted tool calls
 through the prayer UI. It binds each resulting spell and measures its effects

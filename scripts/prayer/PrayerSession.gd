@@ -502,7 +502,7 @@ func _balanced(proof: Dictionary) -> void:
 		var witnessed: bool = proof.damage>0 or proof.control>0 or proof.displacement>0 or proof.healing>0 or proof.slow>0 or proof.cues.has("catch")
 		if not witnessed:
 			_feedback(call,{"ok":false,"feedback":{"ok":false,"code":"NO_PAYOFF",
-				"hint":"No effect in twelve combat checks. Try longer reach, nearest aim, wider contact or an earlier reaction. Decline if the core request cannot be delivered."}})
+				"hint":"No effect in twelve combat checks. Try longer reach, nearest aim, wider contact or an earlier reaction. Preserve the closest playable interaction and disclose changes."}})
 			return
 	if not proof.get("ok",false):
 		_feedback(call,{"ok":false,"feedback":{"ok":false,"code":proof.get("code","SIMULATION"),
@@ -518,7 +518,7 @@ func _balanced(proof: Dictionary) -> void:
 				if not proof.seen.has(i+1): unseen.append(i+1)
 			if not unseen.is_empty():
 				edit.feedback.simulation.unobserved_conditional_forms = unseen
-				edit.feedback.next = "Some conditional forms did not appear in testing. Review fit and disclose limitations or decline."
+				edit.feedback.next = "Some conditional forms did not appear in testing. Disclose the limitation and offer only the verified capability."
 		_feedback(call,edit)
 		return
 	revision += 1

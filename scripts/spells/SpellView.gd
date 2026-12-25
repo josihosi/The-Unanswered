@@ -18,6 +18,7 @@ var peak_usec := 0
 var last_usec := 0
 var sheets := []
 var poses := {}
+var accents := {}
 var cues := []
 var frames := {}
 var arrivals := 0
@@ -32,6 +33,7 @@ func setup(runtime: Runtime, quiet := false) -> void:
 func consume() -> void:
 	if game.stopped:
 		cues.clear()
+		accents.clear()
 		queue_redraw()
 		return
 	var start := Time.get_ticks_usec()
@@ -40,6 +42,13 @@ func consume() -> void:
 		if not game.bodies.has(h): poses.erase(h)
 	for e in game.events:
 		var h: int = e.get("id",0)
+		if e.kind=="spawn":
+			var body: Dictionary = game.d.bodies[e.type-1]
+			if body.has("cue"): accents[h] = body.cue
+		if accents.has(h) and e.kind==accents[h].when:
+			_animate(h,accents[h].pose,15)
+			_cue(accents[h].pattern,e,20)
+		if e.kind=="retire": accents.erase(h)
 		match e.kind:
 			"cast":
 				match game.spell.style.sound:
@@ -54,6 +63,7 @@ func consume() -> void:
 					_animate(partner,"action",12)
 					if game.exists(partner): _cue("rim",{"pos":game.pos(partner)},12)
 			"catch","hit","phase","charge","turn","depart","rebound","copy":
+				if accents.has(h) and e.kind==accents[h].when: continue
 				_animate(h,"impact" if e.kind in ["catch","hit"] else "action",9)
 				_cue("flash",e,9)
 			"arrival":
@@ -273,6 +283,24 @@ func _draw_cue(cue: Dictionary) -> void:
 	var at: Vector2 = cue.pos
 	var life: float = (cue.until-game.tick)/float(cue.length)
 	match cue.kind:
+		"rain","rays","confetti","ripples":
+			var age := 0.42 if reduced else 1.0-life
+			if cue.kind=="ripples":
+				for j in (1 if reduced else 3):
+					draw_arc(at,7.0+age*34+j*6,0,TAU,32,Color(FRIEND,life*0.8),2)
+				return
+			for j in (4 if reduced else 10):
+				var direction := Vector2.from_angle(TAU*j/(4 if reduced else 10))
+				var color := Color(WARM if j%2 else FRIEND,life)
+				match cue.kind:
+					"rain":
+						var start := at+Vector2((j*23)%63-31,-48+((j*17)%24)+age*48)
+						draw_line(start,start+Vector2(-2,8),color,2)
+					"rays":
+						draw_line(at+direction*(7+age*14),at+direction*(16+age*26),color,2)
+					"confetti":
+						var pt := at+direction*(8+age*(30+j%3*5))+Vector2(0,age*age*40-age*32)
+						draw_line(pt,pt+direction.rotated(age*TAU)*5,color,3)
 		"thread":
 			if not frames.has(cue.parent): return
 			var socket: Vector2 = frames[cue.parent].sockets.get("emit",game.pos(cue.parent))

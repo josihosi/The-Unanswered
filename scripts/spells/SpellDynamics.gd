@@ -155,6 +155,7 @@ static func _sense(engine, b: Dictionary, contacts: Array, groups: Dictionary) -
 		var impacts := Motion.melee(engine.world, b.old_center,b.center,b,shape,b.def.path.kind,
 			(age-1.0)/shape.active,age/float(shape.active))
 		for hit in impacts:
+			if b.def.get("only_victim",false) and b.frame!=-hit.id: continue
 			_item(contacts,b,-hit.id,"contact",hit.t,_at(b,hit.t),b.dir,engine.tick)
 		return
 	var low: Vector2 = b.pos
@@ -172,6 +173,7 @@ static func _sense(engine, b: Dictionary, contacts: Array, groups: Dictionary) -
 	var pad := Vector2.ONE * reach
 	var tested := {}
 	for id in engine.world.candidates(low-pad,high+pad,false):
+		if b.def.get("only_victim",false) and b.frame!=-id: continue
 		if b.exclude.has(-id) or b.visited.has(-id) or not engine.world.targetable(id): continue
 		tested[id] = true
 		var f: Dictionary = engine.world.foes[id]

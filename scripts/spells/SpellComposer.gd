@@ -5,6 +5,7 @@ extends RefCounted
 const C := preload("res://scripts/spells/SpellContract.gd")
 const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
 const Layout := preload("res://scripts/spells/SpriteLayout.gd")
+const Options := preload("res://scripts/spells/SpellOptions.gd")
 const SELF := {"kind":"self"}
 const SUBJECT := {"kind":"subject"}
 const TEMP_STYLE := {"trail":"none","sound":"quiet","emphasis":"motion","fit":"direct","omissions":[]}
@@ -142,7 +143,7 @@ func _contact(node: Dictionary, spec: Dictionary) -> void:
 		opts.rehit = 12
 	if spec.kind=="capture": opts.tests = [{"kind":"ordinary"}]
 	if spec.kind=="drain":
-		if b.get("path",{}).get("kind") not in ["return","sortie"]:
+		if not Options.returns(b):
 			_fail("NO_RETURN","contact","Drain requires a return or seek_return path to bring healing back.")
 			return
 		_d.channels.append({"scope":"instance","type":"bank","cap":40,"life":b.life,"stack":"target","loss":"time"})
@@ -155,8 +156,35 @@ func _contact(node: Dictionary, spec: Dictionary) -> void:
 		return
 	_rule(node.id,"contact",SUBJECT,[_apply(packet)],uses,opts)
 
+func _drawing(look: String, extra: Dictionary, first: bool) -> int:
+	if not extra.has("figure") and not extra.has("tint"): return _art_id(look)
+	if first:
+		_fail("PRIMARY_ART","options","Set the primary figure and palette in sketch. Only reactions can have new art.")
+		return 1
+	var drawing: Dictionary
+	if extra.has("figure"):
+		if look!="reuse":
+			_fail("TWO_FIGURES","appearance","Use reuse with figure. The new figure supplies the whole appearance.")
+			return 1
+		var fitted := Layout.layout(extra.figure)
+		if fitted.has("code"):
+			_problem = fitted
+			return 1
+		drawing = fitted.drawing
+	else:
+		drawing = _d.drawings[0].duplicate(true) if look=="reuse" else Layout.accent(look,extra.tint.palette)
+		drawing.palette = extra.tint.palette
+	var previous: int = _d.drawings.find(drawing)
+	if previous>=0: return previous+1
+	_d.drawings.append(drawing)
+	return _d.drawings.size()
+
 func _emit(part: Dictionary, look: String, parent: Dictionary, when: String) -> void:
 	var form: Dictionary = part.form
+	var extra := Options.group(part.options)
+	if extra.has("code"):
+		_fail(extra.code,"options",extra.hint)
+		return
 	if form.kind=="retrace":
 		if when!="on_expiry" or parent.is_empty() or parent.count!=1 or part.copies!=1 or _tracks>=2:
 			_fail("RETRACE_SOURCE","form","Retrace one body at its expiry with one copy. At most two tracks.")
@@ -167,7 +195,10 @@ func _emit(part: Dictionary, look: String, parent: Dictionary, when: String) -> 
 			return
 		_tracks += 1
 		writer.track = _tracks
-	var body := _body(part,_art_id(look))
+	var body := _body(part,_drawing(look,extra,parent.is_empty()))
+	if not _problem.is_empty(): return
+	if extra.has("then"): body.steps = extra.then
+	if extra.has("cue"): body.cue = extra.cue
 	_d.bodies.append(body)
 	var id: int = _d.bodies.size()
 	var path: String = form.get("path","")
@@ -194,7 +225,6 @@ func _emit(part: Dictionary, look: String, parent: Dictionary, when: String) -> 
 		last = parent.last
 		var owner: Dictionary = _d.bodies[parent.id-1]
 		origin_end = parent.last+owner.life
-		var motion: String = owner.get("path",{}).get("kind","")
 		match when:
 			"on_touch":
 				if owner.kind=="point":
@@ -242,7 +272,7 @@ func _emit(part: Dictionary, look: String, parent: Dictionary, when: String) -> 
 				event = "release"
 				last += owner.life
 			"on_return":
-				if motion not in ["return","sortie"]:
+				if not Options.returns(owner):
 					_fail("NO_RETURN","when","Use return or seek_return on the parent, or choose another event.")
 					return
 				event = "return"
@@ -257,10 +287,47 @@ func _emit(part: Dictionary, look: String, parent: Dictionary, when: String) -> 
 				opts = {"at":gap,"gap":gap if times>1 else 0,"repeat":times}
 				calls *= times
 				last += times*gap
+	var select := SELF
+	if extra.has("delay"):
+		var ticks: int = extra.delay.ticks
+		last += ticks-opts.get("delay",0)
+		opts.delay = ticks
+	if extra.has("attach"):
+		var to: String = extra.attach.to
+		if body.kind=="point" or form.kind=="retrace" or action.kind!="create":
+			_fail("ATTACH_FORM","options","Use attach on moving bodies, fields or blades, not pins, conversions or retraces.")
+			return
+		if to=="source" and (source<=0 or event in ["expire","return","release"]):
+			_fail("ATTACH_SOURCE","options","Choose a living parent such as on_touch or drop_three, or attach to ground.")
+			return
+		if to in ["victim","victim_only"]:
+			if when=="on_cast":
+				select = {"kind":"near","body":0,"order":"strongest" if part.aim=="strongest" else "nearest","radius":480,"limit":1}
+				action.frame = "target"
+				_d.cast.requires_target = true
+			elif when=="on_touch":
+				action.frame = "subject"
+			else:
+				_fail("ATTACH_VICTIM","options","Attach to a victim on_cast or on_touch, while the target is alive.")
+				return
+			action.at = action.frame
+			action.exclude = false
+			if to=="victim_only": body.only_victim = true
+		else:
+			action.frame = "world" if to=="ground" else to
+			action.at = "impact" if to=="ground" else to
+			if form.kind=="trail": action.exclude = false
+	if extra.has("cue"):
+		var marker: String = extra.cue.when
+		if (marker in ["turn","return"] and not Options.returns(body)) or \
+				(marker=="catch" and part.contact.kind!="intercept") or \
+				(marker=="hit" and part.contact.kind in ["passive","intercept"]):
+			_fail("CUE_EVENT","options","Choose an event this body can produce. Spawn and retire work for any body.")
+			return
 	if calls>64 or calls*part.copies>C.ROOT.live:
 		_fail("MULTIPLICITY","copies","Too many descendants. Reduce copies or use a single reaction.")
 		return
-	_rule(source,event,SELF,[action],calls,opts)
+	_rule(source,event,select,[action],calls,opts)
 	var effects: Array = part.contact.get("effects",[])
 	var node := {"id":id,"last":last,"origin_end":origin_end,"count":calls*part.copies,"field":_part,
 		"contact":part.contact.kind,"damaging":"damage" in effects or "burn" in effects or part.contact.kind=="drain",

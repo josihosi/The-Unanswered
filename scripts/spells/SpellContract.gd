@@ -290,7 +290,7 @@ static func _compact(shape: Dictionary, defs: Dictionary) -> Dictionary:
 	if shape.type == "array":
 		return shape.merged({"items":_compact(shape.items,defs)},true)
 	if shape.type != "object":
-		if shape.get("enum",[]).size() > 8 and shape.enum[0] == "source":
+		if shape.type=="string" and shape.get("enum",[]).size() > 8 and shape.enum[0] == "source":
 			defs.handle = shape
 			return {"$ref":"#/$defs/handle"}
 		if shape.get("enum",[]).size()==1:

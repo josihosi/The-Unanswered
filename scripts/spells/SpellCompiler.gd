@@ -4,6 +4,7 @@ const C := preload("res://scripts/spells/SpellContract.gd")
 const Graph := preload("res://scripts/spells/SpellGraph.gd")
 const Art := preload("res://scripts/spells/SpriteCompiler.gd")
 const Budget := preload("res://scripts/spells/SpellBudget.gd")
+const Options := preload("res://scripts/spells/SpellOptions.gd")
 
 class Compiled extends RefCounted:
 	var _data: Dictionary
@@ -139,7 +140,7 @@ static func _validate(d: Dictionary, final: bool) -> Dictionary:
 		var op: String = {"bodies": "define_bodies", "payloads": "define_payloads",
 			"rules": "add_rules", "channels": "add_rules"}[key]
 		for record in d[key]:
-			error = C._check(C.schema(op).properties[key].items, record, key)
+			error = Options.validate(record,C.schema(op).properties[key].items,key)
 			if not error.is_empty(): return error
 	return {}
 
@@ -262,7 +263,9 @@ static func compile(spec: Dictionary, final := true, prior := {}, upgrades := []
 	var result := {"bounds": cost, "metrics": metrics, "open": graph.open}
 	if not final: return result
 	var bodies: Array = d.bodies.duplicate(true)
-	for body in bodies: body.erase("art")
+	for body in bodies:
+		body.erase("art")
+		body.erase("cue")
 	var mechanics := C.fingerprint([C.RULES, d.cast, cooldown, bodies, d.rules, d.payloads, d.channels, d.copy, copy_aim])
 	var topology := []
 	for r in d.rules:

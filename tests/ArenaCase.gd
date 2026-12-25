@@ -47,11 +47,12 @@ func begin(label: String, request: Dictionary, preserve := false) -> bool:
 	if game.game_state != "fight": return false
 	main._on_wave_ended()
 	var session = main.shop.prayer.session
-	if not session.provider is Scripted:
+	if not session.provider is Scripted or session.provider.request_limit>0:
 		session.configure(Scripted.new())
 		session.enable(true)
 	var local: Scripted = session.provider
-	local.plan(request)
+	if request.has("compact"): local.script_calls = request.compact.duplicate(true)
+	else: local.plan(request)
 	if t.has_method("preview"): main.shop.tab_prayer_btn.pressed.emit()
 	var started := Time.get_ticks_msec()
 	var accepted: bool = session.submit("Arena test")

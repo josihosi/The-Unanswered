@@ -115,6 +115,15 @@ static func _path(engine, b: Dictionary, m: Dictionary, age: int) -> void:
 		b.pos = engine.world.caster
 		return
 	var carry: Vector2 = b.center - b.old_center
+	if b.has("stage"):
+		match b.stage:
+			"dwell":
+				b.pos += carry
+				return
+			"straight","homing":
+				if b.stage=="homing": _seek(engine,b,{"reach":480,"turn":540})
+				b.pos += carry + b.dir * speed
+				return
 	match m.kind:
 		"fixed": b.pos = b.center
 		"line", "return": b.pos += carry + b.dir * speed
@@ -239,6 +248,13 @@ static func sample(engine, b: Dictionary) -> void:
 		elif b.leg == "out" and engine.tick-b.trip_at >= b.def.path.out: turn(engine, b, false, b.pos)
 	if b.def.path.kind == "return" and b.leg == "out" and engine.tick - b.trip_at == b.def.path.age:
 		turn(engine, b, false, b.pos)
+	if b.def.has("steps") and b.leg=="out":
+		for step in b.def.steps:
+			if engine.tick-b.born!=step.age: continue
+			b.stage = step.motion
+			b.lock = 0
+			engine.record("stage",{"id":b.id,"pos":b.pos,"motion":step.motion,"age":step.age})
+			if step.motion=="return": turn(engine,b,false,b.pos)
 
 static func route(engine, root: Dictionary, b: Dictionary, entry: int, group: int) -> Dictionary:
 	if not engine.exists(entry) or b.routes.size() >= 2 or b.cutoff: return {}
