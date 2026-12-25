@@ -1,19 +1,21 @@
 extends ScrollContainer
-## A scrollable audience. The common footer belongs to Shop, so both exits
-## remain reachable even while the provider or a simulation is busy.
+## A visit owns the transcript and editor. Only an intentional Send can leave
+## the game. The independent shop footer stays reachable throughout the visit.
 signal committed
 signal prompt_changed
 const Ui := preload("res://scripts/ui/Ui.gd")
 const Session := preload("res://scripts/prayer/PrayerSession.gd")
 const Lines := preload("res://scripts/prayer/DeityLines.gd")
 const Art := preload("res://scripts/spells/SpriteCompiler.gd")
-const Sigil := preload("res://scripts/ui/Eclipse.gd")
-const Contract := preload("res://scripts/spells/SpellContract.gd")
+const AMBER := Color("ffd18e")
+const INK := Color("f8ecfa")
+const FAINT := Color("c1aeca")
+const RIM := Color("594165")
+const TILE := Color("291c35")
 var session := Session.new()
 var confirm_id := ""
 var expanded := false
 var editor: TextEdit
-var welcome: VBoxContainer
 var audience: VBoxContainer
 var action_row: HBoxContainer
 var modes := {}
@@ -22,8 +24,6 @@ var send_btn: Button
 var pass_btn: Button
 var status: Label
 var count: Label
-var context: Label
-var price: Label
 var portrait: Array = []
 var next_preview := 0
 var preview_id := 0
@@ -31,12 +31,22 @@ var _phase := ""
 var _choice_widgets := []
 var _stripped := false
 var _focus_fallback: Button
+var _menu: Button
+var _messages := []
+var _scroll: ScrollContainer
+var _composer: HBoxContainer
+var _disclosure: VBoxContainer
 
 func _ready() -> void:
 	session.name = "Session"
 	add_child(session)
 	session.changed.connect(_refresh)
 	set_process(false)
+
+func attach_actions(footer: HBoxContainer) -> void:
+	pass_btn = Ui.button(footer,"Pass","",_pass,"quiet",15)
+	pass_btn.size_flags_vertical = SIZE_SHRINK_CENTER
+	footer.move_child(pass_btn,footer.get_child_count()-2)
 
 func open() -> void:
 	_phase = ""
@@ -45,70 +55,82 @@ func open() -> void:
 	preview_id = 0
 	_choice_widgets.clear()
 	portrait.clear()
+	_messages.clear()
 	for child in get_children():
 		if child is Control:
 			remove_child(child)
 			child.queue_free()
-	var stacks: BoxContainer
-	if Ui.large: stacks = Ui.column(self,16)
-	else: stacks = Ui.row(self,14)
-	stacks.size_flags_horizontal = SIZE_EXPAND_FILL
-	stacks.size_flags_vertical = SIZE_EXPAND_FILL
-	var left := _panel(stacks,Ui.TILE)
-	if not Ui.large:
-		left.custom_minimum_size.x = 464
-		left.size_flags_horizontal = SIZE_FILL
-	welcome = Ui.column(left,8)
-	_build_editor()
-	var right := _panel(stacks,Color("162037"))
-	audience = Ui.column(right,8)
-	session.enter(GameManager.book,GameManager.wave+1,Ui.language)
-
-func _panel(parent: Control, tint: Color) -> PanelContainer:
-	var p := PanelContainer.new()
-	p.size_flags_horizontal = SIZE_EXPAND_FILL
-	p.size_flags_vertical = SIZE_EXPAND_FILL
-	Ui.surface(p,tint,18)
-	parent.add_child(p)
-	return p
-
-func _build_editor() -> void:
-	var top := Ui.row(welcome)
-	status = Ui.label(top,"",16,Ui.MINT,true)
-	status.size_flags_horizontal = SIZE_EXPAND_FILL
-	connect_btn = Ui.button(top,"Connect","",_enable,"normal",14)
-	var privacy := Ui.label(welcome,Ui.sentence("privacy"),14,Ui.MUTED,true)
-	privacy.name = "Disclosure"
-	price = Ui.label(welcome,Ui.sentence("fees"),14,Ui.GOLD,true)
-	action_row = Ui.row(welcome,7)
+	var page := Ui.column(self,12)
+	page.size_flags_horizontal = SIZE_EXPAND_FILL
+	page.size_flags_vertical = SIZE_EXPAND_FILL
+	var top := Ui.row(page,10)
+	var title := Ui.label(top,Ui.lang("Luna","Луна"),30,AMBER)
+	title.size_flags_horizontal = SIZE_EXPAND_FILL
+	status = Ui.label(top,"",15,FAINT)
+	connect_btn = Ui.button(top,"Connect","",_enable,"quiet",15)
+	_menu = Ui.button(top,"Options",Ui.lang("Options","Выбор"),_toggle_menu,"quiet",15)
+	_separator(page)
+	action_row = Ui.row(page,8)
+	action_row.hide()
 	modes = {}
 	for id in ["new","reshape","counter"]:
-		modes[id] = Ui.button(action_row,"Mode_"+id,Ui.sentence(id),_mode.bind(id),"normal",14)
+		modes[id] = Ui.button(action_row,"Mode_"+id,Ui.sentence(id),_mode.bind(id),"quiet",15)
 		modes[id].size_flags_horizontal = SIZE_EXPAND_FILL
-	context = Ui.label(welcome,"",14,Ui.MUTED,true)
+	_scroll = ScrollContainer.new()
+	_scroll.name = "Conversation"
+	_scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	page.add_child(_scroll)
+	var inset := MarginContainer.new()
+	inset.size_flags_horizontal = SIZE_EXPAND_FILL
+	inset.size_flags_vertical = SIZE_EXPAND_FILL
+	for edge in ["left","top","right","bottom"]: inset.add_theme_constant_override("margin_"+edge,6)
+	_scroll.add_child(inset)
+	audience = Ui.column(inset,14)
+	_disclosure = Ui.column(page,4)
+	_disclosure.name = "Disclosure"
+	Ui.label(_disclosure,Ui.sentence("privacy"),16,INK,true)
+	Ui.label(_disclosure,Ui.sentence("fees"),14,FAINT,true)
+	_build_editor(page)
+	Ui.decor(pass_btn,"quiet",15)
+	session.enter(GameManager.book,GameManager.wave+1,Ui.language)
+
+func _separator(parent: Control) -> void:
+	var rule := ColorRect.new()
+	rule.custom_minimum_size.y = 1
+	rule.color = Color("533c5d")
+	rule.mouse_filter = MOUSE_FILTER_IGNORE
+	parent.add_child(rule)
+
+func _build_editor(page: Control) -> void:
+	count = Ui.label(page,"",14,FAINT,true)
+	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_composer = Ui.row(page,12)
 	editor = TextEdit.new()
 	editor.name = "Prayer"
-	editor.custom_minimum_size = Vector2(0,Ui.font(90))
-	editor.size_flags_vertical = SIZE_EXPAND_FILL
+	editor.custom_minimum_size = Vector2(0,Ui.font(78))
+	editor.size_flags_horizontal = SIZE_EXPAND_FILL
 	editor.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	editor.scroll_fit_content_height = false
 	editor.virtual_keyboard_enabled = false
-	editor.add_theme_stylebox_override("normal",Ui.box(Ui.BG,Ui.EDGE,12))
-	editor.add_theme_stylebox_override("read_only",Ui.box(Ui.BG,Ui.EDGE,12))
-	editor.add_theme_stylebox_override("focus",Ui.box(Color.TRANSPARENT,Ui.MINT,0,9,2))
-	editor.add_theme_color_override("font_color",Ui.PALE)
-	editor.add_theme_color_override("font_placeholder_color",Ui.MUTED)
-	editor.add_theme_color_override("caret_color",Ui.GOLD)
-	editor.add_theme_font_size_override("font_size",Ui.font(17))
-	editor.placeholder_text = Ui.sentence("hint")
+	editor.add_theme_stylebox_override("normal",Ui.box(TILE,RIM,14,12))
+	editor.add_theme_stylebox_override("read_only",Ui.box(Color("21182b"),RIM,14,12))
+	editor.add_theme_stylebox_override("focus",Ui.box(Color.TRANSPARENT,Color("d4a8ec"),0,12,2))
+	editor.add_theme_color_override("font_color",INK)
+	editor.add_theme_color_override("font_placeholder_color",FAINT)
+	editor.add_theme_color_override("caret_color",AMBER)
+	editor.add_theme_font_size_override("font_size",Ui.font(18))
 	editor.text_changed.connect(_type)
+	editor.tooltip_text = Ui.sentence("submit")+"   Ctrl+Enter"
 	if "accessibility_name" in editor: editor.accessibility_name = Ui.word("pray")
-	welcome.add_child(editor)
-	count = Ui.label(welcome,"",14,Ui.MUTED)
-	var actions := Ui.row(welcome,8)
-	send_btn = Ui.button(actions,"Submit",Ui.sentence("submit")+"   Ctrl+Enter",send,"gold",14)
-	pass_btn = Ui.button(actions,"Pass",Ui.sentence("pass"),_pass,"normal",14)
-	for b in [send_btn,pass_btn]: b.size_flags_horizontal = SIZE_EXPAND_FILL
+	_composer.add_child(editor)
+	send_btn = Ui.button(_composer,"Submit",Ui.sentence("submit"),send,"gold",18)
+	send_btn.custom_minimum_size = Vector2(Ui.font(106),Ui.font(52))
+	send_btn.size_flags_vertical = SIZE_SHRINK_CENTER
+	send_btn.tooltip_text = "Ctrl+Enter"
+	send_btn.add_theme_stylebox_override("disabled",Ui.box(Color("392945"),Color("594165"),12,10))
+	send_btn.add_theme_color_override("font_disabled_color",FAINT)
 
 func _clear_editor() -> void:
 	if is_instance_valid(editor):
@@ -117,6 +139,8 @@ func _clear_editor() -> void:
 
 func close() -> void:
 	_clear_editor()
+	_messages.clear()
+	if is_instance_valid(audience): Ui.clear(audience)
 	session.close()
 	confirm_id = ""
 	portrait.clear()
@@ -134,26 +158,44 @@ func _type() -> void:
 		_stripped = false
 	var n := Session.clean(safe).length()
 	var invalid := n==0 or n>session.limit() or safe.length()>4096
+	count.visible = _composer.visible and n>session.limit()-40
 	count.text = "%d / %d"%[n,session.limit()]
-	count.add_theme_color_override("font_color",Ui.WARN if n>session.limit() else Ui.MUTED)
+	count.add_theme_color_override("font_color",Ui.WARN if n>session.limit() else FAINT)
 	send_btn.disabled = invalid or not session.provider.enabled or waiting() or not editor.editable or confirm_id!=""
 	if n>session.limit(): count.text += "    "+Ui.sentence("shorten")
+	var suggest := audience.find_child("Suggest",true,false) as Button
+	if suggest!=null: suggest.disabled = n>0 or not editor.editable
 
 func _enable() -> void:
 	if not connect_btn.disabled:
 		session.enable(not session.provider.enabled)
 		focus_place("editor")
 
+func _toggle_menu() -> void:
+	action_row.visible = not action_row.visible
+	if action_row.visible: Ui.focus(modes.new)
+
 func _mode(id: String) -> void:
 	if session.pick_mode(id):
+		action_row.hide()
 		_clear_editor()
 		_type()
 		focus_place("editor")
 
+func _suggest() -> void:
+	if session.mode!="reply" or not editor.editable or Session.clean(editor.text)!="": return
+	editor.text = Lines.suggestion(session.axis)
+	editor.set_caret_column(editor.text.length())
+	_type()
+	focus_place("editor")
+
 func send() -> void:
-	if not visible or not is_visible_in_tree() or send_btn.disabled or not send_btn.visible: return
+	if not is_visible_in_tree() or send_btn.disabled or not send_btn.is_visible_in_tree(): return
+	var message := Session.clean(editor.text)
 	if session.submit(editor.text):
+		_remember(true,message)
 		_clear_editor()
+		_redraw_audience()
 		_type()
 
 func waiting() -> bool:
@@ -167,7 +209,7 @@ func cancel() -> void:
 		session.cancel()
 	elif confirm_id!="":
 		confirm_id = ""
-		_redraw_audience()
+		_refresh()
 		prompt_changed.emit()
 		focus_place("offer")
 
@@ -177,97 +219,157 @@ func _pass() -> void:
 		_clear_editor()
 		committed.emit()
 
+func _remember(player: bool, content: String) -> void:
+	_messages.append([player,content])
+	if _messages.size()>10: _messages.pop_front()
+
 func _refresh() -> void:
 	if session.phase=="closed" or not is_instance_valid(editor): return
 	var settled: bool = session.book.settled
 	var details: Dictionary = session.provider.capabilities()
+	var mock: bool = details.get("test_double",false)
 	var can_edit := not waiting() and not settled and confirm_id==""
-	var phase_changed := _phase!=session.phase
-	if phase_changed:
+	if _phase!=session.phase:
 		expanded = false
-		if session.phase=="offered": preview_id = 0
+		action_row.hide()
+		match session.phase:
+			"offered":
+				preview_id = 0
+				if _phase=="checking":
+					_remember(false,Lines.speak(session.current_offer().spell.data,session.book.run_seed,session.book.visit))
+			"clarify":
+				if session.notice=="": _remember(false,Lines.question(session.axis))
+			"declined": _remember(false,Lines.refuse(session.notice))
 		_phase = session.phase
-	status.text = Ui.connection(session.provider)
-	status.add_theme_color_override("font_color",Ui.MINT if details.configured else Ui.GOLD)
+	status.text = Ui.word("scripted") if mock else ("" if details.configured else Ui.lang("Offline","Без сети"))
+	status.visible = status.text!=""
 	connect_btn.text = Ui.sentence("disconnect" if details.enabled else "connect")
-	connect_btn.disabled = not details.configured or settled or waiting()
-	price.visible = details.configured and not details.get("test_double",false)
-	action_row.visible = not settled
-	modes.reshape.disabled = session.book.equipped==null
+	connect_btn.visible = details.configured and not settled and not waiting()
+	connect_btn.disabled = not connect_btn.visible
+	Ui.decor(connect_btn,"quiet" if details.enabled else "gold",15)
+	_disclosure.visible = details.configured and not details.enabled and not mock and not settled
+	_menu.visible = can_edit and (session.book.equipped!=null or session.selected>=0 or session.mode in ["continue","reply"])
+	if not _menu.visible: action_row.hide()
+	modes.reshape.visible = session.book.equipped!=null
 	modes.counter.visible = session.selected>=0
 	for id in modes:
 		modes[id].disabled = not can_edit or (id=="reshape" and session.book.equipped==null)
-		Ui.decor(modes[id],"selected" if id==session.mode else "normal",14)
-	context.text = Ui.sentence("locked" if settled else session.mode+"_context")
+		Ui.decor(modes[id],"selected" if id==session.mode else "quiet",15)
 	editor.editable = can_edit
-	editor.visible = not settled
-	count.visible = not settled
-	send_btn.visible = not settled
-	pass_btn.visible = not settled
+	editor.placeholder_text = Ui.lang("Write a prayer…","Напиши молитву…") if session.mode=="new" else Ui.sentence(session.mode+"_context")
+	if waiting(): editor.placeholder_text = Ui.lang("Listening…","Слушаю…")
+	_composer.visible = not settled and confirm_id==""
+	editor.visible = _composer.visible
+	send_btn.visible = _composer.visible
 	pass_btn.disabled = not can_edit
 	pass_btn.text = Ui.sentence("pass" if session.book.equipped==null else "keep")
 	if session.phase=="failed" and session.notice not in ["ALLOWANCE","STALE"] and editor.text=="":
 		editor.text = session.retry_text()
 		editor.set_caret_column(editor.text.length())
-	_type()
 	_redraw_audience()
+	_type()
+
+func _bubble(player: bool, content: String) -> void:
+	var line := MarginContainer.new()
+	line.add_theme_constant_override("margin_left" if player else "margin_right",32 if Ui.large else 72)
+	audience.add_child(line)
+	var block := Ui.column(line,4)
+	var who := Ui.label(block,Ui.lang("You","Ты") if player else Ui.lang("Luna","Луна"),15,Ui.LAVENDER if player else AMBER)
+	var message := Ui.label(block,content,19,INK,true)
+	if player:
+		who.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		message.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		message.add_theme_color_override("font_color",Color("e1cfee"))
 
 func _redraw_audience() -> void:
 	portrait.clear()
 	_choice_widgets.clear()
 	_focus_fallback = null
 	Ui.clear(audience)
-	if session.notice!="" and session.phase!="declined":
-		Ui.label(audience,Lines.system_error(session.notice),16,Ui.WARN,true)
-	match session.phase:
-		"composing","checking":
-			Ui.label(audience,Ui.sentence("craft" if session.phase=="composing" else "checking"),22,Ui.GOLD,true)
-			Ui.label(audience,Ui.sentence("decisions") % [session.decisions,Contract.MAX_DECISIONS,session.repairs],16,Ui.MUTED,true)
-			Ui.label(audience,Ui.sentence("cancel_cost"),15,Ui.MUTED,true)
-		"upgrading","choosing","settled": _upgrade_view()
-		_:
-			if session.phase=="clarify":
-				Ui.label(audience,Lines.question(session.axis),19,Ui.GOLD,true)
-			elif session.phase=="declined":
-				Ui.label(audience,Lines.refuse(session.notice),19,Ui.GOLD,true)
+	audience.alignment = BoxContainer.ALIGNMENT_BEGIN
+	if session.book.settled:
+		_upgrade_view()
+	else:
+		if _messages.is_empty():
+			audience.alignment = BoxContainer.ALIGNMENT_CENTER
+			if session.provider.capabilities().configured:
+				Ui.label(audience,Lines.greeting(),24,INK,true)
+			else:
+				Ui.label(audience,Ui.lang("You can still take a free upgrade.","Ты можешь взять бесплатное улучшение."),22,INK,true)
+				Ui.label(audience,Ui.lang("Connect OpenAI outside the game to send a prayer.","Чтобы отправить молитву, настрой OpenAI вне игры."),17,FAINT,true)
+		for entry in _messages: _bubble(entry[0],entry[1])
+		if session.notice!="" and session.phase!="declined":
+			Ui.label(audience,Lines.system_error(session.notice),16,Ui.WARN,true)
+		if waiting():
+			Ui.label(audience,Ui.lang("Luna is listening…","Луна слушает…"),19,AMBER,true)
+		else:
+			if session.mode=="reply" and Lines.suggestion(session.axis)!="":
+				var suggest := Ui.button(audience,"Suggest",Ui.lang("Suggest a reply","Подсказать ответ"),_suggest,"quiet",16)
+				suggest.size_flags_horizontal = SIZE_SHRINK_BEGIN
 			if session.selected>=0: _offer()
-			elif session.book.equipped!=null:
-				Ui.label(audience,Ui.sentence("bound"),16,Ui.MINT)
-				_details(session.book.equipped.data,false)
-			else: _first_audience()
+			elif session.book.equipped!=null and session.mode!="reply":
+				Ui.label(audience,Ui.sentence("bound"),16,AMBER,true)
+				_card(session.book.equipped.data,false)
 	set_process(not portrait.is_empty() and not GameManager.reduced_motion)
+	if not expanded:
+		_scroll_latest.call_deferred(weakref(audience))
 
-func _first_audience() -> void:
-	var mark := Sigil.new()
-	mark.custom_minimum_size = Vector2.ONE*100
-	mark.size_flags_horizontal = SIZE_SHRINK_CENTER
-	audience.add_child(mark)
-	var title := Ui.label(audience,Ui.sentence("offer_title"),23,Ui.GOLD,true)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var rules := Ui.label(audience,Ui.sentence("offer_rules"),16,Ui.PALE,true)
-	rules.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var extra := Ui.label(audience,Ui.sentence("offer_hint" if session.provider.capabilities().configured else "offline_hint"),15,Ui.MUTED,true)
-	extra.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	audience.alignment = BoxContainer.ALIGNMENT_CENTER
+func _scroll_latest(ref: WeakRef) -> void:
+	if not is_inside_tree(): return
+	await get_tree().process_frame
+	if ref.get_ref()==null or ref.get_ref()!=audience or expanded or session.phase=="closed": return
+	if session.book.settled:
+		_scroll.scroll_vertical = 0
+	else:
+		_scroll.scroll_vertical = int(_scroll.get_v_scroll_bar().max_value)
 
 func _offer() -> void:
 	var o := session.current_offer()
-	var s: Dictionary = o.spell.data
-	audience.alignment = BoxContainer.ALIGNMENT_BEGIN
-	var top := Ui.row(audience,8)
-	if session.offers.size()>1:
+	if session.offers.size()>1 and confirm_id=="":
+		var top := Ui.row(audience,8)
 		for i in session.offers.size():
-			Ui.button(top,"Compare"+str(i),Ui.sentence("previous" if i==0 else "latest"),_select.bind(i),"selected" if i==session.selected else "normal",14)
+			var label := Ui.sentence("previous" if i==0 else "latest")
+			Ui.button(top,"Compare"+str(i),label,_select.bind(i),"selected" if i==session.selected else "quiet",15)
+	_card(o.spell.data,true)
+
+func _card(s: Dictionary, proposal: bool) -> void:
+	var paper := PanelContainer.new()
+	paper.name = "SpellCard"
+	paper.add_theme_stylebox_override("panel",Ui.box(TILE,Color("75546c"),17,14))
+	audience.add_child(paper)
+	var column := Ui.column(paper,8)
+	var row := Ui.row(column,14)
+	var first: Dictionary = s.art[0]
+	var atlas := Art.atlas(first)
+	var icon := Ui.icon(row,atlas.idle[0].texture,68)
+	portrait = [icon,icon,atlas,first]
+	var labels := Ui.column(row,3)
+	labels.size_flags_horizontal = SIZE_EXPAND_FILL
+	Ui.label(labels,Lines.spell_name(s),20,AMBER,true)
+	Ui.label(labels,Lines.cadence(s),16,FAINT,true)
+	var summary := Lines.brief(s)
+	if summary!="": Ui.label(column,summary,17,INK,true)
+	var omitted := Lines.omission(s)
+	if omitted!="": Ui.label(column,omitted,17,Ui.WARN,true)
+	if proposal and session.book.equipped!=null:
+		Ui.label(column,Lines.replacement(session.book.equipped.data),16,Ui.WARN,true)
+		if confirm_id!="":
+			Ui.label(column,Lines.differences(s,session.book.equipped),15,INK,true)
+	var actions := Ui.row(column,8)
+	var more := Ui.button(actions,"Timeline",Ui.lang("Hide details","Скрыть") if expanded else Ui.lang("Details","Подробнее"),_expand,"quiet",16)
 	var gap := Control.new()
 	gap.size_flags_horizontal = SIZE_EXPAND_FILL
-	top.add_child(gap)
-	if confirm_id=="":
-		_focus_fallback = Ui.button(top,"Bind",Ui.sentence("bind"),_bind.bind(o.id),"gold",16)
-	else:
-		_focus_fallback = Ui.button(top,"Replace",Ui.sentence("replace"),_bind.bind(o.id),"gold",15)
-		Ui.button(top,"NeverMind",Ui.word("cancel"),cancel,"normal",14)
-	Ui.label(audience,Lines.speak(s,session.book.run_seed,session.book.visit),16,Ui.GOLD,true)
-	_details(s,true)
+	actions.add_child(gap)
+	if proposal:
+		var o := session.current_offer()
+		if confirm_id=="":
+			_focus_fallback = Ui.button(actions,"Bind",Ui.lang("Accept spell","Принять"),_bind.bind(o.id),"gold",17)
+		else:
+			_focus_fallback = Ui.button(actions,"Replace",Ui.sentence("replace"),_bind.bind(o.id),"gold",16)
+			Ui.button(actions,"NeverMind",Ui.word("cancel"),cancel,"quiet",16)
+	elif _focus_fallback==null:
+		_focus_fallback = more
+	if expanded: _details(s,proposal)
 
 func _select(index: int) -> void:
 	confirm_id = ""
@@ -296,8 +398,6 @@ func _bind(id: String) -> void:
 		prompt_changed.emit()
 
 func _details(s: Dictionary, proposal: bool) -> void:
-	var omitted := Lines.omission(s)
-	if omitted!="": Ui.label(audience,omitted,16,Ui.WARN,true)
 	_preview(s)
 	for pair in [["happens",Lines.summary(s)],["when",Lines.when(s)],["limits",Lines.limits(s)]]:
 		_pair(Ui.sentence(pair[0]),pair[1])
@@ -306,10 +406,7 @@ func _details(s: Dictionary, proposal: bool) -> void:
 		if session.offers.size()==2:
 			var other = session.offers[1-session.selected].spell
 			_pair(Ui.sentence("compare"),Lines.differences(s,other,false))
-	var more := Ui.button(audience,"Timeline",Ui.sentence("less" if expanded else "more"),_expand,"normal",14)
-	if _focus_fallback==null: _focus_fallback = more
-	if expanded:
-		for line in Lines.timeline(s): Ui.label(audience,line,14,Ui.MUTED,true)
+	for line in Lines.timeline(s): Ui.label(audience,line,15,FAINT,true)
 
 func _pair(heading: String, value: String) -> void:
 	var row := Ui.row(audience,10)
@@ -321,7 +418,7 @@ func _pair(heading: String, value: String) -> void:
 func _expand() -> void:
 	expanded = not expanded
 	_redraw_audience()
-	Ui.focus(audience.get_node("Timeline"))
+	Ui.focus(audience.find_child("Timeline",true,false))
 
 func _preview(s: Dictionary) -> void:
 	var row := Ui.row(audience,12)
@@ -357,34 +454,37 @@ func _process(_delta: float) -> void:
 	next_preview = now+33
 
 func _upgrade_view() -> void:
-	audience.alignment = BoxContainer.ALIGNMENT_BEGIN
 	var phase := session.phase
-	Ui.label(audience,Ui.sentence(phase),21,Ui.GOLD,true)
+	audience.alignment = BoxContainer.ALIGNMENT_CENTER
+	var heading := Ui.sentence(phase)
+	if phase=="upgrading": heading = Ui.lang("One moment…","Мгновение…")
+	Ui.label(audience,heading,22,AMBER,true)
 	if phase=="choosing":
 		for i in session.book.choices.size():
 			var card: Dictionary = session.book.choices[i]
 			var c: Dictionary = card.change
 			var row := Ui.row(audience,8)
-			var v := Ui.column(row,2)
+			var v := Ui.column(row,3)
 			v.size_flags_horizontal = SIZE_EXPAND_FILL
 			var scope := Ui.sentence("run" if c.id<0 else "magic")
 			if c.id>0: scope += "  "+str(c.id)
-			Ui.label(v,Ui.word(c.field)+"   /   "+scope,16,Ui.MINT,true)
-			var line := Ui.label(v,Lines.delta(card,GameManager.player_stats),15,Ui.PALE,true)
+			Ui.label(v,Ui.word(c.field)+"   ·   "+scope,17,INK,true)
+			var line := Ui.label(v,Lines.delta(card,GameManager.player_stats),16,FAINT,true)
 			_choice_widgets.append([line,card])
-			if c.id>=0: Ui.label(v,Ui.sentence("up_price")%[card.cost,card.budget],14,Ui.MUTED,true)
-			var choose := Ui.button(row,"Choose"+str(i),Ui.sentence("choose"),_pick.bind(card.id),"selected")
+			var choose := Ui.button(row,"Choose"+str(i),Ui.sentence("choose"),_pick.bind(card.id),"gold",16)
 			choose.size_flags_vertical = SIZE_SHRINK_CENTER
 			if i==0: _focus_fallback = choose
+			if i<2: _separator(audience)
 	if phase!="settled":
-		var skip := Ui.button(audience,"Skip",Ui.sentence("skip"),_skip)
+		var skip := Ui.button(audience,"Skip",Ui.sentence("skip"),_skip,"quiet",16)
+		skip.size_flags_horizontal = SIZE_SHRINK_BEGIN
 		if _focus_fallback==null: _focus_fallback = skip
 	elif session.book.equipped!=null:
-		_details(session.book.equipped.data,false)
+		_card(session.book.equipped.data,false)
 	else:
-		Ui.label(audience,Ui.word("spell_idle"),16,Ui.MUTED)
+		Ui.label(audience,Ui.word("spell_idle"),16,FAINT)
 		if session.book.chosen!="skip" and not session.book.upgrades.is_empty():
-			Ui.label(audience,Ui.word(session.book.upgrades.back().field)+" +2",18,Ui.MINT)
+			Ui.label(audience,Ui.word(session.book.upgrades.back().field)+" +2",18,AMBER)
 
 func refresh_numbers() -> void:
 	for widget in _choice_widgets: widget[0].text = Lines.delta(widget[1],GameManager.player_stats)
@@ -399,6 +499,7 @@ func _skip() -> void:
 
 func focus_default() -> void:
 	if session.book.settled: focus_place("upgrade")
+	elif session.mode=="reply": focus_place("editor")
 	elif session.selected>=0: focus_place("offer")
 	else: focus_place("editor")
 

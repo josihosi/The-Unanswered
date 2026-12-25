@@ -29,6 +29,21 @@ static func question(axis: String) -> String:
 		"history": return say("Which part of your last cast should I echo?","Что повторить из твоего последнего заклинания?")
 	return ""
 
+# Optional, editable player replies. Only a second, explicit Send submits one.
+static func suggestion(axis: String) -> String:
+	match axis:
+		"trigger": return say("Let me cast it myself with the spell key.","Я хочу сам запускать его клавишей заклинания.")
+		"target": return say("Go for the closest enemy first.","Сначала целься в ближайшего врага.")
+		"trade": return say("Keep how it works. Lower the damage first if you need to.","Сохрани саму идею. Если придётся, снизь сначала урон.")
+		"appearance": return say("Keep the shape I described. Choose simple, bright details so I can see it.","Сохрани мою задумку и добавь яркие детали, чтобы мне было хорошо видно.")
+		"timing": return say("After the first effect, wait a short moment so I can see what happens next.","Немного подожди после первого эффекта, чтобы я увидел, что будет дальше.")
+		"history": return say("Repeat the path of my previous cast if possible.","Если возможно, повтори путь моего прошлого заклинания.")
+	return ""
+
+static func greeting() -> String:
+	return say("I’m listening. What magic would you carry into the next wave?",
+		"Я слушаю. Какую магию ты возьмёшь с собой в следующую волну?")
+
 static func refuse(code: String) -> String:
 	match code:
 		"scope": return say("I answer only wishes for magic within this arena.","Здесь я исполняю лишь желания о магии на арене.")
@@ -101,11 +116,55 @@ static func spell_name(s: Dictionary) -> String:
 	var main: String = s.effective.payloads[0].element if not s.effective.payloads.is_empty() else s.art[0].palette
 	return "%s  ·  %s  ·  %s" % [term(first.kind),term(path),term(main)]
 
+static func brief(s: Dictionary) -> String:
+	# Describe verified components, never the user's wish or a suggested name.
+	var actions := PackedStringArray()
+	if s.bounds.catches>0: actions.append(say("intercept shots","перехватывать снаряды"))
+	var verbs := {
+		"slow":say("slow foes","замедлять врагов"),"hold":say("capture foes","ловить врагов"),
+		"stun":say("stun foes","оглушать врагов"),"burn":say("set foes alight","поджигать врагов"),
+		"push":say("push foes back","отбрасывать врагов"),"pull":say("pull foes in","притягивать врагов"),
+		"mark":say("mark foes","метить врагов"),"heal":say("restore health on return","лечить при возврате"),
+		"damage":say("deal damage","наносить урон")}
+	for p in s.effective.payloads:
+		for e in p.effects:
+			if verbs.has(e.kind) and not actions.has(verbs[e.kind]): actions.append(verbs[e.kind])
+		if p.share>0 and not actions.has(say("split damage","делить урон")):
+			actions.append(say("split damage","делить урон"))
+	var description := ""
+	if not actions.is_empty():
+		var last := actions[mini(2,actions.size()-1)]
+		description = say("Can ","Может ")
+		if actions.size()>1:
+			description += ", ".join(actions.slice(0,mini(2,actions.size()-1)))+say(" and "," и ")
+		description += last+"."
+	if s.bounds.arrivals>0:
+		description += say(" Signals spread along links."," Сигналы бегут по связям.")
+		for r in s.effective.rules:
+			if r.select.get("order","") in ["first","last"] and r.actions.any(func(a):return a.kind=="travel"):
+				var newest: bool = r.select.order=="last"
+				description = description.trim_suffix(".")+say(", newest first." if newest else ", oldest first.",
+					", начиная с новых." if newest else ", начиная со старых.")
+				break
+	if s.copy_id!="": description += say(" Echoes your last cast."," Повторяет прошлое заклинание.")
+	return description.strip_edges()
+
+static func cadence(s: Dictionary) -> String:
+	var result := Ui.trigger(s.trigger)+"   ·   "+Ui.seconds(s.cooldown)+say(" cooldown"," перезарядки")
+	if s.effective.cast.requires_target: result += say("   ·   Needs a nearby foe","   ·   Нужен враг рядом")
+	return result
+
+static func replacement(old: Dictionary) -> String:
+	var text := say("Replaces %s for this run.","Заменит %s до конца игры.")%spell_name(old)
+	if not old.upgrades.is_empty():
+		text += say(" Its spell upgrades will be lost."," Его улучшения пропадут.")
+	return text
+
 static func omission(s: Dictionary) -> String:
 	if s.style.fit=="direct": return ""
 	var labels := PackedStringArray()
 	for k in s.style.omissions: labels.append(term(k))
-	return say("PARTIAL OFFER   Missing or changed — ","НЕПОЛНОЕ ПРЕДЛОЖЕНИЕ   Пропущено или изменено — ")+", ".join(labels)
+	return say("Partial offer. Missing or changed — ","Частичное предложение. Пропущено или изменено — ")+", ".join(labels)
 
 static func when(s: Dictionary) -> String:
 	var result := Ui.trigger(s.trigger)+"   /   "+Ui.word("cadence")+"  "+Ui.seconds(s.cooldown)

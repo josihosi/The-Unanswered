@@ -146,6 +146,15 @@ static func decor(button: Button, style := "normal", size_px := 16) -> void:
 	button.add_theme_font_size_override("font_size",font(size_px))
 	button.focus_mode = Control.FOCUS_ALL
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	if style=="quiet":
+		for state in ["normal","disabled","hover","pressed"]:
+			var shade := Color("493956") if state=="pressed" else Color("332740")
+			if state=="normal" or state=="disabled": shade = Color.TRANSPARENT
+			button.add_theme_stylebox_override(state,box(shade,Color.TRANSPARENT,8,8,0))
+		button.add_theme_color_override("font_color",Color("d1bfdb"))
+		button.add_theme_color_override("font_hover_color",GOLD)
+		button.add_theme_color_override("font_disabled_color",Color("94839e"))
+		button.add_theme_stylebox_override("focus",box(Color.TRANSPARENT,GOLD,0,8,2))
 
 static func button(parent: Node, id: String, content: String, call: Callable, style := "normal", size_px := 16) -> Button:
 	var b := Button.new()

@@ -25,6 +25,8 @@ const TABS := ["weapon","body","item","pray"]
 const CAPTIONS := ["weapons","body","items","pray"]
 const TINT := [Ui.PALE,Ui.MINT,Color("97caff"),Ui.LAVENDER]
 var prayer
+var deity: TextureRect
+const VIOLET := Color("170f21")
 var tab_prayer_btn: Button
 var cancel_btn: Button
 var hint: Label
@@ -51,6 +53,7 @@ func _ready() -> void:
 	for b in tabs: b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	prayer = PRAYER.instantiate()
 	$Panel/VBox/Content.add_child(prayer)
+	_build_portrait()
 	sections = [weapon_section,body_section,item_section,prayer]
 	for s in sections:
 		s.follow_focus = true
@@ -63,12 +66,50 @@ func _ready() -> void:
 	hint = Ui.label(row,"",14,Ui.MUTED,true)
 	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.move_child(hint,1)
+	prayer.attach_actions(row)
 	for b in [cancel_btn,continue_btn]: b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	prayer.session.changed.connect(_refresh_footer)
 	prayer.session.focus_requested.connect(_focus)
 	prayer.committed.connect(_changed)
 	prayer.prompt_changed.connect(_refresh_footer)
 	hide()
+
+func _build_portrait() -> void:
+	deity = TextureRect.new()
+	deity.name = "Deity"
+	deity.texture = preload("res://assets/ui/deity.png")
+	deity.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	deity.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	deity.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	deity.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	deity.anchor_bottom = 1.0
+	add_child(deity)
+	var fade := TextureRect.new()
+	var wash := GradientTexture2D.new()
+	wash.gradient = Gradient.new()
+	wash.gradient.colors = PackedColorArray([Color(VIOLET,0.0),VIOLET])
+	wash.width = 76
+	wash.height = 1
+	fade.texture = wash
+	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fade.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
+	fade.offset_left = -76
+	deity.add_child(fade)
+
+func _layout_visit(praying: bool) -> void:
+	wave_label.get_parent().visible = not praying
+	$Panel/VBox/Tabs.visible = not praying
+	deity.visible = praying
+	$Panel/VBox/Footer.add_theme_constant_override("separation",6 if praying else 16)
+	if praying:
+		var pad := 24 if Ui.large else 40
+		deity.offset_right = 426 if Ui.large else 540
+		var surface := Ui.box(VIOLET,Color.TRANSPARENT,pad,0,0)
+		surface.content_margin_left += deity.offset_right
+		surface.content_margin_bottom = 16
+		$Panel.add_theme_stylebox_override("panel",surface)
+	else:
+		Ui.surface($Panel,Ui.BG,22)
 
 func open_shop() -> void:
 	if not GameManager.visit_open or prayer.session.phase!="closed": return
@@ -217,15 +258,27 @@ func _changed() -> void:
 func _refresh_footer() -> void:
 	if prayer==null or prayer.session.phase=="closed" or not visible: return
 	var active: bool = prayer.can_cancel()
-	cancel_btn.disabled = not active
+	var praying := _current_tab=="pray"
+	cancel_btn.disabled = not active and not praying
 	var open: bool = GameManager.book.chosen==""
+	prayer.pass_btn.visible = praying and not GameManager.book.settled and not active
+	cancel_btn.text = Ui.lang("Back to shop","В магазин") if praying and not active else Ui.word("cancel")+"   Esc"
+	cancel_btn.tooltip_text = "Esc"
+	continue_btn.text = Ui.word("next")+("" if praying else "   Ctrl+N")
+	continue_btn.tooltip_text = "Ctrl+N"
+	Ui.decor(cancel_btn,"quiet" if praying else "normal",15 if praying else 16)
+	Ui.decor(continue_btn,"quiet" if praying and open else "gold",15 if praying else 18)
 	var index := TABS.find(_current_tab)
 	for i in TABS.size():
 		var label := Ui.word(CAPTIONS[i])
 		if i==3 and open: label = "•  "+label
 		tabs[i].text = label+"    F"+str(i+1)
 		Ui.decor(tabs[i],"selected" if index==i else "normal")
-	if active:
+	if praying:
+		hint.text = ""
+		if open:
+			continue_btn.tooltip_text += Ui.lang("   Skips the free upgrade","   Без бесплатного улучшения")
+	elif active:
 		hint.text = Ui.lang("Next wave cancels this request and skips the upgrade.","Следующая волна отменит запрос и пропустит улучшение.") if prayer.waiting() else Ui.lang("Cancel closes the confirmation. Next wave skips the upgrade.","Отмена закроет подтверждение. Следующая волна пропустит улучшение.")
 	elif open:
 		hint.text = Ui.lang("A free upgrade is available in Pray. Next wave skips it.","В «Молитве» доступно бесплатное улучшение. Следующая волна пропустит его.")
@@ -235,6 +288,7 @@ func _refresh_footer() -> void:
 func _switch_tab(tab: String) -> void:
 	if not visible or not GameManager.visit_open or tab not in TABS: return
 	_current_tab = tab
+	_layout_visit(tab=="pray")
 	for i in TABS.size(): sections[i].visible = TABS[i]==tab
 	_refresh_footer()
 	if tab=="pray": prayer.focus_default()
@@ -244,6 +298,8 @@ func _cancel() -> void:
 	if prayer.can_cancel():
 		_switch_tab("pray")
 		prayer.cancel()
+	elif _current_tab=="pray":
+		_switch_tab("weapon")
 
 func _focus(place: String) -> void:
 	if not visible or _current_tab!="pray": return
@@ -252,7 +308,7 @@ func _focus(place: String) -> void:
 
 func _input(event: InputEvent) -> void:
 	if not visible or not GameManager.visit_open or not event is InputEventKey or not event.pressed or event.echo: return
-	if event.keycode==KEY_ESCAPE and prayer.can_cancel(): _cancel()
+	if event.keycode==KEY_ESCAPE and (prayer.can_cancel() or _current_tab=="pray"): _cancel()
 	elif event.ctrl_pressed and event.keycode==KEY_N: _on_continue_pressed()
 	elif event.keycode in [KEY_F1,KEY_F2,KEY_F3,KEY_F4]: _switch_tab(TABS[event.keycode-KEY_F1])
 	elif _current_tab=="pray" and event.ctrl_pressed and event.keycode in [KEY_ENTER,KEY_KP_ENTER]:

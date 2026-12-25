@@ -21,7 +21,7 @@ func _initialize() -> void:
 				bad = true
 	file.close()
 	for required in ["scenes/Main.tscn","scenes/PrayerPanel.tscn","scripts/prayer/LunaAdapter.gd",
-			"scripts/spells/SpellRuntime.gd","assets/sprites/player.png"]:
+			"scripts/spells/SpellRuntime.gd","assets/sprites/player.png","assets/ui/deity.png"]:
 		if not entries.any(func(path):return path.begins_with("res://"+required)):
 			printerr("Missing game resource ",required)
 			bad = true

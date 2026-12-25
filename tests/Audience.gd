@@ -48,6 +48,18 @@ func _layout(label: String) -> void:
 		if ctl.is_visible_in_tree() and ctl is Button and (ctl.get_global_rect().end.x>1281 or ctl.global_position.x< -1):
 			hidden.append(ctl.name)
 	t.check(hidden.is_empty(),label+" width "+str(hidden))
+	var visiting: bool = shop._current_tab=="pray"
+	t.check(shop.deity.visible==visiting and shop.get_node("Panel/VBox/Tabs").visible!=visiting and
+		shop.wave_label.get_parent().visible!=visiting,label+" chat and market chrome are separate")
+	if visiting and not book.settled:
+		t.check(viewport.encloses(prayer.editor.get_global_rect()) and viewport.encloses(prayer.send_btn.get_global_rect()) and
+			prayer.editor.global_position.x>=shop.deity.size.x,label+" editor and Send stay beside portrait")
+
+func _labels() -> String:
+	var shown := ""
+	for l in surface.find_children("*","Label",true,false):
+		if l.is_visible_in_tree(): shown += l.text+"\n"
+	return shown
 
 func _await_offer(label: String) -> bool:
 	if not await Scripted.until(t,s,["composing","checking"]) or s.phase!="offered":
@@ -56,6 +68,8 @@ func _await_offer(label: String) -> bool:
 	await _frame()
 	t.check(book.open and not book.settled and s.current_offer().report.samples==12,label+" issued verified offer")
 	t.check(t.root.gui_get_focus_owner()==surface.find_child("Bind",true,false),label+" focus returns to card")
+	t.check(not prayer.expanded and Lines.limits(s.current_offer().spell.data) not in _labels()
+		and Lines.cadence(s.current_offer().spell.data) in _labels(),label+" concise offer hides simulation details")
 	_layout(label)
 	return true
 
@@ -88,6 +102,15 @@ func _watch_stale() -> void:
 	speaker.script_calls = [["ask",{"axis":"trigger"}]]
 	await _submit("when")
 	t.check(s.phase=="clarify" and s.axis=="trigger" and s.limit()==240,"authored clarification")
+	var count: int = speaker.requests
+	var suggest := surface.find_child("Suggest",true,false) as Button
+	suggest.grab_focus()
+	await _key(KEY_ENTER)
+	t.check(prayer.editor.text==Lines.suggestion("trigger") and suggest.disabled and speaker.requests==count,
+		"an editable suggestion cannot spend a request")
+	_field("my own answer")
+	suggest.pressed.emit()
+	t.check(prayer.editor.text=="my own answer" and speaker.requests==count,"suggestion never overwrites a player's answer")
 	speaker.script_calls = [["decline",{"reason":"scope"}]]
 	await _submit("decline")
 	t.check(s.phase=="declined" and s.notice=="scope" and speaker.context.clarification_axis=="trigger","scoped refusal")
@@ -137,6 +160,14 @@ func _offer_and_counter() -> bool:
 	if not await _await_offer("web"): return false
 	var first: Dictionary = s.current_offer()
 	t.check(s.repairs==1 and s.accepted==8 and s.revision==8 and first.quote.power==55 and speaker.valid_request,"one invalid grid decision repaired")
+	var before: int = speaker.requests
+	surface.find_child("Timeline",true,false).pressed.emit()
+	await _frame()
+	_layout("details")
+	t.check(prayer.expanded and Lines.limits(first.spell.data) in _labels() and speaker.requests==before,
+		"detailed price, preview and timeline are local and on demand")
+	await _key(KEY_ENTER)
+	t.check(not prayer.expanded and Lines.limits(first.spell.data) not in _labels(),"keyboard closes details")
 	var old: Dictionary = first.spell.data.source
 	var adjusted := F.mesh("last")
 	var change := {"kind":"rule","id":6,"record":adjusted.rules[5]}
@@ -188,7 +219,8 @@ func _choose() -> bool:
 	await _key(KEY_N,true)
 	shop.continue_btn.pressed.emit()
 	t.check(game.wave==2 and main.wave_manager.magic!=null and main.wave_manager.magic.spell.bounds.power==67,"upgraded runtime after one Continue")
-	t.check(s.phase=="closed" and s.initial=="" and s.latest=="" and prayer.editor.text=="","visit erased")
+	t.check(s.phase=="closed" and s.initial=="" and s.latest=="" and prayer.editor.text=="" and
+		prayer._messages.is_empty() and prayer.audience.get_child_count()==0,"visit erased")
 	return true
 
 func _replace() -> bool:
@@ -337,6 +369,23 @@ func _adverse_packets() -> bool:
 		and s.current_offer().spell.data.cooldown==240 and first.spell.data.cooldown==300,
 		"counter survives a follow-up without altering the earlier offer")
 	print("SYNTHETIC pulse calls=",speaker.requests," peak_bytes=",speaker.largest_echo)
+	# Navigate both schema pages, then ask after the last effective edit.
+	# A clarification must not make this unchanged accepted draft ineligible.
+	await _new_visit(9)
+	var sequence := F.edits(diamond)
+	sequence.insert(3,["browse",{"section":"parts"}])
+	sequence.insert(4,["browse",{"section":"logic"}])
+	sequence.insert(sequence.size()-1,["ask",{"axis":"trade"}])
+	speaker.script_calls = sequence
+	await _submit("A bright spark from my hand.")
+	await Scripted.until(t,s,Session.WAIT)
+	t.check(s.phase=="clarify" and s.accepted==5 and s.revision==5 and speaker.requests==8 and
+		s.repairs==0 and speaker.valid_request,"two tool page changes consume rounds without mutating the draft")
+	var revision: int = s.revision
+	await _submit("Keep its shape and the hit.")
+	if not await _await_offer("final answer"): return false
+	t.check(s.turn_limit==1 and s.revision==revision+1 and speaker.handled and speaker.requests==9
+		and speaker.context.answered_axes==["trade"],"last decision can directly present a complete saved draft")
 	return true
 
 func run(runner):
@@ -360,6 +409,12 @@ func run(runner):
 	surface = prayer.audience
 	t.check(shop._current_tab=="pray" and not s.provider.enabled and speaker.requests==0,"shop opens without provider traffic")
 	_layout("initial")
+	t.check(shop.deity.texture.get_size()==Vector2(1086,1448) and not prayer.action_row.visible and
+		not prayer._menu.visible and not shop.hint.text and not prayer._disclosure.visible,"minimal offline chat")
+	await _key(KEY_ESCAPE)
+	t.check(shop._current_tab=="weapon" and not shop.deity.visible,"idle escape returns to shop")
+	await _key(KEY_F4)
+	t.check(shop._current_tab=="pray" and shop.deity.visible and speaker.requests==0,"return to prayer without side effects")
 	t.check(Session.clean("A\u202e\u2067B\nC")=="AB C","untrusted controls removed")
 	t.check(not s.submit("empty") and speaker.requests==0,"explicit opt-in")
 	prayer.connect_btn.grab_focus()
