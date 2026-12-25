@@ -235,9 +235,12 @@ static func _reaction(d: Dictionary) -> String:
 				"absorb":say("When the shield first absorbs damage","Когда щит поглощает первый удар"),
 				"destroyed":say("When destroyed","При уничтожении"),
 				"release":say("On release","При освобождении")}
+			if r.event=="spawn": causes.spawn = say("On creation","При появлении")
+			if r.event=="hit": causes.hit = say("After each hit","После каждого попадания")
+			if r.has("one_in"): causes.hit = say("50% chance after each hit","Шанс 50% после каждого попадания")
 			if r.has("hit_number"):
 				causes.hit = say("On hit %d","На ударе %d")%r.hit_number
-			if r.event=="timer" and not r.delay:
+			if r.event=="timer":
 				causes.timer = say("After ","Через ")+Ui.seconds(r.at)
 				if r.repeat>1: causes.timer += say(", up to %d times",", до %d раз")%r.repeat
 			if r.event=="phase" and intercept and d.rules.any(func(rule):return rule.source==r.source and rule.event=="catch" \
@@ -245,6 +248,7 @@ static func _reaction(d: Dictionary) -> String:
 				causes.phase = say("After a block","После перехвата")
 			if not causes.has(r.event): continue
 			var event: String = causes[r.event]
+			if r.delay: event += say(" plus "," плюс ")+Ui.seconds(r.delay)
 			var object := term(body.kind)
 			if body.get("shape",{}).get("kind")=="strip": object = say("Trail","След")
 			if body.get("shape",{}).get("kind")=="annulus": object = say("Ring","Кольцо")
@@ -310,6 +314,7 @@ static func _interaction(need: Dictionary) -> String:
 		"home":say("pursuit","наведение"),"link":say("linking","связь")}
 	phrases.append(outcomes[need.outcome] if outcomes.has(need.outcome) else _feature(need.outcome))
 	var conditions := {"cast":term("cast"),"hurt":say("after you take damage","после ранения"),
+		"hit":say("after a hit","после попадания"),"chance_hit":say("a chance on hit","шанс при попадании"),
 		"contact":term("contact"),"delay":say("after a delay","с задержкой"),
 		"periodic":say("at intervals","периодически"),"return":say("on return","при возврате"),
 		"expiry":term("expire"),"defeat":term("death"),"destroyed":term("destroyed"),
@@ -601,6 +606,7 @@ static func timeline(s: Dictionary) -> PackedStringArray:
 		if r.has("branch"): cue = "ABCD"[r.branch.slot-1]+" · "+cue
 		if r.has("condition"): cue += " · "+_guard(r.condition)
 		if r.has("hit_number"): cue += " #"+str(r.hit_number)
+		if r.has("one_in"): cue += say(" · 50% per hit"," · 50% за попадание")
 		if r.event=="timer": cue += " "+Ui.seconds(r.at)
 		if r.event=="distance": cue += " "+change_value("reach",r.at)
 		for f in r.tests: cue += ", "+_condition(f)

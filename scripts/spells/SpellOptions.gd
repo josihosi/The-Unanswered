@@ -89,6 +89,7 @@ static func _rule(record: Dictionary, base: Dictionary) -> Dictionary:
 		shape.branch = C._object({"slot":C._integer(1,4),"mode":C._enum(Choices.MODES)})
 	if record.has("condition"): shape.condition = C._enum(Choices.FOE+Choices.GENERAL)
 	if record.has("hit_number"): shape.hit_number = C._enum([2,3,4])
+	if record.has("one_in"): shape.one_in = C._enum([2])
 	return C._check(C._object(shape),record,"rules")
 
 static func validate(record: Variant, base: Dictionary, key: String) -> Dictionary:

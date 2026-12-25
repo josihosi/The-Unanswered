@@ -6,6 +6,8 @@ const Runtime := preload("res://scripts/spells/SpellRuntime.gd")
 const World := preload("res://scripts/spells/Battlefield.gd")
 const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
 const Lines := preload("res://scripts/prayer/DeityLines.gd")
+const Tools := preload("res://scripts/prayer/DesignTools.gd")
+const Evidence := preload("res://scripts/spells/SpellEvidence.gd")
 
 static func mode(name: String) -> Dictionary:
 	return {"kind":"choice","mode":name}
@@ -108,7 +110,75 @@ func _conditions(t) -> void:
 			if not foe: t.check(rt.stats.casts==int(accept),"failed creation conditions keep cooldown "+test)
 			rt.stop()
 
+func _rolls(t,spell,value: int,ordinary := true) -> Array:
+	var w := World.new()
+	w.run_seed = value
+	w.add(1,w.caster+Vector2.RIGHT*34,1000,not ordinary)
+	var rt := Runtime.new(spell,w)
+	var rolls := []
+	var arrivals := []
+	var commits := []
+	for tick in 78:
+		rt.step(tick==0)
+		for e in rt.events:
+			if e.kind=="roll":
+				rolls.append([e.tick,e.ordinal,e.value])
+				if e.value==0: commits.append(e.tick+6)
+			if e.kind=="spawn" and e.type==2: arrivals.append(e.tick)
+	t.check(arrivals==commits and rolls.size()==(4 if ordinary else 0) and rt.fault=="" and
+		(ordinary or rt.stats.control==0),"a paid hit rolls just once and only the winning jobs arrive "+str(rolls))
+	rt.stop()
+	return rolls
+
+func _bonus(t) -> bool:
+	var first := V.piece("field","fixed",V.touch(4,["slow"],"frost","repeat"),{"aim":"radial",
+		"options":[guard("ordinary","hit")]})
+	var child := pulse(["push"],[{"kind":"delay","ticks":6}])
+	var chance := [V.child("sometimes_on_hit",child)]
+	var every := [V.child("on_hit",child)]
+	var maybe := X.compose(first,chance)
+	var all_hits := X.compose(first,every)
+	if not maybe.ok or not all_hits.ok:
+		t.check(false,"paid effects "+str([maybe.feedback,all_hits.feedback]))
+		return false
+	var bill: Dictionary = maybe.review.data.bounds
+	t.check(bill.power==all_hits.review.data.bounds.power and bill.created==5 and bill.forced==40 and
+		bill.applications==8 and "50%" in Lines.brief(maybe.review.data) and "50%" not in Lines.brief(all_hits.review.data),
+		"per-hit chance always charges for every child")
+	t.check(Evidence.difference(maybe.draft,{"avoid":["random"]}).conflicts==["random"] and
+		not Tools.schema("compose",1,true,1,["random"]).properties.reactions.items.properties.when.enum.has("sometimes_on_hit"),
+		"no chance event under a random prohibition")
+	var passive := V.piece("field","fixed",V.PASSIVE)
+	t.check(X.compose(passive,chance).feedback.code=="NEED_HITS","touch alone is not a paid hit")
+	var bad: Dictionary = maybe.draft.duplicate(true)
+	bad.rules[0].one_in = 2
+	t.check(Compiler.compile(bad).get("code")=="HIT_CHANCE","no chance on root launch")
+	bad = maybe.draft.duplicate(true)
+	bad.rules[2].one_in = 1
+	t.check(Compiler.compile(bad).has("code"),"no invented odds")
+	var one := _rolls(t,maybe.review,42)
+	seed(987654)
+	for i in 10: randi()
+	t.check(one==_rolls(t,maybe.review,42) and one.map(func(e):return e[1])==[1,2,3,4],"stable keyed order per paid hit")
+	var results := {}
+	for i in 8: results[str(_rolls(t,maybe.review,i))] = true
+	t.check(results.size()>1 and _rolls(t,maybe.review,42,false).is_empty(),"different run seeds and ineligible boss")
+	var a := A.new(t)
+	for group in [every,chance]:
+		var random: bool = group==chance
+		if not await a.begin("choice/"+("sometimes" if random else "each"),X.request(first,group)): return false
+		var target = a.unit(1,Vector2.RIGHT*28)
+		for i in 64: await a.step()
+		var count: int = a.events("roll").filter(func(e):return e.value==0).size() if random else 4
+		t.check(a.ticks("roll").size()==(4 if random else 0) and a.ticks("push").size()==count and
+			a.ticks("spawn").size()==1+count and absf(target.global_position.x-a.origin.x-28-10*count)<0.001,
+			"real control and paid knockback follow exactly the admitted releases")
+		await a.finish()
+		await t.process_frame
+	return true
+
 func run(t):
+	if not await _bonus(t): return false
 	_bounds(t)
 	_conditions(t)
 	var a := A.new(t)

@@ -72,6 +72,9 @@ static func _payload(p: Dictionary, d: Dictionary, final: bool, upgraded: bool) 
 
 static func _producer(r: Dictionary, d: Dictionary) -> String:
 	if r.has("hit_number") and (r.event!="hit" or r.source>=0): return "HIT_COUNTER"
+	if r.has("one_in") and (r.event!="hit" or r.source>=0 or r.has("hit_number") or r.repeat!=1 or
+			r.select.kind!="self" or r.actions.size()!=1 or r.actions[0].kind!="create"):
+		return "HIT_CHANCE"
 	if r.source in [0, 100]:
 		if not r.event in ["cast", "timer", "threshold"]: return "ROOT_EVENT"
 	elif r.source > 0:

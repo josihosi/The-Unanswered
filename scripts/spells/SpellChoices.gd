@@ -45,6 +45,12 @@ static func slot(choice: Dictionary, seed_value: int, key: String, ordinal: int,
 	var token := C.fingerprint([seed_value,key,ordinal])
 	return 1 + token.left(7).hex_to_int() % choice.count
 
+static func draw(seed_value: int, key: String, ordinal: int, rule: int, source: int, hit: int) -> int:
+	# A power-of-two split makes both outcomes equiprobable. All possible
+	# children are fully budgeted. This does not consume combat RNG.
+	var token := C.fingerprint(["hit",seed_value,key,ordinal,rule,source,hit])
+	return token.left(1).hex_to_int() % 2
+
 static func permits(engine, test: String, h: int) -> bool:
 	var w: Arena = engine.world
 	match test:

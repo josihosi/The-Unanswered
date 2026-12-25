@@ -5,7 +5,7 @@ extends RefCounted
 const C := preload("res://scripts/spells/SpellContract.gd")
 const Options := preload("res://scripts/spells/SpellOptions.gd")
 const CARRIERS := ["any","player","companion","projectile","field","melee"]
-const TRIGGERS := ["any","cast","hurt","contact","delay","periodic","return","expiry","defeat","destroyed",
+const TRIGGERS := ["any","cast","hurt","contact","hit","chance_hit","delay","periodic","return","expiry","defeat","destroyed",
 	"block","enemy_wall","body_wall","approaching","retreating","still","moving"]
 const ACTIONS := ["move_player","backtrack","exchange","barrier","heal","retrieve","intercept","damage",
 	"burn","slow","stun","capture","push","pull","panic","fear","charm","spawn_companion","create_field",
@@ -40,6 +40,8 @@ const HOW := {
 	"periodic":"drop_three or drop_five emits at intervals along the parent's path. Repeat is repeated contact, not repeated creation.",
 	"delay":"Delay in ticks before launch, or after_half_second to let the parent appear first.",
 	"contact":"Use on_touch for a body triggered by contact. A direct contact also qualifies.",
+	"hit":"on_hit reacts once per successful hit of its parent. A passive sensor only supports on_touch.",
+	"chance_hit":"Use sometimes_on_hit after an actual payment. A seeded cast choice instead changes the whole attack.",
 	"return":"Use on_return with real return motion, or ramp on return for future launches.",
 	"defeat":"Use on_defeat after damage. A kill is not an ordinary contact.",
 	"destroyed":"Use vitality and on_destroyed for actual loss of companion HP.",
@@ -67,6 +69,7 @@ static func hints(plan: Dictionary) -> Array:
 
 static func _triggers(r: Dictionary, out: Array) -> void:
 	if CAUSES.has(r.event): out.append(CAUSES[r.event])
+	if r.event=="hit": out.append("chance_hit" if r.has("one_in") else "hit")
 	if r.get("condition","") in TRIGGERS: out.append(r.condition)
 	if r.delay>0 or r.event=="timer": out.append("delay")
 	if r.repeat>1 or (r.policy=="interval" and r.each>1): out.append("periodic")

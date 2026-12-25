@@ -284,6 +284,17 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 				opts.each = parent.hits
 				calls *= parent.hits
 				last += owner.life
+			"on_hit","sometimes_on_hit":
+				if not parent.get("packet",0) or not parent.get("hits",0):
+					_fail("NEED_HITS","when","A paid hit needs a touch, repeat, capture or drain on its parent. Use on_touch for a passive sensor.")
+					return
+				event = "hit"
+				source = -parent.packet
+				opts.each = parent.hits
+				calls *= parent.hits
+				last += owner.life
+				if when=="sometimes_on_hit": opts.one_in = 2
+				if form.kind=="projectile": action.exclude = true
 			"on_second_hit","on_third_hit","on_fourth_hit":
 				var index: int = {"on_second_hit":2,"on_third_hit":3,"on_fourth_hit":4}[when]
 				if parent.get("hits",0)<index or not parent.get("packet",0):
