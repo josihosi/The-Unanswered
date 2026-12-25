@@ -164,6 +164,12 @@ static func _apply_status(engine, root: Dictionary, e: Dictionary, target: int, 
 	var kind: String = effect.kind
 	if kind in ["push", "pull"]:
 		var delta: Vector2 = engine.pos(target) - origin
+		# A center hit has no radial normal. Carry the incoming heading
+		# through the contact, then use the cast direction for a still field.
+		if kind=="push" and delta.is_zero_approx():
+			delta = e.dir
+			if delta.is_zero_approx(): delta = root.aim
+			if delta.is_zero_approx(): delta = Vector2.RIGHT
 		var distance := minf(effect.amount, 30.0-engine.forced.get(id, 0.0))
 		if kind == "pull": distance = -minf(distance, delta.length())
 		var amount: float = engine.world.displace(id, delta.normalized() * distance)

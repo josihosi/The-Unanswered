@@ -4,6 +4,20 @@ const F := preload("res://tests/Fixtures.gd")
 
 func run(t):
 	var a := A.new(t)
+	for offset in [0,5]:
+		var trail := F.ZONE.merged({"life":38,"shape":{"kind":"strip","width":20,"points":8}},true)
+		var source := F.definition([trail],[F.packet([{"kind":"push","amount":15}])],
+			[F.cast([F.make(1,{"heading":"radial"})]),F.rule(1,"contact",F.SUBJECT,[F.apply()],6,
+				{"each":6,"policy":"interval","rehit":12})])
+		if not await a.begin("X00/push-"+str(offset),source): return false
+		a.unit(1,Vector2(offset,0))
+		a.unit(2,Vector2.ZERO,100,true)
+		await a.drain()
+		t.check(a.rt.stats.displacement==45 and a.units[1].global_position==a.origin+Vector2(45+offset,0),
+			"centered and offset trail push in the incoming direction "+str(a.events("push")))
+		t.check(a.units[2].global_position==a.origin and a.units[1].hp==100,"boss immune and no substitute damage")
+		await a.finish()
+		await t.process_frame
 	for cut in [false,true]:
 		if not await a.begin("P02/"+str(cut),F.carrier()): return false
 		a.unit(1,Vector2(80,0))
