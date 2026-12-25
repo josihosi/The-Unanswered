@@ -160,6 +160,7 @@ func _new_intent(plan := {}) -> void:
 
 func _lock_intent(plan: Dictionary) -> void:
 	_requirements = {"essentials":plan.get("essentials",[]).duplicate(),"avoid":plan.get("avoid",[]).duplicate()}
+	if not plan.get("interactions",[]).is_empty(): _requirements.interactions = plan.interactions.duplicate(true)
 
 func _clear_turn() -> void:
 	_plan = {}
@@ -347,7 +348,10 @@ func _make_ticket() -> Dictionary:
 func _surface(left: int) -> Dictionary:
 	if _page=="design":
 		var revising := mode in ["reply","continue"] and accepted==0
-		return Design.surface(_plan,_start_draft!=draft and _limitation!="UNCHANGED",left,_limitation,revising)
+		# A no-op repair cannot invalidate a previously tested composition
+		# in the same wish. An unchanged prior card is still not an edit.
+		var edited: bool = _start_draft!=draft and (_limitation!="UNCHANGED" or _plan.get("repair_once",false))
+		return Design.surface(_plan,edited,left,_limitation,revising)
 	var legal := Compiler.legal(draft,book.history)
 	if not _start_draft.cast.is_empty() and _start_draft==draft: legal.erase("present")
 	if "present" in legal:
@@ -564,13 +568,21 @@ func _balanced(proof: Dictionary) -> void:
 			if not unseen.is_empty():
 				edit.feedback.simulation.unobserved_conditional_forms = unseen
 				edit.feedback.next = "Some conditional forms did not appear in testing. Disclose the limitation and offer only the verified capability."
+			var unmet := Design.Intent.missing(edit.draft,edit.plan,proof)
+			if not unmet.is_empty():
+				edit.feedback.unmatched = unmet
+				edit.feedback.hints = Design.Intent.hints({"interactions":unmet})
+				edit.feedback.next = "The trials could not verify these interactions. Repair the missing part once if compose is available. Otherwise offer the tested version and disclose each limitation."
+				edit.plan.repair_once = not _plan.has("behavior")
 		_feedback(call,edit)
 		return
 	var checked := proof.duplicate(true)
 	checked.not_confirmed = Evidence.unobserved(edit.spell.data.effective,proof)
 	checked.missing = Evidence.difference(edit.spell.data.effective,_requirements).missing
+	checked.unmatched = Design.Intent.missing(edit.spell.data.effective,_requirements,proof)
 	var unverified: Array = checked.not_confirmed.filter(func(m):return m[1] in _requirements.get("essentials",[]))
 	var caveats: Array = checked.missing + unverified.map(func(m):return m[1])
+	if not checked.unmatched.is_empty(): caveats.append("effect")
 	if not caveats.is_empty():
 		var style: Dictionary = edit.draft.style.duplicate(true)
 		style.fit = "approximate"

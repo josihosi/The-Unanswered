@@ -298,6 +298,26 @@ static func _feature(key: String) -> String:
 	if special.has(key): return say(special[key][0],special[key][1])
 	return term(key)
 
+static func _interaction(need: Dictionary) -> String:
+	var phrases := PackedStringArray()
+	var forms := {"player":say("you","ты"),"companion":term("actor"),"projectile":term("shot"),
+		"field":term("zone"),"melee":term("blade")}
+	if forms.has(need.via): phrases.append(forms[need.via])
+	var outcomes := {"move_player":say("moving you","перемещение героя"),
+		"spawn_companion":say("summoning a familiar","призыв спутника"),
+		"create_field":say("creating a field","создание поля"),"leave_trail":say("leaving a trail","след"),
+		"fire_projectile":say("launching a bolt","запуск снаряда"),"melee":say("a blade strike","удар клинком"),
+		"home":say("pursuit","наведение"),"link":say("linking","связь")}
+	phrases.append(outcomes[need.outcome] if outcomes.has(need.outcome) else _feature(need.outcome))
+	var conditions := {"cast":term("cast"),"hurt":say("after you take damage","после ранения"),
+		"contact":term("contact"),"delay":say("after a delay","с задержкой"),
+		"periodic":say("at intervals","периодически"),"return":say("on return","при возврате"),
+		"expiry":term("expire"),"defeat":term("death"),"destroyed":term("destroyed"),
+		"block":say("after a block","после защиты"),"enemy_wall":term("slam"),"body_wall":term("wall")}
+	if conditions.has(need.when): phrases.append(conditions[need.when])
+	elif need.when!="any": phrases.append(_guard(need.when))
+	return " · ".join(phrases)
+
 static func caution(report: Dictionary, detailed := false) -> String:
 	var missing := PackedStringArray()
 	for key in report.get("missing",[]): missing.append(_feature(key))
@@ -309,6 +329,8 @@ static func caution(report: Dictionary, detailed := false) -> String:
 			subject = "%s %d · %s"%[source,absi(item[0]),subject]
 		if not unconfirmed.has(subject): unconfirmed.append(subject)
 	var parts := PackedStringArray()
+	for need in report.get("unmatched",[]):
+		parts.append(say("I couldn’t confirm ","Мне не удалось подтвердить ")+_interaction(need)+".")
 	if missing.size(): parts.append(say("Can't grant ","Не могу дать ")+", ".join(missing)+".")
 	if unconfirmed.size():
 		var tail := say(" and more in Details"," и другое в подробностях") if not detailed and unconfirmed.size()>2 else ""

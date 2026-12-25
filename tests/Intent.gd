@@ -1,0 +1,122 @@
+extends "res://tests/Audience.gd"
+## Separate forms having the right features cannot stand in for the
+## requested causal relationship. All conversations here are synthetic.
+const Analysis := preload("res://scripts/spells/SpellIntent.gd")
+const Evidence := preload("res://scripts/spells/SpellEvidence.gd")
+const X := preload("res://tests/Expressions.gd")
+const V := preload("res://tests/CompositionSamples.gd")
+const U := preload("res://tests/Utility.gd")
+const B := preload("res://tests/Choices.gd")
+const Tools := preload("res://scripts/prayer/DesignTools.gd")
+const A := preload("res://tests/ArenaCase.gd")
+
+static func need(carrier: String, kind: String, result: String) -> Dictionary:
+	return {"via":carrier,"when":kind,"outcome":result}
+
+func _targets() -> void:
+	var move := {"interactions":[need("player","any","move_player")]}
+	for option in [{"kind":"dash","distance":90},{"kind":"exchange","reach":120},{"kind":"backtrack","distance":90}]:
+		var yes := X.compose(U.part(option))
+		var unrelated := X.compose(V.piece("companion","homing",V.touch(1,["fear"])))
+		t.check(yes.ok and Analysis.missing(yes.draft,move).is_empty() and
+			Analysis.missing(unrelated.draft,move)==move.interactions,"moving a form is not moving the player "+option.kind)
+	var after := {"interactions":[need("projectile","return","heal")]}
+	var leech := V.piece("projectile","return",{"kind":"drain","element":"neutral","hits":1})
+	var early := V.piece("projectile","return",V.touch(1,["damage"]),{"options":[{"kind":"restore","hp":4}]})
+	t.check(Analysis.missing(X.compose(leech).draft,after).is_empty() and
+		Analysis.missing(X.compose(early).draft,after)==after.interactions,"immediate recovery cannot prove healing on return")
+	var expected := {"interactions":[need("field","approaching","damage"),need("field","retreating","slow")]}
+	var dual := X.compose(B.pulse(["damage"],[B.guard("approaching")]),
+		[V.child("on_cast",B.pulse(["slow"],[B.guard("retreating")]))])
+	t.check(Analysis.missing(dual.draft,expected).is_empty(),"specific creation guard per effect")
+	var swapped := {"interactions":[need("field","approaching","slow"),need("field","retreating","damage")]}
+	t.check(Analysis.missing(dual.draft,swapped)==swapped.interactions,"same effects on opposite guards are mismatches")
+	var design := V.sketch()
+	for item in [need("invented","delay","fear"),need("player","script","move_player"),
+			need("any","periodic","absolute"),need("any","any","slow").merged({"text":"foreign"})]:
+		design.interactions = [item]
+		t.check(not Tools.check("sketch",0,design).is_empty(),"closed intent vocabulary "+str(item))
+	design.interactions = [need("field","cast","damage"),need("field","periodic","push"),need("field","any","slow")]
+	t.check(Tools.check("sketch",0,design).code=="LENGTH","at most two defining interactions")
+
+func _correct() -> bool:
+	await _new_visit(4)
+	var sk := V.sketch("invoke","crescent","walk","gold")
+	sk.interactions = [need("companion","periodic","burn")]
+	sk.essentials = ["companion","burn"]
+	var leader := V.piece("companion","orbit",V.touch(1,["slow"]),{"aim":"radial","duration":"lasting"})
+	var area := V.piece("field","fixed",V.touch(1,["burn"],"ember"),{"aim":"radial","duration":"brief"})
+	var unrelated := X.compose(leader,[V.child("on_cast",area)])
+	var joined := X.compose(leader,[V.child("drop_three",area)])
+	if not unrelated.ok or not joined.ok:
+		t.check(false,"independent intent pair "+str([unrelated.feedback,joined.feedback]))
+		return false
+	t.check(Evidence.difference(unrelated.draft,sk).missing.is_empty() and
+		Analysis.missing(unrelated.draft,sk)==sk.interactions and Analysis.missing(joined.draft,sk).is_empty(),
+		"flat features coincide while ancestry and timing distinguish the designs")
+	t.check(Analysis.missing(joined.draft,sk,{"seen":{1:true,2:true},"evidence":{"-1.slow":true}})==sk.interactions,
+		"one paid effect cannot witness another")
+	speaker.script_calls = [["sketch",sk],["compose",V.behavior(leader,[V.child("on_cast",area)])],
+		["compose",V.behavior(leader,[V.child("drop_three",area)],[],2)],["offer",V.offer(3)]]
+	await _submit("Let the little crescent leave burning circles every so often.")
+	if not await _await_offer("causal repair"): return false
+	var card: Dictionary = s.current_offer()
+	t.check(speaker.requests==4 and speaker.handled and s.repairs==0 and card.report.unmatched.is_empty() and
+		card.spell.data.style.fit=="direct" and card.report.evidence.has("-2.burn"),
+		"one bounded recomposition corrects the missing causal link before binding")
+	surface.find_child("Bind",true,false).pressed.emit()
+	surface.find_child("Skip",true,false).pressed.emit()
+	var a := A.new(t)
+	a.wm.set_physics_process(false)
+	shop.continue_btn.pressed.emit()
+	if game.game_state!="fight": return false
+	a.rt = a.wm.magic
+	a.wm.deadlines.clear()
+	game.player_weapons.clear()
+	main.player._sync_stats()
+	for i in 6: a.unit(i+1,Vector2.RIGHT.rotated(TAU*i/6.0)*78)
+	for j in 160: await a.step()
+	var nodes: Array = a.events("spawn").filter(func(e):return e.type==2)
+	t.check(nodes.size()==3 and nodes.all(func(e):return e.parent==a.events("spawn")[0].id) and
+		nodes[0].pos.distance_to(nodes[1].pos)>45 and a.rt.stats.damage>0 and a.rt.evidence.has("-2.burn"),
+		"the accepted spell actually emits three burning fields along the familiar's route")
+	a.wm.set_physics_process(true)
+	return true
+
+func _limits() -> bool:
+	for ceiling in [3,4]:
+		await _new_visit(ceiling)
+		var idea := V.sketch()
+		idea.interactions = [need("player","any","move_player")]
+		var shot := V.piece("projectile","homing",V.touch(1,["slow"]))
+		var calls := V.steps(idea,V.behavior(shot))
+		if ceiling>3: calls.insert(2,["compose",V.behavior(shot,[],[],2)])
+		speaker.script_calls = calls
+		await _submit("Give me a ride and chill the things chasing me.")
+		if not await _await_offer("playable limitation "+str(ceiling)): return false
+		var card: Dictionary = s.current_offer()
+		t.check(card.spell.data.style.fit=="approximate" and card.report.unmatched==idea.interactions and
+			card.report.slow>0 and card.report.travel==0 and speaker.requests==ceiling and
+			"moving you" in _labels(),"the game discloses missing player travel even if the offer omits its warning")
+		if ceiling>3: t.check(speaker.rejected.back().code=="UNCHANGED","after one unsuccessful correction allow the last checked alternative")
+		for lang in ["ru","en"]:
+			Ui.language = lang
+			var warning := Lines.caution(card.report)
+			t.check(warning.contains("перемещение героя" if lang=="ru" else "moving you"),
+				"specific authored concession "+lang)
+	return true
+
+func run(runner):
+	t = runner
+	main = t.main
+	shop = main.shop
+	game = t.game
+	book = game.book
+	prayer = shop.prayer
+	s = prayer.session
+	Ui.language = "en"
+	_targets()
+	if not await _correct() or not await _limits(): return false
+	shop.continue_btn.pressed.emit()
+	await _frame()
+	return game.game_state=="fight"

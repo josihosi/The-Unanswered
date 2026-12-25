@@ -8,13 +8,14 @@ const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
 const Composer := preload("res://scripts/spells/SpellComposer.gd")
 const Options := preload("res://scripts/spells/SpellOptions.gd")
 const Evidence := preload("res://scripts/spells/SpellEvidence.gd")
+const Intent := preload("res://scripts/spells/SpellIntent.gd")
 const Refiner := preload("res://scripts/prayer/DesignRefiner.gd")
 const REVIEW := ["compose","adjust_cast","refine"]
 const CADENCES := ["adaptive","1s","2s","3s","4s","5s","6s"]
 const EFFECTS := ["damage","slow","push","pull","stun","burn","fear","panic","charm"]
 const ELEMENTS := ["neutral","ember","frost","venom","storm"]
 const DESCRIPTIONS := {
-	"sketch":"Start here. Choose the cast and draw a silhouette with 0..5 optional accents. The engine fits all joints. Pairs mirror left and right. Front faces right. Adaptive uses the fastest affordable recharge from 1.5 to 6 seconds.",
+	"sketch":"First identify the defining actions, then choose the cast and draw the main silhouette with up to five accents. The engine fits all joints. Pairs mirror left and right. Front faces right. Adaptive chooses an affordable cooldown.",
 	"compose":"Give the complete behavior for this drawing. main starts on cast. reactions spawn bodies from main or the previous body in order. Use [] for no reactions or no connections. hits limits each body. touch hits distinct foes, repeat can reapply. Element sets affinity, choose effects explicitly. Connections join copies of one body.",
 	"offer":"Send this checked proposal to the player. List every requested feature omitted or changed in omissions. Use [] only for a faithful design. The game simulates it before the player can choose.",
 	"adjust_cast":"Change only trigger or recharge on this proposal. Copy unchanged choices. All artwork and behavior are preserved.",
@@ -30,7 +31,8 @@ For safe fantasy requests, propose a smaller playable version if needed. Retain 
 static func instructions(names: Array) -> String:
 	var result := INSTRUCTIONS
 	if "sketch" in names:
-		result += "\nNormally sketch, compose, offer. auto fires by itself, invoke uses the cast key, hurt reacts to surviving damage. Choose adaptive unless timing is specified. In essentials list the player's defining requests, including infeasible ones, before designing. Put explicit negatives in avoid. Use [] when unspecified. Reserve precision_cast for custom channels, gate pairs, shared damage or prior abilities."
+		result += "\nNormally sketch, compose, offer. In interactions, describe the one or two defining actions the player wants. Via is the form doing it or causing the result. Player means the hero personally moves, heals, gains protection or collects. When is the condition or trigger. Use any for unspecified details. Use [] for a purely visual request. Essentials lists other defining properties, including infeasible ones. Avoid is ONLY an explicit player prohibition. An unmentioned effect is not prohibited. Default avoid=[]."
+		result += "\nauto casts by itself, invoke uses the cast key, hurt requires surviving damage. Prefer adaptive. Reserve precision_cast for custom channels, paired gates, shared damage or copying a previous ability."
 		result += "\nCompose supports blades, projectiles, vulnerable companions, fields, links, signals, delayed chains, staged movement, wall impacts, triggered reactions, conditions, alternate modes, fear, charm, shields, healing, dashes, swaps and loot retrieval. Scale scope or duration before giving up. Effects are separate from appearance."
 	if "compose" in names:
 		result += "\nAim: away points opposite the nearest foe, backward opposes player heading. Placement offsets the starting point and fans or circles copies. Approaching and retreating compare actual player motion to the nearest foe. On homing (including then homing), guidance chooses a live target. strongest and weakest use current HP. contact=locked passes through others. Use movement, radial or cursor without a target. Plain bounce redirects once at impact, homing_bounce tracks."
@@ -98,8 +100,8 @@ static func _composition(handle: int, wire: bool, avoid := []) -> Dictionary:
 static func schema(name: String, handle: int, wire := false, count := 4, avoid := []) -> Dictionary:
 	var timing := {"trigger":C._enum(["invoke","hurt"] if "automatic" in avoid else ["auto","invoke","hurt"]),"cadence":C._enum(CADENCES)}
 	match name:
-		"sketch": return C._object(timing.merged({"essentials":C._list(C._enum(Evidence.FEATURES),6,0),
-			"avoid":C._list(C._enum(Evidence.AVOID),3,0),"figure":_motif()}))
+		"sketch": return C._object({"interactions":Intent.schema(),"essentials":C._list(C._enum(Evidence.FEATURES),6,0),
+			"avoid":C._list(C._enum(Evidence.AVOID),3,0)}.merged(timing).merged({"figure":_motif()}))
 		"compose": return _composition(handle,wire,avoid)
 		"refine": return Refiner.schema(handle,_composition(handle,false,avoid),_motif(),count,wire)
 		"open_composer": return C._object({"proposal":C._enum([handle])})
@@ -138,6 +140,8 @@ static func tools(names: Array, sections: Array, handle: int, count := 4, answer
 static func surface(plan: Dictionary, changed: bool, left: int, error := "", revising := false) -> Dictionary:
 	var names := []
 	if plan.has("behavior") and changed:
+		if plan.get("repair_once",false) and error=="" and not revising and left>=2:
+			return {"names":["compose","ask","decline"],"sections":[]}
 		# A verified composition is complete. Avoid sending the full graph
 		# grammar again unless a player has added information since then.
 		if not revising and not (plan.get("retry_fit",false) and left>=2): return {"names":["offer","ask","decline"],"sections":[]}
@@ -235,10 +239,15 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 		for key in ["avoid","essentials"]:
 			for item in plan.get(key,[]):
 				if not item in state[key]: state[key].append(item)
+		var obligations: Array = plan.get("interactions",[]).duplicate(true)
+		for item in args.interactions:
+			if item not in obligations and obligations.size()<2: obligations.append(item)
+		state.interactions = obligations
 		state.handle = handle
 		return {"ok":true,"draft":next,"plan":state,
 			"feedback":{"ok":true,"drawing":handle,"silhouette":fitted.silhouette,"fitted_offsets":fitted.positions,
 				"avoid":state.avoid,"essentials":state.essentials,
+				"interactions":state.interactions,"mechanics":Intent.hints(state),
 				"compact":fitted.compact,"next":"Use this drawing number in compose. Choose an effect on the main body or on its reactions."}}
 	if plan.is_empty() or draft.drawings.is_empty(): return _reject({"code":"PLAN"})
 	if name=="offer":
@@ -252,6 +261,7 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 		for key in difference.missing:
 			var category := Evidence.category(key)
 			if not category in omissions: omissions.append(category)
+		if not Intent.missing(draft,plan).is_empty() and not "effect" in omissions: omissions.append("effect")
 		var style := {"trail":args.trail,"sound":args.sound,"emphasis":"motion",
 			"fit":"direct" if omissions.is_empty() else "approximate","omissions":omissions}
 		return Compiler.edit(draft,"present",style,prior)
@@ -318,4 +328,10 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 		verified.missing_essentials = difference.missing
 		verified.next = "These requested features are absent. Revise if possible, otherwise disclose the differences and offer the playable alternative."
 	state.retry_fit = difference.missing.any(func(k):return not k in ["custom_audio","world_change","inventory_change","freehand","permanent","other_effect"])
+	var missing := Intent.missing(result.draft,state)
+	state.repair_once = not missing.is_empty() and not plan.has("behavior")
+	if not missing.is_empty():
+		verified.unmatched = missing
+		verified.hints = Intent.hints({"interactions":missing})
+		verified.next = "These interactions do not match the compiled forms and triggers. Keep the parts that work. Correct the missing interaction in compose if available. Otherwise offer the closest playable version with omissions."
 	return {"ok":true,"draft":result.draft,"review":result.spell,"plan":state,"feedback":verified}
