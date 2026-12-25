@@ -75,10 +75,7 @@ static func _pay(engine, root: Dictionary, id: int, amount: int, packet: int, e:
 	if loss.killed and not engine.stopped:
 		_clear_target(engine, id)
 		if not secondary and not loss.get("boss", false):
-			var death := e.duplicate()
-			death.name = "death"
-			death.type = -payload
-			death.subject = -id
+			var death: Dictionary = engine.receipt(e,"death",-payload,-id)
 			death.defeat = id
 			death.pos = loss.position
 			death.encounter = 0
@@ -117,11 +114,7 @@ static func apply(engine, root: Dictionary, e: Dictionary, target: int, payload:
 	engine.packet += 1
 	var packet: int = engine.packet
 	var total := 0.0
-	var receipt := e.duplicate()
-	receipt.subject = target
-	receipt.type = -payload
-	receipt.name = "hit"
-	receipt.encounter = 0
+	var receipt: Dictionary = engine.receipt(e,"hit",-payload,target)
 	receipt.packet = packet
 	receipt.rule = rid
 	if e.name not in ["contact", "cross", "enter", "stay", "exit", "coverage"]:

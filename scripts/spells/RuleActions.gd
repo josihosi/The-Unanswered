@@ -34,12 +34,13 @@ static func _context(engine, root: Dictionary, e: Dictionary, target: int) -> Di
 		"links": [], "counts": {}, "dead": {}, "spend": {}, "e": e, "target": target}
 
 static func _ref(engine, root: Dictionary, ctx: Dictionary, name: String) -> int:
+	var handle: int = ctx.refs.get(name, engine.INVALID)
 	if name.begins_with("slot"):
 		var key := int(name.right(1))
 		var value = read(engine, root, ctx.e, key, ctx.target, engine.INVALID)
-		if value is int: return value
-		return engine.INVALID
-	return ctx.refs.get(name, engine.INVALID)
+		if not value is int: return engine.INVALID
+		handle = value
+	return engine.INVALID if ctx.dead.has(handle) else handle
 
 static func _point(engine, root: Dictionary, ctx: Dictionary, name: String) -> Variant:
 	if ctx.points.has(name): return ctx.points[name]
@@ -298,7 +299,8 @@ static func _prepare(engine, root: Dictionary, r: Dictionary, e: Dictionary, tar
 						angle = (TAU*j/n if not a.spread else deg_to_rad(a.spread)*(j/float(n-1)-0.5))
 					var dir := heading.rotated(angle)
 					var center: Vector2 = at + dir * a.get("offset", 0)
-					var b := Dynamics.build(engine, root, a.body, e, center, dir, frame, gen)
+					var b := Dynamics.build(engine, root, a.body, e, center, dir, frame, gen,
+						engine.planned_id(ctx.new.size()))
 					if a.get("heading") == "toward" and target < 0 and target != engine.OWNER:
 						b.lock = target
 					if a.kind == "link":
@@ -341,7 +343,13 @@ static func _prepare(engine, root: Dictionary, r: Dictionary, e: Dictionary, tar
 			"phase", "role", "retire":
 				op.h = _ref(engine, root, ctx, a.ref)
 				if _body(engine, ctx, op.h).is_empty(): return {}
-				if a.kind == "retire": ctx.dead[op.h] = true
+				if a.kind == "retire":
+					ctx.dead[op.h] = true
+					# Retiring an endpoint synchronously retires its edges.
+					# Include links created earlier in this same transaction.
+					for edge in root.incident.get(op.h, []): ctx.dead[edge] = true
+					for link in ctx.links:
+						if op.h in [link.a,link.b]: ctx.dead[link.id] = true
 			"travel":
 				op.seed = target
 				if not engine.exists(target) and not ctx.new.has(target): return {}
@@ -349,21 +357,26 @@ static func _prepare(engine, root: Dictionary, r: Dictionary, e: Dictionary, tar
 					var seed := _body(engine, ctx, target)
 					if seed.is_empty() or seed.def.get("group", a.group) != a.group: return {}
 			"settle", "turn", "depart", "anchor", "transfer":
-				if not engine.exists(e.source): return {}
-				var source: Dictionary = engine.bodies[e.source]
+				var source := _body(engine,ctx,e.source)
+				if source.is_empty() or not engine.exists(e.source): return {}
 				match a.kind:
 					"settle":
-						if not source.bank_open: return {}
+						if not source.bank_open or ctx.has("depart") or ctx.has("settle"): return {}
+						ctx.settle = true
 					"turn":
-						if source.leg != "out": return {}
+						if source.leg != "out" or ctx.has("turn"): return {}
+						ctx.turn = true
 					"depart":
-						if source.leg != "rest" or source.pass_id >= 7: return {}
+						if source.leg != "rest" or source.pass_id >= 7 or ctx.has("depart"): return {}
+						ctx.depart = true
 					"anchor":
 						op.frame = 0 if a.frame == "world" else _ref(engine, root, ctx, a.frame)
 						if not Dynamics.legal_frame(engine, source, op.frame): return {}
 					"transfer":
+						if ctx.has("transfer") or ctx.dead.has(e.subject): return {}
 						op.route = Dynamics.route(engine, root, source, e.subject, a.group)
-						if op.route.is_empty(): return {}
+						if op.route.is_empty() or ctx.dead.has(op.route.edge) or ctx.dead.has(op.route.exit): return {}
+						ctx.transfer = true
 		ctx.ops.append(op)
 	return ctx
 
@@ -391,6 +404,7 @@ static func _commit(engine, root: Dictionary, rid: int, r: Dictionary, e: Dictio
 			"create", "link", "convert":
 				for instance in op.instances:
 					if not engine.reserve(root, "link_creations" if a.kind == "link" else "created"): return
+					engine.next_id()
 					if a.kind == "convert":
 						if not engine.reserve(root, "conversions"): return
 						engine.world.spent_defeats[e.defeat] = true
@@ -403,9 +417,7 @@ static func _commit(engine, root: Dictionary, rid: int, r: Dictionary, e: Dictio
 					engine.bodies[e.source].pips = op.value
 				if a.kind == "add":
 					engine.record("charge", {"id": e.source, "value": op.value, "pos": e.pos})
-					var next: Dictionary = emitted.duplicate()
-					next.name = "threshold"
-					engine.publish(next)
+					engine.publish(engine.receipt(emitted,"threshold",emitted.type,emitted.subject))
 			"apply": Effects.apply(engine, root, emitted, target, a.payload, op.origin, rid)
 			"retire": engine.retire(op.h)
 			"role", "phase":

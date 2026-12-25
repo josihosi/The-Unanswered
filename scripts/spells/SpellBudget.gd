@@ -114,8 +114,8 @@ func _visit(source: int, when: String, time: int, generation: int, trail: Array,
 						var tail: int = pricing.tail if event in ["tick", "death"] and pricing.payments else 0
 						_visit(-a.payload, event, due + tail, gen, next, height if tail == 0 else 0, anchors)
 				"travel":
-					var target: int = r.select.get("body", source)
-					_visit(target, "arrival", due + a.hops * a.delay, gen, next, 0, anchors)
+					for target in Graph.arrival_types(definition, r, a):
+						_visit(target, "arrival", due + a.hops * a.delay, gen, next, 0, anchors)
 		if not definition.copy.is_empty() and id == definition.copy.rule:
 			for event in ["cast", "timer"]:
 				_visit(100, event, due + definition.copy.delay, gen, next, 0, 0)
@@ -288,11 +288,14 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 					var body: Dictionary = d.bodies[members-1]
 					var geometric := 1
 					for hop in a.hops: geometric = mini(a.visits, 1 + geometric*a.fan)
-					var visits := mini(mini(geometric, a.visits), counts.get(members, a.visits))
+					# A wavefront may traverse other body types and enemy
+					# endpoints. Only the fan, depth and visit limits constrain
+					# every path. Mixed link types may allow degree four.
+					var visits := mini(geometric, a.visits)
 					total.traversals += quota
 					total.arrivals += quota * visits
 					total.queued += quota * visits
-					total.adjacency += quota * visits * (2*(body.degree-1) if body.kind == "link" else 4)
+					total.adjacency += quota * visits * (6 if body.kind == "link" else 4)
 				"depart":
 					if r.quota > 3 * counts.get(r.source, 1): return {"code": "TRIPS", "rule": id}
 		usage.power = total.power - initial

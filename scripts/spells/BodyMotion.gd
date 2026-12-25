@@ -9,7 +9,7 @@ const C := preload("res://scripts/spells/SpellContract.gd")
 const Utility := preload("res://scripts/spells/SpellUtility.gd")
 
 static func build(engine, root: Dictionary, type: int, e: Dictionary, at: Vector2,
-		dir: Vector2, frame: int, gen: int) -> Dictionary:
+		dir: Vector2, frame: int, gen: int, id: int) -> Dictionary:
 	var def: Dictionary = engine.d.bodies[type-1]
 	var m: Dictionary = def.get("path", {})
 	var center := at
@@ -28,7 +28,7 @@ static func build(engine, root: Dictionary, type: int, e: Dictionary, at: Vector
 	if def.has("walls"):
 		var safe := World.ARENA.grow(-float(def.shape.radius))
 		initial = initial.clamp(safe.position,safe.end)
-	return {"id": engine.next_id(), "root": root.id, "type": type, "def": def,
+	return {"id": id, "root": root.id, "type": type, "def": def,
 		"born": engine.tick, "end": engine.tick + def.life, "gen": gen, "frame": frame,
 		"parent": e.source, "series": e.series, "ordinal": e.ordinal, "credit": "ally" if e.credit == "ally" else "spell",
 		"pos": initial, "before": initial, "origin": at, "center": center+local, "local": local,

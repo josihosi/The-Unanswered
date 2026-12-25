@@ -138,10 +138,24 @@ static func _producer(r: Dictionary, d: Dictionary) -> String:
 		if test.kind == "credit" and r.event != "arena_death": return "CREDIT"
 	return ""
 
-static func _action(a: Dictionary, r: Dictionary, d: Dictionary, i: int) -> String:
-	for key in ["a", "b", "at", "ref", "origin"]:
+const LIVE_SOURCE := ["settle", "turn", "depart", "anchor", "transfer"]
+const REFS := ["a", "b", "at", "ref", "origin", "frame"]
+
+static func _alias(r: Dictionary, ref: String) -> String:
+	if ref == "target":
+		if r.select.kind == "self": return "source"
+		if r.select.kind in ["subject","parent","owner","carried"]: return r.select.kind
+		if r.select.kind == "stored": return "slot%d" % r.select.channel
+	return ref
+
+static func _action(a: Dictionary, r: Dictionary, d: Dictionary, i: int, retired: Dictionary) -> String:
+	if a.kind in LIVE_SOURCE and retired.has("source"): return "RETIRED_REFERENCE"
+	if (a.kind == "travel" or a.get("heading") == "toward") and retired.has(_alias(r,"target")):
+		return "RETIRED_REFERENCE"
+	for key in REFS:
 		if not a.has(key): continue
 		var ref: String = a[key]
+		if retired.has(_alias(r,ref)): return "RETIRED_REFERENCE"
 		if ref.begins_with("out"):
 			var n := int(ref.right(1))
 			if n > i or r.actions[n - 1].kind not in ["create", "link", "convert"]:
@@ -225,10 +239,12 @@ static func check(d: Dictionary, final: bool, upgraded: bool) -> Dictionary:
 		var r: Dictionary = d.rules[i]
 		var error := _producer(r, d)
 		if error != "": return {"code": error, "rule": i+1}
+		var retired := {}
 		for j in r.actions.size():
 			var a: Dictionary = r.actions[j]
-			error = _action(a, r, d, j)
+			error = _action(a, r, d, j, retired)
 			if error != "": return {"code": error, "rule": i+1, "action": j+1}
+			if a.kind == "retire": retired[_alias(r,a.ref)] = true
 			if a.has("body"): made[a.body] = true
 			if a.has("payload"): made[-a.payload] = true
 		if not children.has(r.source): children[r.source] = {}
@@ -252,6 +268,20 @@ static func check(d: Dictionary, final: bool, upgraded: bool) -> Dictionary:
 	var choice := Choices.inspect(d)
 	if choice.has("code"): return choice
 	return {"children": children, "open": open, "tracks": chart, "choice":choice}
+
+# A traversal stays in the segment graph or the endpoint graph. Other
+# compatible types can receive an arrival even when they are not the seed.
+static func arrival_types(d: Dictionary, r: Dictionary, action: Dictionary) -> Array:
+	var seed: int = r.select.get("body", r.source)
+	var types := [seed]
+	if action.visits == 1 or action.hops == 0: return types
+	var segments: bool = d.bodies[seed-1].kind == "link"
+	for i in d.bodies.size():
+		var b: Dictionary = d.bodies[i]
+		if i+1 == seed or (b.kind == "link") != segments: continue
+		if segments and b.group != action.group: continue
+		types.append(i+1)
+	return types
 
 # The resource proof covers all potential movement and timer events. These
 # additional edges capture synchronous reactions that have no clock of their
@@ -279,7 +309,8 @@ static func _causes(d: Dictionary, r: Dictionary, a: Dictionary, listeners: Dict
 			targets.append([r.source,"turn",true])
 			targets.append([r.source,"return",false])
 		"transfer": targets.append([r.source,"transfer",true])
-		"travel": targets.append([r.select.get("body",r.source),"arrival",true])
+		"travel":
+			for type in arrival_types(d,r,a): targets.append([type,"arrival",true])
 		"add": targets.append([r.source,"threshold",true])
 		"phase":
 			var kind := 0

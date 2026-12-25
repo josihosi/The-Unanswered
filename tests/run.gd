@@ -27,6 +27,7 @@ func _run() -> void:
 	current_scene = main
 	await process_frame
 	var selected := ["Clock", "Boundary", "Art", "FirstSpells", "MovingShots", "Fields", "Control", "Descendants", "Links", "History", "Invariants", "Audience", "Compact", "Expressions", "Walls", "Choices", "Utility", "Influence", "Evidence", "Guidance", "Edits", "Trial"]
+	selected.append("Transactions")
 	var only := OS.get_cmdline_user_args()
 	if not only.is_empty():
 		if "Crowd" in only: selected.append("Crowd")

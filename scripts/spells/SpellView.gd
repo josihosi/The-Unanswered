@@ -69,7 +69,7 @@ func consume() -> void:
 			"arrival":
 				arrivals += 1
 				var radius := 8
-				if game.exists(h):
+				if h > 0 and game.exists(h):
 					for rid in game.rules(game.bodies[h].type,"arrival"):
 						radius = maxi(radius, game.d.rules[rid-1].select.get("radius",8))
 				_cue("burst",e,12,{"radius":radius})

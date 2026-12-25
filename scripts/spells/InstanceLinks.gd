@@ -121,7 +121,8 @@ static func arrive(engine, root: Dictionary, job: Dictionary) -> void:
 			if fan >= action.fan or path.claimed.has(edge.id): continue
 			if not engine.exists(edge.id) or not engine.exists(edge.via): continue
 			_admit(engine, root, path, edge.id, job.dest, edge.via, job.depth + 1)
+			if engine.stopped: return
 			fan += 1
-	if job.dest > 0:
+	if job.dest > 0 and engine.exists(job.dest):
 		var node: Dictionary = engine.bodies[job.dest]
 		engine.publish(engine.event(node, "arrival", 0, pos))

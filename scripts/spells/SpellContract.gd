@@ -64,6 +64,7 @@ const HINTS := {
 	"ENEMY_RECIPIENT":"Apply enemy payloads to the subject of contact/enter/cross, or select near with body 0 for enemies.",
 	"FAN":"A single creation uses spread 0. A fan needs count>=2 and spread>=5.",
 	"OUTPUT_ORDER":"outN means the Nth earlier action of this rule. It must create, link or convert.",
+	"RETIRED_REFERENCE":"That body has already retired. Apply or turn while it is live. Put retire last or omit it for returning bodies.",
 	"HANDLE":"Use returned IDs only. For slots declare a handle or point channel and store a value first.",
 	"LINK_BODY":"Link bodies require a link action with two distinct live endpoints. Other bodies require create or convert.",
 	"NEED_SEED":"Travel starts from a live type. Use members with its body ID and a limit, or self on that body.",

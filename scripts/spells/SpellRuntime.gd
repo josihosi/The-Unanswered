@@ -70,6 +70,9 @@ func next_id() -> int:
 	_id += 1
 	return _id
 
+func planned_id(offset: int) -> int:
+	return _id + offset + 1
+
 func exists(h: int) -> bool:
 	if h == OWNER: return world.valid()
 	if h < 0: return world.targetable(-h)
@@ -382,6 +385,15 @@ func event(b: Dictionary, name: String, subject: int, at: Vector2) -> Dictionary
 		"role": b.role, "parent": b.parent, "ordinal": b.ordinal, "time": 65536, "credit": b.credit,
 		"age": tick - b.born, "exclude": b.exclude, "routes": b.routes, "series": b.series,
 		"pulse": b.id, "encounter": 0}
+
+# Each dispatch owns its selector, delivery reservation and gate. Pass
+# gameplay facts to descendants, never routing state from the parent job.
+func receipt(e: Dictionary, name: String, type: int, subject: int) -> Dictionary:
+	return {"root":e.root, "source":e.source, "name":name, "type":type, "subject":subject,
+		"pos":e.pos, "dir":e.dir, "gen":e.gen, "leg":e.leg, "pass_id":e.pass_id,
+		"phase":e.phase, "role":e.role, "parent":e.parent, "ordinal":e.ordinal,
+		"time":e.time, "credit":e.credit, "age":e.age, "exclude":e.exclude,
+		"routes":e.routes, "series":e.series, "pulse":e.pulse, "encounter":0}
 
 func _root_timer(root: Dictionary, type: int) -> void:
 	var age: int = tick - (root.born if type == 0 else root.copy_at)
