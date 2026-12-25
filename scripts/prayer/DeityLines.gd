@@ -49,6 +49,7 @@ static func refuse(code: String) -> String:
 		"scope": return say("I answer only wishes for magic within this arena.","Здесь я исполняю лишь желания о магии на арене.")
 		"unsupported": return say("I cannot weave that effect. Which part should I keep?","Я не могу создать такой эффект. Какую часть сохранить?")
 		"unaffordable": return say("The price is too high. Ask for fewer targets or a gentler touch.","Цена слишком высока. Попроси меньше целей или более слабый удар.")
+		"limited": return say("I can’t make that combination work. Start a new prayer or keep playing.","Это сочетание мне не под силу. Начни новую молитву или продолжай игру.")
 	return ""
 
 static func system_error(code: String) -> String:
@@ -62,7 +63,7 @@ static func system_error(code: String) -> String:
 		"BAD_RESPONSE","INCOMPATIBLE": return say("Luna returned an unsupported response. No changes were applied.","Ответ Луны не поддерживается. Изменений нет.")
 		"REFUSED": return say("Luna declined the request. Your spell is unchanged.","Луна отклонила запрос. Заклинание не изменилось.")
 		"STALE": return say("This offer has expired. Your spell is unchanged.","Срок предложения истёк. Заклинание не изменилось.")
-		"ALLOWANCE": return say("No new spell is ready yet. Your last draft is saved. Send a change or keep playing.","Новое заклинание ещё не готово. Черновик сохранён. Внеси изменение или играй дальше.")
+		"ALLOWANCE": return say("This prayer reached its limit. Start a new prayer or keep playing.","Лимит этой молитвы исчерпан. Начни новую или продолжай игру.")
 		"CANNOT_COMPLETE": return say("I couldn't connect those effects into a working spell. Tell me which part matters most, or keep playing.","Не получилось соединить эффекты. Скажи, что важнее всего, или играй дальше.")
 		"UNPROVEN": return say("The trial spell had no effect in battle. Try a wider reach or a different trigger.","В испытании заклинание не сработало. Попробуй увеличить дальность или изменить условие.")
 		"TOO_EXPENSIVE": return say("That combination exceeds the spell limits. Try fewer targets or fewer repeats.","Такое сочетание превышает лимит. Попробуй меньше целей или повторов.")
@@ -103,6 +104,8 @@ const WORDS := {
 	"other":["different","другие"],"unvisited":["unvisited","новые"],"nonadjacent":["unlinked","несвязанные"],
 	"free":["free","свободные"],"out":["outbound","туда"],"back":["inbound","обратно"],
 	"world":["ground","земля"],"source":["source","источник"],"impact":["impact","точка удара"],
+	"radial":["radial","по кругу"],"tangent":["along its path","по ходу движения"],
+	"toward":["toward target","к цели"],"move":["your heading","по направлению движения"],"aim":["cursor","курсор"],
 	"enemy":["enemy","враг"],"ordinary":["ordinary foes only","только обычные враги"],
 	"store":["remember","запомнить"],"retire":["dismiss","отозвать"],"role":["role","роль"],
 	"swap":["swap places","поменять местами"],"add":["gain","получить"],"consume":["spend","потратить"],
@@ -411,6 +414,8 @@ static func differences(s: Dictionary, prior, replacing := true) -> String:
 		for row in newer:
 			if row not in older: lines.append("+  "+row)
 		if old.art!=s.art: lines.append(say("Appearance changed.","Вид изменён."))
+		if old.mechanics!=s.mechanics and older==newer and old.trigger==s.trigger and old.cooldown==s.cooldown:
+			lines.append(say("Combat rules changed. Check the details before binding.","Правила боя изменились. Проверь подробности перед привязкой."))
 	if lines.is_empty(): return say("Same mechanics.","Механика та же.")
 	return "\n".join(lines)
 
@@ -453,7 +458,7 @@ static func _action(d: Dictionary, a: Dictionary) -> String:
 		"create":
 			var loc: String = term(a.at)
 			if a.at.begins_with("out") or a.at.begins_with("slot"): loc = say("saved position","сохранённое место")
-			return "%d × "%a.count+_entity(d,a.body)+" · "+loc
+			return "%d × "%a.count+_entity(d,a.body)+" · "+loc+" · "+term(a.heading)
 		"convert": return say("raise an ally","вызвать союзника")+" · "+_entity(d,a.body)
 		"link": return say("connect","связать")+" · "+_entity(d,a.body)
 		"apply": return _entity(d,-a.payload)+" · "+_effects(d.payloads[a.payload-1])

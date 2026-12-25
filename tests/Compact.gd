@@ -147,8 +147,8 @@ func _actual_panels() -> bool:
 	speaker.script_calls = [["decline",{"reason":"unsupported"}]]
 	await _submit("Unsupported addition")
 	await Scripted.until(t,s,Session.WAIT)
-	t.check(s.phase=="declined" and s.current_offer().id==changed.id and Lines.refuse("unsupported") in _labels(),
-		"ordinary chat gives a truthful refusal and keeps the previous offer")
+	t.check(s.phase=="clarify" and s.axis=="trade" and s.current_offer().id==changed.id and Lines.question("trade") in _labels(),
+		"ordinary chat asks which part to keep and preserves the previous offer")
 	surface.find_child("Bind",true,false).pressed.emit()
 	if not book.settled: return false
 	surface.find_child("Skip",true,false).pressed.emit()
@@ -172,7 +172,7 @@ func _actual_panels() -> bool:
 	await Scripted.until(t,s,Session.WAIT)
 	await _frame()
 	t.check(speaker.requests==3 and s.phase=="declined" and s.offers.is_empty() and not book.equipped and
-		Lines.refuse("unsupported") in _labels() and "offer" not in speaker.last_feedback.next_tools,
+		Lines.refuse("limited") in _labels() and "offer" not in speaker.last_feedback.next_tools,
 		"no card for an invalid graph at the request ceiling")
 	await _new_visit(5)
 	speaker.script_calls = [first[0], first[1],["ask",{"axis":"trigger"}]]

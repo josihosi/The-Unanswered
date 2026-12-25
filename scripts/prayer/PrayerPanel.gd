@@ -180,6 +180,9 @@ func _toggle_menu() -> void:
 
 func _mode(id: String) -> void:
 	if session.pick_mode(id):
+		if id=="new":
+			_messages.clear()
+			_redraw_audience()
 		action_row.hide()
 		_clear_editor()
 		_type()
@@ -242,7 +245,11 @@ func _refresh() -> void:
 					_remember(false,Lines.speak(session.current_offer().spell.data,session.book.run_seed,session.book.visit))
 			"clarify":
 				if session.notice=="": _remember(false,Lines.question(session.axis))
-			"declined": _remember(false,Lines.refuse(session.notice))
+			"declined":
+				if session.notice=="scope": _messages.clear()
+				_remember(false,Lines.refuse(session.notice))
+			"failed":
+				if session.notice=="REFUSED": _messages.clear()
 		_phase = session.phase
 	status.text = Ui.word("scripted") if mock else ("" if details.configured else Ui.lang("Offline","Без сети"))
 	status.visible = status.text!=""

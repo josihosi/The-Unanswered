@@ -71,6 +71,8 @@ var _evidence := []
 var _pending_change := ""
 var _answered := []
 var _answers := {}
+var _requirements := {}
+var _wish_calls := 0
 var _last_input := ""
 var _balance_only := false
 var _language := "en"
@@ -133,10 +135,7 @@ func close() -> void:
 	_run = -1
 	_visit = -1
 	_clear_turn()
-	_last_input = ""
-	_resume = {}
-	initial = ""
-	latest = ""
+	_new_intent()
 	draft = {}
 	offers.clear()
 	_offer_origins.clear()
@@ -149,6 +148,18 @@ func close() -> void:
 func _exit_tree() -> void:
 	close()
 	_worker.shutdown()
+
+func _new_intent(plan := {}) -> void:
+	_wish_calls = 0
+	_requirements = {}
+	_last_input = ""
+	_resume = {}
+	initial = ""
+	latest = ""
+	if not plan.is_empty(): _lock_intent(plan)
+
+func _lock_intent(plan: Dictionary) -> void:
+	_requirements = {"essentials":plan.get("essentials",[]).duplicate(),"avoid":plan.get("avoid",[]).duplicate()}
 
 func _clear_turn() -> void:
 	_plan = {}
@@ -197,7 +208,7 @@ func pick_mode(value: String) -> bool:
 	if value=="counter" and selected<0: return false
 	if not value in ["new","reshape","counter"]: return false
 	mode = value
-	_resume = {}
+	_new_intent(_offer_plans[selected] if value=="counter" else (book.design if value=="reshape" else {}))
 	notice = ""
 	axis = ""
 	phase = "offered" if selected>=0 else "ready"
@@ -207,7 +218,7 @@ func pick_mode(value: String) -> bool:
 func select(index: int) -> bool:
 	if not _current() or phase in WAIT or book.settled or index<0 or index>=offers.size(): return false
 	selected = index
-	_resume = {}
+	_new_intent(_offer_plans[index])
 	axis = ""
 	mode = "counter"
 	phase = "offered"
@@ -263,7 +274,8 @@ func submit(raw: String) -> bool:
 		notice = "UNAVAILABLE"
 		changed.emit()
 		return false
-	turn_limit = provider.remaining(C.MAX_DECISIONS)
+	var counter := mode=="counter" and selected>=0 and phase=="offered"
+	turn_limit = provider.remaining(C.MAX_DECISIONS if counter else maxi(0,C.MAX_DECISIONS-_wish_calls))
 	if turn_limit==0:
 		notice = "ALLOWANCE"
 		cause = "REQUEST_LIMIT"
@@ -280,6 +292,7 @@ func submit(raw: String) -> bool:
 		return false
 	var base := _base()
 	if mode=="counter" and selected<0 or mode=="reshape" and book.equipped==null: return false
+	if counter: _new_intent(_offer_plans[selected])
 	_previous_phase = phase
 	_previous_mode = mode
 	_previous_axis = axis
@@ -315,6 +328,7 @@ func submit(raw: String) -> bool:
 		for item in _evidence: _used[item.id] = true
 		if axis!="" and axis not in _answered: _answered.append(axis)
 	_context = _snapshot()
+	if not _requirements.is_empty(): _context.requirements = _requirements.duplicate(true)
 	# Keep at most one short answer per closed axis, only while a draft is
 	# being edited. A follow-up cannot erase an earlier design choice.
 	if mode=="reply" and axis!="": _answers[axis] = text
@@ -356,8 +370,10 @@ func _next() -> void:
 		_fail("ALLOWANCE")
 		return
 	var available := _surface(turn_limit-decisions)
+	if _answered.size()>=C.schema("ask").properties.axis.enum.size(): available.names.erase("ask")
 	round_index += 1
 	decisions += 1
+	_wish_calls += 1
 	_ticket = _make_ticket()
 	_deadline = mini(_turn_deadline,Time.get_ticks_msec()+CALL_MSEC)
 	_legal = available.names
@@ -399,18 +415,26 @@ func _complete(ticket: Dictionary, reply: Dictionary) -> void:
 		_page = reply.args.section
 		_feedback(reply,{"ok":true,"draft":draft,"feedback":{"ok":true,"section":_page}})
 		return
-	var result := Design.edit(draft,_plan,revision,reply.name,reply.args,book.history) if Design.DESCRIPTIONS.has(reply.name) \
+	var prior_plan := _plan.merged(_requirements,true) if reply.name=="sketch" else _plan
+	var result := Design.edit(draft,prior_plan,revision,reply.name,reply.args,book.history) if Design.DESCRIPTIONS.has(reply.name) \
 		else Compiler.edit(draft,reply.name,reply.args,book.history)
 	if result.ok and result.has("terminal"):
+		if result.terminal=="ask" and result.fact.axis in _answered:
+			_feedback(reply,{"ok":false,"feedback":{"ok":false,"code":"ANSWERED_AXIS",
+				"hint":"Already answered. Use the latest reply and saved answers. Offer the closest playable version."}})
+			return
 		decision_complete.emit(reply.name,"OK")
-		if result.terminal=="ask":
+		var trade: bool = result.terminal=="decline" and result.fact.reason in ["unsupported","unaffordable"]
+		if result.terminal=="ask" or (trade and "trade" not in _answered and decisions<turn_limit):
 			_save_draft()
-			axis = result.fact.axis
+			axis = "trade" if trade else result.fact.axis
 			phase = "clarify"
 			mode = "reply"
 		else:
-			notice = result.fact.reason
+			notice = "limited" if trade else result.fact.reason
 			phase = "declined"
+			mode = "new"
+			_new_intent()
 		_clear_turn()
 		changed.emit()
 		focus_requested.emit("editor")
@@ -450,6 +474,7 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 			if reply.name=="precision_cast": _context.previous_launch = _previous_launch(false)
 			if result.has("plan"):
 				_plan = result.plan
+				if reply.name=="sketch": _lock_intent(_plan)
 				_page = "design"
 			_record_evidence(reply,feedback)
 	else:
@@ -502,12 +527,17 @@ func _balanced(proof: Dictionary) -> void:
 	var edit: Dictionary = _verdict.edit
 	_verdict = {}
 	if proof.get("ok",false) and (call.name in Design.REVIEW or not _balance_only):
+		var checked_spell = edit.review if _balance_only else edit.spell
+		var conflict := Evidence.difference(checked_spell.data.effective,_requirements)
+		if not conflict.conflicts.is_empty():
+			_feedback(call,{"ok":false,"feedback":{"ok":false,"code":"FORBIDDEN_EFFECT",
+				"conflicts":conflict.conflicts,"hint":"Keep the accepted exclusions. Remove the conflicting behavior."}})
+			return
 		if not Evidence.payoff(proof):
 			_feedback(call,{"ok":false,"feedback":{"ok":false,"code":"NO_PAYOFF",
 				"hint":"No effect in twelve combat checks. Try longer reach, nearest aim, wider contact or an earlier reaction. Preserve the closest playable interaction and disclose changes."}})
 			return
-		var verified = edit.review if _balance_only else edit.spell
-		var data: Dictionary = verified.data.effective
+		var data: Dictionary = checked_spell.data.effective
 		var absent := Evidence.unobserved(data,proof)
 		if data.payloads.any(func(p):return p.leech>0) and absent.any(func(m):return m[0]>0 and m[1]=="heal"):
 			_feedback(call,{"ok":false,"feedback":{"ok":false,"code":"UNPAID_BANK",
@@ -536,10 +566,24 @@ func _balanced(proof: Dictionary) -> void:
 				edit.feedback.next = "Some conditional forms did not appear in testing. Disclose the limitation and offer only the verified capability."
 		_feedback(call,edit)
 		return
-	revision += 1
 	var checked := proof.duplicate(true)
 	checked.not_confirmed = Evidence.unobserved(edit.spell.data.effective,proof)
-	checked.missing = Evidence.difference(edit.spell.data.effective,_plan).missing
+	checked.missing = Evidence.difference(edit.spell.data.effective,_requirements).missing
+	var unverified: Array = checked.not_confirmed.filter(func(m):return m[1] in _requirements.get("essentials",[]))
+	var caveats: Array = checked.missing + unverified.map(func(m):return m[1])
+	if not caveats.is_empty():
+		var style: Dictionary = edit.draft.style.duplicate(true)
+		style.fit = "approximate"
+		for key in caveats:
+			var category := Evidence.category(key)
+			if category not in style.omissions: style.omissions.append(category)
+		if style!=edit.draft.style:
+			var partial := Compiler.edit(edit.draft,"present",style,book.history)
+			if not partial.ok or partial.spell.data.mechanics!=proof.id:
+				_fail("STALE")
+				return
+			edit = partial
+	revision += 1
 	var offer := book.issue(edit.spell,revision,checked)
 	if offer.is_empty():
 		_fail("STALE")
@@ -551,7 +595,12 @@ func _balanced(proof: Dictionary) -> void:
 	decision_complete.emit(call.name,"OK")
 	offers.append(offer)
 	_offer_origins.append(initial)
-	_offer_plans.append(_plan)
+	var saved := _plan.duplicate(true)
+	if call.name=="offer":
+		saved.carry = saved.get("carry",[]).duplicate()
+		for key in call.args.omissions:
+			if key not in saved.carry: saved.carry.append(key)
+	_offer_plans.append(saved)
 	if offers.size()>2:
 		offers.pop_front()
 		_offer_origins.pop_front()
@@ -588,6 +637,10 @@ func _process(_delta: float) -> void:
 func _fail(reason: String) -> void:
 	_invalidate()
 	phase = "failed"
+	if reason=="REFUSED":
+		mode = "new"
+		axis = ""
+		_new_intent()
 	if mode=="reply": axis = _previous_axis
 	notice = reason if reason in ["UNAVAILABLE","BUSY","TIMEOUT","BAD_RESPONSE","INCOMPATIBLE","REFUSED",
 		"ALLOWANCE","CANCELLED","UNAUTHORIZED","STALE"] else "BAD_RESPONSE"
@@ -628,7 +681,7 @@ func keep() -> bool:
 func _upgrades() -> void:
 	_invalidate()
 	_clear_turn()
-	_resume = {}
+	_new_intent()
 	notice = ""
 	var context := book.upgrade_context()
 	if book.equipped==null:

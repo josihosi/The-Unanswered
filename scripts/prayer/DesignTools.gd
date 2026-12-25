@@ -43,7 +43,7 @@ static func instructions(names: Array) -> String:
 	if "adjust_cast" in names:
 		result += "\nChange activation or recharge with adjust_cast. Preserve other choices. Use the latest returned proposal number or editing.handle."
 	if "refine" in names:
-		result += "\nUse refine for corrections including artwork, timing and targeting. Main art is inherited where reused. For one reaction only, change its own palette or figure. Undo a previous field independently. Use open_composer for structural changes. Restart with sketch only for a different concept or a change of intent or exclusions."
+		result += "\nUse refine for corrections including artwork, timing and targeting. Main art is inherited where reused. For one reaction only, change its own palette or figure. Undo a previous field independently. Use open_composer for structural changes. A new sketch retains prior essentials and prohibitions."
 	if "offer" in names:
 		result += "\nCompare compiled facts to every requested feature. Visuals do not cause effects. List all substitutions in omissions including changed conditions, recipients or timing. Unseen conditional outcomes are possible, never guaranteed."
 	return result
@@ -111,12 +111,17 @@ static func check(name: String, handle: int, args: Variant) -> Dictionary:
 		error.hint = "Use the current handle returned by the game."
 	return error
 
-static func tools(names: Array, sections: Array, handle: int, count := 4) -> Array:
+static func tools(names: Array, sections: Array, handle: int, count := 4, answered := []) -> Array:
 	var result := []
 	for name in names:
 		if DESCRIPTIONS.has(name):
 			result.append({"type":"function","name":name,"strict":true,"description":DESCRIPTIONS[name],
 				"parameters":schema(name,handle,true,count)})
+		elif name=="ask" and not answered.is_empty():
+			var axes: Array = C.schema(name).properties.axis.enum.filter(func(axis):return axis not in answered)
+			if not axes.is_empty():
+				result.append({"type":"function","name":name,"strict":true,"description":C.DESCRIPTIONS[name],
+					"parameters":C._object({"axis":C._enum(axes)})})
 		else: result.append_array(C.tools([name],sections))
 	return result
 
@@ -212,9 +217,15 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 		next.cast = {"trigger":args.trigger,"cooldown":Composer.cooldown(args.cadence),"requires_target":false}
 		next.drawings.append(fitted.drawing)
 		var state: Dictionary = args.duplicate(true)
+		# Art can be restarted independently of the player's requirements.
+		# Only an explicit new prayer starts without these constraints.
+		for key in ["avoid","essentials"]:
+			for item in plan.get(key,[]):
+				if not item in state[key]: state[key].append(item)
 		state.handle = handle
 		return {"ok":true,"draft":next,"plan":state,
 			"feedback":{"ok":true,"drawing":handle,"silhouette":fitted.silhouette,"fitted_offsets":fitted.positions,
+				"avoid":state.avoid,"essentials":state.essentials,
 				"compact":fitted.compact,"next":"Use this drawing number in compose. Choose an effect on the main body or on its reactions."}}
 	if plan.is_empty() or draft.drawings.is_empty(): return _reject({"code":"PLAN"})
 	if name=="offer":
@@ -258,8 +269,11 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 		drawing = fitted.drawing
 	else: return _reject({"code":"PHASE"})
 	if name!="compose":
-		# A timing or artwork edit cannot silently cure a prior omission.
-		state.carry = draft.style.get("omissions",state.get("carry",[])).duplicate()
+		# Carry explicit concessions. The host recomputes missing properties
+		# from the new graph, so repairing one removes only that warning.
+		if not state.has("carry"):
+			var inferred: Array = Evidence.difference(draft,plan).missing.map(Evidence.category)
+			state.carry = draft.style.get("omissions",[]).filter(func(k):return k not in inferred)
 	var result := Composer.new().build(state.behavior,drawing,state.trigger,state.cadence)
 	if result.has("code"): return _reject(result)
 	if result.draft==draft.merged({"style":result.draft.style},true): return _reject({"code":"UNCHANGED"})
@@ -270,7 +284,7 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 	var difference := Evidence.difference(result.draft,state)
 	if not difference.conflicts.is_empty():
 		return _reject({"code":"FORBIDDEN_EFFECT","conflicts":difference.conflicts,
-			"hint":"Respect avoid. Remove conflicting effects or triggers in the complete proposal."})
+			"hint":"Respect avoid. Damage includes burn, drain and attacks by charmed foes. Movement covers player dash and swap. Remove only the conflicting action, then retry."})
 	state.handle = handle
 	var bounds: Dictionary = result.bounds
 	var verified := {"ok":true,"drawing":handle,"proposal":handle,"trigger":result.draft.cast.trigger,

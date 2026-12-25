@@ -19,7 +19,8 @@ static func request(snapshot: Dictionary, names: Array) -> Dictionary:
 			"arguments": JSON.stringify(item.args,"",false)})
 		input.append({"type": "function_call_output", "call_id": item.id,
 			"output": JSON.stringify(item.feedback)})
-	var tools := Design.tools(names,snapshot.get("sections",[]),snapshot.get("handle",0),snapshot.get("parts",4))
+	var tools := Design.tools(names,snapshot.get("sections",[]),snapshot.get("handle",0),snapshot.get("parts",4),
+		snapshot.context.get("answered_axes",[]))
 	return {"model": MODEL, "reasoning": {"effort": "none"}, "store": false,
 		"instructions":Design.instructions(names) if snapshot.get("design",false) else INSTRUCTIONS,
 		"input": input, "tools":tools, "tool_choice": "required",
