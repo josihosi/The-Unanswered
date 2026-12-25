@@ -10,6 +10,11 @@ var lifetime: float = 3.0
 var hit_radius: float = 24.0
 var done: bool = false
 
+var generation := -1
+
+func _ready() -> void:
+	generation = GameManager.wave_id
+
 func setup(dir: Vector2, speed: float, p_damage: float, color: Color = Color(1, 0.35, 0.35)) -> void:
 	velocity_vec = dir.normalized() * speed
 	damage = p_damage
@@ -19,6 +24,8 @@ func setup(dir: Vector2, speed: float, p_damage: float, color: Color = Color(1, 
 		sprite.scale = Vector2(1.6, 1.6)
 
 func _process(delta: float) -> void:
+	if not GameManager.live(generation) or is_queued_for_deletion():
+		return
 	if done:
 		return
 	global_position += velocity_vec * delta

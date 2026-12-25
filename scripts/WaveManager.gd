@@ -52,11 +52,17 @@ const SPAWN_MARGIN := 80.0
 
 var arena_rect: Rect2 = Rect2()
 var _boss_spawned: bool = false
+var _wave_id := -1
+var _boss_delay: Timer
 
 func _ready() -> void:
+	_boss_delay = Timer.new()
+	_boss_delay.one_shot = true
+	add_child(_boss_delay)
 	GameManager.boss_killed.connect(_on_boss_killed)
 
 func start_wave(rect: Rect2) -> void:
+	_wave_id = GameManager.wave_id
 	arena_rect = rect
 	_boss_spawned = false
 	spawn_timer.wait_time = GameManager.get_spawn_interval()
@@ -65,17 +71,26 @@ func start_wave(rect: Rect2) -> void:
 	wave_timer.start()
 	if GameManager.wave in BOSS_WAVES:
 		var delay: float = 0.5 if GameManager.wave == 20 else GameManager.get_wave_duration() * 0.5
-		get_tree().create_timer(delay).timeout.connect(_try_spawn_boss)
+		_boss_delay.timeout.connect(_try_spawn_boss.bind(_wave_id), CONNECT_ONE_SHOT)
+		_boss_delay.start(delay)
 
 func stop_wave() -> void:
+	_wave_id = -1
+	_boss_delay.stop()
+	if _boss_delay.timeout.is_connected(_try_spawn_boss):
+		_boss_delay.timeout.disconnect(_try_spawn_boss)
 	spawn_timer.stop()
 	wave_timer.stop()
 
 func _on_spawn_timer_timeout() -> void:
+	if not GameManager.live(_wave_id):
+		return
 	var count: int = 1 + int(float(GameManager.wave) / 6.0)
 	for i in range(count): _prepare_spawn()
 
 func _on_wave_timer_timeout() -> void:
+	if not GameManager.live(_wave_id):
+		return
 	if GameManager.wave in BOSS_WAVES:
 		# На боссовых волнах ждём смерти босса, таймер крутится дальше
 		wave_timer.start()
@@ -93,8 +108,9 @@ func _prepare_spawn() -> void:
 	if GameManager.wave >= 5: available = ENEMY_TYPES.duplicate()
 	var t: Dictionary = available[randi() % available.size()]
 
+	var generation := _wave_id
 	warning.finished.connect(func():
-		if GameManager.game_state != "fight": return
+		if not GameManager.live(generation): return
 		_do_spawn(pos, t)
 	)
 
@@ -111,8 +127,8 @@ func _do_spawn(pos: Vector2, t: Dictionary) -> void:
 	enemy.global_position = pos
 
 # ─── Boss spawn ──────────────────────────────────────────────────────────────
-func _try_spawn_boss() -> void:
-	if _boss_spawned or GameManager.game_state != "fight":
+func _try_spawn_boss(expected: int) -> void:
+	if _boss_spawned or not GameManager.live(expected) or expected != _wave_id:
 		return
 	_boss_spawned = true
 	var def := _find_boss_def(GameManager.wave)
@@ -124,8 +140,9 @@ func _try_spawn_boss() -> void:
 	get_parent().get_node("GameObjects").add_child(warning)
 	warning.global_position = pos
 
+	var generation := _wave_id
 	warning.finished.connect(func():
-		if GameManager.game_state != "fight": return
+		if not GameManager.live(generation): return
 		var enemy := ENEMY_SCENE.instantiate()
 		get_parent().get_node("GameObjects").add_child(enemy)
 		var base_t = ENEMY_TYPES[0]
@@ -147,7 +164,7 @@ func _find_boss_def(w: int) -> Dictionary:
 	return {}
 
 func _on_boss_killed(_ability: String) -> void:
-	if GameManager.game_state != "fight":
+	if not GameManager.live(_wave_id):
 		return
 	if GameManager.wave == 20:
 		stop_wave()
@@ -201,7 +218,7 @@ class SpawnIndicator extends Node2D:
 		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 32, Color(1.0, 0.4, 0.4, minf(_alpha * 1.8 + 0.1, 1.0)), 2.5)
 
 	func _process(delta: float) -> void:
-		if _done: return
+		if _done or is_queued_for_deletion(): return
 		_elapsed += delta
 		_alpha = abs(sin(_elapsed * BLINK_HZ * PI)) * lerpf(0.3, 0.9, _elapsed / duration)
 		queue_redraw()

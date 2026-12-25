@@ -10,8 +10,8 @@ config_version=5
 
 [application]
 
-config/name="Brotato Mini"
-config/description="Roguelite arena game in Brotato style"
+config/name="The Unanswered"
+config/description="Pray between waves. Bind a spell and survive twenty trials."
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
 config/icon="res://icon.svg"
@@ -27,7 +27,16 @@ window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 
+[physics]
+
+common/physics_ticks_per_second=60
+
 [input]
+
+cast_spell={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":81)]
+}
 
 move_left={
 "deadzone": 0.5,

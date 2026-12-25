@@ -4,6 +4,12 @@ extends CharacterBody2D
 @onready var health_bar: ProgressBar = $HealthBar
 @onready var sprite: Sprite2D        = $Sprite
 
+var serial := 0
+var generation := -1
+var slow_factor := 1.0
+var immobilized := false
+var held := false
+var _flash := 0.0
 var hp: float       = 20.0
 var max_hp: float   = 20.0
 var speed: float    = 70.0
@@ -38,7 +44,21 @@ const ENEMY_SCENE       := preload("res://scenes/Enemy.tscn")
 const HIT_PARTICLE_SCENE := preload("res://scenes/HitParticle.tscn")
 
 func _ready() -> void:
+	generation = GameManager.wave_id
+	serial = GameManager.register_enemy(self)
 	_orig_color = sprite.modulate if sprite else Color.WHITE
+
+func _exit_tree() -> void:
+	if GameManager.live(generation):
+		GameManager.enemies.erase(serial)
+
+func targetable() -> bool:
+	return GameManager.live(generation) and not (held or is_dying or is_queued_for_deletion())
+
+func displace(offset: Vector2) -> void:
+	if targetable() and not is_boss:
+		global_position += offset.limit_length(30.0)
+		_clamp_to_arena()
 
 func setup(p_hp: float, p_speed: float, p_damage: float, p_xp: int, p_mat: int) -> void:
 	hp         = p_hp
@@ -62,23 +82,29 @@ func setup_boss(p_hp: float, p_speed: float, p_damage: float, p_xp: int, p_mat: 
 		health_bar.offset_top  = -50; health_bar.offset_bottom = -44
 
 func _physics_process(delta: float) -> void:
-	if GameManager.game_state != "fight" or is_dying:
+	if not targetable():
 		velocity = Vector2.ZERO
 		return
+	if _flash > 0.0:
+		_flash -= delta
+		if _flash <= 0.0:
+			sprite.modulate = _orig_color
 	if _dashing:
 		_update_dash(delta)
-	else:
+	elif not immobilized:
 		_seek_player()
+	else:
+		velocity = Vector2.ZERO
 	_clamp_to_arena()
 	_check_player_contact(delta)
-	if is_boss and not _dashing:
+	if is_boss and not _dashing and targetable():
 		_boss_ai(delta)
 
 func _seek_player() -> void:
 	var player := get_tree().get_first_node_in_group("player") as Node2D
 	if player == null:
 		return
-	velocity = (player.global_position - global_position).normalized() * speed
+	velocity = (player.global_position - global_position).normalized() * speed * slow_factor
 	move_and_slide()
 
 func _clamp_to_arena() -> void:
@@ -99,29 +125,35 @@ func _check_player_contact(delta: float) -> void:
 	else:
 		damage_timer = 0.0
 
-func take_hit(dmg: float) -> void:
-	if is_dying:
-		return
-	hp -= dmg
+# The sole damage and reward path for every weapon and spell. Record the
+# transition before a lethal boss hit can synchronously close the arena.
+func take_hit(dmg: float, spell := false) -> Dictionary:
+	if not targetable() or dmg < 0:
+		return {"accepted": false}
+	var receipt := {"accepted": true, "applied": minf(dmg, hp),
+		"killed": dmg >= hp, "serial": serial, "position": global_position}
+	if dmg == 0.0:
+		return receipt
+	hp = maxf(hp - dmg, 0.0)
+	GameManager.player_stats["total_damage"] += dmg
 	_update_health_bar()
 	_show_damage_number(dmg)
-	var ls: float = float(GameManager.player_stats["lifesteal"])
-	if ls > 0.0:
-		var player := get_tree().get_first_node_in_group("player") as Node2D
-		if player != null:
-			player.call("heal", dmg * ls)
+	var ls := float(GameManager.player_stats["lifesteal"])
+	if not spell and ls > 0.0:
+		var player := get_tree().get_first_node_in_group("player")
+		if player:
+			player.heal(dmg * ls)
 	sprite.modulate = Color.WHITE
-	get_tree().create_timer(0.08).timeout.connect(func():
-		if is_instance_valid(self) and not is_dying:
-			sprite.modulate = _orig_color
-	)
-	if hp <= 0.0:
+	_flash = 0.08
+	if hp == 0:
 		_die()
+	return receipt
 
 func _die() -> void:
 	if is_dying:
 		return
 	is_dying = true
+	GameManager.enemies.erase(serial)
 	GameManager.player_stats["total_kills"] += 1
 	var mat_mult := 1.0 + float(GameManager.player_stats.get("materials_pct", 0.0))
 	GameManager.player_stats["materials"] += int(round(mat_reward * mat_mult))
@@ -134,9 +166,9 @@ func _die() -> void:
 	if particle.has_method("set_color"):
 		particle.call("set_color", _orig_color)
 	if is_boss:
-		GameManager.boss_killed.emit(boss_ability)
 		GameManager.request_shake.emit(10.0)
 		AudioBus.play("boss_die")
+		GameManager.boss_killed.emit(boss_ability)
 	else:
 		GameManager.request_shake.emit(1.0)
 		AudioBus.play("enemy_die")

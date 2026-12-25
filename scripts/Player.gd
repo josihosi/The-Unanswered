@@ -1,6 +1,9 @@
 # Player.gd
 extends CharacterBody2D
 
+signal survived_hit
+var last_direction := Vector2.RIGHT
+
 @onready var sprite: Sprite2D            = $Sprite
 @onready var collision: CollisionShape2D = $Collision
 @onready var range_indicator: Node2D     = $RangeIndicator
@@ -23,6 +26,7 @@ func _ready() -> void:
 
 func _sync_stats() -> void:
 	is_dead = false
+	last_direction = Vector2.RIGHT
 	weapon_cooldowns.clear()
 	for _w in GameManager.player_weapons:
 		weapon_cooldowns.append(0.0)
@@ -43,7 +47,9 @@ func _handle_movement(_delta: float) -> void:
 		Input.get_axis("move_left", "move_right"),
 		Input.get_axis("move_up", "move_down")
 	)
-	if dir.length() > 0: dir = dir.normalized()
+	if dir.length() > 0:
+		dir = dir.normalized()
+		last_direction = dir
 	velocity = dir * float(GameManager.player_stats["speed"])
 	move_and_slide()
 
@@ -74,7 +80,7 @@ func _find_nearest_enemy_within(r: float) -> Node2D:
 	var best_dist: float = r
 	for e in enemies:
 		var node := e as Node2D
-		if node == null or not is_instance_valid(node):
+		if node == null or not is_instance_valid(node) or not node.targetable():
 			continue
 		var d := global_position.distance_to(node.global_position)
 		if d < best_dist:
@@ -131,6 +137,8 @@ func take_damage(amount: float) -> void:
 		GameManager.player_stats["hp"] = 0
 		is_dead = true
 		GameManager.player_died.emit()
+	else:
+		survived_hit.emit()
 
 func heal(amount: float) -> void:
 	GameManager.player_stats["hp"] = minf(

@@ -218,17 +218,54 @@ const SHOP_ITEMS := [
 		"stats": {"damage_pct": 0.20, "armor": 5}},
 ]
 
+# Serial numbers belong to a single wave. Callbacks always carry the generation
+# as well, so a delayed hit can never resolve against a reused serial.
+var run_id := 0
+var run_seed := 0
+var wave_id := 0
+var visit_id := 0
+var visit_open := false
+var visual_rng := RandomNumberGenerator.new()
+var enemies: Dictionary = {}
+var _serial := 0
+
 func _ready() -> void:
-	# Глушители «неиспользованных сигналов»
-	wave_changed.connect(func(_w: int): pass)
-	player_died.connect(func(): pass)
-	game_won.connect(func(): pass)
-	boss_killed.connect(func(_a: String): pass)
-	request_shake.connect(func(_a: float): pass)
-	# Autoload должен жить во время паузы
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
+func begin_fight() -> void:
+	wave_id += 1
+	_serial = 0
+	enemies.clear()
+	game_state = "fight"
+
+func live(generation: int) -> bool:
+	return game_state == "fight" and wave_id == generation
+
+func register_enemy(enemy: Node) -> int:
+	_serial += 1
+	enemies[_serial] = enemy
+	return _serial
+
+func leave_fight(state: String) -> void:
+	game_state = state
+	wave_id += 1
+	enemies.clear()
+	if state == "shop":
+		visit_id += 1
+		visit_open = true
+
+func close_visit() -> bool:
+	if not visit_open or game_state != "shop":
+		return false
+	visit_open = false
+	return true
+
 func reset() -> void:
+	run_id += 1
+	run_seed = randi()
+	wave_id += 1
+	visit_open = false
+	enemies.clear()
 	wave = 1
 	body_upgrades = {}
 	owned_items = []

@@ -19,6 +19,14 @@ var lifetime: float = 1.8
 var pattern: String = "single"
 var hit_radius: float = 22.0
 var hit_enemies: Array = []
+var generation := -1
+
+func _ready() -> void:
+	generation = GameManager.wave_id
+	add_to_group("player_bullets")
+
+func _active() -> bool:
+	return GameManager.live(generation) and hits < pierce and not is_queued_for_deletion()
 
 func setup(direction: Vector2, p_damage: float, p_pierce: int) -> void:
 	# Старый API — оставлен для совместимости
@@ -59,6 +67,8 @@ func setup_extended(p: Dictionary) -> void:
 			rotation = bullet_velocity.angle() + PI / 2.0
 
 func _physics_process(delta: float) -> void:
+	if not _active():
+		return
 	global_position += bullet_velocity * delta
 	lifetime -= delta
 	if lifetime <= 0:
@@ -79,15 +89,18 @@ func _physics_process(delta: float) -> void:
 				return
 
 func _on_body_entered(body: Node) -> void:
-	if body.is_in_group("enemies") and body not in hit_enemies:
+	if _active() and body.is_in_group("enemies") and body not in hit_enemies:
 		_hit(body)
 		if hits >= pierce:
 			queue_free()
 
 func _hit(enemy: Node) -> void:
+	if not _active() or not enemy.targetable() or enemy in hit_enemies:
+		return
+	var receipt: Dictionary = enemy.take_hit(damage)
+	if not receipt.accepted or not GameManager.live(generation):
+		return
 	hit_enemies.append(enemy)
-	enemy.call("take_hit", damage)
-	GameManager.player_stats["total_damage"] += damage
 	hits += 1
 	if is_instance_valid(enemy) and enemy is Node2D:
 		var particle := HIT_PARTICLE_SCENE.instantiate()

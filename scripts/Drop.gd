@@ -5,7 +5,14 @@ const ATTRACT_RADIUS := 140.0
 const ATTRACT_FORCE := 350.0
 var lifetime: float = 9.0
 
+var generation := -1
+
+func _ready() -> void:
+	generation = GameManager.wave_id
+
 func _physics_process(delta: float) -> void:
+	if not GameManager.live(generation) or is_queued_for_deletion():
+		return
 	lifetime -= delta
 	if lifetime <= 0:
 		queue_free()

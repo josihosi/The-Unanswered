@@ -413,5 +413,6 @@ func _on_tab_item() -> void:
 	_switch_tab("item")
 
 func _on_continue_pressed() -> void:
-	hide()
+	if not visible or not GameManager.visit_open:
+		return
 	continue_pressed.emit()

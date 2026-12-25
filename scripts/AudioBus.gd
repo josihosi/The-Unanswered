@@ -16,6 +16,8 @@ var _next_player: int = 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if DisplayServer.get_name() == "headless":
+		return
 	for i in range(POOL_SIZE):
 		var p := AudioStreamPlayer.new()
 		p.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -81,7 +83,7 @@ func _make_noise(duration: float, volume: float) -> AudioStreamWAV:
 	for i in range(n):
 		var t: float = float(i) / float(SAMPLE_RATE)
 		var env: float = exp(-t * 8.0)
-		var s: float = randf_range(-1.0, 1.0) * env * volume
+		var s: float = GameManager.visual_rng.randf_range(-1.0, 1.0) * env * volume
 		var v: int = int(clampf(s, -1.0, 1.0) * 32767.0)
 		data.encode_s16(i * 2, v)
 	var stream := AudioStreamWAV.new()

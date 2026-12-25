@@ -19,3 +19,9 @@ Thumbs.db
 *.safetensors
 .local/
 
+
+# Local exports and tool output
+/build/
+/dist/
+/.godot-*/
+*.log
