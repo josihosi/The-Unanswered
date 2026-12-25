@@ -42,7 +42,6 @@ const DAMAGE_INTERVAL  := 0.5
 const DROP_SCENE        := preload("res://scenes/Drop.tscn")
 const FLOAT_TEXT_SCENE  := preload("res://scenes/FloatText.tscn")
 const ENEMY_BULLET_SCENE := preload("res://scenes/EnemyBullet.tscn")
-const ENEMY_SCENE       := preload("res://scenes/Enemy.tscn")
 const HIT_PARTICLE_SCENE := preload("res://scenes/HitParticle.tscn")
 
 func _ready() -> void:
@@ -142,7 +141,8 @@ func take_hit(dmg: float, spell := false, packet := 0, source := 0, credit := "g
 	var applied := before - hp
 	var receipt := {"accepted": true, "attempted": dmg, "portion": dmg, "before": before,
 		"after": hp, "applied": applied, "killed": hp == 0, "serial": serial,
-		"packet": packet, "source": source, "credit": credit, "position": global_position}
+		"packet": packet, "source": source, "credit": credit, "position": global_position,
+		"boss": is_boss, "silhouette": silhouette}
 	if applied <= 0.0: return receipt
 	GameManager.player_stats["total_damage"] += applied
 	_update_health_bar()
@@ -261,8 +261,10 @@ func _boss_shoot() -> void:
 		bullet.call("setup", dir.rotated(angle), 320.0, damage * 0.8)
 
 func _boss_summon() -> void:
+	# Resolve after scene loading. Preloading our own scene is a cyclic dependency.
+	var minion_scene := load("res://scenes/Enemy.tscn") as PackedScene
 	for i in range(3):
-		var minion := ENEMY_SCENE.instantiate()
+		var minion := minion_scene.instantiate()
 		get_tree().current_scene.get_node("GameObjects").add_child(minion)
 		var angle: float = TAU * float(i) / 3.0
 		minion.global_position = global_position + Vector2(cos(angle), sin(angle)) * 80.0

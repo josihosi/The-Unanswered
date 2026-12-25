@@ -4,7 +4,7 @@ const F := preload("res://tests/Fixtures.gd")
 
 func run(t):
 	var a := A.new(t)
-	if not a.begin("P03",F.trail()): return false
+	if not await a.begin("P03",F.trail()): return false
 	a.unit(1,Vector2(90,0))
 	for tick in 80:
 		if tick in range(9,20): a.place(1,Vector2(90+(tick-8)*9,0))
@@ -19,7 +19,7 @@ func run(t):
 	a.finish()
 	await t.process_frame
 
-	if not a.begin("P19",F.heron()): return false
+	if not await a.begin("P19",F.heron()): return false
 	for tick in 155:
 		if tick==70:
 			a.unit(1,Vector2(80,55))
@@ -35,7 +35,7 @@ func run(t):
 	await t.process_frame
 
 	for variant in ["trio","single","late"]:
-		if not a.begin("P23/"+variant,F.choir(variant)): return false
+		if not await a.begin("P23/"+variant,F.choir(variant)): return false
 		a.unit(1,Vector2.ZERO)
 		a.unit(2,Vector2(0,130))
 		for tick in 115: a.step()

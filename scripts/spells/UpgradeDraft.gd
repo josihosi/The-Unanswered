@@ -1,0 +1,100 @@
+extends RefCounted
+## Deterministic per-visit sampling. A different palette, timing of the network
+## exchange, or purchase in the store must never change this shuffle.
+const C := preload("res://scripts/spells/SpellContract.gd")
+const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
+const Graph := preload("res://scripts/spells/SpellGraph.gd")
+const Balance := preload("res://scripts/spells/SpellBalancer.gd")
+const GENERAL := ["attack_speed_pct","speed","max_hp"]
+const EFFECT := ["damage","slow","pull","push"]
+
+static func _shuffle(items: Array, rng: RandomNumberGenerator) -> void:
+	for i in range(items.size()-1,0,-1):
+		var j := rng.randi_range(0,i)
+		var item = items[i]
+		items[i] = items[j]
+		items[j] = item
+
+static func _options(s: Dictionary, rng: RandomNumberGenerator) -> Array:
+	var effects := []
+	var utility := []
+	var d: Dictionary = s.source
+	for i in d.payloads.size():
+		for e in d.payloads[i].effects:
+			if e.kind in EFFECT: effects.append({"id":i+1,"field":e.kind})
+	for i in d.rules.size():
+		if not Graph.named(d.rules[i].actions,"travel").is_empty():
+			utility.append({"id":i+1,"field":"hop"})
+	for i in d.bodies.size():
+		var b: Dictionary = d.bodies[i]
+		for key in ["reach","radius"]:
+			if b.get("shape",{}).has(key): utility.append({"id":i+1,"field":key})
+		if b.kind in ["link","actor","zone","point"]: utility.append({"id":i+1,"field":"life"})
+	_shuffle(effects,rng)
+	_shuffle(utility,rng)
+	# A shorter hop can visibly change the timing even on empty ground.
+	utility.sort_custom(func(a,b): return a.field=="hop" and b.field!="hop")
+	return [[{"id":0,"field":"cadence"}], effects, utility]
+
+static func value(s: Dictionary, change: Dictionary) -> int:
+	var id: int = change.id-1
+	var d: Dictionary = s.effective
+	match change.field:
+		"cadence": return s.cooldown
+		"hop": return Graph.named(d.rules[id].actions,"travel").delay
+		"life": return d.bodies[id].life
+		"radius","reach": return d.bodies[id].shape[change.field]
+	return Graph.named(d.payloads[id].effects,change.field).amount
+
+static func _useful(change: Dictionary, base: Dictionary, result: Dictionary) -> bool:
+	if not result.ok or result.casts==0: return false
+	match change.field:
+		"cadence": return result.casts>1 and result.get("useful",0)+result.slow+result.control+result.displacement>0
+		"damage": return result.damage > base.damage
+		"slow": return result.slow > base.slow
+		"pull","push": return result.displacement > base.displacement
+		"hop": return result.cues.get("arrival",0)>result.casts
+		"life","reach","radius":
+			return result.seen.has(change.id) and (result.useful>base.useful or result.control>base.control \
+				or result.slow>base.slow or result.displacement>base.displacement or result.damage>base.damage)
+	return false
+
+static func generate(context: Dictionary, balance: Balance) -> Dictionary:
+	var spell: Compiler.Compiled = context.spell
+	var rng := RandomNumberGenerator.new()
+	var salt := C.fingerprint([context.seed_value,context.visit,context.upgrades,C.RULES,
+		Balance.VERSION,spell.data.mechanics if spell else ""])
+	rng.seed = salt.left(15).hex_to_int()
+	var choices := []
+	if spell != null:
+		var base := balance.evaluate(spell)
+		if not base.ok: return {"code":"CANCELLED"} if balance.token.requested() else ordinary(context)
+		for lane in _options(spell.data,rng):
+			for change in lane:
+				if balance.token.requested(): return {"code":"CANCELLED"}
+				var upgraded := Compiler.compile(spell.data.source,true,context.prior,spell.data.upgrades+[change])
+				if not upgraded.has("spell"): continue
+				var before := value(spell.data,change)
+				var after := value(upgraded.spell.data,change)
+				if before==after: continue
+				var proof := balance.evaluate(upgraded.spell)
+				if not _useful(change,base,proof): continue
+				choices.append({"change":change,"before":before,"after":after,
+					"next":upgraded.spell.data.id,"cost":upgraded.bounds.power,"budget":upgraded.bounds.budget,
+					"mechanics":upgraded.spell.data.mechanics})
+				break
+	var available := GENERAL.duplicate()
+	_shuffle(available,rng)
+	return _complete(context,choices,available)
+
+static func ordinary(context: Dictionary) -> Dictionary:
+	return _complete(context,[],GENERAL)
+
+static func _complete(context: Dictionary, choices: Array, available: Array) -> Dictionary:
+	for field in available:
+		if choices.size()==3: break
+		choices.append({"change":{"id":-1,"field":field},"delta":2})
+	for entry in choices:
+		entry.stamp = context.stamp
+		entry.id = C.fingerprint([context.stamp,entry.change,entry.get("next","")])
+	return {"stamp":context.stamp,"choices":C.freeze(choices)}

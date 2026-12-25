@@ -4,7 +4,7 @@ const F := preload("res://tests/Fixtures.gd")
 
 func run(t):
 	var a := A.new(t)
-	if not a.begin("P01",F.spiral()): return false
+	if not await a.begin("P01",F.spiral()): return false
 	a.unit(1,Vector2(30,60))
 	a.unit(2,Vector2(-60,0))
 	a.unit(3,Vector2(220,-190))
@@ -19,7 +19,7 @@ func run(t):
 	a.finish()
 	await t.process_frame
 
-	if not a.begin("P04",F.fragments()): return false
+	if not await a.begin("P04",F.fragments()): return false
 	a.unit(1,Vector2(100,0))
 	for i in 2: a.unit(2+i, Vector2(210,35 if i else -35))
 	for tick in 40:
@@ -35,7 +35,7 @@ func run(t):
 	await t.process_frame
 
 	for second in [true,false]:
-		if not a.begin("P05/"+str(second),F.bats()): return false
+		if not await a.begin("P05/"+str(second),F.bats()): return false
 		a.unit(1,Vector2(108,0))
 		if second: a.unit(2,Vector2(135,140))
 		for tick in 65:
@@ -47,7 +47,7 @@ func run(t):
 		a.finish()
 		await t.process_frame
 
-	if not a.begin("P12",F.boomerang()): return false
+	if not await a.begin("P12",F.boomerang()): return false
 	a.unit(1,Vector2(90,0))
 	a.unit(2,Vector2(144,0))
 	for tick in 72:
@@ -64,7 +64,7 @@ func run(t):
 	a.finish()
 	await t.process_frame
 
-	if not a.begin("P22",F.hourglass()): return false
+	if not await a.begin("P22",F.hourglass()): return false
 	a.unit(1,Vector2(0,100))
 	a.unit(2,Vector2(0,0))
 	var first := []

@@ -107,7 +107,7 @@ static func apply(engine, root: Dictionary, e: Dictionary, target: int, payload:
 	if spending < 0: return
 	if e.encounter: engine._seen_packets[Vector4i(e.source, payload, target, e.encounter)] = true
 	var base: int = Graph.named(p.effects, "damage").get("amount", 0)
-	var damage := C.ceil_div(base * (p.scale + p.extra * spending), 100)
+	var damage := maxi(1, floori(base * (p.scale + p.extra * spending) / 100.0)) if base > 0 else 0
 	var allocations := _allocate(engine, root, target, p, damage)
 	engine.packet += 1
 	var packet: int = engine.packet

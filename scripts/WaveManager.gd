@@ -113,7 +113,11 @@ func start_wave(rect: Rect2) -> void:
 func stop_wave() -> void:
 	_wave_id = -1
 	deadlines.clear()
-	if magic != null: magic.stop()
+	if magic != null:
+		if GameManager.game_state in ["fight","shop"]:
+			GameManager.book.last_wave = {"casts":magic.stats.casts,"damage":magic.stats.damage,
+				"kills":magic.stats.kills,"healing":magic.stats.healing,"catches_hp":magic.stats.blocked}
+		magic.stop()
 	magic = null
 	if is_instance_valid(spell_view): spell_view.queue_free()
 	spell_view = null

@@ -82,7 +82,8 @@ func _receive(result: int, code: int, headers: PackedStringArray, body: PackedBy
 		match code:
 			200:
 				reply = Wire.decode(body, legal_tools)
-				if reply.status == "CALL": _verified = true
+				if reply.status == "CALL" and not _verified:
+					_verified = ticket.round >= 3 and reply.name in ["define_bodies","add_rules","replace_node"]
 			429:
 				var wait_seconds := 60
 				for header in headers:

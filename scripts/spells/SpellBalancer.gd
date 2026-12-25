@@ -1,0 +1,276 @@
+extends RefCounted
+## Deterministic paired trials. Only immutable compiled data crosses the worker
+## boundary. No scene objects, global RNG, wall clock score or provider access.
+const Runtime := preload("res://scripts/spells/SpellRuntime.gd")
+const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
+const Arena := preload("res://scripts/spells/Battlefield.gd")
+const C := preload("res://scripts/spells/SpellContract.gd")
+const VERSION := "walk-4.1"
+const SEEDS := [19, 73]
+const LAYOUTS := ["lone", "pack", "line", "boss", "returns", "wounded"]
+const LENGTH := 720
+const ORIGIN := Vector2(640,390)
+
+class Volley:
+	extends RefCounted
+	var done := false
+	var serial: int
+	var damage := 12.0
+	var before: Vector2
+	var after: Vector2
+	var velocity: Vector2
+	var remaining := 60
+	func claim() -> bool:
+		if done: return false
+		done = true
+		return true
+
+class Cancellation:
+	extends RefCounted
+	var mutex := Mutex.new()
+	var cancelled := false
+	func cancel() -> void:
+		mutex.lock()
+		cancelled = true
+		mutex.unlock()
+	func requested() -> bool:
+		mutex.lock()
+		var result := cancelled
+		mutex.unlock()
+		return result
+
+var cache := {}
+var references := {}
+var token := Cancellation.new()
+
+static func key(spell: Compiler.Compiled) -> String:
+	return C.fingerprint([VERSION, C.RULES, SEEDS, spell.data.mechanics, spell.data.upgrades])
+
+func _position(layout: String, index: int, rng: RandomNumberGenerator) -> Vector2:
+	var offset := Vector2.RIGHT
+	match layout:
+		"lone": offset = Vector2(196, rng.randf_range(-50,50))
+		"pack": offset = Vector2.from_angle(index*2.4)*rng.randf_range(46,185)
+		"line": offset = Vector2(60+index*58,rng.randf_range(-8,8))
+		"boss": offset = Vector2(145,0) if index==0 else Vector2.from_angle(index*1.55)*120
+		"returns": offset = Vector2(85+index*18,rng.randf_range(-26,26))
+		"wounded": offset = Vector2.from_angle(index*1.2)*110
+	return ORIGIN+offset
+
+func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bool, horizon: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var w := Arena.new()
+	var runtime := Runtime.new(spell,w) if spell != null else null
+	var n: int = {"lone":1,"pack":12,"line":7,"boss":5,"returns":4,"wounded":5}[layout]
+	var births := []
+	for i in n: births.append([0,i])
+	var next_id := 0
+	var contact := {}
+	var shots := []
+	var losses := 0.0
+	var gun := 0.0
+	var worst := 0
+	var streaks := {}
+	var loss_vector := PackedFloat32Array()
+	var gun_vector := PackedFloat32Array()
+	var boss_damage := 0.0
+	var boss_hits := 0
+	var last_effective := 0.0
+	var per_tick := PackedFloat32Array()
+	var potential := 0
+	var activations := 0
+	var hurt := false
+	var appearance := {}
+	var cues := {}
+	# Keep the whole comparison horizon alive. Record uncapped loss before
+	# recovery separately. Incoming pressure still creates real missing HP.
+	w.max_hp = 100.0
+	w.hp = 20.0 if layout=="wounded" else 85.0
+	for clock in horizon:
+		if clock % 24 == 0 and token.requested(): return {"code":"CANCELLED"}
+		var before_loss := losses
+		if runtime:
+			if hurt and clock<LENGTH: runtime.hurt()
+			runtime.before_movement()
+		else: w.stamp += 1
+		while not births.is_empty() and births.front()[0] == clock:
+			var ordinal: int = births.pop_front()[1]
+			next_id += 1
+			var boss := layout=="boss" and ordinal==0
+			var at := _position(layout,ordinal,rng)
+			w.add(next_id,at,1200.0 if boss else (15.0 if layout in ["line","pack"] else 45.0),boss)
+			w.foes[next_id].index = ordinal
+			w.facts.append({"kind":"birth","enemy":next_id,"pos":at,"boss":boss})
+		var age := clock/60.0
+		w.before = w.caster
+		var reach := 128.0 if layout=="returns" else 26.0
+		w.caster = ORIGIN + Vector2(reach*sin(age*2.25),24*sin(age*1.3))
+		w.heading = w.before.direction_to(w.caster)
+		if w.heading.is_zero_approx(): w.heading = Vector2.RIGHT
+		var aim := Vector2.RIGHT
+		var distance := INF
+		for id in w.foes:
+			var f: Dictionary = w.foes[id]
+			if f.held: continue
+			var denied: bool = f.stagger
+			if not denied:
+				var to: Vector2 = w.caster-f.pos
+				var direction := to.normalized() if to.length() > 12 else Vector2.ZERO
+				if layout=="lone": direction = (direction + Vector2(0,0.6*cos(age*1.4))).normalized()
+				if layout=="returns": direction = Vector2.UP if cos(age*2.2)>0 else Vector2.DOWN
+				f.pos = (f.pos+direction*(0.5 if f.boss else 0.85)*(1-f.slow/100.0)).snapped(Vector2.ONE/256)
+			var d: float = f.pos.distance_to(w.caster)
+			if d < distance:
+				distance = d
+				aim = w.caster.direction_to(f.pos)
+			if not denied and d < f.radius+12 and contact.get(id,-1)<=clock:
+				contact[id] = clock+60
+				losses += 4
+		w.aim = aim if not aim.is_zero_approx() else Vector2.RIGHT
+		if layout in ["boss","wounded"] and clock%180==12:
+			for ray in 3:
+				var s := Volley.new()
+				s.serial = 10000+clock+ray
+				s.velocity = Vector2.LEFT.rotated((ray-1)*0.12)*8.0
+				s.after = w.caster - s.velocity*30
+				shots.append(s)
+		var contacts := []
+		if runtime:
+			if clock < LENGTH:
+				if clock%spell.data.cooldown == 0: potential += 1
+				if spell.data.trigger == "invoke" and clock >= runtime.ready_at: runtime.invoke()
+			# Do not start another automatic root while draining a trial.
+			else: runtime.ready_at = horizon+1
+			runtime.stage(w.before,contacts)
+			if runtime.stopped: return {"code":runtime.fault}
+		else:
+			w.prepare()
+		for s in shots:
+			s.before = s.after
+			s.after += s.velocity
+			s.remaining -= 1
+			if runtime: runtime.stage_hostile(s,s.before,s.after,contacts)
+			var t := Arena.Grid.impact(s.before-w.before,s.after-w.caster,24)
+			if t < INF: contacts.append({"kind":"hostile","time":Arena.Grid.time_key(t),"priority":0,
+				"source":s.serial,"target":0,"shot":s})
+		contacts.sort_custom(Arena.Grid.order)
+		for item in contacts:
+			if item.kind == "hostile":
+				if item.shot.claim(): losses += item.shot.damage
+			elif runtime: runtime.resolve(item)
+		shots = shots.filter(func(s):return not s.done and s.remaining>0)
+		hurt = losses>before_loss
+		w.hp = maxf(1,w.hp-(losses-before_loss))
+		if clock%50==10 or extra and clock%50==35:
+			var targets := w.pick(w.caster,240,1)
+			if not targets.is_empty():
+				var rc := w.hit(-targets[0],14,0,0,"gun")
+				if rc.accepted: gun += rc.applied
+		if runtime:
+			runtime.finish()
+			if runtime.stopped: return {"code":runtime.fault}
+			for e in runtime.events:
+				if e.kind == "payment" and e.target==1 and layout=="boss":
+					boss_damage += e.amount
+					boss_hits += 1
+				if e.kind in ["arrival","spawn","hit","threshold","recovery","catch","slow","stun","push","pull"]:
+					cues[e.kind] = cues.get(e.kind,0)+1
+				if e.kind == "spawn":
+					appearance[e.type] = appearance.get(e.type,0)+1
+			var total: float = runtime.stats.damage+runtime.stats.healing
+			per_tick.append(total-last_effective)
+			last_effective = total
+			activations = runtime.stats.casts
+			for id in w.foes:
+				var victim: Dictionary = w.foes[id]
+				streaks[id] = streaks.get(id,0)+1 if victim.stagger or victim.held else 0
+				worst = maxi(worst,streaks[id])
+		else:
+			w.complete()
+			per_tick.append(losses-before_loss)
+		loss_vector.append(losses-before_loss)
+		gun_vector.append(gun)
+		for fact in w.facts:
+			if fact.kind == "death" and not fact.boss: births.append([clock+24,(fact.enemy-1)%n])
+		w.facts.clear()
+	var report := {"loss":losses,"gun":gun,"peak_denial":worst,"boss_damage":boss_damage,
+		"boss_hits":boss_hits,"timeline":per_tick,"potential":potential,"casts":activations,"seen":appearance,"cues":cues}
+	if runtime:
+		if not runtime.roots.is_empty() or not runtime.queue.is_empty() or not runtime.bodies.is_empty():
+			return {"code":"DRAIN"}
+		report.merge(runtime.stats)
+		report.loss_timeline = loss_vector
+	else: report.gun_vector = gun_vector
+	return report
+
+func _reference(layout: String, seed_value: int, extra: bool) -> Dictionary:
+	var id := "%s-%d-%d" % [layout,seed_value,int(extra)]
+	if not references.has(id):
+		var report := _trial(layout,seed_value,null,extra,LENGTH+C.MAX_HORIZON+1)
+		if report.has("code"): return report
+		references[id] = report
+	return references[id]
+
+func evaluate(spell: Compiler.Compiled) -> Dictionary:
+	var id := key(spell)
+	if cache.has(id): return cache[id]
+	var horizon: int = LENGTH + spell.data.bounds.last + 1
+	var report := {"id":spell.data.mechanics,"version":VERSION,"ok":true,"samples":0,"layouts":[],
+		"damage":0.0,"avoided":0.0,"healing":0.0,"control":0,"slow":0.0,"displacement":0.0,
+		"casts":0,"gun_gain":0.0,"useful":0.0,"peak":0.0,"review":false,"max_denial":0,
+		"boss_hits":0,"boss_damage":0.0,"cues":{},"seen":{},"work":{}}
+	for layout in LAYOUTS:
+		var warnings := 0
+		for seed_value in SEEDS:
+			if token.requested(): return {"ok":false,"code":"CANCELLED"}
+			var base := _reference(layout,seed_value,false)
+			var extra := _reference(layout,seed_value,true)
+			var result := _trial(layout,seed_value,spell,false,horizon)
+			for row in [base,extra,result]:
+				if row.has("code"): return {"ok":false,"code":row.code,"layout":layout}
+			var capacity: int = result.potential*spell.data.bounds.budget
+			var pressure := 0.0
+			var peak := 0.0
+			var active := 0.0
+			var baseline := 0.0
+			for i in horizon:
+				baseline += base.timeline[i]
+				active += result.timeline[i]
+				pressure += base.timeline[i]-result.loss_timeline[i]
+				if i>=60:
+					active -= result.timeline[i-60]
+					pressure -= base.timeline[i-60]-result.loss_timeline[i-60]
+				peak = maxf(peak,active+maxf(0,pressure))
+			var saved := maxf(0,baseline-result.loss)
+			var useful: float = result.damage+saved+result.healing
+			var gun_gain: float = extra.gun_vector[horizon-1] - base.gun_vector[horizon-1]
+			if useful > capacity*2: warnings += 1
+			if result.peak_denial>60 or result.damage>result.casts*spell.data.bounds.damage:
+				return {"ok":false,"code":"INVARIANT","layout":layout}
+			report.peak = maxf(report.peak,peak)
+			report.max_denial = maxi(report.max_denial,result.peak_denial)
+			if peak>spell.data.bounds.budget*2: report.review = true
+			report.samples += 1
+			report.avoided += saved
+			report.gun_gain += gun_gain
+			report.useful += useful
+			for field in ["casts","damage","healing","displacement","slow","control","boss_damage","boss_hits"]:
+				report[field] += result[field]
+			for field in ["cues","seen"]:
+				for k in result[field]: report[field][k] = report[field].get(k,0)+result[field][k]
+			for field in result:
+				if field.begins_with("peak_"): report.work[field] = maxi(report.work.get(field,0),result[field])
+			report.layouts.append({"layout":layout,"seed":seed_value,"useful":useful,"cast_allowance":capacity,
+				"casts":result.casts,"avoided":saved,"damage":result.damage,"control":result.control,"peak":peak})
+		if warnings==2:
+			report.ok = false
+			report.code = "OUTLIER"
+			report.layout = layout
+			break
+	if cache.size()>=48: cache.erase(cache.keys()[0])
+	cache[id] = C.freeze(report)
+	return report
+
+func reset_cancel() -> void:
+	token = Cancellation.new()

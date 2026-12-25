@@ -5,6 +5,7 @@ const C := preload("res://scripts/spells/SpellContract.gd")
 
 var equipped: Compiler.Compiled
 var history := {}
+var last_wave := {}
 var copy_source := {}
 var choices := []
 var upgrades := []
@@ -24,6 +25,7 @@ func reset(id: int, seed_value: int) -> void:
 	visit = 0
 	equipped = null
 	history = {}
+	last_wave = {}
 	copy_source = {}
 	upgrades = []
 	revision = 0
@@ -77,4 +79,52 @@ func keep() -> bool:
 	if not open or settled: return false
 	settled = true
 	_offers.clear()
+	return true
+
+const Draft := preload("res://scripts/spells/UpgradeDraft.gd")
+
+func upgrade_context() -> Dictionary:
+	if not open or not settled or chosen != "": return {}
+	return {"stamp":_stamp(),"seed_value":run_seed,"visit":visit,"spell":equipped,
+		"prior":copy_source,"upgrades":upgrades.duplicate(true)}
+
+func accept_choices(result: Dictionary) -> bool:
+	if not open or not settled or chosen!="" or not choices.is_empty() or result.get("stamp",[])!=_stamp(): return false
+	if result.get("choices",[]).size()!=3: return false
+	var seen := {}
+	for card in result.choices:
+		if not card is Dictionary or card.get("stamp")!=_stamp() or not card.has("change"): return false
+		if card.id!=C.fingerprint([_stamp(),card.change,card.get("next","")]) or seen.has(card.id): return false
+		seen[card.id] = true
+	choices = C.freeze(result.choices.duplicate(true))
+	return true
+
+func choose(id: String, stats: Dictionary) -> bool:
+	if not open or not settled or chosen!="" or choices.size()!=3: return false
+	for card in choices:
+		if id != card.id or card.stamp != _stamp(): continue
+		var change: Dictionary = card.change
+		if change.id < 0:
+			match change.field:
+				"max_hp":
+					stats.max_hp += 2
+					stats.hp = minf(stats.max_hp,stats.hp+2)
+				"speed": stats.speed += 2.0
+				"attack_speed_pct": stats.attack_speed_pct += 0.02
+				_: return false
+		else:
+			if equipped==null: return false
+			var check := Compiler.compile(equipped.data.source,true,copy_source,equipped.data.upgrades+[change])
+			if not check.has("spell") or check.spell.data.id != card.next or check.spell.data.mechanics != card.mechanics:
+				return false
+			equipped = check.spell
+			revision += 1
+		upgrades.append(change.duplicate())
+		chosen = id
+		return true
+	return false
+
+func skip() -> bool:
+	if not open or not settled or chosen!="": return false
+	chosen = "skip"
 	return true

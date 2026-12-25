@@ -1,4 +1,4 @@
-# Shop.gd — трёхвкладочный магазин: оружия + прокачка тела + предметы
+## Purchases and prayer share one visit but never consume each other's currency.
 extends CanvasLayer
 
 signal continue_pressed
@@ -18,390 +18,247 @@ signal continue_pressed
 @onready var item_grid:    GridContainer = $Panel/VBox/Content/ItemSection/ItemGrid
 @onready var continue_btn: Button        = $Panel/VBox/Footer/ContinueBtn
 
-const RARITY_COLORS := [
-	Color(0.75, 0.75, 0.75),
-	Color(0.4, 0.8, 0.4),
-	Color(0.4, 0.6, 1.0),
-	Color(0.85, 0.5, 1.0),
-]
 
+const Ui := preload("res://scripts/ui/Ui.gd")
+const PRAYER := preload("res://scenes/PrayerPanel.tscn")
+const TABS := ["weapon","body","item","pray"]
+const CAPTIONS := ["weapons","body","items","pray"]
+const TINT := [Ui.PALE,Ui.MINT,Color("97caff"),Ui.LAVENDER]
+var prayer
+var tab_prayer_btn: Button
+var cancel_btn: Button
+var hint: Label
+var tabs := []
+var sections := []
 var _current_tab := "weapon"
 var _item_pool: Array[Dictionary] = []
 var _weapon_offers: Array[Dictionary] = []
+var _sold := {}
+var _generation := 0
 
-func _make_icon(path: String, size: int = 40) -> TextureRect:
-	var rect := TextureRect.new()
-	if path != "" and ResourceLoader.exists(path):
-		rect.texture = load(path)
-	rect.custom_minimum_size = Vector2(size, size)
-	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	rect.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
-	rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	return rect
+func _ready() -> void:
+	Ui.surface($Panel,Ui.BG,22)
+	$Panel/VBox.add_theme_constant_override("separation",12)
+	$Panel/VBox/Tabs.add_theme_constant_override("separation",10)
+	var heading := Ui.row($Panel/VBox,12)
+	$Panel/VBox.move_child(heading,0)
+	wave_label.reparent(heading)
+	mats_label.reparent(heading)
+	wave_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	wave_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tab_prayer_btn = Ui.button($Panel/VBox/Tabs,"TabPrayerBtn","",_switch_tab.bind("pray"))
+	tabs = [tab_weapon_btn,tab_body_btn,tab_item_btn,tab_prayer_btn]
+	for b in tabs: b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	prayer = PRAYER.instantiate()
+	$Panel/VBox/Content.add_child(prayer)
+	sections = [weapon_section,body_section,item_section,prayer]
+	for s in sections:
+		s.follow_focus = true
+		s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		s.hide()
+	var row := $Panel/VBox/Footer
+	row.add_theme_constant_override("separation",16)
+	cancel_btn = Ui.button(row,"CancelBtn","",_cancel)
+	row.move_child(cancel_btn,0)
+	hint = Ui.label(row,"",14,Ui.MUTED,true)
+	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.move_child(hint,1)
+	for b in [cancel_btn,continue_btn]: b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	prayer.session.changed.connect(_refresh_footer)
+	prayer.session.focus_requested.connect(_focus)
+	prayer.committed.connect(_changed)
+	prayer.prompt_changed.connect(_refresh_footer)
+	hide()
 
 func open_shop() -> void:
-	mats_label.text = "Материалы: %d" % int(GameManager.player_stats["materials"])
-	wave_label.text = "Волна %d пройдена!" % GameManager.wave
-	_build_item_pool()
-	_build_weapon_offers()
-	_build_body_grid()
-	_build_item_grid()
-	_build_slots_grid()
-	_build_shop_weapons_grid()
-	_switch_tab("weapon")
+	if not GameManager.visit_open or prayer.session.phase!="closed": return
+	_generation += 1
 	show()
-
-# ─── Вкладка: Оружие ─────────────────────────────────────────────────────────
-func _build_weapon_offers() -> void:
-	_weapon_offers = GameManager.roll_shop_weapons(GameManager.WEAPONS_IN_SHOP)
-
-func _build_slots_grid() -> void:
-	for c in slots_grid.get_children(): c.queue_free()
-	slots_label.text = "Ваши оружия (%d / %d)" % [GameManager.player_weapons.size(), GameManager.MAX_WEAPON_SLOTS]
-	for i in range(GameManager.MAX_WEAPON_SLOTS):
-		if i < GameManager.player_weapons.size():
-			_add_owned_slot_card(i, GameManager.player_weapons[i])
-		else:
-			_add_empty_slot_card()
-
-func _add_owned_slot_card(slot_index: int, weapon: Dictionary) -> void:
-	var def := GameManager.get_weapon_def(String(weapon["def_id"]))
-	var tier := int(weapon["tier"])
-	var tier_color: Color = GameManager.TIER_COLORS[clampi(tier - 1, 0, 3)]
-	var eff := GameManager.get_weapon_effective_stats(weapon)
-
-	var card := PanelContainer.new()
-	var vbox := VBoxContainer.new()
-	vbox.custom_minimum_size = Vector2(220, 0)
-
-	vbox.add_child(_make_icon(String(def.get("icon", "")), 40))
-
-	var name_lbl := Label.new()
-	name_lbl.text = String(def.get("name", "?"))
-	name_lbl.add_theme_color_override("font_color", tier_color)
-	name_lbl.add_theme_font_size_override("font_size", 24)
-	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-
-	var tier_lbl := Label.new()
-	tier_lbl.text = "Тир %s" % GameManager.TIER_NAMES[tier - 1]
-	tier_lbl.add_theme_color_override("font_color", tier_color)
-	tier_lbl.add_theme_font_size_override("font_size", 20)
-	tier_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-
-	var stats_lbl := Label.new()
-	stats_lbl.text = "%.0f dmg · %.2fs · %dpx" % [
-		float(eff.get("damage", 0.0)),
-		float(eff.get("cooldown", 0.0)),
-		int(eff.get("range", 0.0)),
-	]
-	stats_lbl.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85))
-	stats_lbl.add_theme_font_size_override("font_size", 18)
-
-	var combine_btn := Button.new()
-	var can_comb := GameManager.can_combine(String(weapon["def_id"]), tier)
-	combine_btn.text = "Слить -> Тир %s" % (GameManager.TIER_NAMES[tier] if tier < GameManager.MAX_TIER else "MAX")
-	combine_btn.disabled = not can_comb
-	combine_btn.pressed.connect(_on_combine_weapon.bind(String(weapon["def_id"]), tier))
-
-	var sell_btn := Button.new()
-	var refund := GameManager.get_weapon_sell_price(weapon)
-	sell_btn.text = "Продать (+%d)" % refund
-	sell_btn.pressed.connect(_on_sell_weapon.bind(slot_index))
-
-	vbox.add_child(name_lbl)
-	vbox.add_child(tier_lbl)
-	vbox.add_child(stats_lbl)
-	vbox.add_child(combine_btn)
-	vbox.add_child(sell_btn)
-	card.add_child(vbox)
-	slots_grid.add_child(card)
-
-func _add_empty_slot_card() -> void:
-	var card := PanelContainer.new()
-	var vbox := VBoxContainer.new()
-	vbox.custom_minimum_size = Vector2(220, 150)
-	var lbl := Label.new()
-	lbl.text = "— пусто —"
-	lbl.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5))
-	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vbox.add_child(lbl)
-	card.add_child(vbox)
-	slots_grid.add_child(card)
-
-func _build_shop_weapons_grid() -> void:
-	for c in shop_weapons_grid.get_children(): c.queue_free()
-	for offer in _weapon_offers:
-		_add_weapon_offer_card(offer)
-
-func _add_weapon_offer_card(offer: Dictionary) -> void:
-	var def := GameManager.get_weapon_def(String(offer["def_id"]))
-	var tier := int(offer["tier"])
-	var tier_color: Color = GameManager.TIER_COLORS[clampi(tier - 1, 0, 3)]
-	var cost := int(offer["cost"])
-
-	var card := PanelContainer.new()
-	var vbox := VBoxContainer.new()
-	vbox.custom_minimum_size = Vector2(240, 0)
-
-	vbox.add_child(_make_icon(String(def.get("icon", "")), 40))
-
-	var name_lbl := Label.new()
-	name_lbl.text = "%s · Тир %s" % [String(def.get("name", "?")), GameManager.TIER_NAMES[tier - 1]]
-	name_lbl.add_theme_color_override("font_color", tier_color)
-	name_lbl.add_theme_font_size_override("font_size", 22)
-	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-
-	# Превью эффективных статов
-	var preview_eff := GameManager.get_weapon_effective_stats({"def_id": String(def["id"]), "tier": tier})
-	var stats_lbl := Label.new()
-	stats_lbl.text = "%.0f dmg · %.2fs · %dpx" % [
-		float(preview_eff.get("damage", 0.0)),
-		float(preview_eff.get("cooldown", 0.0)),
-		int(preview_eff.get("range", 0.0)),
-	]
-	stats_lbl.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85))
-	stats_lbl.add_theme_font_size_override("font_size", 20)
-
-	var pat_lbl := Label.new()
-	pat_lbl.text = "Паттерн: %s" % String(def.get("pattern", "?"))
-	pat_lbl.add_theme_color_override("font_color", Color(0.7, 0.7, 0.7))
-	pat_lbl.add_theme_font_size_override("font_size", 18)
-
-	var cost_lbl := Label.new()
-	cost_lbl.text = "Цена: %d" % cost
-	cost_lbl.add_theme_font_size_override("font_size", 20)
-
-	var btn := Button.new()
-	btn.text = "Купить"
-	var slots_full: bool = GameManager.player_weapons.size() >= GameManager.MAX_WEAPON_SLOTS
-	var too_expensive: bool = int(GameManager.player_stats["materials"]) < cost
-	if slots_full:
-		btn.text = "Нет слотов"
-		btn.disabled = true
-	elif too_expensive:
-		btn.disabled = true
-	btn.pressed.connect(_on_buy_weapon.bind(offer, btn))
-
-	vbox.add_child(name_lbl)
-	vbox.add_child(pat_lbl)
-	vbox.add_child(stats_lbl)
-	vbox.add_child(cost_lbl)
-	vbox.add_child(btn)
-	card.add_child(vbox)
-	shop_weapons_grid.add_child(card)
-
-func _on_buy_weapon(offer: Dictionary, _btn: Button) -> void:
-	if GameManager.player_weapons.size() >= GameManager.MAX_WEAPON_SLOTS:
-		return
-	var cost := int(offer["cost"])
-	if int(GameManager.player_stats["materials"]) < cost:
-		return
-	GameManager.player_stats["materials"] -= cost
-	GameManager.add_weapon(String(offer["def_id"]), int(offer["tier"]))
-	_weapon_offers.erase(offer)
-	_refresh_weapon_ui()
-	_refresh_body_btns()
-	AudioBus.play("buy")
-
-func _on_sell_weapon(slot_index: int) -> void:
-	if slot_index < 0 or slot_index >= GameManager.player_weapons.size():
-		return
-	var weapon: Dictionary = GameManager.player_weapons[slot_index]
-	var refund := GameManager.get_weapon_sell_price(weapon)
-	GameManager.remove_weapon(slot_index)
-	GameManager.player_stats["materials"] += refund
-	_refresh_weapon_ui()
-	_refresh_body_btns()
-	AudioBus.play("buy")
-
-func _on_combine_weapon(def_id: String, tier: int) -> void:
-	if not GameManager.combine_weapons(def_id, tier):
-		return
-	_refresh_weapon_ui()
-	AudioBus.play("combine")
-
-func _refresh_weapon_ui() -> void:
-	_build_slots_grid()
-	_build_shop_weapons_grid()
-	mats_label.text = "Материалы: %d" % int(GameManager.player_stats["materials"])
-
-# ─── Вкладка: Прокачка тела ───────────────────────────────────────────────────
-func _build_body_grid() -> void:
-	for c in body_grid.get_children(): c.queue_free()
-	for upg in GameManager.BODY_UPGRADES:
-		_add_body_card(upg)
-
-func _add_body_card(upg: Dictionary) -> void:
-	var lvl := GameManager.get_body_upgrade_level(upg["id"])
-	var maxed: bool = lvl >= int(upg["max_level"])
-	var cost_now: int = int(upg["cost"]) + lvl * int(upg["cost"]) / 3
-
-	var card := PanelContainer.new()
-	var vbox := VBoxContainer.new()
-	vbox.custom_minimum_size = Vector2(220, 0)
-
-	vbox.add_child(_make_icon(String(upg.get("icon", "")), 40))
-
-	var icon_lbl := Label.new()
-	icon_lbl.text = upg["name"]
-	icon_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	icon_lbl.add_theme_font_size_override("font_size", 26)
-
-	var desc_lbl := Label.new()
-	desc_lbl.text = upg["desc"]
-	desc_lbl.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85))
-	desc_lbl.add_theme_font_size_override("font_size", 20)
-	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
-
-	var lvl_lbl := Label.new()
-	lvl_lbl.text = "Ур. %d / %d" % [lvl, upg["max_level"]]
-	lvl_lbl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
-	lvl_lbl.add_theme_font_size_override("font_size", 20)
-
-	var cost_lbl := Label.new()
-	cost_lbl.text = "Цена: %d" % cost_now if not maxed else "МАКС."
-	cost_lbl.add_theme_font_size_override("font_size", 20)
-
-	var btn := Button.new()
-	btn.text = "Прокачать" if not maxed else "Максимум"
-	btn.disabled = maxed or int(GameManager.player_stats["materials"]) < cost_now
-	btn.pressed.connect(_on_buy_body.bind(upg, btn, lvl_lbl, cost_lbl))
-
-	vbox.add_child(icon_lbl)
-	vbox.add_child(desc_lbl)
-	vbox.add_child(lvl_lbl)
-	vbox.add_child(cost_lbl)
-	vbox.add_child(btn)
-	card.add_child(vbox)
-	body_grid.add_child(card)
-
-func _on_buy_body(upg: Dictionary, btn: Button, lvl_lbl: Label, cost_lbl: Label) -> void:
-	var lvl := GameManager.get_body_upgrade_level(upg["id"])
-	var cost_now: int = int(upg["cost"]) + lvl * int(upg["cost"]) / 3
-	if int(GameManager.player_stats["materials"]) < cost_now:
-		return
-	GameManager.player_stats["materials"] -= cost_now
-	GameManager.apply_body_upgrade(upg)
-	var new_lvl := GameManager.get_body_upgrade_level(upg["id"])
-	var maxed: bool = new_lvl >= int(upg["max_level"])
-	var new_cost: int = int(upg["cost"]) + new_lvl * int(upg["cost"]) / 3
-	lvl_lbl.text = "Ур. %d / %d" % [new_lvl, upg["max_level"]]
-	cost_lbl.text = "Цена: %d" % new_cost if not maxed else "МАКС."
-	btn.text = "Прокачать" if not maxed else "Максимум"
-	btn.disabled = maxed or int(GameManager.player_stats["materials"]) < new_cost
-	mats_label.text = "Материалы: %d" % int(GameManager.player_stats["materials"])
-	_refresh_body_btns()
-	# Слоты оружий могут поменять отображаемые статы (после buff'а damage_pct и т.п.)
-	_build_slots_grid()
-	_build_shop_weapons_grid()
-	AudioBus.play("buy")
-
-func _refresh_body_btns() -> void:
-	var children := body_grid.get_children()
-	var n: int = min(children.size(), GameManager.BODY_UPGRADES.size())
-	for i in range(n):
-		var card := children[i] as PanelContainer
-		if card == null:
-			continue
-		var vbox := card.get_child(0)
-		if vbox == null:
-			continue
-		var btn := vbox.get_child(vbox.get_child_count() - 1) as Button
-		if btn == null:
-			continue
-		var upg: Dictionary = GameManager.BODY_UPGRADES[i]
-		var lvl := GameManager.get_body_upgrade_level(upg["id"])
-		var cost_now: int = int(upg["cost"]) + lvl * int(upg["cost"]) / 3
-		var maxed: bool = lvl >= int(upg["max_level"])
-		btn.disabled = maxed or int(GameManager.player_stats["materials"]) < cost_now
-
-# ─── Вкладка: Предметы ────────────────────────────────────────────────────────
-func _build_item_pool() -> void:
-	_item_pool = []
-	var pool: Array = []
-	for it in GameManager.SHOP_ITEMS:
-		if String(it.get("type", "")) == "accessory":
-			pool.append(it)
+	wave_label.text = Ui.word("cleared") % GameManager.wave
+	Ui.typeface(wave_label,23,Ui.GOLD)
+	Ui.typeface(mats_label,17,Ui.MINT)
+	Ui.typeface(hint,14,Ui.MUTED,true)
+	Ui.decor(cancel_btn)
+	Ui.decor(continue_btn,"gold",18)
+	cancel_btn.text = Ui.word("cancel")+"   Esc"
+	continue_btn.text = Ui.word("next")+"   Ctrl+N"
+	var pool := GameManager.SHOP_ITEMS.duplicate()
 	pool.shuffle()
-	var shown := pool.slice(0, 4)
-	for item in shown:
-		_item_pool.append(item)
+	_item_pool.assign(pool.slice(0,4))
+	_sold.clear()
+	_weapon_offers = GameManager.roll_shop_weapons(GameManager.WEAPONS_IN_SHOP)
+	for grid in [slots_grid,shop_weapons_grid,body_grid,item_grid]:
+		grid.columns = (2 if Ui.large else 3) if grid in [slots_grid,body_grid] else (2 if Ui.large else 4)
+		for key in ["v_separation","h_separation"]: grid.add_theme_constant_override(key,10)
+	weapon_section.get_node("WeaponVBox").add_theme_constant_override("separation",10)
+	prayer.open()
+	_refresh_market()
+	for section in sections: section.scroll_vertical = 0
+	_switch_tab("pray" if GameManager.wave==1 else "weapon")
 
-func _build_item_grid() -> void:
-	for c in item_grid.get_children(): c.queue_free()
-	for item in _item_pool:
-		_add_item_card(item)
+func close_shop() -> void:
+	_generation += 1
+	prayer.close()
+	hide()
+	_weapon_offers.clear()
+	_item_pool.clear()
+	_sold.clear()
 
-func _add_item_card(item: Dictionary) -> void:
-	var rarity: int = item.get("rarity", 0)
-	var rarity_color: Color = RARITY_COLORS[clamp(rarity, 0, 3)]
+func _refresh_market() -> void:
+	mats_label.text = Ui.word("wallet") % int(GameManager.player_stats.materials)
+	for grid in [body_grid,item_grid,slots_grid,shop_weapons_grid]: Ui.clear(grid)
+	for upg in GameManager.BODY_UPGRADES: _training(upg)
+	for item in _item_pool: _relic(item)
+	slots_label.text = Ui.word("slots") % [GameManager.player_weapons.size(),GameManager.MAX_WEAPON_SLOTS]
+	var heading: Label = slots_grid.get_parent().get_node("ShopWeaponsLabel")
+	heading.text = Ui.word("offers")
+	for l in [heading,slots_label]: Ui.typeface(l,16,Ui.MINT)
+	for i in GameManager.MAX_WEAPON_SLOTS:
+		if i<GameManager.player_weapons.size():
+			_weapon(slots_grid,GameManager.player_weapons[i],i)
+		else:
+			var v := _card(slots_grid)
+			var l := Ui.label(v,"+    "+Ui.word("empty"),15,Ui.DIM)
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			v.alignment = BoxContainer.ALIGNMENT_CENTER
+			v.custom_minimum_size.y = 70
+	for offer in _weapon_offers: _weapon(shop_weapons_grid,offer,-1)
 
-	var card := PanelContainer.new()
-	var vbox := VBoxContainer.new()
-	vbox.custom_minimum_size = Vector2(240, 0)
+func _card(grid: GridContainer) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	Ui.surface(panel,Ui.TILE,14)
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_child(panel)
+	return Ui.column(panel,6)
 
-	vbox.add_child(_make_icon(String(item.get("icon", "")), 40))
+func _title(v: VBoxContainer, icon_path: String, title: String, tint: Color) -> void:
+	var h := Ui.row(v)
+	if ResourceLoader.exists(icon_path): Ui.icon(h,load(icon_path),42 if Ui.large else 34)
+	var l := Ui.label(h,title,18,tint,true)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
-	var type_lbl := Label.new()
-	type_lbl.text = "[Аксессуар]"
-	type_lbl.add_theme_color_override("font_color", rarity_color)
-	type_lbl.add_theme_font_size_override("font_size", 18)
+func _weapon(grid: GridContainer, w: Dictionary, index: int) -> void:
+	var def := GameManager.get_weapon_def(w.def_id)
+	var v := _card(grid)
+	var tier: int = w.tier
+	_title(v,def.icon,Ui.word(def.id)+"   "+GameManager.TIER_NAMES[tier-1],TINT[tier-1])
+	var stats := GameManager.get_weapon_effective_stats(w)
+	Ui.label(v,Ui.word("weapon_stats") % [stats.damage,stats.cooldown,stats.range],14,Ui.MUTED,true)
+	if index>=0:
+		var h := Ui.row(v)
+		var merge := Ui.button(h,"Combine",Ui.word("combine") % (GameManager.TIER_NAMES[tier] if tier<4 else Ui.word("max")),
+			_transaction.bind("combine",w,index,_generation),"normal",14)
+		merge.disabled = not GameManager.can_combine(def.id,tier)
+		merge.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		Ui.button(h,"Sell",Ui.word("sale") % GameManager.get_weapon_sell_price(w),_transaction.bind("sell",w,index,_generation),"normal",14)
+	else:
+		var full: bool = GameManager.player_weapons.size()>=GameManager.MAX_WEAPON_SLOTS
+		_buy(v,Ui.word("full" if full else "buy"),w.cost,full,_transaction.bind("buy",w,-1,_generation))
 
-	var name_lbl := Label.new()
-	name_lbl.text = item["name"]
-	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_lbl.add_theme_color_override("font_color", rarity_color)
-	name_lbl.add_theme_font_size_override("font_size", 26)
+func _training(def: Dictionary) -> void:
+	var level := GameManager.get_body_upgrade_level(def.id)
+	var v := _card(body_grid)
+	_title(v,def.icon,Ui.word(def.id)+"   "+Ui.BODY[def.id],Ui.PALE)
+	Ui.label(v,(Ui.word("lv") % level)+" / "+str(def.max_level),14,Ui.MUTED)
+	var full: bool = level>=def.max_level
+	_buy(v,Ui.word("max" if full else "improve"),_price(def) if not full else 0,full,_transaction.bind("train",def,-1,_generation))
 
-	var desc_lbl := Label.new()
-	desc_lbl.text = item["desc"]
-	desc_lbl.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85))
-	desc_lbl.add_theme_font_size_override("font_size", 20)
-	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+func _relic(def: Dictionary) -> void:
+	var v := _card(item_grid)
+	_title(v,def.icon,Ui.word(def.id),TINT[def.rarity])
+	var note := Ui.label(v,Ui.modifiers(def.stats),15,Ui.MUTED,true)
+	note.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var sold := _sold.has(def.id)
+	_buy(v,Ui.word("sold" if sold else "buy"),def.cost if not sold else 0,sold,_transaction.bind("relic",def,-1,_generation))
 
-	var cost_lbl := Label.new()
-	cost_lbl.text = "Цена: %d" % int(item["cost"])
-	cost_lbl.add_theme_font_size_override("font_size", 20)
+func _buy(v: VBoxContainer, content: String, cost: int, locked: bool, command: Callable) -> void:
+	if cost>0: Ui.label(v,Ui.word("cost") % cost,14,Ui.GOLD)
+	var btn := Ui.button(v,"Purchase",content,command)
+	btn.disabled = locked or GameManager.player_stats.materials<cost
 
-	var btn := Button.new()
-	btn.text = "Купить"
-	btn.disabled = int(GameManager.player_stats["materials"]) < int(item["cost"])
-	btn.pressed.connect(_on_buy_item.bind(item, btn))
+func _price(def: Dictionary) -> int:
+	return def.cost+floori(GameManager.get_body_upgrade_level(def.id)*def.cost/3.0)
 
-	vbox.add_child(type_lbl)
-	vbox.add_child(name_lbl)
-	vbox.add_child(desc_lbl)
-	vbox.add_child(cost_lbl)
-	vbox.add_child(btn)
-	card.add_child(vbox)
-	item_grid.add_child(card)
+func _transaction(kind: String, def: Dictionary, slot: int, generation: int) -> void:
+	if generation!=_generation or not visible or not GameManager.visit_open: return
+	var account := GameManager.player_stats
+	match kind:
+		"buy":
+			if not _weapon_offers.has(def) or account.materials<def.cost: return
+			if not GameManager.add_weapon(def.def_id,def.tier): return
+			account.materials -= def.cost
+			_weapon_offers.erase(def)
+		"sell","combine":
+			if slot<0 or slot>=GameManager.player_weapons.size() or GameManager.player_weapons[slot]!=def: return
+			if kind=="sell":
+				account.materials += GameManager.get_weapon_sell_price(GameManager.remove_weapon(slot))
+			elif not GameManager.combine_weapons(def.def_id,def.tier): return
+		"train":
+			if not GameManager.BODY_UPGRADES.has(def) or GameManager.get_body_upgrade_level(def.id)>=def.max_level: return
+			var price := _price(def)
+			if account.materials<price: return
+			account.materials -= price
+			GameManager.apply_body_upgrade(def)
+		"relic":
+			if not _item_pool.has(def) or _sold.has(def.id) or account.materials<def.cost: return
+			_sold[def.id] = true
+			account.materials -= def.cost
+			GameManager.apply_shop_item(def)
+		_: return
+	_changed()
+	prayer.refresh_numbers()
+	Ui.focus(tabs[TABS.find(_current_tab)])
+	AudioBus.play("combine" if kind=="combine" else "buy")
 
-func _on_buy_item(item: Dictionary, btn: Button) -> void:
-	var cost: int = int(item["cost"])
-	if int(GameManager.player_stats["materials"]) < cost:
-		return
-	GameManager.player_stats["materials"] -= cost
-	GameManager.apply_shop_item(item)
-	btn.text = "Куплено"
-	btn.disabled = true
-	mats_label.text = "Материалы: %d" % int(GameManager.player_stats["materials"])
-	_refresh_body_btns()
-	# Аксессуары могут изменить max_hp, damage_pct и т.п. — обновляем превью оружий
-	_build_slots_grid()
-	_build_shop_weapons_grid()
-	AudioBus.play("buy")
+func _changed() -> void:
+	_generation += 1
+	_refresh_market()
 
-# ─── Вкладки ──────────────────────────────────────────────────────────────────
+func _refresh_footer() -> void:
+	if prayer==null or prayer.session.phase=="closed" or not visible: return
+	var active: bool = prayer.can_cancel()
+	cancel_btn.disabled = not active
+	var open: bool = GameManager.book.chosen==""
+	var index := TABS.find(_current_tab)
+	for i in TABS.size():
+		var label := Ui.word(CAPTIONS[i])
+		if i==3 and open: label = "•  "+label
+		tabs[i].text = label+"    F"+str(i+1)
+		Ui.decor(tabs[i],"selected" if index==i else "normal")
+	if active:
+		hint.text = Ui.lang("Next wave cancels this request and skips the upgrade.","Следующая волна отменит запрос и пропустит улучшение.") if prayer.waiting() else Ui.lang("Cancel closes the confirmation. Next wave skips the upgrade.","Отмена закроет подтверждение. Следующая волна пропустит улучшение.")
+	elif open:
+		hint.text = Ui.lang("A free upgrade is available in Pray. Next wave skips it.","В «Молитве» доступно бесплатное улучшение. Следующая волна пропустит его.")
+	else:
+		hint.text = Ui.lang("Your choice is saved for this run.","Выбор сохранён до конца игры.")
+
 func _switch_tab(tab: String) -> void:
+	if not visible or not GameManager.visit_open or tab not in TABS: return
 	_current_tab = tab
-	weapon_section.visible = (tab == "weapon")
-	body_section.visible   = (tab == "body")
-	item_section.visible   = (tab == "item")
-	tab_weapon_btn.modulate = Color.WHITE if tab == "weapon" else Color(0.6, 0.6, 0.6)
-	tab_body_btn.modulate   = Color.WHITE if tab == "body"   else Color(0.6, 0.6, 0.6)
-	tab_item_btn.modulate   = Color.WHITE if tab == "item"   else Color(0.6, 0.6, 0.6)
+	for i in TABS.size(): sections[i].visible = TABS[i]==tab
+	_refresh_footer()
+	if tab=="pray": prayer.focus_default()
+	else: Ui.focus(tabs[TABS.find(tab)])
+
+func _cancel() -> void:
+	if prayer.can_cancel():
+		_switch_tab("pray")
+		prayer.cancel()
+
+func _focus(place: String) -> void:
+	if not visible or _current_tab!="pray": return
+	if place=="next": Ui.focus(continue_btn)
+	else: prayer.focus_place(place)
+
+func _input(event: InputEvent) -> void:
+	if not visible or not GameManager.visit_open or not event is InputEventKey or not event.pressed or event.echo: return
+	if event.keycode==KEY_ESCAPE and prayer.can_cancel(): _cancel()
+	elif event.ctrl_pressed and event.keycode==KEY_N: _on_continue_pressed()
+	elif event.keycode in [KEY_F1,KEY_F2,KEY_F3,KEY_F4]: _switch_tab(TABS[event.keycode-KEY_F1])
+	elif _current_tab=="pray" and event.ctrl_pressed and event.keycode in [KEY_ENTER,KEY_KP_ENTER]:
+		prayer.send()
+	else: return
+	get_viewport().set_input_as_handled()
 
 func _on_tab_weapon() -> void:
 	_switch_tab("weapon")
@@ -413,6 +270,5 @@ func _on_tab_item() -> void:
 	_switch_tab("item")
 
 func _on_continue_pressed() -> void:
-	if not visible or not GameManager.visit_open:
-		return
+	if not visible or not GameManager.visit_open: return
 	continue_pressed.emit()

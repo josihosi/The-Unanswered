@@ -1,0 +1,457 @@
+extends Node
+## Visit-local state machine. Provider traffic exists only between submit()
+## and a terminal reply, explicit cancellation, visit exit or deadline.
+signal changed
+signal focus_requested(place: String)
+
+const Adapter := preload("res://scripts/prayer/ModelAdapter.gd")
+const Luna := preload("res://scripts/prayer/LunaAdapter.gd")
+const C := preload("res://scripts/spells/SpellContract.gd")
+const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
+const Worker := preload("res://scripts/spells/BalanceWorker.gd")
+const Book := preload("res://scripts/spells/Grimoire.gd")
+const Upgrades := preload("res://scripts/spells/UpgradeDraft.gd")
+const TURN_MSEC := 240000
+const CALL_MSEC := 42000
+const FIRST := 400
+const REPLY := 240
+const WAIT := ["composing","checking"]
+var provider: Adapter
+var book: Book
+var phase := "closed"
+var mode := "new"
+var notice := ""
+var axis := ""
+var initial := ""
+var latest := ""
+var draft := {}
+var offers := []
+var selected := -1
+var attempt := 0
+var turn := 0
+var round_index := 0
+var revision := 0
+var decisions := 0
+var accepted := 0
+var repairs := 0
+var totals := {"input_tokens":0,"output_tokens":0}
+var last_edit := ""
+var _run := -1
+var _visit := -1
+var _next_wave := 0
+var _ticket := {}
+var _used := {}
+var _transcript := []
+var _context := {}
+var _legal := []
+var _worker := Worker.new()
+var _verdict := {}
+var _start_draft := {}
+var _deadline := 0
+var _turn_deadline := 0
+var _previous_phase := ""
+var _previous_mode := "new"
+var _last_valid := {}
+var _last_input := ""
+var _balance_only := false
+var _language := "en"
+
+func _ready() -> void:
+	if provider == null: configure(Luna.new())
+	set_process(false)
+
+func configure(next: Adapter) -> void:
+	if provider != null:
+		if phase in WAIT: cancel()
+		provider.completed.disconnect(_complete)
+		provider.cancel({})
+		provider.queue_free()
+	provider = next
+	add_child(provider)
+	provider.completed.connect(_complete)
+	changed.emit()
+
+func enable(value: bool) -> void:
+	if provider.enabled==value: return
+	if phase in WAIT: cancel()
+	provider.set_enabled(value)
+	changed.emit()
+
+func enter(authority: Book, wave: int, language: String) -> void:
+	if phase!="closed": close()
+	book = authority
+	_run = book.run
+	_visit = book.visit
+	_next_wave = wave
+	phase = "ready"
+	mode = "new"
+	_language = language
+	turn = 0
+	revision = 0
+	notice = ""
+	axis = ""
+	changed.emit()
+
+func _current() -> bool:
+	return book != null and book.open and book.run==_run and book.visit==_visit and phase!="closed"
+
+func _invalidate() -> void:
+	var active := _ticket
+	_ticket = {}
+	attempt += 1
+	_deadline = 0
+	_worker.cancel()
+	if provider != null and not active.is_empty(): provider.cancel(active)
+	_verdict = {}
+
+func close() -> void:
+	phase = "closed"
+	_invalidate()
+	_run = -1
+	_visit = -1
+	_clear_turn()
+	_last_input = ""
+	_last_valid = {}
+	initial = ""
+	latest = ""
+	draft = {}
+	offers.clear()
+	selected = -1
+	notice = ""
+	axis = ""
+	changed.emit()
+
+func _exit_tree() -> void:
+	close()
+	_worker.shutdown()
+
+func _clear_turn() -> void:
+	_context = {}
+	_transcript = []
+	_legal = []
+	_used = {}
+	_start_draft = {}
+
+static func filter_controls(value: String) -> String:
+	var out := ""
+	for i in mini(value.length(),4096):
+		var cp := value.unicode_at(i)
+		if cp in [9,10,13]:
+			out += " "
+			continue
+		if cp<32 or cp in [127,0x061c,0xfeff] or (cp>=128 and cp<=159) or (cp>=0x200b and cp<=0x200f) \
+			or (cp>=0x202a and cp<=0x202e) or (cp>=0x2060 and cp<=0x206f): continue
+		out += value[i]
+	return out
+
+static func clean(value: String) -> String:
+	return filter_controls(value).strip_edges()
+
+func retry_text() -> String:
+	return _last_input if phase=="failed" else ""
+
+func limit() -> int:
+	return REPLY if mode in ["counter","reply","continue"] else FIRST
+
+func pick_mode(value: String) -> bool:
+	if not _current() or book.settled or phase in WAIT: return false
+	if value=="reshape" and book.equipped==null: return false
+	if value=="counter" and selected<0: return false
+	if not value in ["new","reshape","counter"]: return false
+	mode = value
+	notice = ""
+	axis = ""
+	phase = "offered" if selected>=0 else "ready"
+	changed.emit()
+	return true
+
+func select(index: int) -> bool:
+	if not _current() or phase in WAIT or book.settled or index<0 or index>=offers.size(): return false
+	selected = index
+	mode = "counter"
+	phase = "offered"
+	notice = ""
+	changed.emit()
+	return true
+
+func current_offer() -> Dictionary:
+	return offers[selected] if selected>=0 and selected<offers.size() else {}
+
+func _base() -> Dictionary:
+	if mode=="reshape" and book.equipped!=null: return book.equipped.data.source.duplicate(true)
+	if mode=="counter" and selected>=0: return offers[selected].spell.data.source.duplicate(true)
+	if mode in ["continue","reply"] and not _last_valid.is_empty(): return _last_valid.duplicate(true)
+	return Compiler.blank()
+
+func _snapshot() -> Dictionary:
+	var current := {}
+	if book.equipped!=null:
+		var equipped := book.equipped.data
+		current = {"trigger":equipped.trigger,"cooldown":equipped.cooldown,"upgrades":equipped.upgrades,
+			"power":equipped.bounds.power,"budget":equipped.bounds.budget}
+	var remembered := {}
+	if not book.history.is_empty():
+		var previous: Dictionary = book.history.spell.data
+		remembered = {"handle":1,"eligible":previous.copy_id=="","bodies":previous.effective.bodies,
+			"payloads":previous.effective.payloads,"rules":previous.effective.rules,
+			"channels":previous.effective.channels,"art_count":previous.art.size()}
+	return {"wish":initial,"latest":latest,"mode":mode,"clarification_axis":axis,"language":_language,
+		"editing":draft,"equipped":current,"previous_launch":remembered,"last_wave":book.last_wave,
+		"next_wave":_next_wave,"boss":_next_wave%5==0,"rules":C.RULES,"decision_limit":C.MAX_DECISIONS}
+
+func submit(raw: String) -> bool:
+	if not _current() or phase in WAIT or book.settled: return false
+	var text := clean(raw)
+	if text=="" or text.length()>limit() or raw.length()>4096:
+		notice = "LENGTH"
+		changed.emit()
+		return false
+	if not provider.enabled or not provider.capabilities().configured:
+		notice = "UNAVAILABLE"
+		changed.emit()
+		return false
+	if Time.get_ticks_msec()<provider.capabilities().get("retry_at",0):
+		notice = "BUSY"
+		changed.emit()
+		return false
+	# Prevent a pasted credential or private key block from becoming a wish.
+	if text.contains("-----BEGIN ") or text.contains("sk-proj-") or text.contains("Bearer "):
+		notice = "PRIVATE"
+		changed.emit()
+		return false
+	var base := _base()
+	if mode=="counter" and selected<0 or mode=="reshape" and book.equipped==null: return false
+	_previous_phase = phase
+	_previous_mode = mode
+	_invalidate()
+	_clear_turn()
+	turn += 1
+	round_index = 0
+	decisions = 0
+	accepted = 0
+	repairs = 0
+	last_edit = ""
+	if mode in ["new","reshape"] or initial=="":
+		initial = text
+		latest = ""
+	else: latest = text
+	_last_input = text
+	draft = base
+	_start_draft = base.duplicate(true)
+	_context = _snapshot()
+	phase = "composing"
+	notice = ""
+	axis = ""
+	_turn_deadline = Time.get_ticks_msec()+TURN_MSEC
+	set_process(true)
+	_next()
+	return true
+
+func _make_ticket() -> Dictionary:
+	return {"run":_run,"visit":_visit,"turn":turn,"attempt":attempt,"round":round_index,
+		"revision":revision,"provider":provider.generation}
+
+func _next() -> void:
+	if not _current() or phase!="composing" or not _ticket.is_empty(): return
+	if Time.get_ticks_msec()>=_turn_deadline:
+		_fail("TIMEOUT")
+		return
+	if decisions>=C.MAX_DECISIONS:
+		_last_valid = draft.duplicate(true)
+		mode = "continue"
+		_fail("ALLOWANCE")
+		return
+	round_index += 1
+	decisions += 1
+	_ticket = _make_ticket()
+	_deadline = mini(_turn_deadline,Time.get_ticks_msec()+CALL_MSEC)
+	_legal = Compiler.legal(draft,book.history)
+	if not _start_draft.cast.is_empty() and accepted==0: _legal.erase("present")
+	if decisions==C.MAX_DECISIONS:
+		_legal = _legal.filter(func(tool):return tool in ["ask","decline","present"])
+	var request := {"context":_context,"history":_transcript.duplicate(true)}
+	provider.submit(_ticket.duplicate(),request,_legal.duplicate())
+	changed.emit()
+
+func _complete(ticket: Dictionary, reply: Dictionary) -> void:
+	if not _current() or phase!="composing" or _ticket.is_empty() or _ticket!=ticket: return
+	if _ticket!=_make_ticket() or Time.get_ticks_msec()>=_deadline:
+		_fail("TIMEOUT" if ticket.provider==provider.generation else "CANCELLED")
+		return
+	_ticket = {}
+	if reply.get("status")!="CALL":
+		_fail(reply.get("status","BAD_RESPONSE"))
+		return
+	if typeof(reply.get("id"))!=TYPE_STRING or reply.id=="" or _used.has(reply.id) or \
+			not reply.get("name") in _legal or not reply.has("args"):
+		_fail("BAD_RESPONSE")
+		return
+	_used[reply.id] = true
+	for key in totals:
+		totals[key] += reply.get("usage",{}).get(key,0)
+	var result := Compiler.edit(draft,reply.name,reply.args,book.history)
+	if result.ok and result.has("terminal"):
+		_last_valid = draft.duplicate(true)
+		if result.terminal=="ask":
+			axis = result.fact.axis
+			phase = "clarify"
+			mode = "reply"
+		else:
+			notice = result.fact.reason
+			phase = "declined"
+		_clear_turn()
+		changed.emit()
+		focus_requested.emit("editor")
+		return
+	if result.ok and reply.name=="present" and not _start_draft.cast.is_empty():
+		var previous := _start_draft.duplicate(true)
+		if previous == result.draft:
+			result = {"ok":false,"feedback":{"ok":false,"code":"UNCHANGED"}}
+	if result.ok and (result.has("spell") or result.has("review")):
+		phase = "checking"
+		_balance_only = reply.name=="quote"
+		_verdict = {"call":reply,"edit":result}
+		_ticket = _make_ticket()
+		_deadline = _turn_deadline
+		_worker.submit(_ticket,{"spell":result.review if _balance_only else result.spell,"prior":book.history})
+		changed.emit()
+		return
+	_feedback(reply,result)
+
+func _feedback(reply: Dictionary, result: Dictionary) -> void:
+	var feedback: Dictionary = result.feedback.duplicate(true)
+	if result.ok:
+		draft = result.draft
+		last_edit = reply.name
+		if reply.name!="quote":
+			revision += 1
+			accepted += 1
+	else:
+		repairs += 1
+	feedback.revision = revision
+	feedback.decisions_left = C.MAX_DECISIONS-decisions
+	if reply.name=="quote" and feedback.get("bounds") is Dictionary:
+		var b: Dictionary = feedback.bounds
+		feedback.bounds = {"power":b.power,"remaining":b.remaining,"budget":b.budget,"last":b.last,
+			"peak":b.live,"arrivals":b.arrivals,"damage":b.damage,"applications":b.applications,"top":b.costs.slice(0,3)}
+	_transcript.append({"id":reply.id,"name":reply.name,"args":reply.args,"feedback":feedback})
+	phase = "composing"
+	changed.emit()
+	# Defer even for the in-memory adapter. Never re-enter a tool callback.
+	_next.call_deferred()
+
+func _balanced(proof: Dictionary) -> void:
+	var call: Dictionary = _verdict.call
+	var edit: Dictionary = _verdict.edit
+	_verdict = {}
+	if not proof.get("ok",false):
+		_feedback(call,{"ok":false,"feedback":{"ok":false,"code":proof.get("code","SIMULATION"),
+			"weaker":proof.get("weaker",{})}})
+		return
+	if _balance_only:
+		edit.feedback.simulation = {"ok":true,"samples":proof.samples,"peak":proof.peak,"review":proof.review,
+			"damage":proof.damage,"avoided":proof.avoided,"heal":proof.healing}
+		_feedback(call,edit)
+		return
+	revision += 1
+	var offer := book.issue(edit.spell,revision,proof)
+	if offer.is_empty():
+		_fail("STALE")
+		return
+	accepted += 1
+	draft = edit.draft
+	_last_valid = draft.duplicate(true)
+	offers.append(offer)
+	if offers.size()>2: offers.pop_front()
+	selected = offers.size()-1
+	phase = "offered"
+	mode = "counter"
+	last_edit = "present"
+	notice = ""
+	_clear_turn()
+	changed.emit()
+	focus_requested.emit("offer")
+
+func _process(_delta: float) -> void:
+	if phase in WAIT and not _ticket.is_empty():
+		if not _current() or _ticket.provider!=provider.generation: _fail("CANCELLED")
+		elif Time.get_ticks_msec()>=_deadline: _fail("TIMEOUT")
+	var task := _worker.poll()
+	if task.is_empty(): return
+	if not _current() or task.ticket!=_ticket or _ticket.is_empty(): return
+	if phase=="checking":
+		if _ticket!=_make_ticket() or Time.get_ticks_msec()>=_deadline:
+			_fail("TIMEOUT")
+			return
+		_ticket = {}
+		_balanced(task.result)
+	elif phase=="upgrading":
+		_ticket = {}
+		if not book.accept_choices(task.result): book.accept_choices(Upgrades.ordinary(book.upgrade_context()))
+		phase = "choosing"
+		changed.emit()
+		focus_requested.emit("upgrade")
+
+func _fail(reason: String) -> void:
+	_invalidate()
+	phase = "failed"
+	notice = reason if reason in ["UNAVAILABLE","BUSY","TIMEOUT","BAD_RESPONSE","INCOMPATIBLE","REFUSED",
+		"ALLOWANCE","CANCELLED","UNAUTHORIZED","STALE"] else "BAD_RESPONSE"
+	_clear_turn()
+	changed.emit()
+	focus_requested.emit("editor")
+
+func cancel() -> void:
+	if phase not in WAIT: return
+	_invalidate()
+	_clear_turn()
+	phase = _previous_phase
+	mode = _previous_mode
+	notice = "CANCELLED"
+	changed.emit()
+	focus_requested.emit("editor")
+
+func bind(confirm: bool) -> bool:
+	if not _current() or phase in WAIT or selected<0 or book.settled: return false
+	var offer := current_offer()
+	if not book.bind(offer.id,offer.edit,confirm): return false
+	_upgrades()
+	return true
+
+func keep() -> bool:
+	if not _current() or book.settled: return false
+	if phase in WAIT: cancel()
+	if not book.keep(): return false
+	_upgrades()
+	return true
+
+func _upgrades() -> void:
+	_invalidate()
+	_clear_turn()
+	notice = ""
+	var context := book.upgrade_context()
+	if book.equipped==null:
+		book.accept_choices(Upgrades.ordinary(context))
+		phase = "choosing"
+	else:
+		phase = "upgrading"
+		_ticket = _make_ticket()
+		_worker.submit(_ticket,{"upgrade":context})
+		set_process(true)
+	changed.emit()
+	if phase=="choosing": focus_requested.emit("upgrade")
+
+func choose(id: String, stats: Dictionary) -> bool:
+	if not _current() or phase!="choosing" or not book.choose(id,stats): return false
+	phase = "settled"
+	changed.emit()
+	focus_requested.emit("next")
+	return true
+
+func skip() -> bool:
+	if not _current() or phase not in ["upgrading","choosing"] or not book.skip(): return false
+	_invalidate()
+	phase = "settled"
+	changed.emit()
+	focus_requested.emit("next")
+	return true

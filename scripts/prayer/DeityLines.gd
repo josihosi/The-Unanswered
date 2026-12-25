@@ -1,0 +1,303 @@
+extends RefCounted
+## The only source of deity dialogue. Inputs are checked facts or closed codes.
+const Ui := preload("res://scripts/ui/Ui.gd")
+const Contract := preload("res://scripts/spells/SpellContract.gd")
+const Draft := preload("res://scripts/spells/UpgradeDraft.gd")
+
+static func say(en: String, ru: String) -> String:
+	return Ui.lang(en,ru)
+
+static func speak(spell: Dictionary, run_seed: int, visit: int) -> String:
+	var pool := [
+		["I have heard you. Read the terms before you bind.","Я слышу тебя. Прочти условия перед клятвой."],
+		["A little moonlight, for a moment of your time.","Немного лунного света в обмен на мгновение твоего времени."]]
+	if spell.bounds.links>0: pool.append(["Even distance can be bound.","Даже расстояние можно связать."])
+	if spell.bounds.actors>0: pool.append(["You need not walk alone.","Тебе не придётся идти в одиночку."])
+	if spell.trigger=="invoke": pool.append(["The moment to strike is yours.","Ты выбираешь миг удара."])
+	if spell.style.fit=="approximate":
+		return say("Some of your wish lies beyond my reach. Consider this part.","Часть твоей мечты мне недоступна. Рассмотри то, что возможно.")
+	var n := Contract.fingerprint([run_seed,visit,spell.mechanics]).left(7).hex_to_int()%pool.size()
+	return say(pool[n][0],pool[n][1])
+
+static func question(axis: String) -> String:
+	match axis:
+		"trigger": return say("Shall I act on my own, at your command or after you take damage?","Действовать самой, по твоему приказу или после ранения?")
+		"target": return say("Which foe should your spell seek first?","Кого заклинанию искать первым?")
+		"trade": return say("What must survive if I cannot grant every part?","Что важнее всего сохранить, если я не смогу дать тебе всё?")
+		"appearance": return say("What shape should your magic take?","Какую форму придать твоей магии?")
+		"timing": return say("What should set the next effect in motion?","Что должно вызвать следующий эффект?")
+		"history": return say("Which part of your last cast should I echo?","Что повторить из твоего последнего заклинания?")
+	return ""
+
+static func refuse(code: String) -> String:
+	match code:
+		"scope": return say("I answer only wishes for magic within this arena.","Здесь я исполняю лишь желания о магии на арене.")
+		"unsupported": return say("I cannot weave that effect. Which part should I keep?","Я не могу создать такой эффект. Какую часть сохранить?")
+		"unaffordable": return say("The price is too high. Ask for fewer targets or a gentler touch.","Цена слишком высока. Попроси меньше целей или более слабый удар.")
+	return ""
+
+static func system_error(code: String) -> String:
+	match code:
+		"LENGTH": return say("Enter a wish within the character limit.","Введи желание в пределах лимита символов.")
+		"PRIVATE": return say("Remove private credentials before sending.","Удали секретные данные перед отправкой.")
+		"UNAUTHORIZED": return say("OpenAI did not authorize this connection. Check access outside the game.","OpenAI не разрешил подключение. Проверь доступ вне игры.")
+		"TIMEOUT": return say("Luna timed out. Only a new submission will reconnect.","Время ожидания истекло. Для повтора отправь запрос снова.")
+		"BUSY": return say("Luna is busy. Wait before submitting again.","Луна занята. Подожди перед повторной отправкой.")
+		"CANCELLED": return say("Cancelled. A sent request may still incur charges.","Отменено. Отправленный запрос может подлежать оплате.")
+		"BAD_RESPONSE","INCOMPATIBLE": return say("Luna returned an unsupported response. No changes were applied.","Ответ Луны не поддерживается. Изменений нет.")
+		"REFUSED": return say("Luna declined the request. Your spell is unchanged.","Луна отклонила запрос. Заклинание не изменилось.")
+		"STALE": return say("This offer has expired. Your spell is unchanged.","Срок предложения истёк. Заклинание не изменилось.")
+		"ALLOWANCE": return say("Decision limit reached. Continue from the saved draft with another message.","Достигнут лимит решений. Продолжи работу с черновиком в новом сообщении.")
+	return say("Luna unavailable. Your spell is unchanged. You can play the next wave.","Луна недоступна. Заклинание не изменилось. Можно идти в следующую волну.")
+
+const WORDS := {
+	"shot":["Bolt","Снаряд"],"blade":["Blade","Клинок"],"link":["Thread","Нить"],
+	"actor":["Familiar","Спутник"],"zone":["Field","Поле"],"point":["Pin","Узел"],
+	"fixed":["stationary","покой"],"line":["straight","прямая"],"seek":["homing","наведение"],
+	"sortie":["sortie","вылазка"],"orbit":["orbit","орбита"],"spiral":["spiral","спираль"],
+	"rebound":["rebound","отскок"],"follow":["follow","следование"],"return":["return","возврат"],
+	"swing":["swing","замах"],"thrust":["thrust","выпад"],"playback":["replayed path","повтор пути"],
+	"disk":["disc","круг"],"annulus":["ring","кольцо"],"sector":["arc","дуга"],"strip":["trail","след"],
+	"neutral":["aether","эфир"],"ember":["ember","искра"],"storm":["storm","буря"],
+	"frost":["frost","лёд"],"venom":["venom","яд"],
+	"ice":["ice blue","голубой"],"amber":["amber","янтарный"],"violet":["violet","фиолетовый"],"jade":["jade","зелёный"],
+	"shape":["shape","форма"],"motion":["movement","движение"],"effect":["effect","эффект"],
+	"timing":["timing","время"],"scale":["magnitude","сила"],"history":["prior cast","прошлое заклинание"],
+	"target":["target","цель"],"cast":["on cast","при запуске"],"spawn":["on creation","при появлении"],
+	"timer":["at age","в возрасте"],"distance":["after travelling","пройдя"],"contact":["on contact","при касании"],
+	"hit":["on a successful hit","при попадании"],"death":["on a kill","при убийстве"],"enter":["on entry","при входе"],
+	"stay":["inside","внутри"],"exit":["on exit","при выходе"],"cross":["on crossing","при пересечении"],
+	"threshold":["at threshold","при достижении порога"],"phase":["phase change","смена фазы"],
+	"turn":["on turning","при развороте"],"release":["on release","при освобождении"],
+	"transfer":["on transfer","при переносе"],"arrival":["on signal arrival","при получении сигнала"],
+	"tick":["on pulse","при импульсе"],"expire":["on expiry","при исчезновении"],
+	"arena_death":["on a nearby death","при гибели рядом"],"arena_birth":["when a foe appears","при появлении врага"],
+	"coverage":["on overlap","при пересечении полей"],"catch":["on catching a hostile shot","при перехвате снаряда врага"],
+	"self":["source","источник"],"owner":["you","ты"],"subject":["contact","объект"],"parent":["parent","создатель"],
+	"carried":["captive","пленник"],"stored":["saved target","сохранённая цель"],"members":["group","группа"],
+	"incident":["adjacent threads","соседние нити"],"partner":["partner","пара"],"endpoints":["ends","концы"],
+	"connected":["linked targets","связанные цели"],"first":["oldest","старые"],"last":["newest","новые"],"nearest":["nearest","ближайшие"],"strongest":["strongest","сильнейшие"],
+	"other":["different","другие"],"unvisited":["unvisited","новые"],"nonadjacent":["unlinked","несвязанные"],
+	"free":["free","свободные"],"out":["outbound","туда"],"back":["inbound","обратно"],
+	"world":["ground","земля"],"source":["source","источник"],"impact":["impact","точка удара"],
+	"enemy":["enemy","враг"],"ordinary":["ordinary foes only","только обычные враги"],
+	"store":["remember","запомнить"],"retire":["dismiss","отозвать"],"role":["role","роль"],
+	"swap":["swap places","поменять местами"],"add":["gain","получить"],"consume":["spend","потратить"],
+	"depart":["depart","отправиться"],"settle":["claim healing","получить лечение"],"anchor":["reanchor","перенос центра"],
+	"leg":["leg","путь"],"mark":["marks","метки"],"amount":["charge","заряд"],"before":["before","до"],
+	"credit":["credited to","источник удара"],"gun":["weapon","оружие"],"spell":["spell","заклинание"],
+	"ally":["ally","союзник"],"any":["anyone","любой"],"exists":["live target","цель жива"],
+	"generation":["generation","поколение"],"heal":["Healing","Лечение"],"hold":["Capture","Захват"],
+	"stun":["Stun","Оглушение"],"burn":["Burn","Горение"],"streak":["Consecutive hits","Удары подряд"]
+}
+
+static func term(key: String) -> String:
+	if not WORDS.has(key): return Ui.word(key)
+	return WORDS[key][int(Ui.language=="ru")]
+
+static func spell_name(s: Dictionary) -> String:
+	var first: Dictionary = s.effective.bodies[0]
+	var path: String = first.get("path",{}).get("kind","fixed")
+	var main: String = s.effective.payloads[0].element if not s.effective.payloads.is_empty() else s.art[0].palette
+	return "%s  ·  %s  ·  %s" % [term(first.kind),term(path),term(main)]
+
+static func omission(s: Dictionary) -> String:
+	if s.style.fit=="direct": return ""
+	var labels := PackedStringArray()
+	for k in s.style.omissions: labels.append(term(k))
+	return say("PARTIAL OFFER   Missing or changed — ","НЕПОЛНОЕ ПРЕДЛОЖЕНИЕ   Пропущено или изменено — ")+", ".join(labels)
+
+static func when(s: Dictionary) -> String:
+	var result := Ui.trigger(s.trigger)+"   /   "+Ui.word("cadence")+"  "+Ui.seconds(s.cooldown)
+	if s.effective.cast.requires_target: result += say("   /   foe within 480 px","   /   враг в радиусе 480")
+	return result
+
+static func summary(s: Dictionary) -> String:
+	var entities := PackedStringArray()
+	for b in s.effective.bodies:
+		var item := term(b.kind)
+		if b.has("path") and b.path.kind!="fixed": item += " ("+term(b.path.kind)+")"
+		if not entities.has(item): entities.append(item)
+	var effects := PackedStringArray()
+	for p in s.effective.payloads:
+		for e in p.effects:
+			var item := term(e.kind).to_lower()
+			if not effects.has(item): effects.append(item)
+	if s.bounds.catches: effects.append(say("shot interception","перехват снарядов"))
+	if s.bounds.arrivals: effects.append(say("chain signals","цепная реакция"))
+	if s.copy_id!="": entities.append(say("echo of last cast","эхо прошлого заклинания"))
+	return ", ".join(entities)+"   →   "+", ".join(effects)
+
+static func limits(s: Dictionary) -> String:
+	var b: Dictionary = s.bounds
+	var text := say("Power %d/%d. Up to %d damage in %d effect applications. Ends within %s.",
+		"Сила %d/%d. До %d урона за %d применений. Завершение за %s.") % [b.power,b.budget,b.damage,b.applications,Ui.seconds(b.last)]
+	if b.catches:
+		text += say(" Needs incoming fire. Up to %d catches."," Нужен обстрел. До %d перехватов.") % b.catches
+	if b.control:
+		text += say(" Bosses cannot be held or stunned."," Босса нельзя пленить или оглушить.")
+	if b.heal10:
+		text += say(" Healing needs a successful return."," Для лечения нужен успешный возврат.")
+	if s.copy_id!="":
+		text += say(" Uses your previous launch."," Использует предыдущий запуск.")
+	return text
+
+static func change_value(field: String, amount: int) -> String:
+	match field:
+		"cadence","life","hop": return Ui.seconds(amount)+" (%d "%amount+say("ticks)","т.)")
+		"push","pull","speed","reach","radius": return str(amount)+say(" px"," пкс")
+		"slow","attack_speed_pct": return str(amount)+"%"
+	return str(amount)
+
+static func delta(card: Dictionary, stats: Dictionary) -> String:
+	var c: Dictionary = card.change
+	var field: String = c.field
+	var before: int
+	var after: int
+	if c.id<0:
+		before = roundi(stats[field]*(100 if field=="attack_speed_pct" else 1))
+		after = before+card.delta
+	else:
+		before = card.before
+		after = card.after
+	return change_value(field,before)+"   →   "+change_value(field,after)
+
+static func differences(s: Dictionary, prior, replacing := true) -> String:
+	if prior==null: return say("Uses this visit’s free binding. Your weapons stay equipped.",
+		"Использует бесплатную привязку этого визита. Оружие останется.")
+	var old: Dictionary = prior.data
+	var lines := PackedStringArray()
+	if replacing: lines.append(say("Replaces ","Заменит ")+spell_name(old)+". "+summary(old)+".")
+	if old.trigger!=s.trigger: lines.append(Ui.trigger(old.trigger)+" → "+Ui.trigger(s.trigger))
+	if old.cooldown!=s.cooldown: lines.append(Ui.word("cadence")+" "+Ui.seconds(old.cooldown)+" → "+Ui.seconds(s.cooldown))
+	if old.bounds.damage!=s.bounds.damage:
+		lines.append(say("Damage cap ","Предел урона ")+str(old.bounds.damage)+" → "+str(s.bounds.damage))
+	if replacing and not old.upgrades.is_empty():
+		for u in old.upgrades:
+			var step := Draft.value(old,u)
+			var base: int = old.source.cast.cooldown if u.field=="cadence" else Draft.value({"effective":old.source},u)
+			var removed := say("Lost bonus","Потеря бонуса")+" · "+Ui.word(u.field)+" "+change_value(u.field,base)+" → "+change_value(u.field,step)
+			if not lines.has(removed): lines.append(removed)
+	if not replacing:
+		var older := timeline(old)
+		var newer := timeline(s)
+		for row in older:
+			if row not in newer: lines.append("−  "+row)
+		for row in newer:
+			if row not in older: lines.append("+  "+row)
+		if old.art!=s.art: lines.append(say("Appearance changed.","Вид изменён."))
+	if lines.is_empty(): return say("Same mechanics.","Механика та же.")
+	return "\n".join(lines)
+
+static func _effect(p: Dictionary, e: Dictionary) -> String:
+	var kind: String = e.kind
+	match kind:
+		"damage":
+			var qty := 0
+			for other in p.effects:
+				if other.kind=="consume": qty = other.amount
+			var paid := maxi(1,floori(e.amount*(p.scale+p.extra*qty)/100.0))
+			return "%d "%paid+term(kind).to_lower()
+		"slow": return term(kind)+" %d%% · "%e.amount+Ui.seconds(e.duration)
+		"stun","hold": return term(kind)+" "+Ui.seconds(e.duration)
+		"burn": return term(kind)+" %d × %d / "%[e.ticks,e.amount]+Ui.seconds(e.interval)
+		"streak": return term(kind)+" × %d"%e.threshold
+		"mark","consume": return term(kind)+"  %d"%e.amount
+		"heal": return say("Heal up to %d HP","Восстановить до %d HP") % e.amount
+		"push","pull": return term(kind)+"  "+change_value(kind,e.amount)
+	return term(kind)
+
+static func _effects(p: Dictionary) -> String:
+	var pieces := PackedStringArray()
+	for e in p.effects: pieces.append(_effect(p,e))
+	if p.share: pieces.append(say("split %d%% with up to %d others","раздать %d%% ещё максимум %d целям") % [p.share,p.neighbors])
+	if p.leech: pieces.append(say("save %d%% of actual HP loss","сохранить %d%% снятого HP") % p.leech)
+	return ", ".join(pieces)
+
+static func _entity(d: Dictionary, index: int) -> String:
+	if index==0: return say("Spell","Заклинание")
+	if index==100: return say("Echo","Эхо")
+	if index<0: return say("Effect %d","Эффект %d")%(-index)
+	return term(d.bodies[index-1].kind)+" "+str(index)
+
+static func _action(d: Dictionary, a: Dictionary) -> String:
+	match a.kind:
+		"create":
+			var loc: String = term(a.at)
+			if a.at.begins_with("out") or a.at.begins_with("slot"): loc = say("saved position","сохранённое место")
+			return "%d × "%a.count+_entity(d,a.body)+" · "+loc
+		"convert": return say("raise an ally","вызвать союзника")+" · "+_entity(d,a.body)
+		"link": return say("connect","связать")+" · "+_entity(d,a.body)
+		"apply": return _entity(d,-a.payload)+" · "+_effects(d.payloads[a.payload-1])
+		"travel":
+			return say("signal every %s, up to %d hops / %d visits","сигнал через %s, до %d переходов / %d касаний") % [Ui.seconds(a.delay),a.hops,a.visits]
+		"add","consume": return term(a.kind)+" "+str(a.amount)
+		"phase","role": return term(a.kind)+" "+str(a.value)
+		"anchor": return term(a.kind)+" · "+term(a.frame)
+		"transfer": return say("move to other gate","перейти в другие врата")
+	return term(a.kind)
+
+static func _condition(f: Dictionary) -> String:
+	match f.kind:
+		"shot": return say("shot up to %d damage","снаряд до %d урона")%f.max_hp
+		"phase","role": return term(f.kind)+" "+str(f.value)
+		"leg","credit": return term(f.kind)+" · "+term(f.value)
+		"mark","amount": return term(f.kind)+" ≥ "+str(f.min)
+		"generation": return term(f.kind)+" ≤ "+str(f.max)
+		"distance": return say("within %d px","в радиусе %d пкс") % f.reach
+		"coverage": return term(f.kind)+" × %d / "%f.count+Ui.seconds(f.rearm)
+		"before": return term(f.kind)+" "+Ui.seconds(f.age)
+	return term(f.kind)
+
+static func _body(d: Dictionary, id: int) -> String:
+	var b: Dictionary = d.bodies[id-1]
+	var parts := PackedStringArray([_entity(d,id),Ui.seconds(b.life)])
+	if b.kind=="link":
+		parts.append(say("span ≤ %d px, width %d px","длина ≤ %d пкс, ширина %d пкс") % [b.span,b.width])
+		if b.sense_until>0: parts.append(say("senses until ","ощущает до ")+Ui.seconds(b.sense_until))
+	if b.has("path"):
+		var path: Dictionary = b.path
+		var shape: Dictionary = b.shape
+		parts.append(term(path.kind))
+		if path.has("speed"): parts.append(say("%d px/s","%d пкс/с")%path.speed)
+		if path.has("angular"): parts.append(say("%d°/s","%d°/с")%path.angular)
+		if path.has("legs"): parts.append(say("up to %d legs","до %d отрезков")%path.legs)
+		if path.has("age"): parts.append(say("turn at ","возврат через ")+Ui.seconds(path.age))
+		match shape.kind:
+			"disk": parts.append(say("radius %d px","радиус %d пкс")%shape.radius)
+			"annulus": parts.append(say("ring %d → %d px","кольцо %d → %d пкс")%[shape.start,shape.end])
+			"strip": parts.append(say("trail %d px wide","ширина следа %d пкс")%shape.width)
+			"sector":
+				parts.append(say("reach %d px · %d°","размах %d пкс · %d°")%[shape.reach,shape.angle])
+				parts.append(say("windup %s / hit %s / recover %s","замах %s / удар %s / отдых %s") % [
+					Ui.seconds(shape.windup),Ui.seconds(shape.active),Ui.seconds(shape.recovery)])
+	return " · ".join(parts)
+
+static func timeline(s: Dictionary) -> PackedStringArray:
+	var d: Dictionary = s.effective
+	var rows := PackedStringArray()
+	for i in d.bodies.size(): rows.append(_body(d,i+1))
+	for i in d.rules.size():
+		var r: Dictionary = d.rules[i]
+		var cue := _entity(d,r.source)+" · "+term(r.event)
+		if r.event=="timer": cue += " "+Ui.seconds(r.at)
+		if r.event=="distance": cue += " "+change_value("reach",r.at)
+		for f in r.tests: cue += ", "+_condition(f)
+		var target := term(r.select.kind)
+		if r.select.kind=="members": target = term(r.select.order)+" · "+_entity(d,r.select.body)
+		if r.select.kind=="near":
+			target = term(r.select.order)+" · "+change_value("reach",r.select.radius)
+		if r.select.has("limit"): target += say(" · up to %d targets"," · до %d целей")%r.select.limit
+		if r.select.kind!="self": cue += " / "+target
+		if r.delay>0: cue += " +"+Ui.seconds(r.delay)
+		if r.repeat>1: cue += " × %d / "%r.repeat+Ui.seconds(r.gap)
+		if r.rehit>0: cue += say(" · rehit after "," · повтор через ")+Ui.seconds(r.rehit)
+		var ops := PackedStringArray()
+		for a in r.actions: ops.append(_action(d,a))
+		var q: int = s.bounds.rules[i].quota
+		cue += "   →   "+"  +  ".join(ops)
+		cue += say("  (up to %d per cast)","  (до %d за запуск)") % q
+		rows.append(cue)
+		if not d.copy.is_empty() and d.copy.rule==i+1:
+			rows.append(say("Echo previous launch after ","Повторить прошлый запуск через ")+Ui.seconds(d.copy.delay))
+	return rows

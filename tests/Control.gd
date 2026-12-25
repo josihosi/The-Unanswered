@@ -5,7 +5,7 @@ const F := preload("res://tests/Fixtures.gd")
 func run(t):
 	var a := A.new(t)
 	for cut in [false,true]:
-		if not a.begin("P02/"+str(cut),F.carrier()): return false
+		if not await a.begin("P02/"+str(cut),F.carrier()): return false
 		a.unit(1,Vector2(80,0))
 		for tick in 115:
 			if tick==16:
@@ -23,7 +23,7 @@ func run(t):
 		a.finish()
 		await t.process_frame
 
-	if not a.begin("P06",F.blade()): return false
+	if not await a.begin("P06",F.blade()): return false
 	a.origin = Vector2(1170,390)
 	a.main.player.global_position = a.origin
 	a.unit(1, Vector2(95,0))
@@ -43,7 +43,7 @@ func run(t):
 	await t.process_frame
 
 	a = A.new(t)
-	if not a.begin("P08",F.lantern()): return false
+	if not await a.begin("P08",F.lantern()): return false
 	a.unit(1,Vector2(70,0))
 	a.unit(2,Vector2(126,0))
 	a.unit(3,Vector2(240,0))
@@ -60,7 +60,7 @@ func run(t):
 	await t.process_frame
 
 	for missing in [false,true]:
-		if not a.begin("P20/"+str(missing),F.twins()): return false
+		if not await a.begin("P20/"+str(missing),F.twins()): return false
 		var order := []
 		for tick in 150:
 			if tick in [10,70,130]:

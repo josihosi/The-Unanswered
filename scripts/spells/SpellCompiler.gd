@@ -78,7 +78,7 @@ static func edit(d: Dictionary, name: String, args: Variant, prior := {}) -> Dic
 		return _reject(result)
 	for key in ["power", "budget", "remaining", "last", "applications", "min_cooldown"]:
 		feedback[key] = result.bounds[key]
-	if feedback.has("drawing"): feedback.merge(result.metrics[feedback.drawing-1])
+	if feedback.has("drawing"): feedback.silhouette = result.metrics[feedback.drawing-1]
 	if feedback.has("payloads"):
 		feedback.prices = a.payloads.map(func(p): return Budget.payload(p).power)
 	feedback.open = result.open

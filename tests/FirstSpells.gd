@@ -8,7 +8,7 @@ func run(t):
 		var spec := F.mesh("last" if variant=="last" else "first",18 if variant=="delay" else 12)
 		spec.rules[0].actions[0].heading = "radial"
 		if variant == "dye": spec.drawings[0].palette = "violet"
-		if not a.begin("P11/"+variant,spec): return false
+		if not await a.begin("P11/"+variant,spec): return false
 		var rt = a.rt
 		t.check(rt.spell.bounds.power == 55 and rt.spell.bounds.applications == 18 and rt.spell.bounds.adjacency == 36,"P11 ledger")
 		for clock in range(294):
@@ -39,7 +39,7 @@ func run(t):
 		a.finish()
 		await t.process_frame
 	var a := A.new(t)
-	if not a.begin("P10",F.bell()): return false
+	if not await a.begin("P10",F.bell()): return false
 	a.unit(1,Vector2(72,0))
 	a.unit(2,Vector2(-72,0))
 	for clock in 123:
@@ -55,7 +55,7 @@ func run(t):
 	var bolt := F.definition([F.SHOT],[F.packet([F.damage(5)])],
 		[F.cast([F.make(1,{"heading":"radial"})]), F.rule(1,"contact",F.SUBJECT,[F.apply(),F.RETIRE])])
 	a = A.new(t)
-	if not a.begin("M1/bolt",bolt): return false
+	if not await a.begin("M1/bolt",bolt): return false
 	a.unit(1, Vector2(100,0),3)
 	a.unit(2, Vector2(104,0))
 	for clock in 12: a.step()

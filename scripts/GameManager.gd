@@ -375,10 +375,10 @@ func apply_body_upgrade(upgrade: Dictionary) -> void:
 func apply_shop_item(item: Dictionary) -> void:
 	owned_items.append(item)
 	var stats: Dictionary = item.get("stats", {})
-	# Мгновенное лечение — отдельно, это не модификатор стата
+	# Increase capacity first so the medkit can fill its added health.
+	_apply_stat_mods(stats)
 	if stats.has("hp_heal"):
 		player_stats["hp"] = minf(float(player_stats["hp"]) + float(stats["hp_heal"]), float(player_stats["max_hp"]))
-	_apply_stat_mods(stats)
 
 func get_wave_duration() -> float:
 	return minf(20.0 + float(wave) * 3.0, 60.0)

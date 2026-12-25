@@ -1,5 +1,6 @@
-# HUD.gd
 extends CanvasLayer
+const Ui := preload("res://scripts/ui/Ui.gd")
+const Art := preload("res://scripts/spells/SpriteCompiler.gd")
 
 @onready var hp_bar: ProgressBar = $TopBar/HPSection/HPBar
 @onready var hp_label: Label = $TopBar/HPSection/HPLabel
@@ -8,15 +9,120 @@ extends CanvasLayer
 @onready var mats_label: Label = $TopBar/MatsLabel
 @onready var wave_label: Label = $TopBar/WaveLabel
 @onready var timer_label: Label = $TopBar/TimerLabel
+@onready var waves = $"../WaveManager"
+
+var ribbon: PanelContainer
+var corner: PanelContainer
+var emblem: TextureRect
+var condition: Label
+var cooldown: Label
+var meter: ProgressBar
+
+func _ready() -> void:
+	ribbon = PanelContainer.new()
+	add_child(ribbon)
+	move_child(ribbon,0)
+	ribbon.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ribbon.add_theme_stylebox_override("panel",Ui.box(Color(Ui.BG,0.94),Ui.EDGE,0,0))
+	$TopBar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	$TopBar.offset_left = 24
+	$TopBar.offset_right = -24
+	$TopBar.alignment = BoxContainer.ALIGNMENT_CENTER
+	for panel in [$TopBar/HPSection,$TopBar/XPSection]:
+		panel.add_theme_constant_override("separation",9)
+	for l in [wave_label,mats_label]:
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	corner = PanelContainer.new()
+	corner.name = "Invocation"
+	add_child(corner)
+	corner.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	corner.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	corner.offset_bottom = -18
+	corner.offset_left = 20
+	corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	corner.add_theme_stylebox_override("panel",Ui.box(Color(Ui.BG,0.94),Ui.EDGE,12))
+	var row := Ui.row(corner,12)
+	emblem = Ui.icon(row,null,42)
+	var v := Ui.column(row,5)
+	var line := Ui.row(v,16)
+	condition = Ui.label(line,"")
+	cooldown = Ui.label(line,"")
+	meter = ProgressBar.new()
+	v.add_child(meter)
+	_bar(hp_bar,Ui.WARN)
+	_bar(xp_bar,Ui.LAVENDER)
+	_bar(meter,Ui.MINT)
+	meter.custom_minimum_size = Vector2(224,5)
+	meter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	localize()
+
+func _bar(bar: ProgressBar, color: Color) -> void:
+	bar.show_percentage = false
+	bar.step = 0.01
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.add_theme_stylebox_override("background",Ui.box(Ui.RAISED,Color.TRANSPARENT,0,4))
+	bar.add_theme_stylebox_override("fill",Ui.box(color,Color.TRANSPARENT,0,4))
+
+func localize() -> void:
+	var h := 60 if Ui.large else 48
+	ribbon.offset_bottom = h
+	$TopBar.custom_minimum_size.y = h
+	$TopBar.offset_bottom = h
+	$TopBar.add_theme_constant_override("separation",16 if Ui.large else 28)
+	hp_bar.custom_minimum_size = Vector2(114 if Ui.large else 170,12)
+	xp_bar.custom_minimum_size = Vector2(74 if Ui.large else 114,10)
+	Ui.typeface($TopBar/HPSection/HPLabelPrefix,15,Ui.WARN)
+	Ui.typeface($TopBar/XPSection/XPLabelPrefix,15,Ui.LAVENDER)
+	for l in [hp_label,level_label,wave_label]: Ui.typeface(l,16)
+	Ui.typeface(mats_label,15,Ui.GOLD)
+	Ui.typeface(timer_label,21,Ui.MINT)
+	timer_label.custom_minimum_size.x = Ui.font(70)
+	timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	Ui.typeface(condition,15)
+	Ui.typeface(cooldown,15,Ui.MINT)
+
+func begin_wave() -> void:
+	var equipped = GameManager.book.equipped
+	emblem.visible = equipped!=null
+	cooldown.visible = equipped!=null
+	meter.visible = equipped!=null
+	corner.visible = equipped!=null or GameManager.wave==1
+	if equipped!=null:
+		var spell: Dictionary = equipped.data
+		emblem.texture = Art.atlas(spell.art[0]).idle[0].texture
+		condition.text = Ui.trigger(spell.trigger)
+		meter.max_value = spell.cooldown
+		meter.value = spell.cooldown
+		cooldown.text = Ui.word("ready")
+	else:
+		emblem.texture = null
+		condition.text = Ui.word("first_wave")
 
 func update_hud(time_left: float) -> void:
 	var s: Dictionary = GameManager.player_stats
-	hp_bar.max_value = float(s["max_hp"])
-	hp_bar.value = float(s["hp"])
-	hp_label.text = "%d / %d" % [int(s["hp"]), int(s["max_hp"])]
-	xp_bar.max_value = float(s["xp_next"])
-	xp_bar.value = float(s["xp"])
-	level_label.text = "Lv %d" % int(s["level"])
-	mats_label.text = "Mat: %d" % int(s["materials"])
-	wave_label.text = "Волна %d / %d" % [GameManager.wave, GameManager.TOTAL_WAVES]
-	timer_label.text = "%ds" % int(time_left)
+	hp_bar.max_value = s.max_hp
+	hp_bar.value = s.hp
+	hp_label.text = "%d / %d" % [ceili(s.hp),int(s.max_hp)]
+	xp_bar.max_value = s.xp_next
+	xp_bar.value = s.xp
+	level_label.text = Ui.word("lv") % int(s.level)
+	mats_label.text = Ui.word("wallet") % int(s.materials)
+	wave_label.text = Ui.word("wave") % GameManager.wave
+	timer_label.text = "%02d:%02d" % [floori(ceili(time_left)/60.0),ceili(time_left)%60]
+	var magic = waves.magic
+	if magic==null:
+		corner.visible = GameManager.wave==1 and (waves.age<330 or time_left<4.0)
+		return
+	if magic.stopped:
+		condition.text = Ui.word("fault")
+		cooldown.hide()
+		meter.hide()
+		return
+	var left: int = maxi(0,magic.ready_at-magic.tick)
+	meter.value = meter.max_value-left
+	if magic.tick-magic.last_launch.get("tick",-60)<18:
+		cooldown.text = Ui.lang("Cast!","Призыв!")
+	else:
+		cooldown.text = Ui.word("ready") if left==0 else Ui.seconds(left)

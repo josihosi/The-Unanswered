@@ -5,7 +5,7 @@ const F := preload("res://tests/Fixtures.gd")
 func run(t):
 	var a := A.new(t)
 	for miss in [false,true]:
-		if not a.begin("P07/"+str(miss),F.garden()): return false
+		if not await a.begin("P07/"+str(miss),F.garden()): return false
 		t.check(a.rt.spell.bounds.power==43 and a.rt.spell.bounds.last==272,"P07 hand quote and feedback depth")
 		for i in 2:
 			for j in 4:
@@ -27,7 +27,7 @@ func run(t):
 		await t.process_frame
 
 	for lost in [false,true]:
-		if not a.begin("P13/"+str(lost),F.moons()): return false
+		if not await a.begin("P13/"+str(lost),F.moons()): return false
 		a.unit(1,Vector2(70,115))
 		a.unit(2,Vector2(-125,80))
 		for clock in 110:
@@ -53,7 +53,7 @@ func run(t):
 		await t.process_frame
 
 	for flee in [false,true]:
-		if not a.begin("P14/"+str(flee),F.flock()): return false
+		if not await a.begin("P14/"+str(flee),F.flock()): return false
 		t.check(a.rt.spell.bounds.power==54 and a.rt.spell.bounds.heal10==80,"P14 prices both trips")
 		a.game.player_stats.hp=40.0
 		a.unit(1,Vector2(108,0),3)
@@ -73,7 +73,7 @@ func run(t):
 		a.finish()
 		await t.process_frame
 
-	if not a.begin("P15",F.procession()): return false
+	if not await a.begin("P15",F.procession()): return false
 	a.unit(1,Vector2(-60,-40))
 	a.unit(2,Vector2(30,90))
 	a.unit(3,Vector2(115,0))

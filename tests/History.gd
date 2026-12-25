@@ -5,14 +5,14 @@ const HOSTILE := preload("res://scenes/EnemyBullet.tscn")
 
 func run(t):
 	var a := A.new(t)
-	if not a.begin("P09/source",F.frost()): return false
+	if not await a.begin("P09/source",F.frost()): return false
 	t.check(a.game.book.history.is_empty() and not A.compile(F.mirror()).ok,"unlaunched proposal has no history")
 	a.unit(1,Vector2(114,0))
 	a.finish()
 	var source: Dictionary = a.game.book.history
 	t.check(not source.is_empty() and a.ticks("slow")==[12],"actual frost launch in history")
 	await t.process_frame
-	if not a.begin("P09",F.mirror(),true): return false
+	if not await a.begin("P09",F.mirror(),true): return false
 	t.check(a.rt.spell.bounds.power==13 and a.rt.spell.copy_id==source.id,"substitution re-enumerated and repriced")
 	t.check(a.game.book.history.id==source.id,"binding leaves history untouched")
 	a.unit(1,Vector2(178,0))
@@ -36,7 +36,7 @@ func run(t):
 
 	for variant in ["pair","lost","track"]:
 		var track: bool = variant=="track"
-		if not a.begin("P17/"+variant,F.portal(not track,track)): return false
+		if not await a.begin("P17/"+variant,F.portal(not track,track)): return false
 		a.unit(1,Vector2(130,0))
 		a.unit(2,Vector2(382,-30))
 		a.unit(3,Vector2(382,30))
@@ -58,7 +58,7 @@ func run(t):
 		await t.process_frame
 
 	for variant in ["three","early","two","over"]:
-		if not a.begin("P18/"+variant,F.tortoise()): return false
+		if not await a.begin("P18/"+variant,F.tortoise()): return false
 		var hp: float = a.game.player_stats.hp
 		t.check(a.rt.spell.bounds.power==61 and a.rt.spell.bounds.blocked==48,"P18 prevention cap")
 		a.game.wave=10

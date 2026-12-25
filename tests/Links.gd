@@ -4,7 +4,7 @@ const F := preload("res://tests/Fixtures.gd")
 
 func run(t):
 	var a := A.new(t)
-	if not a.begin("P16",F.lightning()): return false
+	if not await a.begin("P16",F.lightning()): return false
 	a.unit(1,Vector2(50,0))
 	a.unit(2,Vector2(160,0))
 	a.unit(3,Vector2(270,0))
@@ -33,7 +33,7 @@ func run(t):
 			def.payloads[0].bank = 2
 			def.payloads[0].leech = 50
 			def.cast.cooldown = 300
-		if not a.begin("P21/"+variant,def): return false
+		if not await a.begin("P21/"+variant,def): return false
 		a.unit(1,Vector2(60,0),5 if variant=="lethal" else 100)
 		a.unit(2,Vector2(96,80),2 if variant=="lethal" else 100)
 		a.unit(3,Vector2(96,-80))

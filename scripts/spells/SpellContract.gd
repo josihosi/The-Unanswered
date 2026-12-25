@@ -38,6 +38,7 @@ const DESCRIPTIONS := {
 }
 
 static var _schemas := {}
+static var _wire := {}
 
 static func _integer(lo: int, hi: int) -> Dictionary:
 	return {"type": "integer", "minimum": lo, "maximum": hi}
@@ -201,11 +202,40 @@ static func _build_schemas() -> Dictionary:
 		"decline": _object({"reason": _enum(["scope", "unsupported", "unaffordable"])}),
 	}
 
+# Responses echoes tool definitions. Factor repeated JSON Schema types into
+# local definitions so even a fully editable draft can use the body byte cap.
+static func _compact(shape: Dictionary, defs: Dictionary) -> Dictionary:
+	if shape.has("anyOf"):
+		return {"anyOf":shape.anyOf.map(func(part): return _compact(part,defs))}
+	if shape.type == "array":
+		return shape.merged({"items":_compact(shape.items,defs)},true)
+	if shape.type != "object":
+		if shape.get("enum",[]).size() > 8 and shape.enum[0] == "source":
+			defs.handle = shape
+			return {"$ref":"#/$defs/handle"}
+		return shape
+	var properties := {}
+	for key in shape.properties:
+		var value: Dictionary = shape.properties[key]
+		if key in ["shape","path"] and value.has("anyOf"):
+			if not defs.has(key): defs[key] = _compact(value,defs)
+			properties[key] = {"$ref":"#/$defs/"+key}
+		else: properties[key] = _compact(value,defs)
+	return _object(properties)
+
+static func wire_schema(name: String) -> Dictionary:
+	if not _wire.has(name):
+		var definitions := {}
+		var compressed := _compact(schema(name),definitions)
+		if not definitions.is_empty(): compressed["$defs"] = definitions
+		_wire[name] = freeze(compressed)
+	return _wire[name]
+
 static func tools(names: Array) -> Array:
 	var result := []
 	for name in names:
 		result.append({"type": "function", "name": name, "strict": true,
-			"description": DESCRIPTIONS[name], "parameters": schema(name)})
+			"description": DESCRIPTIONS[name], "parameters": wire_schema(name)})
 	return result
 
 static func validate(name: String, args: Variant) -> Dictionary:

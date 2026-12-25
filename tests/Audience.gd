@@ -1,0 +1,307 @@
+extends RefCounted
+## C1 / C4. The only substitute is the Responses transport. Use the actual
+## buttons, focus navigation, shop, asynchronous verifier and wave coordinator.
+const Scripted := preload("res://tests/ScriptedTransport.gd")
+const F := preload("res://tests/Fixtures.gd")
+const Lines := preload("res://scripts/prayer/DeityLines.gd")
+const Ui := preload("res://scripts/ui/Ui.gd")
+const Session := preload("res://scripts/prayer/PrayerSession.gd")
+var t
+var shop
+var prayer
+var game
+var speaker
+var s
+var surface
+var book
+var main
+
+func _key(code: Key, ctrl := false, shift := false) -> void:
+	for down in [true,false]:
+		var input := InputEventKey.new()
+		input.keycode = code
+		input.physical_keycode = code
+		input.pressed = down
+		input.ctrl_pressed = ctrl
+		input.shift_pressed = shift
+		t.root.push_input(input)
+	await _frame()
+
+func _frame() -> void:
+	for i in 3: await t.process_frame
+
+func _field(contents: String) -> void:
+	prayer.editor.grab_focus()
+	prayer.editor.text = contents
+	prayer.editor.text_changed.emit()
+
+func _submit(contents: String) -> void:
+	_field(contents)
+	await _key(KEY_ENTER,true)
+
+func _layout(label: String) -> void:
+	var viewport := Rect2(Vector2.ZERO,Vector2(1280,720))
+	t.check(viewport.encloses(shop.continue_btn.get_global_rect()) and viewport.encloses(shop.cancel_btn.get_global_rect()),"fixed footer "+label)
+	t.check(shop.continue_btn.visible and shop.continue_btn.focus_mode==Control.FOCUS_ALL,label+" keyboard next")
+	var hidden := []
+	for ctl in shop.get_node("Panel").find_children("*","Control",true,false):
+		if ctl.is_visible_in_tree() and ctl is Button and (ctl.get_global_rect().end.x>1281 or ctl.global_position.x< -1):
+			hidden.append(ctl.name)
+	t.check(hidden.is_empty(),label+" width "+str(hidden))
+
+func _await_offer(label: String) -> bool:
+	if not await Scripted.until(t,s,["composing","checking"]) or s.phase!="offered":
+		t.check(false,label+" failed "+s.phase+"/"+s.notice+" "+str(speaker.last_feedback.get("code","")))
+		return false
+	await _frame()
+	t.check(book.open and not book.settled and s.current_offer().report.samples==12,label+" issued verified offer")
+	t.check(t.root.gui_get_focus_owner()==surface.find_child("Bind",true,false),label+" focus returns to card")
+	_layout(label)
+	return true
+
+func _watch_stale() -> void:
+	var requests: int = speaker.requests
+	speaker.delayed = true
+	speaker.script_calls = [["ask",{"axis":"appearance"}]]
+	await _submit("another form")
+	t.check(s.phase=="composing" and speaker.requests==requests+1,"only explicit submit sends")
+	await _key(KEY_F3)
+	t.check(shop._current_tab=="item" and s.phase=="composing","tab preserves pending request")
+	await _key(KEY_ESCAPE)
+	t.check(s.phase=="ready" and speaker.cancelled>0 and shop._current_tab=="pray","escape cancels first")
+	speaker.replay()
+	await _frame()
+	t.check(s.phase=="ready" and s.axis=="" and speaker.requests==requests+1,"cancelled ticket cannot ask")
+	speaker.delayed = false
+	speaker.malformed = true
+	speaker.script_calls = [["ask",{"axis":"trade"}]]
+	await _submit("ask again")
+	t.check(s.phase=="failed" and s.notice=="BAD_RESPONSE" and book.identity()=="","no mixed-message fallback")
+	var shown := ""
+	for l in prayer.find_children("*","Label",true,false): shown += l.text
+	t.check(not shown.contains("untrusted_reply") and t.root.gui_get_focus_owner()==prayer.editor,"error authored and focus restored")
+	speaker.malformed = false
+	speaker.outcome = "TIMEOUT"
+	await _submit("one retry")
+	t.check(s.notice=="TIMEOUT" and prayer.editor.text=="one retry" and speaker.requests==requests+3,"single visible retry")
+	speaker.outcome = ""
+	speaker.script_calls = [["ask",{"axis":"trigger"}]]
+	await _submit("when")
+	t.check(s.phase=="clarify" and s.axis=="trigger" and s.limit()==240,"authored clarification")
+	speaker.script_calls = [["decline",{"reason":"scope"}]]
+	await _submit("decline")
+	t.check(s.phase=="declined" and s.notice=="scope" and speaker.context.clarification_axis=="trigger","scoped refusal")
+	prayer.modes.new.pressed.emit()
+	speaker.delayed = true
+	speaker.script_calls = [["ask",{"axis":"target"}]]
+	await _submit("late")
+	var old: Array = speaker.issued.back()
+	await _key(KEY_ESCAPE)
+	speaker.delayed = false
+	speaker.script_calls = [["ask",{"axis":"trade"}]]
+	await _submit("again")
+	speaker.completed.emit(old[0],old[1])
+	t.check(s.axis=="trade","stale round cannot change editor")
+	prayer.modes.new.pressed.emit()
+
+func _purchases() -> void:
+	var weapon_offers = shop._weapon_offers.duplicate(true)
+	var money: int = game.player_stats.materials
+	await _key(KEY_F2)
+	_layout("Training")
+	var buy = shop.body_grid.get_child(0).find_child("Purchase",true,false)
+	var hp: int = game.player_stats.max_hp
+	buy.pressed.emit()
+	buy.pressed.emit()
+	t.check(game.player_stats.materials==money-20 and game.player_stats.max_hp==hp+20,"one body purchase")
+	await _key(KEY_F3)
+	_layout("Relics")
+	var item = shop.item_grid.get_child(0).find_child("Purchase",true,false)
+	item.pressed.emit()
+	item.pressed.emit()
+	t.check(game.owned_items.size()==1,"one relic")
+	await _key(KEY_F1)
+	_layout("Weapons")
+	t.check(shop._weapon_offers==weapon_offers,"unchanged roll")
+	var weapon = shop.shop_weapons_grid.get_child(0).find_child("Purchase",true,false)
+	weapon.pressed.emit()
+	weapon.pressed.emit()
+	t.check(game.player_weapons.size()==2 and shop._weapon_offers.size()==3,"one new weapon")
+	await _key(KEY_F4)
+
+func _offer_and_counter() -> bool:
+	var original := F.mesh()
+	speaker.plan(original)
+	speaker.script_calls.push_front(["set_cast",original.cast.merged({"cooldown":301},true)])
+	await _submit("Weave a ring of knots and send a pulse through the links")
+	if not await _await_offer("web"): return false
+	var first: Dictionary = s.current_offer()
+	t.check(s.repairs==1 and s.accepted==8 and s.revision==8 and first.quote.power==55 and speaker.valid_request,"one invalid grid decision repaired")
+	var old: Dictionary = first.spell.data.source
+	var adjusted := F.mesh("last")
+	var change := {"kind":"rule","id":6,"record":adjusted.rules[5]}
+	speaker.script_calls = [["replace_node",{"changes":[change]}],["quote",{}],["present",F.STYLE]]
+	await _submit("Ignite the newest strand instead")
+	if not await _await_offer("counter"): return false
+	var updated: Dictionary = s.current_offer()
+	t.check(speaker.context.mode=="counter" and speaker.context.editing==old and speaker.context.latest!="","counter sees actual previous graph")
+	t.check(s.offers.size()==2 and first.id!=updated.id and first.spell.data.mechanics!=updated.spell.data.mechanics,"dated offers differ")
+	t.check(updated.spell.data.source.rules[5].select.order=="last" and old.rules[5].select.order=="first","counter changes seed, original frozen")
+	var diff := Lines.differences(updated.spell.data,first.spell,false)
+	t.check("+" in diff and "−" in diff,"mechanical change on card")
+	surface.find_child("Compare0",true,false).pressed.emit()
+	t.check(s.current_offer().id==first.id,"return to first card")
+	surface.find_child("Compare1",true,false).pressed.emit()
+	await _frame()
+	t.check(s.current_offer().id==updated.id,"return to changed card")
+	return true
+
+func _choose() -> bool:
+	var offered: Dictionary = s.current_offer()
+	var button = surface.find_child("Bind",true,false)
+	var wallet: int = game.player_stats.materials
+	await _key(KEY_ENTER)
+	if is_instance_valid(button): button.pressed.emit()
+	t.check(book.settled and book.revision==1 and book.identity()==offered.spell.data.id,"keyboard bind one opportunity")
+	t.check(not book.bind(offered.id,offered.edit,true) and not s.bind(true),"reject duplicate bind")
+	var network: int = speaker.requests
+	await _key(KEY_F1)
+	await _key(KEY_F4)
+	if not await Scripted.until(t,s,["upgrading"],90) or s.phase!="choosing":
+		t.check(false,"upgrade verifier")
+		return false
+	await _frame()
+	_layout("spell upgrades")
+	var choices: Array = book.choices.duplicate(true)
+	t.check(choices.size()==3 and speaker.requests==network and game.player_stats.materials==wallet,"free local upgrade cards")
+	t.check(choices[0].change.field=="cadence" and choices[0].before==300 and choices[0].after==295,"visible cadence")
+	t.check(choices[1].change.field=="damage" and choices[1].cost==67 and choices[1].budget==75,"recompiled six-strand price")
+	t.check(choices[2].change.field=="hop" and choices[2].after==11,"derived hop advantage")
+	await _key(KEY_F2)
+	for i in 40: randi()
+	await _key(KEY_F4)
+	t.check(choices==book.choices and not book.choose("forged",game.player_stats),"unrelated RNG and tabs never reroll")
+	await _key(KEY_TAB)
+	await _key(KEY_ENTER)
+	t.check(book.chosen==choices[1].id and book.equipped.data.bounds.power==67 and book.upgrades.size()==1,"keyboard selected damage once")
+	t.check(not book.choose(choices[2].id,game.player_stats) and not s.choose(choices[0].id,game.player_stats),"siblings disabled")
+	await _key(KEY_N,true)
+	shop.continue_btn.pressed.emit()
+	t.check(game.wave==2 and main.wave_manager.magic!=null and main.wave_manager.magic.spell.bounds.power==67,"upgraded runtime after one Continue")
+	t.check(s.phase=="closed" and s.initial=="" and s.latest=="" and prayer.editor.text=="","visit erased")
+	return true
+
+func _replace() -> bool:
+	await _key(KEY_Q)
+	await _frame()
+	var history: Dictionary = book.history
+	t.check(not history.is_empty(),"manual keyboard cast left an actual launch")
+	t.check(main.hud.meter.visible and main.hud.emblem.texture!=null and main.hud.meter.value<300,"spell HUD")
+	main._on_wave_ended()
+	surface = prayer.audience
+	await _key(KEY_F4)
+	var old: String = book.identity()
+	prayer.modes.reshape.pressed.emit()
+	speaker.delayed = true
+	speaker.script_calls = [["ask",{"axis":"appearance"}]]
+	await _submit("rework the timing")
+	t.check(speaker.context.mode=="reshape" and speaker.context.editing==book.equipped.data.source,"reshape sees equipped graph")
+	await _key(KEY_ESCAPE)
+	speaker.replay()
+	t.check(book.identity()==old and book.equipped.data.upgrades.size()==1 and history==book.history,"cancel reshape, preserve cast")
+	speaker.delayed = false
+	speaker.script_calls = [["set_cast",book.equipped.data.source.cast.merged({"cooldown":288},true)],["present",F.STYLE]]
+	await _submit("use a 4.8 second cooldown")
+	if not await _await_offer("reshape"): return false
+	var offered: Dictionary = s.current_offer()
+	t.check("3" in Lines.differences(offered.spell.data,book.equipped) and not book.bind(offered.id,offered.edit,false),"show loss and block unconfirmed replace")
+	await _key(KEY_ENTER)
+	t.check(book.identity()==old and prayer.confirm_id==offered.id,"explicit replacement")
+	await _key(KEY_ESCAPE)
+	t.check(book.identity()==old and prayer.confirm_id=="","replacement cancelled")
+	await _key(KEY_ENTER)
+	await _key(KEY_TAB,false,true)
+	await _key(KEY_ENTER)
+	t.check(book.identity()==offered.spell.data.id and book.history==history and book.equipped.data.upgrades.is_empty(),"confirmed replacement expires only spell modifiers")
+	await _frame()
+	var skip = surface.find_child("Skip",true,false)
+	if not is_instance_valid(skip): return false
+	skip.grab_focus()
+	await _key(KEY_ENTER)
+	t.check(book.chosen=="skip","skip while upgrade preview runs")
+	await _key(KEY_N,true)
+	t.check(book.history==history and game.wave==3,"old launch unchanged before new cast")
+	main._on_wave_ended()
+	surface = prayer.audience
+	await _key(KEY_F4)
+	speaker.delayed = true
+	speaker.plan(F.frost())
+	await _submit("ice")
+	t.check(s.phase=="composing","pending exercise")
+	await _key(KEY_N,true)
+	speaker.replay()
+	await _frame()
+	t.check(game.wave==4 and book.identity()==offered.spell.data.id and s.phase=="closed","next wave beats late network")
+	return true
+
+func _reset_scene() -> void:
+	if game.game_state=="shop": shop.continue_btn.pressed.emit()
+	if game.game_state=="fight": main._leave_fight("gameover")
+	main.start_game()
+	await _frame()
+
+func run(runner):
+	t = runner
+	main = t.main
+	shop = main.shop
+	game = t.game
+	book = game.book
+	prayer = shop.prayer
+	s = prayer.session
+	speaker = Scripted.new()
+	s.configure(speaker)
+	Ui.large = true
+	Ui.language = "en"
+	main.front.refresh()
+	seed(1)
+	await _reset_scene()
+	game.player_stats.materials = 1000
+	main._on_wave_ended()
+	await _frame()
+	surface = prayer.audience
+	t.check(shop._current_tab=="pray" and not s.provider.enabled and speaker.requests==0,"shop opens without provider traffic")
+	_layout("initial")
+	t.check(Session.clean("A\u202e\u2067B\nC")=="AB C","untrusted controls removed")
+	t.check(not s.submit("empty") and speaker.requests==0,"explicit opt-in")
+	prayer.connect_btn.grab_focus()
+	await _key(KEY_ENTER)
+	t.check(s.provider.enabled and t.root.gui_get_focus_owner()==prayer.editor,"keyboard opt-in")
+	t.check(not s.submit("A".repeat(401)) and speaker.requests==0,"input limit")
+	await _purchases()
+	var wallet: int = game.player_stats.materials
+	await _watch_stale()
+	t.check(wallet==game.player_stats.materials and game.player_weapons.size()==2,"purchases survive failure")
+	if not await _offer_and_counter(): return false
+	if not await _choose(): return false
+	Ui.language = "ru"
+	if not await _replace(): return false
+	await _reset_scene()
+	t.check(book.upgrades.is_empty() and book.history.is_empty() and book.equipped==null,"restart clears history")
+	s.enable(false)
+	main._on_wave_ended()
+	await _frame()
+	_layout("Russian offline")
+	var attempts: int = speaker.requests
+	prayer.pass_btn.grab_focus()
+	await _key(KEY_ENTER)
+	t.check(book.choices.size()==3 and book.choices.all(func(card):return card.change.id<0),"three ordinary options offline")
+	var before: int = game.player_stats.max_hp
+	await _key(KEY_TAB)
+	await _key(KEY_TAB)
+	await _key(KEY_ENTER)
+	await _key(KEY_N,true)
+	t.check(game.player_stats.max_hp==before+2 and speaker.requests==attempts,"ordinary gain survives and does not send")
+	Ui.language = "en"
+	Ui.large = false
+	main.front.refresh()
+	return true

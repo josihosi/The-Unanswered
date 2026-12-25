@@ -2,6 +2,7 @@ extends RefCounted
 ## Integration fixture. Drive the real clock with ordinary enemies and scripted
 ## player input. Only positions, arena setup and disturbances are supplied here.
 const F := preload("res://tests/Fixtures.gd")
+const Scripted := preload("res://tests/ScriptedTransport.gd")
 const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
 const C := preload("res://scripts/spells/SpellContract.gd")
 var t
@@ -45,16 +46,25 @@ func begin(label: String, request: Dictionary, preserve := false) -> bool:
 		main.start_game()
 	if game.game_state != "fight": return false
 	main._on_wave_ended()
-	var result := compile(request,game.book.history)
-	if not result.ok:
-		t.check(false, label + " rejected " + str(result.feedback))
+	var session = main.shop.prayer.session
+	if not session.provider is Scripted:
+		session.configure(Scripted.new())
+		session.enable(true)
+	var local: Scripted = session.provider
+	local.plan(request)
+	var started := Time.get_ticks_msec()
+	var accepted: bool = session.submit("Arena test")
+	if not accepted or not await Scripted.until(t,session,["composing","checking"]) or session.phase!="offered":
+		t.check(false,label+" rejected "+session.notice+" "+str(local.last_feedback.get("code","")))
 		return false
-	# Balance evidence is tested separately so boundary layouts can exercise
-	# low-utility mechanics and negative variants without editing the graph.
-	var receipt: Dictionary = game.book.issue(result.spell, 1, {"ok":true,"id":result.spell.data.mechanics})
-	if receipt.is_empty() or not game.book.bind(receipt.id, 1, preserve):
-		t.check(false, label+" bind")
+	var offer: Dictionary = session.current_offer()
+	t.check(local.valid_request and offer.report.samples==12 and local.script_calls.is_empty() and
+		local.last_feedback.get("simulation",{}).get("ok",false) and session.repairs==0,label+" serial quote and 12 comparisons")
+	if not session.bind(preserve) or not session.skip():
+		t.check(false,label+" bind")
 		return false
+	print("QUOTE ",label," points=",offer.quote.power,"/",offer.quote.budget," horizon=",offer.quote.last,
+		" calls=",session.decisions," offline_ms=",Time.get_ticks_msec()-started)
 	main.shop.continue_btn.pressed.emit()
 	if game.game_state != "fight" or wm.magic == null:
 		t.check(false, label+" Continue")
