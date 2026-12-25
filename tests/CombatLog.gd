@@ -14,6 +14,7 @@ const KEYS := ["id","type","target","source","parent","slot","amount","value","c
 signal stepped(tick: int)
 var destination := ""
 var last := -1
+var continuous := true
 var samples := []
 var occurrences := {}
 var frames := PackedStringArray()
@@ -41,6 +42,7 @@ func sample(fight) -> void:
 	# stop() clears instances on the closing tick, preserving its final
 	# events. Sample it too, including a lethal hit or a late cast.
 	if fight.tick==last: return
+	if fight.tick!=last+1: continuous = false
 	last = fight.tick
 	var hero: Vector2 = fight.world.caster
 	var points := [last,roundi(hero.x*1000),roundi(hero.y*1000)]
@@ -85,7 +87,11 @@ static func same_samples(actual: Array, saved: Variant) -> bool:
 			elif typeof(a[key])!=typeof(n) or n!=a[key]: return false
 	return true
 
+func complete(fight) -> bool:
+	return continuous and fight.stopped and last>=0 and last==fight.tick and motion.size()==last+1
+
 func save(fight) -> bool:
+	if not complete(fight): return false
 	if destination=="" or manifest.is_empty() or FileAccess.file_exists(destination): return false
 	var body := JSON.stringify(manifest.merged(result(fight)),"",true,true)
 	if body.to_utf8_buffer().size()+1>LIMIT: return false

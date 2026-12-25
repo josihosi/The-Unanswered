@@ -97,7 +97,6 @@ class Review extends "res://tests/Journey.gd":
 		promise = book.identity()
 		if promise!=receipt.identity or book.equipped.data.mechanics!=receipt.mechanics: return fail("upgraded identity")
 		main.shop.continue_btn.pressed.emit()
-		await get_tree().process_frame
 		if wm.magic==null or game.wave!=2: return fail("wave 2")
 		var fight = wm.magic
 		recorder = CombatLog.new()
@@ -106,6 +105,7 @@ class Review extends "res://tests/Journey.gd":
 		pilot.release()
 		await get_tree().process_frame
 		if session.provider.requests!=0 or abort!="" or not fight.stopped or fight.fault!="": return fail("end or API")
+		if not recorder.complete(fight): return fail("incomplete sampling")
 		var actual := recorder.result(fight)
 		if probe!="":
 			print("PROBE FINISHED inputs=",probe," id=",promise," state=",game.game_state," replay_requests=0")

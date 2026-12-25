@@ -45,6 +45,11 @@ wish once. Preserve the logs, commit ID and checksums outside the checkout.
 The label can be a neutral trial number. A bound weapon gets a record even
 when the pilot loses the wave or never triggers a conditional effect.
 
+The recorder attaches as soon as the shop closes. It refuses to save if a
+physics tick is missing, including the first or last tick. The check script
+records at 30 FPS, replays at 120 FPS, then alters a single event count and
+requires the altered record to fail. The physics rate stays at 60 Hz.
+
 The private JSON includes the game-owned checked design, selected upgrade,
 seed, route, model label, paid request count, combat totals, observed events
 and bounded samples. It excludes user messages, credentials, provider IDs,

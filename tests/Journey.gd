@@ -252,13 +252,15 @@ func _wave() -> void:
 		return
 	var log_wave := recorder!=null and wave==2 and runtime!=null
 	if log_wave:
+		if wm.age!=0 or runtime.tick!=-1:
+			abort = "missed combat start"
+			return
 		if recorder.destination!="":
 			var api = session.provider
 			if not recorder.start(route,api.observed_model if live else "OFFLINE",api.requests if live else 0,
 					live and api.capabilities().verified,game.book.run_seed,runtime.spell):
 				abort = "unverified record"
 				return
-		recorder.sample(runtime)
 	if badge!=null: badge.show()
 	var samples := []
 	var events := {}
@@ -558,7 +560,8 @@ func _shop() -> bool:
 		await _still("training",1.8)
 		main.shop.tab_item_btn.pressed.emit()
 		await _still("relics",1.8)
+	# Continue starts the simulation synchronously. Return directly into
+	# _wave so even a long first render frame cannot hide any physics ticks.
 	main.shop.continue_btn.pressed.emit()
-	await get_tree().process_frame
 	wait_ms += Time.get_ticks_msec()-before
 	return game.game_state=="fight" and game.wave==visits+1 and not game.book.open

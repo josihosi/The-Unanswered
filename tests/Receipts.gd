@@ -35,6 +35,7 @@ func run(t):
 		record.sample(rt)
 		record.sample(rt)
 	rt.stop()
+	t.check(record.complete(rt),"a closed fight covers every tick starting from zero")
 	var facts := record.result(rt)
 	var body := JSON.stringify(record.manifest.merged(facts),"",true,true)
 	t.check(not "private-" in body and seen.size()>0 and facts.ticks==96 and facts.stats.damage>0 and
@@ -51,6 +52,15 @@ func run(t):
 	var first := Log.new()
 	var second := Log.new()
 	var fake := {"events":[],"tick":-1,"stopped":false,"stats":{},"fault":"","evidence":{},"world":w,"bodies":{}}
+	for sequence in [[1,2],[0,2],[0,1,0,1,2],[0,1]]:
+		var missed := Log.new()
+		var probe := fake.duplicate()
+		for at in sequence:
+			probe.tick = at
+			missed.sample(probe)
+		probe.tick = 2
+		probe.stopped = true
+		t.check(not missed.complete(probe),"reject skipped, late, reordered or truncated recording "+str(sequence))
 	for i in 500:
 		fake.tick += 1
 		fake.events = [{"kind":"slow","id":i+1,"amount":10}]
