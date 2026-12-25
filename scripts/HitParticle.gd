@@ -1,41 +1,33 @@
-# HitParticle.gd — короткоживущие частицы из ColorRect-узлов
 extends Node2D
-
-var lifetime: float = 0.4
-var max_lifetime: float = 0.4
-var velocities: Array[Vector2] = []
+## A burst uses one canvas item. Keep the simulation and its random stream
+## independent of whether the player wants decorative motion.
+const LIFETIME := 0.3
+var elapsed := 0.0
+var velocities := PackedVector2Array()
+var tint := Color("ffe680")
 
 func _ready() -> void:
 	if GameManager.reduced_motion:
 		hide()
 		queue_free()
 		return
-	velocities.clear()
-	for child in get_children():
-		var dir := Vector2(GameManager.visual_rng.randf_range(-1, 1), GameManager.visual_rng.randf_range(-1, 1))
-		if dir.length() < 0.1:
-			dir = Vector2.RIGHT
-		velocities.append(dir.normalized() * GameManager.visual_rng.randf_range(90.0, 200.0))
+	for i in 6:
+		var direction := Vector2(GameManager.visual_rng.randf_range(-1,1), GameManager.visual_rng.randf_range(-1,1))
+		if direction.length_squared() < 0.01: direction = Vector2.RIGHT
+		velocities.append(direction.normalized()*GameManager.visual_rng.randf_range(90,200))
 
-func set_color(c: Color) -> void:
-	for child in get_children():
-		var rect := child as ColorRect
-		if rect:
-			rect.color = c
+func set_color(color: Color) -> void:
+	tint = color
 
 func _process(delta: float) -> void:
-	lifetime -= delta
-	if lifetime <= 0.0:
+	elapsed += delta
+	if elapsed >= LIFETIME:
 		queue_free()
 		return
-	var alpha: float = clampf(lifetime / max_lifetime, 0.0, 1.0)
-	for i in range(get_child_count()):
-		if i >= velocities.size():
-			break
-		var c := get_child(i) as ColorRect
-		if c == null:
-			continue
-		c.position += velocities[i] * delta
-		var col := c.color
-		col.a = alpha
-		c.color = col
+	queue_redraw()
+
+func _draw() -> void:
+	var ink := tint
+	ink.a *= clampf(1.0-elapsed/LIFETIME,0,1)
+	for velocity in velocities:
+		draw_rect(Rect2((velocity*elapsed).round()-Vector2(2,2),Vector2(4,4)),ink)

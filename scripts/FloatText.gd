@@ -1,20 +1,31 @@
-# FloatText.gd — Floating damage/pickup numbers
 extends Node2D
+## Show actual damage over a short volley. Spell and gun losses get separate
+## totals so a stream of pellets cannot completely obscure a spell's hit.
+const DURATION := 0.56
+const WINDOW := 18
+var amount := 0.0
+var born := 0
+var elapsed := 0.0
 
 @onready var label: Label = $Label
 
-var velocity: Vector2 = Vector2(0, -60)
-var lifetime: float = 0.9
-
-func setup(text: String, color: Color) -> void:
+func _ready() -> void:
+	born = GameManager.active_tick
 	z_index = 3
-	if GameManager.reduced_motion: velocity = Vector2.ZERO
-	label.text = text
-	label.modulate = color
+	label.add_theme_constant_override("outline_size",3)
+	label.add_theme_color_override("font_outline_color",Color("10172b"))
+	label.add_theme_font_size_override("font_size",16)
+
+func accepts_hit() -> bool:
+	return not is_queued_for_deletion() and GameManager.active_tick-born < WINDOW
+
+func add_loss(value: float, spell: bool) -> void:
+	amount += value
+	label.text = String.num(amount,1).trim_suffix(".0")
+	label.add_theme_color_override("font_color",Color("8beedc") if spell else Color("ffe88b"))
 
 func _process(delta: float) -> void:
-	global_position += velocity * delta
-	lifetime -= delta
-	modulate.a = lifetime / 0.9
-	if lifetime <= 0:
-		queue_free()
+	if not GameManager.reduced_motion: global_position.y -= 76.0*delta
+	elapsed += delta
+	modulate.a = clampf((DURATION-elapsed)*4.0,0,1)
+	if elapsed >= DURATION: queue_free()

@@ -1,7 +1,6 @@
-# Bullet.gd
-# Area2D — мониторинг включён, collision layer/mask настроены в сцене.
-# Дополнительно: overlap-проверка через расстояние как fallback.
 extends Area2D
+## The wave clock collects swept impacts. Optional engine contacts share the
+## same pending table so each bullet can pay a given enemy only once.
 
 const HIT_PARTICLE_SCENE := preload("res://scenes/HitParticle.tscn")
 

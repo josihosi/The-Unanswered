@@ -12,6 +12,7 @@ var slow_factor := 1.0
 var immobilized := false
 var held := false
 var _flash := 0.0
+var _numbers := {}
 var hp: float       = 20.0
 var max_hp: float   = 20.0
 var speed: float    = 70.0
@@ -140,7 +141,7 @@ func take_hit(dmg: float, spell := false, packet := 0, source := 0, credit := "g
 	if applied <= 0.0: return receipt
 	GameManager.player_stats["total_damage"] += applied
 	_update_health_bar()
-	_show_damage_number(applied)
+	_show_damage_number(applied, spell)
 	var ls := float(GameManager.player_stats["lifesteal"])
 	if not spell and ls > 0.0:
 		var player := get_tree().get_first_node_in_group("player")
@@ -186,11 +187,14 @@ func _spawn_drops() -> void:
 		get_tree().current_scene.get_node("GameObjects").add_child(drop)
 		drop.global_position = global_position + Vector2(randf_range(-20, 20), randf_range(-20, 20))
 
-func _show_damage_number(dmg: float) -> void:
-	var ft := FLOAT_TEXT_SCENE.instantiate()
-	get_tree().current_scene.get_node("GameObjects").add_child(ft)
-	ft.global_position = global_position + Vector2(0, -30)
-	ft.call("setup", String.num(dmg, 1).trim_suffix(".0"), Color.YELLOW)
+func _show_damage_number(dmg: float, spell: bool) -> void:
+	var ft = _numbers.get(spell)
+	if not is_instance_valid(ft) or not ft.accepts_hit():
+		ft = FLOAT_TEXT_SCENE.instantiate()
+		get_tree().current_scene.get_node("GameObjects").add_child(ft)
+		ft.global_position = global_position + Vector2(15 if spell else -15, -56 if is_boss else -34)
+		_numbers[spell] = ft
+	ft.add_loss(dmg,spell)
 
 func _update_health_bar() -> void:
 	if health_bar:
