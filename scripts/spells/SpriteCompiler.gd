@@ -1,0 +1,207 @@
+extends RefCounted
+## Pixel art is independent of every gameplay radius and damage calculation.
+## Frames store ink indices 1..4. Zero is transparent.
+const Contract := preload("res://scripts/spells/SpellContract.gd")
+const VERSION := "joint-4"
+const X := [1024, 946, 724, 392, 0, -392, -724, -946, -1024, -946, -724, -392, 0, 392, 724, 946]
+const WAVE := [0, 1, 0, -1]
+const PALETTES := {
+	"ice": [Color("31569f"), Color("48aad6"), Color("8bebff"), Color("f5ffff")],
+	"amber": [Color("983248"), Color("f36b36"), Color("ffbc58"), Color("fff5be")],
+	"violet": [Color("573783"), Color("9b72e9"), Color("eea2ff"), Color("fff2fa")],
+	"jade": [Color("286557"), Color("47b68a"), Color("b0fb74"), Color("f7ffd1")],
+}
+static var _cache := {}
+
+
+static func _rotate(v: Vector2, angle: int) -> Vector2:
+	var a: int = X[posmod(angle, 16)]
+	var b: int = X[posmod(angle - 4, 16)]
+	return Vector2(v.x * a - v.y * b, v.x * b + v.y * a) / 1024.0
+
+static func _socket(n: int, span: Vector2) -> Vector2:
+	return span * Vector2(n % 3 - 1, floori(n / 3.0) - 1) * 0.5
+
+static func _pose(p: Dictionary, track: String, frame: int, motion: String) -> Vector3i:
+	var wave: int = WAVE[(frame + p.phase) % 4]
+	var movement: int = p.travel * wave
+	var angle: int = p.swing * wave
+	if track == "action" and p.pose == "extend": return Vector3i(movement, 0, angle)
+	if track == "impact" and p.role == "body": return Vector3i(-movement, 0, -angle)
+	if track == "idle" and p.pose == "breathe": return Vector3i(0, -movement, angle)
+	if track == "idle" and p.pose == "blink": return Vector3i(0, 0, 0)
+	if track == motion:
+		match p.pose:
+			"stride": return Vector3i(movement, -absi(movement), angle)
+			"flap": return Vector3i(0, movement, angle)
+			"sway": return Vector3i(0, -movement, -angle)
+			"rotate": return Vector3i(0, 0, angle)
+		if p.role == "body" and motion == "crawl": return Vector3i(0, 1, 0)
+		if p.role == "body" and motion == "bank": return Vector3i(0, 0, angle)
+	return Vector3i.ZERO
+
+static func _joint(p: Dictionary, parent: Dictionary, shift: Vector3i, mirrored: bool, id: int) -> Dictionary:
+	var hand := -1 if mirrored else 1
+	var attach := _socket(p.socket, parent.span) + Vector2(p.x + shift.x, p.y + shift.y)
+	attach.x *= hand
+	var angle: int = parent.angle + (p.turn + shift.z) * hand
+	var span := Vector2(p.w, p.h)
+	var pivot := _socket(p.pivot, span)
+	pivot.x *= hand
+	var center: Vector2 = parent.pos + _rotate(attach, parent.angle) - _rotate(pivot, angle)
+	return {"id": id, "pos": center.snapped(Vector2.ONE * 0.5), "angle": angle,
+		"span": span, "hand": hand, "part": p, "z": p.z}
+
+static func _inside(shape: String, u: float, v: float, w: int, h: int) -> bool:
+	if absf(u) >= 1.0 or absf(v) >= 1.0: return false
+	var r := u*u + v*v
+	match shape:
+		"rectangle", "line": return true
+		"diamond": return absf(u) + absf(v) <= 1.01
+		"wedge", "triangle": return absf(v) * 2.0 <= 1.0 - u
+		"taper": return absf(v) <= 0.65 - u * 0.35
+		"ellipse": return r <= 1.0
+		"crescent": return r <= 1.0 and (u - 0.5) * (u - 0.5) + v*v > 0.58
+		"arc": return v <= 0 and r <= 1.0 and r >= 0.30
+		"capsule":
+			if w < h: return u*u + pow(maxf(0, (absf(v) - 1) * h / w + 1), 2) <= 1
+			return v*v + pow(maxf(0, (absf(u) - 1) * w / h + 1), 2) <= 1
+	return false
+
+static func _pixels(art: Dictionary, track: String, frame: int) -> Dictionary:
+	var size_px: int = art.size
+	var joints := [{"pos": Vector2.ONE * (size_px * 0.5), "span": Vector2.ZERO, "angle": 0}]
+	var reflected := {}
+	var layers := []
+	for i in art.parts.size():
+		var p: Dictionary = art.parts[i]
+		var pose := _pose(p, track, frame, art.motion)
+		var joint := _joint(p, joints[p.parent], pose, false, i + 1)
+		joints.append(joint)
+		layers.append(joint)
+		if p.mirror != "none" or reflected.has(p.parent):
+			var mirror := _joint(p, reflected.get(p.parent, joints[p.parent]), pose, true, i + 1)
+			if p.mirror == "tree" or reflected.has(p.parent): reflected[i + 1] = mirror
+			layers.append(mirror)
+	if layers.size() > 24:
+		return {"code": "PART_LIMIT", "used": layers.size(), "allowed": 24}
+	layers.sort_custom(func(a, b): return a.z < b.z or (a.z == b.z and a.id < b.id))
+	var pixels := PackedByteArray()
+	var visible := PackedByteArray()
+	pixels.resize(size_px * size_px)
+	visible.resize(size_px * size_px)
+	var off := 0
+	var clipped_part := 0
+	for layer in layers:
+		var p: Dictionary = layer.part
+		var pos: Vector2 = layer.pos
+		var radius := ceili(Vector2(p.w, p.h).length() / 2.0) + 1
+		var a: int = X[posmod(layer.angle, 16)]
+		var b: int = X[posmod(layer.angle - 4, 16)]
+		var h: float = 1.0 if track == "idle" and p.pose == "blink" and frame == 2 else p.h
+		for y in range(floori(pos.y) - radius, ceili(pos.y) + radius):
+			for x in range(floori(pos.x) - radius, ceili(pos.x) + radius):
+				var dx := x + 0.5 - pos.x
+				var dy := y + 0.5 - pos.y
+				# Resolve half-pixel ties toward the lower index.
+				var u: float = ((dx*a + dy*b) / 512.0 + 0.0001) * layer.hand / p.w
+				var v: float = ((dy*a - dx*b) / 512.0 + 0.0001) / h
+				if not _inside(p.shape, u, v, p.w, p.h): continue
+				if x < 0 or x >= size_px or y < 0 or y >= size_px:
+					off += 1
+					clipped_part = layer.id
+					continue
+				pixels[y*size_px+x] = p.ink + 1
+				visible[y*size_px+x] = layer.id
+	if off > 0:
+		return {"code": "CLIPPED", "part": clipped_part, "track": track, "frame": frame, "pixels": off}
+	var sockets := {}
+	for socket in art.sockets:
+		var joint: Dictionary = joints[socket.part]
+		var point: Vector2 = (joint.pos + _rotate(Vector2(socket.x, socket.y), joint.angle)).round()
+		if not Rect2(Vector2.ZERO, Vector2.ONE * size_px).has_point(point):
+			return {"code": "SOCKET_OUTSIDE", "field": socket.name}
+		sockets[socket.name] = [int(point.x), int(point.y)]
+	var bounds := [size_px, size_px, -1, -1]
+	var ink := [0, 0, 0, 0]
+	var coverage := 0
+	var outline := pixels.duplicate()
+	for y in size_px:
+		for x in size_px:
+			var index := y * size_px + x
+			if pixels[index]:
+				ink[pixels[index]-1] += 1
+				coverage += 1
+				bounds[0] = mini(bounds[0], x)
+				bounds[1] = mini(bounds[1], y)
+				bounds[2] = maxi(bounds[2], x)
+				bounds[3] = maxi(bounds[3], y)
+			elif (x > 0 and pixels[index-1]) or (x+1 < size_px and pixels[index+1]) \
+					or (y > 0 and pixels[index-size_px]) or (y+1 < size_px and pixels[index+size_px]):
+				outline[index] = 1
+	if coverage < 6 or ink[1] + ink[2] + ink[3] < 3:
+		return {"code": "UNREADABLE", "coverage": coverage, "track": track}
+	if track == "idle" and frame == 0:
+		for i in art.parts.size():
+			var p: Dictionary = art.parts[i]
+			if not visible.has(i+1) and p.role not in ["effect", "ornament"]:
+				return {"code": "HIDDEN_PART", "part": i + 1}
+			if p.parent and p.role not in ["effect", "ornament"]:
+				var parent: Dictionary = joints[p.parent]
+				if joints[i+1].pos.distance_to(parent.pos) > (joints[i+1].span.length() + parent.span.length()) / 2 + 2:
+					return {"code": "DETACHED_PART", "part": i + 1}
+	return {"pixels": outline, "sockets": sockets, "metrics": {"bounds": bounds,
+		"coverage": coverage, "inks": ink, "parts": layers.size(), "sockets": sockets, "clipped": 0}}
+
+static func raster(art: Dictionary) -> Dictionary:
+	var error := Contract.validate("draw_sprite", art)
+	if not error.is_empty(): return error
+	if art.size * art.scale > 4800: return {"code": "WORLD_SIZE"}
+	var depths := [0]
+	var mirrored := [false]
+	for i in art.parts.size():
+		var p: Dictionary = art.parts[i]
+		if p.parent > i or (p.parent == 0) != (i == 0) or (i == 0 and (p.role != "body" or p.mirror != "none")):
+			return {"code": "JOINT", "part": i + 1}
+		if p.w > art.size or p.h > art.size: return {"code": "CANVAS", "part": i + 1}
+		if depths[p.parent] >= 5: return {"code": "JOINT_DEPTH", "part": i + 1}
+		if mirrored[p.parent] and p.mirror != "none": return {"code": "DOUBLE_MIRROR", "part": i + 1}
+		depths.append(depths[p.parent] + 1)
+		mirrored.append(mirrored[p.parent] or p.mirror == "tree")
+	var names := {}
+	for socket in art.sockets:
+		if socket.part > art.parts.size() or names.has(socket.name): return {"code": "SOCKET"}
+		names[socket.name] = true
+	var tracks := ["idle", "action", "impact"]
+	if art.motion != "still": tracks.append(art.motion)
+	var atlas_data := {}
+	for track in tracks:
+		var frames := []
+		for frame in 4:
+			var result := _pixels(art, track, frame)
+			if result.has("code"): return result
+			frames.append(result)
+		atlas_data[track] = frames
+	return {"tracks": atlas_data, "metrics": atlas_data.idle[0].metrics, "bytes": tracks.size() * 16 * art.size * art.size}
+
+static func image(art: Dictionary, pixels: PackedByteArray) -> Image:
+	var img := Image.create_empty(art.size, art.size, false, Image.FORMAT_RGBA8)
+	for y in art.size:
+		for x in art.size:
+			var ink := pixels[y * art.size + x]
+			if ink: img.set_pixel(x, y, PALETTES[art.palette][ink - 1])
+	return img
+
+static func atlas(art: Dictionary) -> Dictionary:
+	var key := Contract.fingerprint([VERSION, art])
+	if not _cache.has(key):
+		var rasterized := raster(art)
+		var baked := {}
+		for track in rasterized.tracks:
+			baked[track] = []
+			for frame in rasterized.tracks[track]:
+				baked[track].append({"texture": ImageTexture.create_from_image(image(art, frame.pixels)),
+					"sockets": frame.sockets})
+		if _cache.size() >= 16: _cache.erase(_cache.keys()[0])
+		_cache[key] = baked
+	return _cache[key]

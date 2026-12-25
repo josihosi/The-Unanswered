@@ -1,0 +1,271 @@
+extends RefCounted
+## Upper bounds over typed production edges. The runtime spends the same
+## per-rule reservations even when a selected action later loses its target.
+const C := preload("res://scripts/spells/SpellContract.gd")
+const Graph := preload("res://scripts/spells/SpellGraph.gd")
+var definition: Dictionary
+var graph: Dictionary
+var last := 0
+var reached := {}
+var error := {}
+var _latest := {}
+var _grades := {}
+var _hops := 0
+
+static func _over(key: String, actual: int, allowed: int, rule := 0) -> Dictionary:
+	return {"code": "OVER_" + key.to_upper(), "used": actual, "allowed": allowed, "rule": rule}
+
+static func payload(p: Dictionary) -> Dictionary:
+	var result := {"damage": 0, "power": 0, "slow": 0, "forced": 0, "control": 0, "heal10": 0,
+		"applications": 1 + p.neighbors, "statuses": 0, "tail": 0, "payments": 0}
+	var stacks: int = Graph.named(p.effects, "consume").get("amount", 0)
+	for e in p.effects:
+		match e.kind:
+			"damage":
+				var hp := C.ceil_div(e.amount * (p.scale + p.extra * stacks), 100)
+				result.damage += hp
+				result.heal10 += floori(hp * p.leech / 10.0)
+			"slow":
+				result.slow += e.amount * e.duration
+				result.power += C.ceil_div(e.amount * e.duration, C.WEIGHTS.slow)
+			"push", "pull":
+				result.forced += e.amount
+				result.power += C.ceil_div(e.amount, C.WEIGHTS.push)
+			"stun", "hold":
+				result.control += e.duration
+				result.power += C.ceil_div(e.duration, C.WEIGHTS.stun)
+			"heal": result.heal10 += e.amount * 10
+			"burn":
+				result.damage += e.ticks * e.amount
+				result.applications += e.ticks
+				result.payments += e.ticks
+				result.tail = maxi(result.tail, e.ticks * e.interval)
+		if e.kind in ["mark", "streak", "burn", "slow", "stun", "hold"]: result.statuses += 1
+		if e.has("duration"): result.tail = maxi(result.tail, e.duration + 1)
+	result.power += result.damage + p.neighbors + C.ceil_div(result.heal10 * C.WEIGHTS.heal, 10)
+	return result
+
+func _visit(source: int, when: String, time: int, generation: int, trail: Array, instant: int, anchors: int) -> void:
+	if not error.is_empty(): return
+	if time > C.MAX_HORIZON:
+		error = _over("horizon", time, C.MAX_HORIZON)
+		return
+	last = maxi(last, time)
+	for id in graph.children.get(source, {}).get(when, []):
+		var r: Dictionary = definition.rules[id-1]
+		var level := Graph.named(r.tests, "generation")
+		if not level.is_empty() and generation > level.max: continue
+		var gen: int = generation + int(not level.is_empty())
+		var token: int = id + generation * 100
+		if token in trail:
+			error = {"code": "CYCLE", "rule": id}
+			return
+		var due: int = time + r.delay + (r.repeat - 1) * r.gap
+		if when == "timer": due += r.at
+		var height := 1 if due != time else instant + 1
+		if height > 8 or trail.size() >= 32 or anchors > 4:
+			error = {"code": "DEPTH", "rule": id}
+			return
+		reached[id] = true
+		last = maxi(last, due)
+		var key := Vector4i(token, height, anchors, trail.size())
+		if _latest.get(key, -1) >= due: continue
+		_latest[key] = due
+		_hops += 1
+		if _hops > 4096:
+			error = {"code": "EXPANSION"}
+			return
+		var next := trail + [token]
+		for a in r.actions:
+			if not error.is_empty(): return
+			match a.kind:
+				"create", "link", "convert":
+					var b: Dictionary = definition.bodies[a.body - 1]
+					var end: int = due + b.life
+					last = maxi(last, end)
+					var links := anchors + 1 if a.get("frame") == "source" else 0
+					if links > 4:
+						error = {"code": "ANCHOR_DEPTH", "rule": id}
+						return
+					for event in graph.children.get(a.body, {}):
+						if event == "arrival": continue
+						var time_bound := due if event in ["timer", "spawn"] else end
+						if event == "cross" and b.get("sense_until", 0):
+							time_bound = mini(time_bound, b.sense_until - 1)
+						if event in ["catch", "arena_death", "arena_birth"]:
+							for child in graph.children[a.body][event]:
+								var cap := Graph.named(definition.rules[child-1].tests, "before")
+								if not cap.is_empty(): time_bound = mini(time_bound, cap.age)
+						_visit(a.body, event, time_bound, gen, next, height if time_bound == due else 0, links)
+				"apply":
+					var p: Dictionary = definition.payloads[a.payload-1]
+					var pricing := payload(p)
+					last = maxi(last, due + pricing.tail)
+					for e in p.effects:
+						if e.kind == "mark" and e.channel <= definition.channels.size():
+							last = maxi(last, due + definition.channels[e.channel - 1].life)
+					for event in graph.children.get(-a.payload, {}):
+						var tail: int = pricing.tail if event in ["tick", "death"] and pricing.payments else 0
+						_visit(-a.payload, event, due + tail, gen, next, height if tail == 0 else 0, anchors)
+				"travel":
+					var target: int = r.select.get("body", source)
+					_visit(target, "arrival", due + a.hops * a.delay, gen, next, 0, anchors)
+		if not definition.copy.is_empty() and id == definition.copy.rule:
+			for event in ["cast", "timer"]:
+				_visit(100, event, due + definition.copy.delay, gen, next, 0, 0)
+
+static func _fit(total: Dictionary, cd: int) -> String:
+	@warning_ignore("integer_division")
+	var k: int = 1 + total.last / cd
+	if k > 3: return "overlap"
+	for key in C.AGGREGATE:
+		if k * total[key] > C.AGGREGATE[key]: return key
+	return ""
+
+func price(d: Dictionary, links: Dictionary, cooldown: int, upgrades: int, final: bool) -> Dictionary:
+	definition = d
+	graph = links
+	for event in ["cast", "timer", "threshold"]:
+		_visit(0, event, 0, 0, [], 0, 0)
+	if not error.is_empty(): return error
+	if last > C.MAX_HORIZON: return _over("horizon", last, C.MAX_HORIZON)
+	if final and reached.size() < d.rules.size(): return {"code": "UNREACHABLE_RULE"}
+	var total := {"power": 0, "damage": 0, "slow": 0, "control": 0, "forced": 0, "blocked": 0,
+		"last": last, "rate": C.RATE + mini(10, upgrades), "rules": [], "uses": {}, "costs": []}
+	for key in C.ROOT: total[key] = 0
+	for key in C.AGGREGATE: total[key] = 0
+	var counts := {}
+	var routes := {}
+	var live_types := {}
+	var readers := {}
+	var action_flags := {}
+	for i in d.rules.size():
+		var r: Dictionary = d.rules[i]
+		for a in r.actions:
+			if a.has("body"):
+				counts[a.body] = mini(65, counts.get(a.body, 0) + r.quota * a.get("count", 1))
+			if a.kind == "transfer":
+				routes[r.source] = routes.get(r.source, 0) + r.quota
+			if a.kind == "turn": action_flags[r.source] = true
+	var shots_by_type := {}
+	for i in d.rules.size():
+		var id: int = i + 1
+		var r: Dictionary = d.rules[i]
+		var quota: int = r.quota
+		var selects: int = r.select.get("limit", 2 if r.select.kind == "endpoints" else 1)
+		var source: Dictionary = d.bodies[r.source-1] if r.source > 0 else {}
+		var per_source: int = r.each * r.repeat * selects
+		if r.source == 0 or r.source == 100:
+			quota = mini(quota, r.repeat * selects)
+		if r.source > 0 and counts.has(r.source):
+			quota = mini(quota, counts[r.source] * per_source)
+		var initial: int = total.power
+		var usage := {"quota": quota, "each": r.each, "selects": selects,
+			"created": 0, "applications": 0, "power": 0}
+		total.executions += quota
+		var peak := C.ceil_div(quota, r.repeat) if r.event == "timer" else quota
+		total.per_tick += peak
+		if r.delay or r.repeat > 1: total.queued += quota
+		if r.select.kind == "near":
+			total.requests += peak
+		if r.event in ["contact", "enter", "exit", "cross", "stay", "coverage"]:
+			total.encounters += quota
+			total.pairs += quota
+		if r.event == "catch":
+			var ceiling: int = Graph.named(r.tests, "shot").max_hp
+			total.catches += quota
+			total.blocked += quota * ceiling
+			total.power += quota * ceiling
+		var source_kind: String = source.get("kind", "")
+		if source_kind == "actor" and r.event in ["timer", "contact", "return"]: total.actions += quota
+		for a in r.actions:
+			match a.kind:
+				"create", "convert", "link":
+					var b: Dictionary = d.bodies[a.body-1]
+					var count: int = quota * a.get("count", 1)
+					usage.created += count
+					if b.kind in ["point", "link", "actor", "zone"]: total.power += count
+					if b.kind == "link":
+						total.links += count
+						total.link_creations += count
+					else:
+						total.created += count
+						total.live += count
+					if a.kind == "convert": total.conversions += count
+					if b.kind == "actor": total.actors += count
+					if b.kind == "zone" or (b.kind == "actor" and graph.children.get(a.body, {}).has("catch")):
+						total.sensors += count
+					if b.kind == "shot": total.shots += count
+					var path: Dictionary = b.get("path", {})
+					var shape: Dictionary = b.get("shape", {})
+					var pieces := 4 if path.get("kind") in ["spiral", "orbit"] else 1
+					if shape.get("kind") == "strip": pieces = shape.points
+					total.pieces += count * pieces
+					if path.get("kind") in ["seek", "rebound"]: total.requests += count
+					if b.get("track", 0):
+						var samples: int = b.life + 1 + mini(2, routes.get(a.body, 0))
+						if samples > 121: return _over("track", samples, 121, id)
+						total.samples += count * samples
+						total.tracks += count
+					if path.get("kind") == "playback":
+						if readers.has(path.track) or count > 1: return {"code": "ONE_READER", "rule": id}
+						readers[path.track] = true
+					if a.get("heading") == "strongest": live_types[a.body] = true
+				"apply":
+					var p: Dictionary = d.payloads[a.payload-1]
+					var price_info := payload(p)
+					usage.applications += quota * price_info.applications
+					for key in ["damage", "power", "slow", "forced", "control", "statuses", "applications", "heal10"]:
+						total[key] += quota * price_info[key]
+					total.queued += quota * price_info.payments
+					if r.select.get("radius", 0) > 300: total.power += quota
+					if r.select.get("order") == "strongest" or live_types.has(r.source): total.power += quota
+					var m: String = source.get("path", {}).get("kind", "")
+					if r.event == "contact" and (m in ["seek", "rebound", "return"] \
+							or source.get("path", {}).get("approach", 0) > 0 or action_flags.has(r.source)):
+						total.power += quota
+					if source_kind == "shot" and r.event == "contact":
+						shots_by_type[r.source] = shots_by_type.get(r.source, 0) + quota
+					if p.share: total.adjacency += quota * 32
+				"travel":
+					var members: int = r.select.get("body", r.source)
+					if members <= 0: return {"code": "SEED", "rule": id}
+					var body: Dictionary = d.bodies[members-1]
+					var geometric := 1
+					for hop in a.hops: geometric = mini(a.visits, 1 + geometric*a.fan)
+					var visits := mini(mini(geometric, a.visits), counts.get(members, a.visits))
+					total.traversals += quota
+					total.arrivals += quota * visits
+					total.queued += quota * visits
+					total.adjacency += quota * visits * (2*(body.degree-1) if body.kind == "link" else 4)
+				"depart":
+					if r.quota > 3 * counts.get(r.source, 1): return {"code": "TRIPS", "rule": id}
+		usage.power = total.power - initial
+		total.rules.append(usage)
+		if usage.power: total.costs.append([id, usage.power])
+		for key in C.ROOT:
+			if total[key] > C.ROOT[key]: return _over(key, total[key], C.ROOT[key], id)
+	for type in shots_by_type:
+		total.power += maxi(0, shots_by_type[type] - counts.get(type, 0))
+	total.costs.sort_custom(func(a, b): return a[1] > b[1] or (a[1] == b[1] and a[0] < b[0]))
+	@warning_ignore("integer_division")
+	var allowance: int = total.rate * cooldown / 60
+	var shortest := maxi(60, 6 * C.ceil_div(total.power * 10, total.rate))
+	while shortest <= 360 and _fit(total, shortest) != "": shortest += 6
+	total.min_cooldown = shortest if shortest <= 360 else 0
+	if total.power > allowance:
+		var err := _over("power", total.power, allowance, d.rules.size())
+		err.min_cooldown = total.min_cooldown
+		err.contributors = total.costs.slice(0, 3)
+		return err
+	var bottleneck := _fit(total, cooldown)
+	@warning_ignore("integer_division")
+	total.overlap = 1 + last / cooldown
+	if bottleneck != "":
+		var used: int = total[bottleneck] * (1 if bottleneck == "overlap" else total.overlap)
+		var err := _over(bottleneck, used, C.AGGREGATE.get(bottleneck, 3))
+		err.min_cooldown = total.min_cooldown
+		return err
+	total.budget = allowance
+	total.remaining = allowance - total.power
+	return total

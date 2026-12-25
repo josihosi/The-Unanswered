@@ -1,0 +1,269 @@
+extends RefCounted
+## The provider and the game's independent validator share these closed shapes.
+## All times are 60 Hz ticks. All distances are arena pixels.
+
+const VERSION := "forge-4"
+const RULES := "ledger-4"
+const HZ := 60
+const RATE := 14
+const MAX_DECISIONS := 20
+const MAX_ART := 4
+const MAX_HORIZON := 480
+const LIMITS := {"bodies": 12, "payloads": 12, "rules": 24, "channels": 8, "drawings": 4}
+const ROOT := {"created": 48, "live": 24, "actors": 8, "sensors": 12, "shots": 16,
+	"links": 16, "link_creations": 24, "traversals": 4, "arrivals": 32, "tracks": 2,
+	"samples": 242, "applications": 64, "encounters": 128, "actions": 32, "executions": 256,
+	"queued": 128, "statuses": 64, "pairs": 256, "conversions": 4, "catches": 3, "heal10": 80}
+const AGGREGATE := {"live": 48, "actors": 12, "sensors": 20, "shots": 32, "links": 32,
+	"samples": 484, "applications": 128, "queued": 256, "adjacency": 512,
+	"pieces": 192, "requests": 32, "per_tick": 96}
+const WEIGHTS := {"slow": 300, "push": 5, "pull": 5, "stun": 3, "hold": 3,
+	"heal": 4, "guided": 1, "pierce": 1, "body": 1}
+const EVENTS := ["cast", "spawn", "timer", "distance", "contact", "hit", "death",
+	"enter", "stay", "exit", "cross", "threshold", "phase", "turn", "return", "release",
+	"transfer", "arrival", "tick", "expire", "arena_death", "arena_birth", "coverage", "catch"]
+const DESCRIPTIONS := {
+	"set_cast": "Start or revise. Auto, manual invoke or surviving damage. Cooldown 60..360 by 6. requires_target checks living foes in 480px.",
+	"draw_sprite": "Make art. First part body with parent 0, centered. Others attach to earlier part IDs. Pivot/socket grid 0..8 row-major (4 center). x,y offsets, turn in sixteenths. 0 dark to 3 bright. Mirror about parent. Keep all poses on canvas.",
+	"revise_sprite": "Redraw an existing rig with its original drawing ID.",
+	"define_bodies": "Declare friendly bodies. Shots contact, actors move, zones sense, links attach. Life ticks. Art is a returned drawing ID. Center anchor chosen on creation. speed in px/s, angular in degrees/s.",
+	"define_payloads": "Declare effects on enemies, or heal owner at return only. Neutral defaults scale=100 extra=0 share=0 neighbors=0 group=0 leech=0 bank=0. Share conserves damage; leech credits actual loss in a bank channel.",
+	"add_rules": "Append channels and 1..4 rules. Source 0=root, positive body ID, negative payload ID for receipts. at=0 except timer age or distance. Each source fires <=each, <=quota total selected executions per cast. delay=0 repeat=1 gap=0 rehit=0 for immediate once. self for creation, subject for contacts. body 0 in queries means foes. store refers to a handle channel. Outputs out1..out3 refer to earlier tuple actions.",
+	"copy_ability": "Replay the latest actual non-copy launch once after the selected rule, from its live source or captured point. Change one rider or scale direct power.",
+	"replace_node": "Atomically replace existing body, payload or rule records. Keep IDs. All references must remain valid.",
+	"quote": "Check costs, open dependencies, work and simulation before offering.",
+	"present": "Finish with a complete proposal. Direct requires empty omissions; approximate requires every applicable omission.",
+	"ask": "Ask one authored clarification question. Ends this turn.",
+	"decline": "Decline an unsupported, out-of-scope or unaffordable wish. Ends this turn.",
+}
+
+static var _schemas := {}
+
+static func _integer(lo: int, hi: int) -> Dictionary:
+	return {"type": "integer", "minimum": lo, "maximum": hi}
+
+static func _enum(options: Array) -> Dictionary:
+	return {"type": "integer" if options[0] is int else "string", "enum": options}
+
+static func _object(fields: Dictionary) -> Dictionary:
+	return {"type": "object", "properties": fields, "required": fields.keys(),
+		"additionalProperties": false}
+
+static func _list(schema: Dictionary, hi: int, lo := 1) -> Dictionary:
+	return {"type": "array", "items": schema, "minItems": lo, "maxItems": hi}
+
+static func _kind(variants: Dictionary) -> Dictionary:
+	var shapes := []
+	for key in variants:
+		shapes.append(_object({"kind": _enum([key])}.merged(variants[key])))
+	return {"anyOf": shapes}
+
+static func schema(tool: String) -> Dictionary:
+	if _schemas.is_empty():
+		_schemas = _build_schemas()
+		freeze(_schemas)
+	return _schemas.get(tool, {})
+
+static func _rig() -> Dictionary:
+	var xy := _integer(-16, 16)
+	var part := _object({"parent": _integer(0, 23), "role": _enum(["body", "head", "limb", "eye", "wing",
+		"tail", "shell", "crest", "appendage", "ornament", "effect"]),
+		"shape": _enum(["ellipse", "rectangle", "capsule", "diamond", "wedge", "triangle",
+		"crescent", "arc", "line", "taper"]), "w": _integer(1, 32), "h": _integer(1, 32),
+		"turn": _integer(0, 15), "pivot": _integer(0, 8), "socket": _integer(0, 8),
+		"x": xy, "y": xy, "z": _integer(-8, 8), "ink": _integer(0, 3),
+		"mirror": _enum(["none", "part", "tree"]),
+		"pose": _enum(["still", "breathe", "blink", "stride", "sway", "flap", "extend", "rotate"]),
+		"travel": _integer(0, 3), "swing": _integer(0, 2), "phase": _integer(0, 3)})
+	var socket := _object({"name": _enum(["grip", "gaze", "emit", "trail"]),
+		"part": _integer(1, 24), "x": _integer(-4, 4), "y": _integer(-4, 4)})
+	return _object({"size": _enum([16, 24, 32]), "scale": _enum([100, 150, 200]),
+		"palette": _enum(["ice", "amber", "violet", "jade"]), "period": _enum([12, 24, 36, 48]),
+		"stride": _enum([8, 16, 24]), "motion": _enum(["still", "walk", "crawl", "fly", "bank"]),
+		"parts": _list(part, 24), "sockets": _list(socket, 4, 0)})
+
+static func _body() -> Dictionary:
+	var speed := _integer(30, 900)
+	var turn := _integer(30, 720)
+	var reach := _integer(16, 480)
+	var shape := _kind({"point": {}, "disk": {"radius": _integer(2, 180)},
+		"annulus": {"start": _integer(2, 180), "end": _integer(2, 180), "width": _integer(2, 32)},
+		"strip": {"width": _integer(2, 32), "points": _integer(2, 8)},
+		"sector": {"reach": _integer(24, 144), "angle": _integer(15, 180), "windup": _integer(0, 30),
+			"active": _integer(1, 30), "recovery": _integer(0, 60)}})
+	var angular := _integer(-540, 540)
+	var path := _kind({"fixed": {}, "line": {"speed": speed},
+		"seek": {"speed": speed, "turn": turn, "reach": reach},
+		"orbit": {"radius": _integer(8, 160), "angular": angular, "approach": _integer(0, 900)},
+		"spiral": {"radius": _integer(0, 64), "growth": _integer(1, 240), "angular": angular},
+		"rebound": {"speed": speed, "turn": _integer(0, 720), "reach": reach, "legs": _integer(1, 4)},
+		"follow": {"speed": speed, "distance": _integer(0, 180)},
+		"return": {"speed": speed, "age": _integer(1, 359)},
+		"swing": {}, "thrust": {}, "playback": {"track": _integer(1, 2)}})
+	var common := {"life": _integer(1, 360), "art": _integer(1, 4)}
+	var moving := common.merged({"shape": shape, "path": path,
+		"loss": _enum(["expire", "freeze", "detach"]), "track": _integer(0, 2)})
+	return _kind({"shot": moving, "actor": moving, "zone": moving, "blade": moving,
+		"point": common, "link": common.merged({"group": _integer(1, 8), "width": _integer(2, 32),
+			"span": _integer(1, 480), "degree": _integer(1, 4),
+			"relation": _enum(["both", "forward", "pair"]), "sense_until": _integer(0, 480)})})
+
+static func _payload() -> Dictionary:
+	var channel := _integer(1, 8)
+	var effects := _kind({
+		"damage": {"amount": _integer(1, 40)},
+		"slow": {"amount": _integer(10, 50), "duration": _integer(12, 120)},
+		"push": {"amount": _integer(1, 30)}, "pull": {"amount": _integer(1, 30)},
+		"burn": {"amount": _integer(1, 8), "ticks": _integer(1, 5), "interval": _integer(12, 60),
+			"channel": channel},
+		"mark": {"channel": channel, "amount": _integer(1, 5)},
+		"consume": {"channel": channel, "amount": _integer(1, 5)},
+		"streak": {"channel": channel, "threshold": _integer(2, 6)},
+		"stun": {"duration": _integer(6, 30)}, "hold": {"duration": _integer(6, 60)},
+		"heal": {"amount": _integer(1, 8)}})
+	return _object({"recipient": _enum(["enemy", "owner"]), "element": _enum(["neutral", "frost", "ember", "venom", "storm"]),
+		"scale": _integer(25, 150), "extra": _integer(0, 125), "share": _integer(0, 50),
+		"neighbors": _integer(0, 4), "group": _integer(0, 8), "leech": _integer(0, 50),
+		"bank": _integer(0, 8), "effects": _list(effects, 4)})
+
+static func _rule() -> Dictionary:
+	var num := _integer(1, 8)
+	var group := _integer(1, 8)
+	var body := _integer(1, 12)
+	var channel := _integer(1, 8)
+	var refs := _enum(["source", "target", "subject", "parent", "owner", "cast", "impact", "carried",
+		"out1", "out2", "out3", "slot1", "slot2", "slot3", "slot4", "slot5", "slot6", "slot7", "slot8"])
+	var filters := _kind({"phase": {"value": _integer(0, 3)}, "role": {"value": _integer(0, 3)},
+		"leg": {"value": _enum(["out", "back"])}, "credit": {"value": _enum(["gun", "spell", "ally", "any"])},
+		"generation": {"max": _integer(0, 3)}, "before": {"age": _integer(1, 480)},
+		"mark": {"channel": channel, "min": _integer(1, 5)}, "amount": {"channel": channel, "min": _integer(1, 16)},
+		"exists": {"ref": refs}, "ordinary": {}, "coverage": {"count": num, "rearm": _integer(6, 120)},
+		"shot": {"max_hp": _integer(1, 40)}, "distance": {"reach": _integer(16, 480)}})
+	var selector := _kind({"self": {}, "owner": {}, "subject": {}, "parent": {}, "carried": {},
+		"stored": {"channel": channel}, "near": {"body": _integer(0, 12),
+			"order": _enum(["nearest", "strongest", "other", "unvisited", "nonadjacent", "free"]),
+			"radius": _integer(16, 480), "limit": num},
+		"members": {"body": body, "order": _enum(["first", "last"]), "limit": num},
+		"incident": {"group": group, "limit": num}, "partner": {"group": group},
+		"endpoints": {}, "connected": {"group": group, "hops": num, "limit": num}})
+	var action := _kind({
+		"create": {"body": body, "at": refs, "frame": _enum(["world", "owner", "source", "target", "subject"]),
+			"heading": _enum(["aim", "move", "nearest", "strongest", "tangent", "radial", "toward"]),
+			"offset": _integer(0, 180), "angle": _integer(0, 15), "count": _integer(1, 6),
+			"spread": _integer(0, 150), "exclude": {"type": "boolean"}},
+		"convert": {"body": body}, "link": {"body": body, "a": refs, "b": refs},
+		"store": {"channel": channel, "ref": refs}, "apply": {"payload": body, "origin": refs},
+		"retire": {"ref": refs}, "phase": {"ref": refs, "value": _integer(0, 3)},
+		"role": {"ref": refs, "value": _integer(0, 3)}, "swap": {"a": refs, "b": refs},
+		"add": {"channel": channel, "amount": _integer(1, 16)},
+		"consume": {"channel": channel, "amount": _integer(1, 16)},
+		"travel": {"group": group, "hops": num, "delay": _integer(6, 60), "visits": _integer(1, 16), "fan": num},
+		"transfer": {"group": group}, "turn": {}, "depart": {}, "settle": {"channel": channel},
+		"anchor": {"frame": _enum(["world", "owner", "source", "target", "subject"])}})
+	return _object({"source": _integer(-12, 12), "event": _enum(EVENTS), "at": _integer(0, 360),
+		"tests": _list(filters, 3, 0), "select": selector, "delay": _integer(0, 180),
+		"repeat": _integer(1, 6), "gap": _integer(0, 120), "each": _integer(1, 32),
+		"quota": _integer(1, 64), "policy": _enum(["once", "pass", "pulse", "interval", "event"]),
+		"rehit": _integer(0, 120), "actions": _list(action, 4)})
+
+static func _build_schemas() -> Dictionary:
+	var rig := _rig()
+	var body := _body()
+	var payload := _payload()
+	var rule := _rule()
+	var channel := _object({"scope": _enum(["root", "instance", "victim"]),
+		"type": _enum(["handle", "point", "mark", "streak", "status", "bank", "count"]),
+		"cap": _integer(1, 80), "life": _integer(1, 480), "stack": _enum(["target", "source"]),
+		"loss": _enum(["time", "leave", "source"])})
+	var replacements := {}
+	for item in [["body", body, 12], ["payload", payload, 12], ["rule", rule, 24]]:
+		replacements[item[0]] = {"id": _integer(1, item[2]), "record": item[1]}
+	return {
+		"set_cast": _object({"trigger": _enum(["auto", "invoke", "hurt"]), "cooldown": _integer(60, 360),
+			"requires_target": {"type": "boolean"}}),
+		"draw_sprite": rig, "revise_sprite": _object({"id": _integer(1, 4), "drawing": rig}),
+		"define_bodies": _object({"bodies": _list(body, 4)}),
+		"define_payloads": _object({"payloads": _list(payload, 4)}),
+		"add_rules": _object({"channels": _list(channel, 4, 0), "rules": _list(rule, 4)}),
+		"copy_ability": _object({"source": _enum([1]), "rule": _integer(1, 24), "delay": _integer(1, 180),
+			"origin": _enum(["source", "owner", "impact"]), "transform": _kind({
+				"scale": {"percent": _integer(25, 100)},
+				"ember": {"payload": _integer(1, 12), "amount": _integer(1, 8),
+					"ticks": _integer(1, 5), "interval": _integer(12, 60)}})}),
+		"replace_node": _object({"changes": _list(_kind(replacements), 4)}),
+		"quote": _object({}),
+		"present": _object({"trail": _enum(["none", "dots", "ribbon"]), "sound": _enum(["quiet", "chime", "crack"]),
+			"emphasis": _enum(["motion", "control", "force", "timing"]),
+			"fit": _enum(["direct", "approximate"]),
+			"omissions": _list(_enum(["shape", "motion", "target", "effect", "timing", "scale", "history"]), 7, 0)}),
+		"ask": _object({"axis": _enum(["trigger", "target", "trade", "appearance", "timing", "history"])}),
+		"decline": _object({"reason": _enum(["scope", "unsupported", "unaffordable"])}),
+	}
+
+static func tools(names: Array) -> Array:
+	var result := []
+	for name in names:
+		result.append({"type": "function", "name": name, "strict": true,
+			"description": DESCRIPTIONS[name], "parameters": schema(name)})
+	return result
+
+static func validate(name: String, args: Variant) -> Dictionary:
+	var shape := schema(name)
+	if shape.is_empty():
+		return {"code": "UNKNOWN_TOOL"}
+	return _check(shape, args, "")
+
+static func _check(shape: Dictionary, value: Variant, field: String) -> Dictionary:
+	var error := {"code": "TYPE", "field": field}
+	if shape.has("anyOf"):
+		var choices := []
+		for option in shape.anyOf:
+			choices.append(option.properties.kind.enum[0])
+			if value is Dictionary and value.get("kind") == choices.back():
+				return _check(option, value, field)
+		return {"code": "KIND", "field": field, "choices": choices}
+	match shape.type:
+		"object":
+			if not value is Dictionary: return error
+			for key in shape.required:
+				var path: String = key if field.is_empty() else field + "." + key
+				if not value.has(key):
+					return {"code": "MISSING", "field": path}
+				var child := _check(shape.properties[key], value[key], path)
+				if not child.is_empty(): return child
+			if value.size() != shape.required.size():
+				return {"code": "EXTRA", "field": field}
+		"array":
+			if not value is Array: return error
+			if value.size() < shape.minItems or value.size() > shape.maxItems:
+				return {"code": "LENGTH", "field": field, "min": shape.minItems, "max": shape.maxItems}
+			for i in value.size():
+				var child := _check(shape.items, value[i], field + "[%d]" % i)
+				if not child.is_empty(): return child
+		"integer":
+			if not value is int: return error
+			if shape.has("minimum") and (value < shape.minimum or value > shape.maximum):
+				return {"code": "RANGE", "field": field, "min": shape.minimum, "max": shape.maximum}
+		"boolean":
+			if not value is bool: return error
+		"string":
+			if not value is String: return error
+	if shape.has("enum") and not value in shape.enum:
+		return {"code": "OPTION", "field": field, "choices": shape.enum}
+	return {}
+
+static func freeze(value: Variant) -> Variant:
+	if value is Dictionary or value is Array:
+		if value.is_read_only():
+			return value
+		for child in (value.values() if value is Dictionary else value):
+			freeze(child)
+		value.make_read_only()
+	return value
+
+static func fingerprint(value: Variant) -> String:
+	return JSON.stringify(value, "", true).sha256_text()
+
+static func ceil_div(n: int, d: int) -> int:
+	@warning_ignore("integer_division")
+	return (n + d - 1) / d
