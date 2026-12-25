@@ -202,7 +202,7 @@ static func deliver(engine, root: Dictionary, rid: int, e: Dictionary) -> void:
 	if e.get("paid", false):
 		root.per_source[Vector2i(-rid, e.source)] -= 1
 		root.per_rule[-rid] -= 1
-		if e.source and e.type > 0 and e.name not in ["expire", "arrival", "contact", "release", "transfer"]:
+		if e.source and e.type > 0 and e.name not in ["expire", "destroyed", "arrival", "contact", "release", "transfer"]:
 			if not engine.exists(e.source): return
 			if engine.bodies[e.source].phase != e.phase: return
 			if e.name in ["timer", "distance", "return", "spawn"]: e.pos = engine.pos(e.source)

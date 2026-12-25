@@ -134,12 +134,14 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 				var direction := to.normalized() if to.length() > 12 else Vector2.ZERO
 				if layout=="lone": direction = (direction + Vector2(0,0.6*cos(age*1.4))).normalized()
 				if layout=="returns": direction = Vector2.UP if cos(age*2.2)>0 else Vector2.DOWN
+				if f.order!="": direction = f.direction
 				f.pos = (f.pos+direction*(0.5 if f.boss else 0.85)*(1-f.slow/100.0)).snapped(Vector2.ONE/256)
+				if f.order!="": f.pos = f.pos.clamp(Arena.ARENA.position+Vector2(16,16),Arena.ARENA.end-Vector2(16,16))
 			var d: float = f.pos.distance_to(w.caster)
-			if d < distance:
+			if f.order!="charm" and d < distance:
 				distance = d
 				aim = w.caster.direction_to(f.pos)
-			if not denied and d < f.radius+12 and contact.get(id,-1)<=clock:
+			if not denied and f.order=="" and d < f.radius+12 and contact.get(id,-1)<=clock:
 				contact[id] = clock+60
 				losses += runtime.absorb(4.0) if runtime else 4.0
 		w.aim = aim if not aim.is_zero_approx() else Vector2.RIGHT
@@ -191,7 +193,7 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 				if e.kind == "payment" and e.target==1 and layout=="boss":
 					boss_damage += e.amount
 					boss_hits += 1
-				if e.kind in ["arrival","spawn","hit","threshold","recovery","catch","slow","stun","push","pull","stage","turn","return","release","rebound","wall","reset_speed","absorb","dash","blocked","exchange","retrieve"]:
+				if e.kind in ["arrival","spawn","hit","threshold","recovery","catch","slow","stun","push","pull","stage","turn","return","release","rebound","wall","reset_speed","absorb","dash","blocked","exchange","retrieve","ally_hit","fear","panic","charm","wound","destroyed"]:
 					cues[e.kind] = cues.get(e.kind,0)+1
 				if e.kind == "spawn":
 					appearance[e.type] = appearance.get(e.type,0)+1
@@ -201,7 +203,7 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 			activations = runtime.stats.casts
 			for id in w.foes:
 				var victim: Dictionary = w.foes[id]
-				streaks[id] = streaks.get(id,0)+1 if victim.stagger or victim.held else 0
+				streaks[id] = streaks.get(id,0)+1 if victim.stagger or victim.held or victim.order!="" else 0
 				worst = maxi(worst,streaks[id])
 		else:
 			w.complete()

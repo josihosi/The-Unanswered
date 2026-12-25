@@ -33,16 +33,19 @@ static func payload(p: Dictionary, cap := 80) -> Dictionary:
 			"push", "pull":
 				result.forced += e.amount
 				result.power += C.ceil_div(e.amount, C.WEIGHTS.push)
-			"stun", "hold":
+			"stun", "hold","fear","panic","charm":
 				result.control += e.duration
 				result.power += C.ceil_div(e.duration, C.WEIGHTS.stun)
+				if e.kind=="charm":
+					result.damage += Options.ALLY_DAMAGE
+					result.applications += 1
 			"heal": result.heal10 += e.amount * 10
 			"burn":
 				result.damage += e.ticks * e.amount
 				result.applications += e.ticks
 				result.payments += e.ticks
 				result.tail = maxi(result.tail, e.ticks * e.interval)
-		if e.kind in ["mark", "streak", "burn", "slow", "stun", "hold"]: result.statuses += 1
+		if e.kind in ["mark", "streak", "burn", "slow", "stun", "hold","fear","panic","charm"]: result.statuses += 1
 		if e.has("duration"): result.tail = maxi(result.tail, e.duration + 1)
 	result.power += result.damage + p.neighbors + C.ceil_div(result.heal10 * C.WEIGHTS.heal, 10)
 	return result
@@ -220,6 +223,11 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 					var count: int = quota * a.get("count", 1)
 					usage.created += count
 					if b.has("utility"): Utility.price(total,b.utility,count)
+					if b.has("vitality"):
+						total.vitality += count*b.vitality
+						# A projectile that finishes a companion can be worth
+						# up to 16 damage even if the companion has 1 HP left.
+						total.power += count*(b.vitality+15)
 					if b.kind in ["point", "link", "actor", "zone"]: total.power += count
 					if b.kind == "link":
 						total.links += count
@@ -254,6 +262,7 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 					if a.get("heading") == "strongest": live_types[a.body] = true
 				"apply":
 					var p: Dictionary = d.payloads[a.payload-1]
+					if not Graph.named(p.effects,"charm").is_empty(): total.requests += quota
 					var price_info := payload(p, d.channels[p.bank-1].cap if p.bank and p.bank<=d.channels.size() else 80)
 					usage.applications += quota * price_info.applications
 					for key in ["damage", "power", "slow", "forced", "control", "statuses", "applications", "heal10"]:

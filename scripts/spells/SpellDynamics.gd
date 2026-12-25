@@ -237,11 +237,55 @@ static func _gate_contacts(engine, b: Dictionary, contacts: Array) -> void:
 					"subject":h, "pos":Motion.quantize(piece.a.lerp(piece.b,t)), "dir":b.dir})
 				break
 
+static func _bites(engine, b: Dictionary, contacts: Array) -> void:
+	# A surviving foe can bite at most once every half-second per familiar.
+	# A curved path is tested piece by piece rather than across a chord.
+	var radius: float = b.def.shape.radius
+	var low: Vector2 = b.pos
+	var high: Vector2 = b.pos
+	for piece in b.pieces:
+		low = low.min(piece.a).min(piece.b)
+		high = high.max(piece.a).max(piece.b)
+	for id in engine.world.candidates(low-Vector2.ONE*radius,high+Vector2.ONE*radius,false):
+		if not engine.world.targetable(id) or b.next_bite.get(id,0)>engine.tick: continue
+		var f: Dictionary = engine.world.foes[id]
+		if f.boss or f.order!="" or f.stagger or f.damage<=0: continue
+		for piece in b.pieces:
+			var t := Grid.impact(piece.a-f.previous.lerp(f.pos,piece.t0),piece.b-f.previous.lerp(f.pos,piece.t1),radius+f.radius)
+			if t==INF: continue
+			contacts.append({"kind":"bite","priority":8,"time":Grid.time_key(lerpf(piece.t0,piece.t1,t)),
+				"source":b.id,"target":id,"body":b.id,"pos":piece.a.lerp(piece.b,t)})
+			break
+
+static func wound(engine, b: Dictionary, item: Dictionary) -> void:
+	if not b.has("hp") or b.hp<=0: return
+	var amount: float
+	if item.kind=="bite":
+		var id: int = item.target
+		if not engine.world.targetable(id) or b.next_bite.get(id,0)>engine.tick or engine.holds.has(id): return
+		var f: Dictionary = engine.world.foes[id]
+		if f.boss or f.order!="" or f.stagger: return
+		b.next_bite[id] = engine.tick+30
+		amount = f.damage
+	else:
+		amount = item.shot.damage
+		if amount>16 or amount<=0 or not item.shot.claim(): return
+		engine.stats.blocked += amount
+	var paid := minf(b.hp,amount)
+	b.hp -= paid
+	engine.record("wound",{"id":b.id,"pos":item.pos,"amount":paid,"left":b.hp,"cause":item.kind})
+	if b.hp>0: return
+	b.pos = item.pos
+	engine.record("destroyed",{"id":b.id,"pos":item.pos,"type":b.type})
+	engine.dispatch(engine.event(b,"destroyed",0,item.pos))
+	engine.retire(b.id)
+
 static func stage(engine, contacts: Array) -> void:
 	for b in engine.bodies.values(): move(engine,b)
 	var groups := {}
 	for b in engine.bodies.values():
 		if b.born >= engine.tick or b.gone: continue
+		if b.has("hp"): _bites(engine,b,contacts)
 		if b.leg == "rest": continue
 		if b.has("wall_hit"): contacts.append(b.wall_hit)
 		if b.leg == "back":
@@ -256,7 +300,16 @@ static func stage(engine, contacts: Array) -> void:
 
 static func hostile(engine, shot, before: Vector2, after: Vector2, contacts: Array) -> void:
 	for b in engine.bodies.values():
-		if b.born >= engine.tick or engine.rules(b.type, "catch").is_empty(): continue
+		if b.born >= engine.tick: continue
+		if b.has("hp") and shot.damage<=16:
+			for piece in b.pieces:
+				var contact := Grid.impact(before.lerp(after,piece.t0)-piece.a, before.lerp(after,piece.t1)-piece.b,
+					float(b.def.shape.radius)+8)
+				if contact==INF: continue
+				contacts.append({"kind":"strike","priority":2,"time":Grid.time_key(lerpf(piece.t0,piece.t1,contact)),
+					"source":b.id,"target":shot.serial,"body":b.id,"shot":shot,"pos":piece.a.lerp(piece.b,contact)})
+				break
+		if engine.rules(b.type, "catch").is_empty(): continue
 		var t := Grid.impact(before - b.before, after - b.pos, _radius(b,engine.tick)+8)
 		if t == INF: continue
 		contacts.append({"kind":"shield", "priority":1, "time":Grid.time_key(t), "body":b.id,

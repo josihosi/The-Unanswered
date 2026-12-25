@@ -106,6 +106,7 @@ func _payload(effects: Array, element: String, uses: int) -> int:
 			"push","pull": list.append({"kind":name,"amount":15 if uses<=3 else 10})
 			"slow": list.append({"kind":"slow","duration":24,"amount":25 if uses<=4 else 15})
 			"stun": list.append({"kind":"stun","duration":12 if uses<=3 else 6})
+			"fear","panic","charm": list.append({"kind":name,"duration":Options.INFLUENCE[name]})
 			"hold": list.append({"kind":"hold","duration":30})
 			"burn":
 				_d.channels.append({"scope":"victim","type":"status","cap":1,"life":37,"stack":"target","loss":"time"})
@@ -216,6 +217,7 @@ func _emit(part: Dictionary, look: String, parent: Dictionary, when: String) -> 
 	if not _problem.is_empty(): return
 	if extra.has("then"): body.steps = extra.then
 	if extra.has("walls"): body.walls = extra.walls
+	if extra.has("vitality"): body.vitality = extra.vitality.hp
 	if extra.has("cue"): body.cue = extra.cue
 	_d.bodies.append(body)
 	var id: int = _d.bodies.size()
@@ -224,6 +226,7 @@ func _emit(part: Dictionary, look: String, parent: Dictionary, when: String) -> 
 		_fail(utility.code,"options",utility.hint)
 		return
 	if body.has("utility"): _used[id] = true
+	if body.has("vitality"): _used[id] = true
 	var path: String = form.get("path","")
 	var action := {"kind":"create","body":id,"at":"impact","frame":"world",
 		"heading":{"cursor":"aim","movement":"move","forward":"tangent"}.get(part.aim,part.aim),
@@ -291,6 +294,12 @@ func _emit(part: Dictionary, look: String, parent: Dictionary, when: String) -> 
 					action.heading = "tangent"
 					opts.delay = 6
 					last += opts.delay
+			"on_destroyed":
+				if not owner.has("vitality"):
+					_fail("NO_HEALTH","when","Give the parent companion vitality for lethal damage, or use on_expiry for timeout.")
+					return
+				event = "destroyed"
+				last += owner.life
 			"on_blocked":
 				if owner.get("utility",{}).get("kind")!="dash":
 					_fail("NO_DASH","when","Use on_blocked after a dash. For a projectile hitting the arena wall use on_wall.")
@@ -343,7 +352,7 @@ func _emit(part: Dictionary, look: String, parent: Dictionary, when: String) -> 
 		if body.kind=="point" or form.kind=="retrace" or action.kind!="create":
 			_fail("ATTACH_FORM","options","Use attach on moving bodies, fields or blades, not pins, conversions or retraces.")
 			return
-		if to=="source" and (source<=0 or event in ["expire","return","release"]):
+		if to=="source" and (source<=0 or event in ["expire","destroyed","return","release"]):
 			_fail("ATTACH_SOURCE","options","Choose a living parent such as on_touch or drop_three, or attach to ground.")
 			return
 		if to in ["victim","victim_only"]:
@@ -374,6 +383,7 @@ func _emit(part: Dictionary, look: String, parent: Dictionary, when: String) -> 
 			return
 		if (marker in ["turn","return"] and not Options.returns(body)) or \
 				(marker=="wall" and not body.has("walls")) or \
+				(marker=="destroyed" and not body.has("vitality")) or \
 				(marker=="catch" and part.contact.kind!="intercept") or \
 				(marker=="hit" and part.contact.kind in ["passive","intercept"]):
 			_fail("CUE_EVENT","options","Choose an event this body can produce. Spawn and retire work for any body.")

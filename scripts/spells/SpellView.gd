@@ -83,6 +83,10 @@ func consume() -> void:
 			"absorb","blocked":
 				if not accents.has(h) or e.kind!=accents[h].when: _cue("rim",e,12)
 			"exchange","dash","retrieve": _cue("beam",e,10,{"from":e.from})
+			"wound": _animate(h,"impact",10)
+			"destroyed":
+				if not accents.has(h) or e.kind!=accents[h].when: _cue("rays",e,15)
+			"ally_hit": _cue("flash",e,9)
 	frames.clear()
 	for b in game.bodies.values():
 		if b.def.kind != "link": frames[b.id] = frame_for(b)
@@ -150,6 +154,10 @@ func _draw() -> void:
 		if job.kind == "hop" and job.from: _hop(job)
 	for b in game.bodies.values():
 		if frames.has(b.id): _sprite(b,frames[b.id])
+		if b.has("hp") and frames.has(b.id):
+			var corner: Vector2 = frames[b.id].at-Vector2(15,24)
+			draw_rect(Rect2(corner,Vector2(30,5)),INK)
+			draw_rect(Rect2(corner+Vector2.ONE,Vector2(28.0*b.hp/b.def.vitality,3)),FRIEND)
 		if b.get("barrier",0.0)>0:
 			var ratio: float = b.barrier/b.def.utility.hp
 			draw_arc(game.world.caster,28,-PI/2,TAU*ratio-PI/2,38,Color(FRIEND,0.84),3)
@@ -356,6 +364,13 @@ func _state() -> void:
 			"slow":
 				for i in 2: draw_line(at+Vector2(-9,17+i*4),at+Vector2(9,17+i*4),FRIEND,2)
 	for state in game.holds.values():
+		if state.kind in ["fear","panic","charm"] and game.world.foes.has(state.target):
+			var pos: Vector2 = game.world.foes[state.target].pos
+			if state.kind=="charm":
+				draw_arc(pos,22,0,TAU,25,FRIEND,2)
+				_label(pos+Vector2(-5,-22),"+",FRIEND)
+			else:
+				_label(pos+Vector2(-5,-22),"!" if state.kind=="fear" else "?!",WARM)
 		if state.kind == "stun" and game.exists(-state.target):
 			var pt := game.pos(-state.target)
 			draw_rect(Rect2(pt-Vector2.ONE*17,Vector2.ONE*34),FRIEND,false,2)

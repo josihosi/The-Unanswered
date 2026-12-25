@@ -4,6 +4,8 @@ extends RefCounted
 const Links := preload("res://scripts/spells/InstanceLinks.gd")
 const Graph := preload("res://scripts/spells/SpellGraph.gd")
 const C := preload("res://scripts/spells/SpellContract.gd")
+const Options := preload("res://scripts/spells/SpellOptions.gd")
+const Motion := preload("res://scripts/spells/SpellMotion.gd")
 
 static func _key(engine, root: int, source: int, target: int, channel: int) -> Vector4i:
 	var split: bool = engine.d.channels[channel-1].stack == "source"
@@ -40,7 +42,8 @@ static func eligible(engine, root: Dictionary, e: Dictionary, target: int, paylo
 		if effect.kind == "hold":
 			if root.hard or not engine.exists(e.source) or engine.bodies[e.source].carried: return false
 			if not _can_control(engine, -target, effect.duration): return false
-		if effect.kind == "stun" and p.effects.size() == 1 and not _can_control(engine, -target, effect.duration): return false
+		if effect.kind in ["stun","fear","panic","charm"] and p.effects.size()==1 and not _can_control(engine,-target,effect.duration):
+			return false
 		if effect.kind == "streak":
 			var key := _key(engine, root.id, e.source, target, effect.channel)
 			if engine.statuses.has(key) and engine.statuses[key].pulse == e.pulse: return false
@@ -141,7 +144,7 @@ static func apply(engine, root: Dictionary, e: Dictionary, target: int, payload:
 		engine.record("bank", {"id": e.source, "value": bank[p.bank].amount, "pos": receipt.pos})
 	var threshold := spending > 0
 	if engine.exists(target):
-		for kind in ["mark", "streak", "burn", "slow", "push", "pull", "stun", "hold"]:
+		for kind in ["mark", "streak", "burn", "slow", "push", "pull", "stun", "hold","fear","panic","charm"]:
 			var effect := Graph.named(p.effects, kind)
 			if effect.is_empty(): continue
 			var result := _apply_status(engine, root, receipt, target, effect, origin, payload)
@@ -186,7 +189,7 @@ static func _apply_status(engine, root: Dictionary, e: Dictionary, target: int, 
 		engine.record(kind, {"target": id, "pos": engine.pos(target), "from": origin, "amount": amount})
 		return 1
 	if not engine.reserve(root, "statuses"): return 0
-	if kind in ["stun", "hold"]:
+	if kind in ["stun", "hold","fear","panic","charm"]:
 		if not _can_control(engine, id, effect.duration): return 0
 		if kind == "hold":
 			if root.hard or not engine.exists(e.source) or not engine.world.hold(id, true, e.pos): return 0
@@ -195,6 +198,10 @@ static func _apply_status(engine, root: Dictionary, e: Dictionary, target: int, 
 		engine.holds[id] = {"kind": kind, "id": e.source, "root": root.id, "target": id,
 			"start": engine.tick, "end": engine.tick+effect.duration+1, "pos": e.pos}
 		engine.record(kind, engine.holds[id].duplicate())
+		if kind in Options.INFLUENCE:
+			engine.holds[id].dir = e.dir
+			engine.holds[id].payload = payload
+			engine.world.direct(id,kind,Vector2.ZERO)
 		return 1
 	if kind == "slow":
 		var key := Vector4i(root.id, -e.packet, target, e.source)
@@ -276,6 +283,9 @@ static func release(engine, id: int, normal: bool) -> void:
 	var state: Dictionary = engine.holds[id]
 	engine.holds.erase(id)
 	engine.immunity[id] = engine.tick + 90
+	if state.kind in Options.INFLUENCE:
+		engine.world.direct(id,"",Vector2.ZERO)
+		if engine.world.foes.has(id): state.pos = engine.world.foes[id].pos
 	if state.kind == "hold":
 		if engine.roots.has(state.root): engine.roots[state.root].hard = 0
 		var live: bool = engine.exists(state.id)
@@ -286,6 +296,39 @@ static func release(engine, id: int, normal: bool) -> void:
 			engine.publish(engine.event(engine.bodies[state.id], "release", -id, at))
 	engine.record("release", {"id": state.id, "target": id, "normal": normal, "pos": state.pos})
 
+# Temporary allegiance retains the same health, serial and reward path.
+# One prepaid secondary strike can never raise or convert its own victims.
+static func _steer(engine, state: Dictionary) -> void:
+	var id: int = state.target
+	var w = engine.world
+	var from: Vector2 = w.foes[id].pos
+	var age: int = engine.tick-state.start-1
+	var dir := Motion.direction(from-w.caster,state.dir)
+	match state.kind:
+		"panic":
+			# A finite zigzag, independent of the run's other random draws.
+			var leg := floori(age/9.0)
+			var angle: float = (id%7)*TAU/7 + leg*2.4
+			dir = Vector2.from_angle(angle)
+		"charm":
+			dir = Motion.direction(w.caster-from,Vector2.ZERO) if w.caster.distance_to(from)>64 else Vector2.ZERO
+			if not state.get("spent",false):
+				if age%12==0:
+					var choices: Array = w.pick(from,320,1,"nearest",{-id:true},true)
+					state.destination = 0 if choices.is_empty() else -choices.front()
+				var other: int = state.get("destination",0)
+				if other and w.targetable(other) and not w.foes[other].boss:
+					var dist: Vector2 = w.foes[other].pos-from
+					if dist.length()<=32:
+						state.spent = true
+						engine.packet += 1
+						var loss := _pay(engine,engine.roots[state.root],other,Options.ALLY_DAMAGE,engine.packet,
+							{"source":state.id,"credit":"ally"},state.payload,true,false)
+						if not loss.is_empty():
+							engine.record("ally_hit",{"id":state.id,"ally":id,"target":other,"amount":loss.applied,"pos":loss.position})
+					elif dist.length()<=320: dir = dist.normalized()
+	w.direct(id,state.kind,dir)
+
 static func advance(engine) -> void:
 	for id in engine.intervals.keys():
 		var times: Array = engine.intervals[id]
@@ -294,8 +337,11 @@ static func advance(engine) -> void:
 	for id in engine.immunity.keys():
 		if engine.immunity[id] <= engine.tick: engine.immunity.erase(id)
 	for id in engine.holds.keys():
+		if not engine.holds.has(id): continue
 		if engine.tick >= engine.holds[id].end: release(engine, id, true)
 		elif engine.world.foes.has(id):
+			if engine.holds[id].kind in Options.INFLUENCE: _steer(engine,engine.holds[id])
+			if engine.stopped: return
 			engine.stats.control += 1
 			if not engine.intervals.has(id): engine.intervals[id] = []
 			engine.intervals[id].append(engine.tick)

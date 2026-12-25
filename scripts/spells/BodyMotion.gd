@@ -44,6 +44,9 @@ static func install(engine, root: Dictionary, b: Dictionary) -> void:
 	root.members[b.id] = true
 	engine.bodies[b.id] = b
 	if b.def.kind == "link": Links.attach(root, b)
+	if b.def.has("vitality"):
+		b.hp = float(b.def.vitality)
+		b.next_bite = {}
 	if b.def.get("track", 0):
 		root.tracks[b.def.track] = {"points": [{"pos": b.pos, "dir": b.dir, "at": 0,
 			"fraction": 0, "jump": false}], "sealed": false}

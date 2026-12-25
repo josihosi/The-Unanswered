@@ -44,6 +44,7 @@ func refresh() -> void:
 		f.previous = enemy.previous
 		f.pos = enemy.global_position
 		f.hp = enemy.hp
+		f.damage = enemy.damage
 		f.max_hp = enemy.max_hp
 		f.held = enemy.held
 		f.silhouette = enemy.silhouette
@@ -116,3 +117,12 @@ func control(id: int, slow: float, stagger: bool) -> void:
 	var enemy = GameManager.enemies[id]
 	enemy.slow_factor = 1.0 - slow / 100.0
 	enemy.immobilized = stagger
+
+func direct(id: int, order: String, direction: Vector2) -> void:
+	if not foes.has(id) or foes[id].boss: return
+	super.direct(id,order,direction)
+	var enemy = GameManager.enemies.get(id)
+	if not is_instance_valid(enemy) or enemy.generation!=_generation: return
+	if enemy.order!=order: enemy.damage_timer = 0.0
+	enemy.order = order
+	enemy.directed = direction

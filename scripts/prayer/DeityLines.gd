@@ -146,6 +146,8 @@ static func brief(s: Dictionary) -> String:
 		"slow":say("slow foes","замедлять врагов"),"hold":say("capture foes","ловить врагов"),
 		"stun":say("stun foes","оглушать врагов"),"burn":say("set foes alight","поджигать врагов"),
 		"push":say("push foes back","отбрасывать врагов"),"pull":say("pull foes in","притягивать врагов"),
+		"fear":say("drive foes away","обращать врагов в бегство"),"panic":say("scatter foes","рассеивать врагов"),
+		"charm":say("briefly turn a foe into an ally","временно переманить врага"),
 		"mark":say("mark foes","метить врагов"),"heal":say("restore health on return","лечить при возврате"),
 		"damage":say("deal damage","наносить урон")}
 	for p in s.effective.payloads:
@@ -198,6 +200,7 @@ static func _reaction(d: Dictionary) -> String:
 			var causes := {"contact":say("On contact","При касании"),"death":say("After a kill","После убийства"),
 				"expire":say("On expiry","При исчезновении"),"return":say("On return","При возврате"),
 				"wall":say("At a wall","У стены"),"blocked":say("On a blocked dash","При прерванном рывке"),
+				"destroyed":say("When destroyed","При уничтожении"),
 				"release":say("On release","При освобождении")}
 			if r.has("hit_number"):
 				causes.hit = say("On hit %d","На ударе %d")%r.hit_number
@@ -270,7 +273,7 @@ static func limits(s: Dictionary) -> String:
 	if b.catches:
 		text += say(" Needs incoming fire. Up to %d catches."," Нужен обстрел. До %d перехватов.") % b.catches
 	if b.control:
-		text += say(" Bosses cannot be held or stunned."," Босса нельзя пленить или оглушить.")
+		text += say(" Bosses resist capture, stun, fear, panic and charm."," Боссы неуязвимы для захвата, оглушения, страха, паники и чар.")
 	if b.heal10:
 		if s.effective.bodies.any(func(item):return item.get("utility",{}).get("kind")=="restore"):
 			text += say(" Spell healing shares an 8 HP limit every 3 seconds."," От заклинаний можно получить до 8 HP за 3 секунды.")
@@ -352,6 +355,9 @@ static func _effect(p: Dictionary, e: Dictionary) -> String:
 			return "%d "%paid+term(kind).to_lower()
 		"slow": return term(kind)+" %d%% · "%e.amount+Ui.seconds(e.duration)
 		"stun","hold": return term(kind)+" "+Ui.seconds(e.duration)
+		"fear": return say("Flee for ","Бегство на ")+Ui.seconds(e.duration)
+		"panic": return say("Run erratically for ","Паника на ")+Ui.seconds(e.duration)
+		"charm": return say("Join your side for %s, up to one 6 HP strike","Союзник на %s, один удар до 6 HP")%Ui.seconds(e.duration)
 		"burn": return term(kind)+" %d × %d / "%[e.ticks,e.amount]+Ui.seconds(e.interval)
 		"streak": return term(kind)+" × %d"%e.threshold
 		"mark","consume": return term(kind)+"  %d"%e.amount
@@ -427,6 +433,7 @@ static func _body(d: Dictionary, id: int) -> String:
 	var b: Dictionary = d.bodies[id-1]
 	var parts := PackedStringArray([_entity(d,id),Ui.seconds(b.life)])
 	if b.has("utility"): parts.append(_utility(b.utility))
+	if b.has("vitality"): parts.append(say("%d HP · vulnerable to contact and shots ≤ 16","%d HP · уязвим при контакте и для выстрелов ≤ 16")%b.vitality)
 	if b.kind=="link":
 		parts.append(say("span ≤ %d px, width %d px","длина ≤ %d пкс, ширина %d пкс") % [b.span,b.width])
 		if b.sense_until>0: parts.append(say("senses until ","ощущает до ")+Ui.seconds(b.sense_until))

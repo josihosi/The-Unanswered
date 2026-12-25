@@ -55,7 +55,8 @@ static func _payload(p: Dictionary, d: Dictionary, final: bool, upgraded: bool) 
 			if e.get("amount", 0) > slot.cap and e.kind != "burn": return "STACK_LIMIT"
 			if e.kind == "streak" and e.threshold > slot.cap: return "STREAK_CAP"
 			if e.kind == "burn" and slot.life <= e.ticks * e.interval: return "SHORT_STATUS"
-	if kinds.has("stun") and kinds.has("hold"): return "HARD_CONTROL_CONFLICT"
+	if ["stun","hold","fear","panic","charm"].filter(func(k):return kinds.has(k)).size()>1:
+		return "HARD_CONTROL_CONFLICT"
 	if kinds.has("push") and kinds.has("pull"): return "IMPULSE_CONFLICT"
 	if (p.recipient == "owner") != kinds.has("heal") or (kinds.has("heal") and kinds.size() != 1):
 		return "RECOVERY_ONLY"
@@ -79,6 +80,7 @@ static func _producer(r: Dictionary, d: Dictionary) -> String:
 		var mode: String = b.get("path", {}).get("kind", "")
 		if r.event=="wall" and not b.has("walls"): return "NO_WALL"
 		if r.event=="blocked" and b.get("utility",{}).get("kind")!="dash": return "NO_DASH"
+		if r.event=="destroyed" and not b.has("vitality"): return "NO_HEALTH"
 		if r.event == "transfer" and b.kind != "shot": return "SHOT_ONLY"
 		if b.kind == "point" and r.event in ["contact","enter","stay","exit","distance"]: return "SENSOR_REQUIRED"
 		if b.kind == "blade" and r.event in ["enter","stay","exit","coverage","catch","arena_birth","arena_death"]:
@@ -242,7 +244,7 @@ static func check(d: Dictionary, final: bool, upgraded: bool) -> Dictionary:
 	if used.size() != d.drawings.size(): open.append("art")
 	if not children.has(0): open.append("root")
 	if d.payloads.is_empty() and d.rules.all(func(r): return r.event != "catch") and \
-			d.bodies.all(func(b):return not b.has("utility")): open.append("effect")
+			d.bodies.all(func(b):return not b.has("utility") and not b.has("vitality")): open.append("effect")
 	if final and not open.is_empty(): return {"code": "INCOMPLETE", "open": open}
 	if final:
 		var dependency := _validate_emissions(d,children)

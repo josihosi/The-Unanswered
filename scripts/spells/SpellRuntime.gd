@@ -213,6 +213,9 @@ func resolve(item: Dictionary) -> void:
 	if not exists(h): return
 	var b: Dictionary = bodies[h]
 	if b.cutoff or b.born == tick: return
+	if item.kind in ["bite","strike"]:
+		Dynamics.wound(self,b,item)
+		return
 	if item.kind=="wall":
 		Dynamics.reflect(self,b,item)
 		return

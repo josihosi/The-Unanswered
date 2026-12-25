@@ -11,6 +11,8 @@ var silhouette := "fast"
 var slow_factor := 1.0
 var immobilized := false
 var held := false
+var order := ""
+var directed := Vector2.ZERO
 var _flash := 0.0
 var _numbers := {}
 var hp: float       = 20.0
@@ -58,8 +60,11 @@ func _exit_tree() -> void:
 	if GameManager.live(generation):
 		GameManager.enemies.erase(serial)
 
-func targetable() -> bool:
+func active_enemy() -> bool:
 	return serial != 0 and GameManager.live(generation) and not (held or is_dying or is_queued_for_deletion())
+
+func targetable() -> bool:
+	return active_enemy() and order!="charm"
 
 func displace(offset: Vector2) -> void:
 	if targetable() and not is_boss:
@@ -88,13 +93,18 @@ func setup_boss(p_hp: float, p_speed: float, p_damage: float, p_xp: int, p_mat: 
 		health_bar.offset_top  = -50; health_bar.offset_bottom = -44
 
 func advance(delta: float, player: Node2D) -> void:
-	if not targetable():
+	if not active_enemy():
 		velocity = Vector2.ZERO
 		return
 	if _flash > 0.0:
 		_flash -= delta
 		if _flash <= 0.0:
 			sprite.modulate = _orig_color
+	if order!="" and not is_boss:
+		velocity = directed * speed * slow_factor
+		move_and_collide(velocity*delta)
+		_clamp_to_arena()
+		return
 	if _dashing:
 		_update_dash(delta)
 	elif not immobilized:

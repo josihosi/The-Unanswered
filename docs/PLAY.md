@@ -49,6 +49,13 @@ expires. Spell healing shares an eight HP limit over three seconds. A dash takes
 six physics ticks and leaves you vulnerable. Exchanges skip bosses. Collectors
 take existing loose crystals, and each crystal can pay out only once.
 
+Fear sends a foe away from you. Panic makes it change direction repeatedly.
+Charm temporarily recruits one living enemy per application for up to one
+six-damage attack against another ordinary foe. Your weapons skip allies until
+they turn back. Bosses resist all three effects. A vulnerable companion has a
+visible HP bar and can be destroyed by ordinary enemies or incoming shots of
+up to 16 damage. Reaching the end of its lifetime is a separate trigger.
+
 Read the card for the trigger, cooldown, effects and any parts left out. Select
 **Details** for the timeline, limits and comparison. An upper damage limit
 assumes successful hits. A spell can still miss. By default, the game picks

@@ -6,8 +6,11 @@ const Choices := preload("res://scripts/spells/SpellChoices.gd")
 const Utility := preload("res://scripts/spells/SpellUtility.gd")
 const AGES := [6,12,18,24,30,36,45,60,75,90,120]
 const PHASES := ["straight","homing","dwell","return"]
-const MARKERS := ["spawn","hit","catch","turn","return","retire","wall","absorb","blocked","retrieve"]
-const EXTRA_EVENTS := ["wall","blocked"]
+const MARKERS := ["spawn","hit","catch","turn","return","retire","wall","absorb","blocked","retrieve","destroyed"]
+const EXTRA_EVENTS := ["wall","blocked","destroyed"]
+const LIFE := [8,16,24]
+const INFLUENCE := {"fear":36,"panic":42,"charm":54}
+const ALLY_DAMAGE := 6
 const PATTERNS := ["rain","rays","confetti","ripples"]
 
 static func phase() -> Dictionary:
@@ -25,6 +28,7 @@ static func schema(motif: Dictionary) -> Dictionary:
 		"attach":{"to":C._enum(["ground","owner","source","victim","victim_only"])},
 		"then":phase(),
 		"walls":walls(),
+		"vitality":{"hp":C._enum(LIFE)},
 		"choice":{"mode":C._enum(Choices.MODES)},
 		"only_if":{"test":C._enum(Choices.FOE+Choices.GENERAL),"on":C._enum(["create","hit"])},
 		"tint":{"palette":motif.properties.palette},
@@ -71,9 +75,16 @@ static func _rule(record: Dictionary, base: Dictionary) -> Dictionary:
 
 static func validate(record: Variant, base: Dictionary, key: String) -> Dictionary:
 	if key=="rules" and record is Dictionary: return _rule(record,base)
+	if key=="payloads":
+		var extra := {}
+		for kind in INFLUENCE: extra[kind] = {"duration":C._enum([INFLUENCE[kind]])}
+		var spec: Dictionary = base.properties.duplicate()
+		var old: Dictionary = spec.effects
+		spec.effects = C._list({"anyOf":old.items.anyOf+C._kind(extra).anyOf},old.maxItems)
+		return C._check(C._object(spec),record,key)
 	if not record is Dictionary or key!="bodies": return C._check(base,record,key)
 	var plain: Dictionary = record.duplicate()
-	for field in ["steps","cue","only_victim","walls","utility"]: plain.erase(field)
+	for field in ["steps","cue","only_victim","walls","utility","vitality"]: plain.erase(field)
 	var error := C._check(base,plain,key)
 	if not error.is_empty(): return error
 	if record.has("only_victim"):
@@ -86,6 +97,10 @@ static func validate(record: Variant, base: Dictionary, key: String) -> Dictiona
 		error = C._check(C._kind(Utility.options()),record.utility,"utility")
 		if not error.is_empty(): return error
 		if plain.kind=="link": return {"code":"UTILITY_BODY"}
+	if record.has("vitality"):
+		error = C._check(C._enum(LIFE),record.vitality,"vitality")
+		if not error.is_empty(): return error
+		if plain.kind!="actor" or plain.shape.kind!="disk": return {"code":"VITALITY_FORM","hint":"Use vitality on a companion."}
 	if record.has("walls"):
 		error = C._check(C._object(walls()),record.walls,"walls")
 		if not error.is_empty(): return error

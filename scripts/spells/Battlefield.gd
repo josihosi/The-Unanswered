@@ -32,10 +32,16 @@ func valid() -> bool:
 
 func add(id: int, pos: Vector2, health := 100.0, boss := false) -> void:
 	foes[id] = {"pos": pos, "previous": pos, "hp": health, "max_hp":health, "boss": boss, "radius": 40.0 if boss else 16.0,
-		"held": false, "silhouette": "fast", "slow": 0.0, "stagger": false}
+		"held": false, "silhouette": "fast", "slow": 0.0, "stagger": false,
+		"order":"","direction":Vector2.ZERO,"damage":4.0}
 
 func targetable(id: int) -> bool:
-	return foes.has(id) and not foes[id].held and foes[id].hp > 0
+	return foes.has(id) and not foes[id].held and foes[id].hp > 0 and foes[id].order!="charm"
+
+func direct(id: int, order: String, direction: Vector2) -> void:
+	if not foes.has(id) or foes[id].boss: return
+	foes[id].order = order
+	foes[id].direction = direction
 
 func hit(id: int, damage: int, packet := 0, source := 0, credit := "spell") -> Dictionary:
 	if not targetable(id) or not valid():

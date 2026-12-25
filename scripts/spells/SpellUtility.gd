@@ -4,7 +4,7 @@ extends RefCounted
 const C := preload("res://scripts/spells/SpellContract.gd")
 const World := preload("res://scripts/spells/Battlefield.gd")
 const ACTIONS := ["barrier","restore","dash","exchange","retrieve"]
-const LIMITS := {"barrier":16,"travel":180,"swaps":1,"retrievals":6,"collectors":2}
+const LIMITS := {"barrier":16,"travel":180,"swaps":1,"retrievals":6,"collectors":2,"vitality":24}
 const STEPS := 6
 
 static func options() -> Dictionary:
