@@ -385,7 +385,8 @@ func _negotiate() -> bool:
 	await _still("offer",4.1)
 	if _web_order(original)!="first" or original.style.fit!="direct": return false
 	if not live:
-		session.provider.script_calls = [["compose",Samples.threads("newest",2)],["offer",Samples.offer(4)]]
+		var change := {"proposal":2,"changes":[{"part":2,"change":{"kind":"pulse_start","value":"newest"}}]}
+		session.provider.script_calls = [["refine",change],["offer",Samples.offer(4)]]
 	if session.provider.remaining(2)<2: return false
 	if not await _send("wait can the newest thread blow up first instead?" if record_run else COUNTER): return false
 	var altered: Dictionary = session.current_offer().spell.data

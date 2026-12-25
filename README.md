@@ -40,6 +40,12 @@ Pause with **Esc**.
   `offer` references a tested proposal and declares any omissions. A timing
   change can reuse the whole design. `precision_cast` opens the detailed
   editor for custom channels, gates, shared damage and previous launches.
+* `refine` changes up to four fields together. The game exposes only the part
+  numbers on that proposal. A single field from the preceding correction can
+  be undone while keeping the other edits. Every change goes through the full
+  validator and battle trials. Pure artwork edits must keep the same mechanics.
+  `open_composer` brings back the full grammar to add or remove pieces.
+  Keeping the two tool lists separate bounds the size of a provider echo.
 * Each compact part takes a short list of options. A delayed field can follow
   its first victim and ignore bystanders. A shot can fly, dwell and seek home.
   A child can carry an independent figure or palette. Combat events can change

@@ -10,6 +10,10 @@ const PALETTES := {
 	"amber": [Color("983248"), Color("f36b36"), Color("ffbc58"), Color("fff5be")],
 	"violet": [Color("573783"), Color("9b72e9"), Color("eea2ff"), Color("fff2fa")],
 	"jade": [Color("286557"), Color("47b68a"), Color("b0fb74"), Color("f7ffd1")],
+	"rose": [Color("82315c"), Color("dd4c93"), Color("ff90c5"), Color("fff0f6")],
+	"gold": [Color("835718"), Color("da991d"), Color("ffe358"), Color("ffffe6")],
+	"ash": [Color("383448"), Color("675e74"), Color("c6bfce"), Color("fbf9ff")],
+	"scarlet": [Color("711934"), Color("cc2931"), Color("ff6853"), Color("ffede0")],
 }
 static var _cache := {}
 

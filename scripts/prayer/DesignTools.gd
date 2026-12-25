@@ -8,6 +8,8 @@ const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
 const Composer := preload("res://scripts/spells/SpellComposer.gd")
 const Options := preload("res://scripts/spells/SpellOptions.gd")
 const Evidence := preload("res://scripts/spells/SpellEvidence.gd")
+const Refiner := preload("res://scripts/prayer/DesignRefiner.gd")
+const REVIEW := ["compose","adjust_cast","refine"]
 const CADENCES := ["adaptive","1s","2s","3s","4s","5s","6s"]
 const EFFECTS := ["damage","slow","push","pull","stun","burn","fear","panic","charm"]
 const ELEMENTS := ["neutral","ember","frost","venom","storm"]
@@ -16,6 +18,8 @@ const DESCRIPTIONS := {
 	"compose":"Give the complete behavior for this drawing. main starts on cast. reactions spawn bodies from main or the previous body in order. Use [] for no reactions or no connections. hits limits each body. touch hits distinct foes, repeat can reapply. Element sets affinity, choose effects explicitly. Connections join copies of one body.",
 	"offer":"Send this checked proposal to the player. List every requested feature omitted or changed in omissions. Use [] only for a faithful design. The game simulates it before the player can choose.",
 	"adjust_cast":"Change only trigger or recharge on this proposal. Copy unchanged choices. All artwork and behavior are preserved.",
+	"refine":"Change just 1-4 fields in the existing design. Part 1 is main, then each reaction in order, starting at 2. Use undo to restore one field in previous. Does not rebuild unrelated parts.",
+	"open_composer":"Show compose next for structural changes such as adding parts, connections or new effect types. The current design stays intact.",
 	"precision_cast":"Expert mode only for custom channels, gates, swaps, damage sharing or replaying a previous ability. Use instead of sketch. Cooldown in 60 Hz ticks. Opens the detailed editor and requires several more decisions.",
 	"draw_figure":"Add one drawing with automatic fitting. Choose geometric features and animation. Prefer this for art unless individual coordinates are essential."
 }
@@ -37,7 +41,9 @@ static func instructions(names: Array) -> String:
 		result += "\nOne utility option per part, including passive. On spawn: barrier protects owner while body lives, restore heals now (8 HP/3s shared cap), dash moves owner over 6 ticks along aim, exchange swaps with nearest ordinary enemy. retrieve collects existing materials near the body. Use movement, cursor or radial aim to work without a foe. on_blocked reacts to dash collision."
 		result += "\nOrdinary foes only: fear flees from player, panic turns erratically, charm temporarily joins your side and can strike another foe once. Choose one of these or stun per hit. vitality gives companions real HP; only lethal damage triggers on_destroyed, not expiry."
 	if "adjust_cast" in names:
-		result += "\nUse adjust_cast for trigger or recharge alone. Use compose to change full behavior while keeping the drawing. Restart with sketch to change the drawing."
+		result += "\nChange activation or recharge with adjust_cast. Preserve other choices. Use the latest returned proposal number or editing.handle."
+	if "refine" in names:
+		result += "\nUse refine for corrections including artwork, timing and targeting. Main art is inherited where reused. For one reaction only, change its own palette or figure. Undo a previous field independently. Use open_composer for structural changes. Restart with sketch only for a different concept or a change of intent or exclusions."
 	if "offer" in names:
 		result += "\nCompare compiled facts to every requested feature. Visuals do not cause effects. List all substitutions in omissions including changed conditions, recipients or timing. Unseen conditional outcomes are possible, never guaranteed."
 	return result
@@ -47,7 +53,7 @@ static func _motif() -> Dictionary:
 		"shape":C._enum(Layout.SHAPES),"place":C._enum(Layout.PLACES),"ink":C._enum(["dark","accent","glow"]),
 		"pose":C._enum(["still","breathe","blink","stride","flap","sway","extend","rotate"])})
 	return C._object({"silhouette":C._enum(Layout.SHAPES),"aspect":C._enum(["round","wide","tall"]),
-		"palette":C._enum(["ice","amber","violet","jade"]),"motion":C._enum(["still","walk","crawl","fly","bank"]),
+		"palette":C._enum(C.PALETTES),"motion":C._enum(["still","walk","crawl","fly","bank"]),
 		"details":C._list(detail,5,0)})
 
 static func _composition(handle: int, wire: bool) -> Dictionary:
@@ -79,12 +85,14 @@ static func _composition(handle: int, wire: bool) -> Dictionary:
 		full["$defs"] = defs
 	return full
 
-static func schema(name: String, handle: int, wire := false) -> Dictionary:
+static func schema(name: String, handle: int, wire := false, count := 4) -> Dictionary:
 	var timing := {"trigger":C._enum(["auto","invoke","hurt"]),"cadence":C._enum(CADENCES)}
 	match name:
 		"sketch": return C._object(timing.merged({"essentials":C._list(C._enum(Evidence.FEATURES),6,0),
 			"avoid":C._list(C._enum(Evidence.AVOID),3,0),"figure":_motif()}))
 		"compose": return _composition(handle,wire)
+		"refine": return Refiner.schema(handle,_composition(handle,false),_motif(),count,wire)
+		"open_composer": return C._object({"proposal":C._enum([handle])})
 		"adjust_cast": return C._object(timing.merged({"proposal":C._enum([handle])}))
 		"offer":
 			var style: Dictionary = C.schema("present").properties
@@ -103,12 +111,12 @@ static func check(name: String, handle: int, args: Variant) -> Dictionary:
 		error.hint = "Use the current handle returned by the game."
 	return error
 
-static func tools(names: Array, sections: Array, handle: int) -> Array:
+static func tools(names: Array, sections: Array, handle: int, count := 4) -> Array:
 	var result := []
 	for name in names:
 		if DESCRIPTIONS.has(name):
 			result.append({"type":"function","name":name,"strict":true,"description":DESCRIPTIONS[name],
-				"parameters":schema(name,handle,true)})
+				"parameters":schema(name,handle,true,count)})
 		else: result.append_array(C.tools([name],sections))
 	return result
 
@@ -121,7 +129,12 @@ static func surface(plan: Dictionary, changed: bool, left: int, error := "", rev
 		names.append("offer")
 	if left>=2 and plan.has("figure"):
 		if plan.has("behavior"): names.append("adjust_cast")
-		names.append("compose")
+		# Separate small edits and full rewrites. A provider response can
+		# echo the entire function list, including pretty-printed schemas.
+		if plan.has("behavior") and not changed and not plan.get("full",false):
+			names.append("refine")
+			if left>=3: names.append("open_composer")
+		else: names.append("compose")
 	# A change of cadence must be explicit. Allow a restart for an
 	# unaffordable sketch while keeping this decision off the happy path.
 	if left>=3 and (plan.is_empty() or plan.has("behavior") or revising or error.begins_with("OVER_")): names.append("sketch")
@@ -208,7 +221,7 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 		if not difference.conflicts.is_empty():
 			return _reject({"code":"FORBIDDEN_EFFECT","conflicts":difference.conflicts,"hint":"Remove every feature that conflicts with avoid."})
 		var omissions := []
-		for id in args.omissions:
+		for id in args.omissions+plan.get("carry",[]):
 			if not id in omissions: omissions.append(id)
 		for key in difference.missing:
 			var category := Evidence.category(key)
@@ -217,16 +230,41 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 			"fit":"direct" if omissions.is_empty() else "approximate","omissions":omissions}
 		return Compiler.edit(draft,"present",style,prior)
 	var state: Dictionary = plan.duplicate(true)
+	if name=="open_composer" and state.has("behavior"):
+		state.full = true
+		return {"ok":true,"draft":draft,"plan":state,"feedback":{"ok":true,"drawing":state.handle,
+			"next":"Use compose with this drawing. Preserve unrequested details and list any omissions."}}
+	state.erase("full")
+	var drawing: Dictionary = draft.drawings[0]
+	var changes := {}
 	if name=="compose":
 		state.behavior = args.duplicate(true)
 		state.behavior.erase("drawing")
+		state.erase("previous")
+		state.erase("carry")
 	elif name=="adjust_cast" and state.has("behavior"):
 		state.trigger = args.trigger
 		state.cadence = args.cadence
+	elif name=="refine" and state.has("behavior"):
+		changes = Refiner.edit(state,args.changes)
+		if changes.has("code"): return _reject(changes)
+		var check_graph: Dictionary = state.behavior.merged({"drawing":state.handle})
+		error = check("compose",state.handle,check_graph)
+		if not error.is_empty(): return _reject(error)
+		var fitted := Layout.layout(state.figure)
+		if fitted.has("code"): return _reject(fitted)
+		drawing = fitted.drawing
 	else: return _reject({"code":"PHASE"})
-	var result := Composer.new().build(state.behavior,draft.drawings[0],state.trigger,state.cadence)
+	if name!="compose":
+		# A timing or artwork edit cannot silently cure a prior omission.
+		state.carry = draft.style.get("omissions",state.get("carry",[])).duplicate()
+	var result := Composer.new().build(state.behavior,drawing,state.trigger,state.cadence)
 	if result.has("code"): return _reject(result)
-	if result.draft==draft: return _reject({"code":"UNCHANGED"})
+	if result.draft==draft.merged({"style":result.draft.style},true): return _reject({"code":"UNCHANGED"})
+	if changes.get("art_only",false):
+		var existing := Compiler.compile(draft,true,prior)
+		if not existing.has("spell") or existing.spell.data.mechanics!=result.spell.data.mechanics:
+			return _reject({"code":"ART_DRIFT","hint":"Artwork cannot modify combat. Keep existing behavior."})
 	var difference := Evidence.difference(result.draft,state)
 	if not difference.conflicts.is_empty():
 		return _reject({"code":"FORBIDDEN_EFFECT","conflicts":difference.conflicts,
@@ -237,6 +275,13 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 		"cooldown_ticks":result.draft.cast.cooldown,"rules":result.draft.rules.size(),"compiled":facts(result.draft),
 		"requires_foe":result.draft.cast.requires_target,"power":bounds.power,"budget":bounds.budget,
 		"next":"Use offer with this proposal number. Disclose any omissions."}
+	if not changes.is_empty():
+		verified.changes = changes.changed
+		verified.art_only = changes.art_only
+	if name!="compose":
+		verified.previous_cooldown_ticks = draft.cast.cooldown
+		verified.previous_style = draft.style
+		verified.next += " Keep the previous sound and trail unless asked to change them."
 	if bounds.has("branch_power"):
 		verified.branch_power = bounds.branch_power
 		verified.requires_foe = result.spell.data.choice.needs

@@ -363,7 +363,8 @@ func _next() -> void:
 	_legal = available.names
 	_sections = available.sections
 	var request := {"context":_context,"history":_transcript.duplicate(true),"sections":_sections,
-		"design":_page=="design","handle":_plan.get("handle",0)}
+		"design":_page=="design","handle":_plan.get("handle",0),
+		"parts":1+_plan.get("behavior",{}).get("reactions",[]).size()}
 	provider.submit(_ticket.duplicate(),request,_legal.duplicate())
 	changed.emit()
 
@@ -435,7 +436,8 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 		draft = result.draft
 		_limitation = ""
 		last_edit = reply.name
-		if reply.name not in ["quote","browse"]:
+		if reply.name=="open_composer": _plan = result.plan
+		elif reply.name not in ["quote","browse"]:
 			revision += 1
 			accepted += 1
 			_page = "logic" if not draft.bodies.is_empty() else "parts"
@@ -478,7 +480,7 @@ func _record_evidence(reply: Dictionary, feedback: Dictionary) -> void:
 			_evidence = []
 			item.feedback.drawing = feedback.drawing
 			item.feedback.silhouette = feedback.silhouette
-		"compose","adjust_cast":
+		"compose","adjust_cast","refine":
 			var ref := "drawing" if reply.name=="compose" else "proposal"
 			item.args[ref] = reply.args[ref]
 			for key in ["drawing","rules","proposal"]: item.feedback[key] = feedback[key]
@@ -499,7 +501,7 @@ func _balanced(proof: Dictionary) -> void:
 	var call: Dictionary = _verdict.call
 	var edit: Dictionary = _verdict.edit
 	_verdict = {}
-	if proof.get("ok",false) and call.name in ["compose","adjust_cast"]:
+	if proof.get("ok",false) and call.name in Design.REVIEW:
 		var witnessed: bool = proof.damage>0 or proof.control>0 or proof.displacement>0 or proof.healing>0 or proof.slow>0 or \
 			proof.blocked>0 or proof.travel>0 or proof.swaps>0 or proof.retrieved>0
 		if not witnessed:
@@ -513,7 +515,7 @@ func _balanced(proof: Dictionary) -> void:
 	if _balance_only:
 		edit.feedback.simulation = {"ok":true,"samples":proof.samples,"peak":proof.peak,"review":proof.review,
 			"damage":proof.damage,"avoided":proof.avoided,"heal":proof.healing}
-		if call.name in ["compose","adjust_cast"]:
+		if call.name in Design.REVIEW:
 			edit.feedback.simulation.observed_events = proof.cues.keys()
 			var uncertain := Evidence.unobserved(edit.draft,proof)
 			if not uncertain.is_empty():

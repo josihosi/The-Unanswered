@@ -143,6 +143,7 @@ func _actual_panels() -> bool:
 	t.check(changed.spell.data.trigger=="auto" and o.spell.data.trigger=="invoke" and
 		changed.spell.data.art==o.spell.data.art and changed.spell.data.source.rules==o.spell.data.source.rules,
 		"earlier card stays immutable")
+	t.check(changed.spell.data.style.omissions==["motion"],"a trigger change preserves prior movement limitations")
 	speaker.script_calls = [["decline",{"reason":"unsupported"}]]
 	await _submit("Unsupported addition")
 	await Scripted.until(t,s,Session.WAIT)

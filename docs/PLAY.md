@@ -42,6 +42,11 @@ A partial offer lists requested features that changed or were left out.
 An unconfirmed effect exists in the design but didn’t happen during the short
 combat trials. You can ask for a change before accepting.
 
+To revise a spell, send another message while its card is open. You can change
+one part, then undo just one detail from that correction. For example, ask to
+change both the color and speed of the second shot. Then ask for the old speed
+back while keeping the new color. Compare the last two cards before accepting.
+
 Spells can cycle between forms, select a form at random, or let you change modes
 yourself. A choice lasts for the entire cast, including delayed effects. A projectile
 can rebound off an arena wall or seek a new enemy after impact. These are separate

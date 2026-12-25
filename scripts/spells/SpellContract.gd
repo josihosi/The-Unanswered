@@ -8,6 +8,7 @@ const HZ := 60
 const RATE := 14
 const MAX_DECISIONS := 20
 const MAX_ART := 4
+const PALETTES := ["ice","amber","violet","jade","rose","gold","ash","scarlet"]
 const MAX_HORIZON := 480
 const LIMITS := {"bodies": 12, "payloads": 12, "rules": 24, "channels": 8, "drawings": 4}
 const ROOT := {"created": 48, "live": 24, "actors": 8, "sensors": 12, "shots": 16,
@@ -139,7 +140,7 @@ static func _rig() -> Dictionary:
 	var socket := _object({"name": _enum(["grip", "gaze", "emit", "trail"]),
 		"part": _integer(1, 24), "x": _integer(-4, 4), "y": _integer(-4, 4)})
 	return _object({"size": _enum([16, 24, 32]), "scale": _enum([100, 150, 200]),
-		"palette": _enum(["ice", "amber", "violet", "jade"]), "period": _enum([12, 24, 36, 48]),
+		"palette": _enum(PALETTES), "period": _enum([12, 24, 36, 48]),
 		"stride": _enum([8, 16, 24]), "motion": _enum(["still", "walk", "crawl", "fly", "bank"]),
 		"parts": _list(part, 24).merged({"description":"First part is the only root. Use parent 0, role body, mirror none, pivot 4, socket 4, x 0, y 0. Give it visible ink 1..3."}), "sockets": _list(socket, 4, 0)})
 
