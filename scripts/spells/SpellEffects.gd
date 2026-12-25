@@ -72,6 +72,7 @@ static func _pay(engine, root: Dictionary, id: int, amount: int, packet: int, e:
 	engine.record("payment", {"id": e.source, "target": id, "amount": loss.applied, "attempt": amount,
 		"packet": packet, "secondary": secondary, "payload": payload, "periodic": periodic,
 		"pos": loss.position, "killed": loss.killed})
+	if loss.killed and loss.get("boss",false): engine.world.settled(loss)
 	if loss.killed and not engine.stopped:
 		_clear_target(engine, id)
 		if not secondary and not loss.get("boss", false):

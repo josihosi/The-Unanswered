@@ -138,7 +138,7 @@ func _check_player_contact(delta: float, player: Node2D) -> void:
 
 # The sole damage and reward path for every weapon and spell. Record the
 # transition before a lethal boss hit can synchronously close the arena.
-func take_hit(dmg: float, spell := false, packet := 0, source := 0, credit := "gun") -> Dictionary:
+func take_hit(dmg: float, spell := false, packet := 0, source := 0, credit := "gun", settle_boss := false) -> Dictionary:
 	if not targetable() or dmg < 0 or hp <= 0:
 		return {"accepted": false}
 	var before := hp
@@ -160,6 +160,7 @@ func take_hit(dmg: float, spell := false, packet := 0, source := 0, credit := "g
 	sprite.modulate = Color.WHITE
 	_flash = 0.08
 	if hp == 0:
+		if is_boss and settle_boss: receipt.finish_boss = boss_ability
 		_die(receipt)
 	return receipt
 
@@ -185,7 +186,7 @@ func _die(receipt: Dictionary) -> void:
 	if is_boss:
 		GameManager.request_shake.emit(10.0)
 		AudioBus.play("boss_die")
-		GameManager.boss_killed.emit(boss_ability)
+		if not receipt.has("finish_boss"): GameManager.boss_killed.emit(boss_ability)
 	else:
 		GameManager.request_shake.emit(1.0)
 		AudioBus.play("enemy_die")

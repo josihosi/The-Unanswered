@@ -58,6 +58,10 @@ func hit(id: int, damage: int, packet := 0, source := 0, credit := "spell") -> D
 		foes.erase(id)
 	return receipt
 
+func settled(_receipt: Dictionary) -> void:
+	# Isolated trials have no wave transition.
+	pass
+
 func heal(amount: float) -> float:
 	if hp <= 0.0: return 0.0
 	var actual := minf(max_hp - hp, amount)
@@ -145,7 +149,8 @@ func candidates(low: Vector2, high: Vector2, spatial := true) -> Array:
 	target_tests += ids.size()
 	return ids
 
-func pick(at: Vector2, reach: float, limit: int, mode := "nearest", skip := {}, ordinary := false) -> Array:
+func pick(at: Vector2, reach: float, limit: int, mode := "nearest", skip := {}, ordinary := false,
+		eligible := Callable()) -> Array:
 	var scores := []
 	var half := Vector2.ONE * reach
 	for id in candidates(at-half, at+half):
@@ -153,6 +158,7 @@ func pick(at: Vector2, reach: float, limit: int, mode := "nearest", skip := {}, 
 		var f: Dictionary = foes[id]
 		var d := at.distance_squared_to(f.pos)
 		if d > reach*reach or ordinary and f.boss: continue
+		if eligible.is_valid() and not eligible.call(-id): continue
 		var weight := 0.0
 		match mode:
 			"strongest": weight = f.hp

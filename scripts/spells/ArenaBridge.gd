@@ -56,13 +56,19 @@ func targetable(id: int) -> bool:
 
 func hit(id: int, damage: int, packet := 0, source := 0, credit := "spell") -> Dictionary:
 	if not targetable(id): return {"accepted": false}
-	var receipt: Dictionary = GameManager.enemies[id].take_hit(damage, true, packet, source, credit)
+	var receipt: Dictionary = GameManager.enemies[id].take_hit(damage, true, packet, source, credit, true)
 	if not valid() or not receipt.accepted: return receipt
 	if receipt.killed:
 		foes.erase(id)
 	else:
 		foes[id].hp = receipt.after
 	return receipt
+
+func settled(receipt: Dictionary) -> void:
+	# The death and rewards have happened. End the wave synchronously,
+	# after the finishing HP loss has reached the spell's own totals.
+	if receipt.has("finish_boss") and valid():
+		GameManager.boss_killed.emit(receipt.finish_boss)
 
 func heal(amount: float) -> float:
 	if not valid(): return 0.0

@@ -125,7 +125,10 @@ static func _select(engine, root: Dictionary, rid: int, r: Dictionary, e: Dictio
 			if q.order == "unvisited": skip.merge(root.visits)
 			if q.body == 0:
 				var ordinary := not Graph.named(r.tests, "ordinary").is_empty()
-				return engine.world.pick(e.pos, q.radius, q.limit, q.order, skip, ordinary)
+				var accept := Callable()
+				if r.get("condition","") in Choices.FOE:
+					accept = func(id): return Choices.permits(engine,r.condition,id)
+				return engine.world.pick(e.pos, q.radius, q.limit, q.order, skip, ordinary, accept)
 			for id in root.members:
 				if skip.has(id) or engine.bodies[id].type != q.body: continue
 				if q.order == "nonadjacent" and Links.between(root, h, id): continue
@@ -147,6 +150,20 @@ static func _available(engine, root: Dictionary, rid: int, e: Dictionary) -> boo
 	var key := Vector2i(rid, e.source)
 	var per_source: int = root.per_source.get(key, 0)
 	return per_source < r.each * r.repeat
+
+# Test immediate cast conditions with the exact launch selector. Retain the
+# chosen handles until delivery in this tick, then recheck them before use.
+# Secondary hit and delayed triggers are still conditional at delivery time.
+static func eligible_cast(engine, root: Dictionary, rid: int, e: Dictionary) -> bool:
+	var r: Dictionary = engine.d.rules[rid-1]
+	if r.delay:
+		return not r.has("condition") or r.condition in Choices.FOE or Choices.permits(engine,r.condition,0)
+	if r.select.kind=="self" and r.tests.is_empty() and not r.has("condition"): return true
+	var picks := _select(engine,root,rid,r,e)
+	root.first_picks[rid] = picks
+	for target in picks:
+		if _filters(engine,root,r,e,target): return true
+	return false
 
 static func schedule(engine, root: Dictionary, rid: int, e: Dictionary) -> void:
 	if not _available(engine, root, rid, e): return
@@ -208,11 +225,17 @@ static func deliver(engine, root: Dictionary, rid: int, e: Dictionary) -> void:
 			if engine.bodies[e.source].phase != e.phase: return
 			if e.name in ["timer", "distance", "return", "spawn"]: e.pos = engine.pos(e.source)
 	if not _available(engine, root, rid, e): return
-	var picks := _select(engine, root, rid, r, e)
+	var picks: Array
+	if e.name=="cast" and not e.get("paid",false) and root.first_picks.has(rid):
+		picks = root.first_picks[rid]
+		root.first_picks.erase(rid)
+	else:
+		picks = _select(engine, root, rid, r, e)
 	if engine.world.dense: return
 	var fired := false
 	for target in picks:
 		if engine.stopped or not engine.world.valid() or not _available(engine, root, rid, e): break
+		if e.name=="cast" and target and not engine.exists(target): continue
 		if not _filters(engine, root, r, e, target) or not _allowed(engine, root, rid, r, e, target): continue
 		var plan := _prepare(engine, root, r, e, target)
 		if plan.is_empty(): continue

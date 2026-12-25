@@ -197,6 +197,45 @@ static func _piece(b: Dictionary, at: Vector2, t0: float, t1: float) -> void:
 	b.pieces.append({"a": b.pos, "b": at, "t0": t0, "t1": t1})
 	b.pos = at
 
+# Move the coordinate frame, never the swept path. Resolve parent and
+# endpoint translations first so the result is independent of creation
+# order. Bodies spawned after the exchange already use the new frame.
+static func shift_frames(engine, shifts: Dictionary) -> void:
+	for id in engine.bodies: _shift(engine,id,shifts)
+
+static func _shift(engine, id: int, shifts: Dictionary) -> Vector2:
+	if shifts.has(id): return shifts[id]
+	if id<=0 or not engine.bodies.has(id): return Vector2.ZERO
+	shifts[id] = Vector2.ZERO
+	var b: Dictionary = engine.bodies[id]
+	var delta := Vector2.ZERO
+	if b.def.kind=="link":
+		var left := _shift(engine,b.a,shifts)
+		var right := _shift(engine,b.b,shifts)
+		if left==Vector2.ZERO and right==Vector2.ZERO: return Vector2.ZERO
+		b.pa += left
+		b.pb += right
+		b.inside.clear()
+		delta = (left+right)*0.5
+	elif b.def.kind!="point" and b.leg!="back" and not b.approach and b.def.path.kind not in ["follow","playback"]:
+		delta = _shift(engine,engine.OWNER if b.leg=="rest" else b.frame,shifts)
+	if delta.is_zero_approx(): return Vector2.ZERO
+	var prior: Vector2 = b.pos
+	b.pos = Motion.quantize(b.pos+delta)
+	delta = b.pos-prior
+	b.center += delta
+	b.old_center += delta
+	b.before = b.pos
+	b.inside.clear()
+	b.trail = [b.pos]
+	b.discontinuous = true
+	shifts[id] = delta
+	if b.def.get("track",0):
+		var sample_point: Dictionary = engine.roots[b.root].tracks[b.def.track].points.back()
+		sample_point.pos = b.pos
+		sample_point.jump = sample_point.at > 0
+	return delta
+
 static func move(engine, b: Dictionary) -> void:
 	if b.updated == engine.tick or b.gone: return
 	b.updated = engine.tick
@@ -296,7 +335,9 @@ static func route(engine, root: Dictionary, b: Dictionary, entry: int, group: in
 static func transfer(engine, b: Dictionary, route: Dictionary, e: Dictionary) -> void:
 	b.routes[route.edge] = true
 	b.entry = e.pos
+	var prior: Vector2 = b.before
 	b.pos = route.end
+	shift_frames(engine,{b.id: b.pos-prior})
 	b.dir = route.dir
 	b.cutoff = true
 	b.discontinuous = true

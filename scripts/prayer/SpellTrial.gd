@@ -8,6 +8,7 @@ const Arena := preload("res://scripts/spells/Battlefield.gd")
 const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
 const Balance := preload("res://scripts/spells/SpellBalancer.gd")
 const View := preload("res://scripts/spells/SpellView.gd")
+const Lines := preload("res://scripts/prayer/DeityLines.gd")
 const PLAYER := preload("res://assets/sprites/player.png")
 const TARGET := preload("res://assets/sprites/enemy_light.png")
 const HEAVY := preload("res://assets/sprites/enemy_tank.png")
@@ -35,6 +36,7 @@ var _values: Label
 var _title: Label
 var _back: Button
 var _closed := false
+var _waiting := ""
 
 func start(checked: Compiler.Compiled, seed_value: int, speed: float, quiet: bool) -> void:
 	_checked = checked
@@ -98,6 +100,10 @@ func restart() -> void:
 	world = Arena.new()
 	world.run_seed = _seed_value
 	world.hp = 72
+	var rules: Array = _checked.data.effective.rules
+	if layout==0 and rules.any(func(r):return r.get("condition","")=="healthy"): world.hp = world.max_hp
+	if layout==2 and rules.any(func(r):return r.get("condition","")=="half_hp"): world.hp = world.max_hp*0.5
+	_waiting = ""
 	if layout==3: world.caster.x = Arena.ARENA.end.x-100
 	world.before = world.caster
 	_clock = 0
@@ -133,6 +139,7 @@ func handle(event: InputEventKey) -> bool:
 		_dismiss()
 		return true
 	if event.is_action_pressed("switch_spell") and runtime.switch_mode():
+		_waiting = ""
 		_status_line()
 		return true
 	if event.is_action_pressed("cast_spell"):
@@ -209,6 +216,9 @@ func advance_tick(direction: Vector2, aim: Vector2) -> void:
 	var shot_loss := runtime.resolve_practice(_balls)
 	_balls = _balls.filter(func(ball):return not ball.done and ball.remaining>0)
 	_hurt = contact or shot_loss>0
+	for event in runtime.events:
+		if event.kind=="cast": _waiting = ""
+		if event.kind=="waiting": _waiting = event.get("condition","target")
 	world.hp = maxf(0,world.hp)
 	view.consume()
 	_clock += 1
@@ -221,7 +231,9 @@ func _status_line() -> void:
 		mode = "AB"[runtime.manual-1]+"   "+Ui.action("switch_spell")+" ↔    "
 	var left := maxi(0,runtime.ready_at-runtime.tick-1)
 	var message := Ui.lang("Ready","Готово") if left==0 else Ui.seconds(left)
-	if runtime.events.any(func(e):return e.kind=="waiting"): message = Ui.lang("Condition unmet","Условие не выполнено")
+	if _waiting!="":
+		var condition := Ui.lang("a valid target","подходящая цель") if _waiting=="target" else Lines._guard(_waiting)
+		message = Ui.lang("Needs ","Требуется ")+condition
 	_status.text = mode+Ui.trigger(runtime.spell.trigger)+"    ·    "+message
 	if _over(): _status.text = Ui.lang("Trial ended. Reset to try again.","Испытание окончено. Начни снова.")
 	if runtime.fault!="": _status.text = Ui.lang("Trial stopped at a safety limit.","Испытание остановлено для безопасности.")

@@ -63,7 +63,7 @@ static func start(engine, root: Dictionary, b: Dictionary) -> void:
 			if choices.is_empty(): return
 			var prior: Vector2 = engine.world.caster
 			var id: int = -choices[0]
-			if engine.world.exchange(id):
+			if engine.exchange(id):
 				engine.stats.swaps += 1
 				engine.record("exchange",{"id":b.id,"target":id,"pos":engine.world.caster,"from":prior})
 		"retrieve":

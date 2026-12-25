@@ -48,6 +48,7 @@ var _id := 0
 var _order := 0
 var _invoked := false
 var _hurt := -1
+var _hurt_due := false
 var _todo := []
 var _fact := 0
 var _retiring := {}
@@ -117,6 +118,8 @@ func stop() -> void:
 	if stopped: return
 	stopped = true
 	clear_input()
+	_hurt = -1
+	_hurt_due = false
 	for id in holds.keys(): Effects.release(self, id, false)
 	for id in world.foes:
 		if world.foes[id].slow or world.foes[id].stagger: world.control(id, 0.0, false)
@@ -145,18 +148,17 @@ func switch_mode() -> bool:
 func next_slot() -> int:
 	return Choices.slot(spell.choice,world.run_seed,spell.mechanics,stats.casts,manual)
 
-func _ready(slot: int) -> bool:
+func _ready(root: Dictionary) -> bool:
+	var slot: int = root.slot
 	var needs: bool = d.cast.requires_target if not slot else spell.choice.needs[slot]
 	if needs and world.pick(world.caster,480,1).is_empty(): return false
-	# A conditional manual cast waits for eligibility without spending its
-	# cooldown. Delayed or hit conditions are also checked when executed.
+	var launch := _cast_event(root,0,"cast")
 	var any := false
 	for rid in rules(0,"cast"):
 		var r: Dictionary = d.rules[rid-1]
 		if slot and r.branch.slot!=slot: continue
-		if not r.has("condition") or r.condition in Choices.FOE: return true
 		any = true
-		if Choices.permits(self,r.condition,0): return true
+		if Actions.eligible_cast(self,root,rid,launch): return true
 	return not any
 
 func hurt() -> void:
@@ -168,13 +170,23 @@ func absorb(amount: float) -> float:
 func move_player() -> void:
 	if not stopped and spell.bounds.get("travel",0)>0: Utility.move(self)
 
+func exchange(id: int) -> bool:
+	var here := world.caster
+	var there := pos(-id)
+	if not world.exchange(id): return false
+	Dynamics.shift_frames(self, {OWNER: world.caster-here, -id: pos(-id)-there})
+	return true
+
 func clear_input() -> void:
 	_invoked = false
-	_hurt = -1
 
 func before_movement() -> void:
 	if stopped: return
 	tick += 1
+	# A second contact can occur before stage(). Preserve the damage
+	# receipt already due and leave a separate slot for the next tick.
+	_hurt_due = _hurt == tick
+	_hurt = -1
 	events.clear()
 	_seen_packets.clear()
 	forced.clear()
@@ -200,15 +212,20 @@ func stage(previous: Vector2, contacts: Array) -> void:
 	Dynamics.stage(self, contacts)
 	if stopped: return
 	var intent: bool = spell.trigger == "auto" or (spell.trigger == "invoke" and _invoked) \
-			or (spell.trigger == "hurt" and _hurt == tick)
+			or (spell.trigger == "hurt" and _hurt_due)
+	_hurt_due = false
 	_invoked = false
 	if intent and tick >= ready_at:
-		var slot := next_slot()
-		if not _ready(slot):
+		var root := _candidate(next_slot())
+		if not _ready(root):
 			if spell.trigger == "auto": ready_at = tick + 6
-			record("waiting")
+			var conditions := []
+			for rid in rules(0,"cast"):
+				var rule: Dictionary = d.rules[rid-1]
+				if not root.slot or rule.branch.slot==root.slot: conditions.append(rule.get("condition","target"))
+			record("waiting",{"condition":conditions[0] if conditions.size()==1 else "target"})
 		elif not world.dense:
-			_launch(slot)
+			_launch(root)
 	if world.dense: _density()
 
 func _density() -> void:
@@ -355,15 +372,18 @@ func resolve_practice(hostiles: Array) -> float:
 func rules(type: int, name: String) -> Array:
 	return spell.children.get(type, {}).get(name, [])
 
-func _launch(slot := 0) -> void:
-	var id := next_id()
-	var root := {"id": id, "born": tick, "deadline": tick + spell.bounds.last,
+func _candidate(slot: int) -> Dictionary:
+	return {"id": planned_id(0), "born": tick, "deadline": tick + spell.bounds.last,
+		"slot":slot, "first_picks":{},
 		"origin": Motion.quantize(world.caster), "aim": Motion.direction(world.aim, world.heading),
 		"members": {}, "edges": {}, "incident": {}, "tracks": {}, "slots": {}, "used": {},
 		"per_rule": {}, "per_source": {}, "policies": {}, "visits": {}, "claimed": {},
 		"copied": false, "copy_at": -1, "formations": 0, "hard": 0, "encounters": 0}
+
+func _launch(root: Dictionary) -> void:
+	var id := next_id()
+	var slot: int = root.slot
 	roots[id] = root
-	root.slot = slot
 	ready_at = tick + spell.cooldown
 	stats.casts += 1
 	last_launch = {"cast": id, "aim": root.aim, "tick": tick, "origin": root.origin}
