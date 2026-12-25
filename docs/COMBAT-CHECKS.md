@@ -1,0 +1,124 @@
+# Following a spell from the prayer screen into combat
+
+The offline tests send synthetic function calls through the prayer editor.
+The live runner uses the game's own connected provider. Both launch the same
+Main scene, buy and equip through the shop, and use player inputs in the arena.
+Keep the original request, first attempt and independent judgment together
+outside the repository.
+
+## What counts as a working creation
+
+1. An independent writer gives the player a wish before seeing any tools or
+   results. Record the defining action, its recipient and its trigger.
+2. Require an authenticated Luna response, a checked offer using the returned
+   handles, a deliberate binding, the expected weapon identity in the next wave
+   and a cast. The runner reports request counts and metered usage.
+3. Compare the card and the observed wave. For a conditional reward look for both
+   the cause and the effect in the same cast. Different actors doing unrelated
+   things can create the same totals. An untriggered condition stays unverified.
+4. Judge fidelity against the original wish. The interaction fields are the
+   model's interpretation, which can itself be mistaken. Report partial offers,
+   omissions, unresolved visual questions, defeats and outright failures.
+5. Group the successes by what the player can actually do with the weapon.
+   A color change or slightly different numbers do not add another mechanic.
+   Keep the first-attempt denominator. Separate fresh requests from retries.
+
+## Record and replay
+
+Recording is opt-in and limited to the two-wave Journey test. Normal play
+does not write these files. Choose a fresh label of 1–48 letters, digits,
+underscores or hyphens. A reused label fails before the first API call.
+
+```bash
+export LUNA_KEY_VARIABLE=UNANSWERED_OFFLINE_TEST
+UNANSWERED_COMBAT_LABEL=control01 godot --headless --path . --fixed-fps 60 \
+    res://tests/Journey.tscn -- --two-waves-open
+receipt="$PWD/.godot/journey/combat/control01.json"
+godot --headless --path . --fixed-fps 60 --script res://tests/CombatReplay.gd -- "$receipt"
+tools/check-replay.sh
+```
+
+These commands use no inference. For an **already authorized paid** Journey
+test, set `UNANSWERED_COMBAT_LABEL` on its normal verifier command in a
+separate session configured according to [the guide](PLAY.md). Run each
+wish once. Preserve the logs, commit ID and checksums outside the checkout.
+The label can be a neutral trial number. A bound weapon gets a record even
+when the pilot loses the wave or never triggers a conditional effect.
+
+The private JSON includes the game-owned checked design, selected upgrade,
+seed, route, model label, paid request count, combat totals, observed events
+and bounded samples. It excludes user messages, credentials, provider IDs,
+raw calls and provider responses. The first 12 occurrences per kind are
+sampled, up to 256 total. Vector coordinates in the samples use thousandths
+of a pixel. Separate digests cover the ordered combat facts and each tick's
+player and weapon positions. Preserve the original live log for provenance.
+A local JSON file alone cannot authenticate its origin.
+
+Use the same source revision and Godot Standard 4.7.2. The offline replayer
+validates the file, recompiles the design, runs the paired trials, generates
+the upgrade choices again and reconstructs the original fight. It fails on
+mismatched identities, costs encoded in those identities, combat totals,
+events or paths. The original effect can be examined under different
+movement without buying another request.
+
+```bash
+godot --headless --path . --fixed-fps 60 --script res://tests/CombatReplay.gd -- "$receipt" contact
+godot --headless --path . --fixed-fps 60 --script res://tests/CombatReplay.gd -- "$receipt" shuttle
+godot --headless --path . --fixed-fps 60 --script res://tests/CombatReplay.gd -- "$receipt" perimeter
+```
+
+These offline probes walk toward the nearest foe, alternate approach and
+retreat, or head around the boundary. They change only player inputs. They
+are additional experiments and must stay separate from the recorded result.
+A successful probe exit means the simulation finished. Read the resulting
+HP, displacement, control, collections, blocked damage and events.
+
+For a three-second silent excerpt, use a display-capable Godot session with
+an empty absolute output directory. Frame generation uses the original
+presentation, drawing each third physics tick for playback at 20 FPS.
+
+```bash
+frames=$(mktemp -d)
+godot --path . --fixed-fps 60 --disable-render-loop --audio-driver Dummy \
+    --script res://tests/CombatReplay.gd -- "$receipt" "$frames" 240 420
+ffmpeg -v error -framerate 20 -i "$frames/%04d.png" -c:v libx264 \
+    -pix_fmt yuv420p -movflags +faststart "$frames/encounter.mp4"
+```
+
+Use the clip only after `REPLAY MATCH`. Label it as a replay and state whether
+the original design came from a live or scripted run. The two tick numbers
+select a half-open interval within wave two, up to 540 ticks. For continuous
+play with game audio, see the Movie Maker instructions in the README.
+
+## Regression coverage from the preliminary audit
+
+The following cases address the findings against `7ffa398d`. Each has a
+focused offline control in the repository. The checks cover the identified
+failure modes. They do not establish creative accuracy on fresh prayers.
+
+| Finding | Required behavior | Main regression |
+| --- | --- | --- |
+| 1. Mixed links | Reserve all reachable compatible endpoints and edges. A later cast must still work. | Transactions |
+| 2. Invalid action order | Reject use of retired handles and aliases. Keep a second guard during preparation. | Transactions |
+| 3. Lost exclusions | Preserve declared prohibitions through clarification, redraw, binding and reshape. A new wish resets them. | Negotiation |
+| 4. Inert spell | Require a realized combat benefit for either editor and a verified report at issue. | ProofGate |
+| 5. Consecutive hits | Deliver already due damage reactions while retaining the next hit across consecutive ticks and pause. | CastIntegrity |
+| 6. Timer follow-up | Give each paid hit a fresh receipt, independent of the delivery that caused it. | Transactions |
+| 7. Position swap | Transfer attachments and history across a discontinuity without sweeping through bystanders. | CastIntegrity |
+| 8. Healing and piercing | Require a funded returning channel and a real payout. Prove piercing with distinct victims of one shot. | ProofGate |
+| 9. Ineligible cast | Find eligible targets before spending a cooldown or writing a launch to history. | CastIntegrity |
+| 10. Incorrect counter | Recompute inferred omissions, preserve declared ones and identify actual targeting changes. | Negotiation |
+| 11. Lost question | Retain benign context, skip answered axes and clear refused content. | Negotiation |
+| 12. Full-health practice | Offer a full-health opening for a spell that needs one. | CastIntegrity |
+| 13. Finishing hit | Settle the actual final boss HP loss before the synchronous wave summary. | CastIntegrity |
+| 14. Coincident shapes | Keep line and rectangle, triangle and wedge, and round capsule and ellipse distinguishable across poses. | Art |
+
+```bash
+tools/test.sh -- Transactions CastIntegrity ProofGate Negotiation Art
+tools/test.sh -- Movement Consequences Choices Intent Receipts
+tools/arena-check.sh ../checks
+```
+
+The last command checks the original 23 mechanical cases and the new combat
+traces at 30, 60 and 120 presentation frames per second. It compares receipts,
+HP, enemy positions and state on the same 60 Hz simulation clock.

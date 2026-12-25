@@ -33,9 +33,10 @@ Pause with **Esc**.
 * `scripts/prayer/` manages the audience, strict Responses function calls,
   cancellation, deadlines, stale replies and English/Russian offer cards.
   The game writes the displayed dialogue from validated information.
-* The usual route in `DesignTools.gd` is three decisions. `sketch` selects
-  activation, recharge and an animated figure, plus up to six essential features
-  and three explicit exclusions. `compose` references that
+* The usual route in `DesignTools.gd` is three decisions. `sketch` identifies
+  up to two defining interactions, six other essential features and three
+  explicit exclusions. It sets activation, recharge and an animated figure.
+  `compose` references that
   drawing and supplies a main body, relative reactions and optional links.
   `offer` references a tested proposal and declares any omissions. A timing
   change can reuse the whole design. `precision_cast` opens the detailed
@@ -50,6 +51,9 @@ Pause with **Esc**.
   its first victim and ignore bystanders. A shot can fly, dwell and seek home.
   A child can carry an independent figure or palette. Combat events can change
   a pose and emit a visual cue without changing the price or collision shape.
+  Each actual parent can emit a child on creation, make repeated drops
+  along its path, or react to successful hits. A 50% bonus rolls once per paid
+  hit. The game reserves the full cost even if every roll succeeds.
 * Guided bodies can select by current distance or HP when pursuit starts.
   An optional lock ignores every other collision with enemies, including on the
   way out. Plain rebounds redirect once, guided rebounds continue steering.
@@ -58,6 +62,9 @@ Pause with **Esc**.
   worst case, and rechecks the entire set after an upgrade. Pending actions
   keep their original branch. Conditional effects can use movement, current HP,
   nearby foes, the arena boundary or accepted hits against a real target.
+  A forced enemy impact and a projectile reflection have separate triggers.
+  Some forms can grow or gain speed from earned events within the current wave.
+  A short player backtrack retraces walked positions without rolling back state.
 * `SpriteLayout.gd` fits geometric parts to sockets. `SpellComposer.gd`
   derives valid paths, references, recipients and finite execution limits
   from each group. Neither reads player words or selects named recipes.
@@ -68,6 +75,11 @@ Pause with **Esc**.
   the provider reports no omissions. Trial receipts identify each body and
   payload separately. Effects the trials did not demonstrate are flagged.
   The provider still has to understand the request and identify its essentials.
+  `SpellIntent.gd` follows each interaction through its actual producer and
+  recipients. A missing interaction can prompt one correction. The game keeps
+  the last tested draft if that correction loses a verified requirement.
+  The provider must offer it explicitly, and the player still chooses whether
+  to accept it.
 * `scripts/spells/SpellContract.gd` defines closed data types. The compiler
   checks drawing geometry, handles and event producers. The budget prices all
   branches, bounds concurrent work and rejects feedback without finite progress.
@@ -101,7 +113,7 @@ A minimal Linux install needs `linux_release.x86_64` under
 
 ```bash
 godot --version
-godot --headless --path . --import
+godot --headless --single-threaded-scene --path . --import
 godot --path .
 tools/export-linux.sh ../release
 ```
@@ -126,6 +138,7 @@ tools/test.sh
 tools/arena-check.sh ../checks
 tools/test.sh -- Crowd
 tools/test.sh -- Variety
+tools/check-replay.sh
 godot --headless --path . --fixed-fps 60 res://tests/Journey.tscn -- --two-waves
 godot --headless --path . --fixed-fps 60 res://tests/Journey.tscn -- --two-waves-open
 ```
@@ -183,6 +196,10 @@ against the issued card and actual gameplay. Count partial fits, untriggered
 conditions, refusals and failures separately. A change of color or damage
 alone is insufficient variety. The runner reports simulated observations
 under `TRIAL` separately from the actual next wave under `EVIDENCE`.
+
+See [combat checks and replay](docs/COMBAT-CHECKS.md) for individual
+regressions, the optional private combat record, exact offline replay,
+alternate player inputs and rendering a short clip.
 
 ## Credits
 

@@ -41,6 +41,9 @@ pressing **Send**. Your draft stays available while you switch shop tabs.
 A partial offer lists requested features that changed or were left out.
 An unconfirmed effect exists in the design but didn’t happen during the short
 combat trials. You can ask for a change before accepting.
+When the deity asks which part to keep, describe the most important action.
+The same wish keeps its earlier restrictions through follow-up questions
+and redraws. **Options → New** starts a separate wish.
 
 To revise a spell, send another message while its card is open. You can change
 one part, then undo just one detail from that correction. For example, ask to
@@ -58,6 +61,14 @@ Spells can cycle between forms, select a form at random, or let you change modes
 yourself. A choice lasts for the entire cast, including delayed effects. A projectile
 can rebound off an arena wall or seek a new enemy after impact. These are separate
 behaviors. Check **Details** for timing, conditions and the effects of each mode.
+An extra effect can also roll a 50% chance on each successful hit. It can miss
+several times in a row. A shot hitting a wall and a foe being pushed into a wall
+are separate events. Bosses resist forced movement.
+
+A familiar can lag behind you, carry a field or drop separate pools along its
+route. Magic can react to charging toward a foe or retreating. Some forms
+grow or accelerate after actual hits, returns, blocks or collections within
+one wave. The card gives the trigger and the limit.
 
 Homing can start after a delay or midair pause. Ask for the nearest, farthest,
 healthiest or weakest foe when pursuit starts. With a target lock, the spell
@@ -68,6 +79,8 @@ incoming damage after dodge and armor until its capacity runs out or its source
 expires. Spell healing shares an eight HP limit over three seconds. A dash takes
 six physics ticks and leaves you vulnerable. Exchanges skip bosses. Collectors
 take existing loose crystals, and each crystal can pay out only once.
+Backtracking retraces up to one second of your recent walk. You can still be hit.
+Your health, crystals and the passage of time stay in the present.
 
 Fear sends a foe away from you. Panic makes it change direction repeatedly.
 Charm temporarily recruits one living enemy per application for up to one
@@ -107,7 +120,8 @@ through `HTTPS_PROXY` with an HTTP host and port. TLS verification stays enabled
 
 Open **Pray**, select **Enable Luna**, then **Send**. Enable alone sends nothing.
 The short design route takes three calls when it works on the first try.
-One submitted message can use up to 20 billable API calls. Your prayer, replies
+One wish and its clarifications share a limit of 20 billable API calls. A new
+wish or a change to an issued offer starts another allowance. Your prayer, replies
 for the current draft, relevant spell details and recent combat totals go to
 OpenAI. Keep personal information out. Closing the visit clears the conversation.
 The game requests `store=false`. Provider retention rules and current API pricing

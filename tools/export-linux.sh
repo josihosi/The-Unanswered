@@ -59,7 +59,7 @@ isolated() {
     fi
     echo "PASS $label"
 }
-isolated import "$engine" --headless --path "$game" --import
+isolated import "$engine" --headless --single-threaded-scene --path "$game" --import
 isolated export "$engine" --headless --path "$game" --export-release Linux "$package/TheUnanswered.x86_64"
 test -x "$package/TheUnanswered.x86_64"
 test -s "$package/TheUnanswered.pck"
