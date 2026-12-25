@@ -16,7 +16,7 @@ const EFFECTS := ["damage","slow","push","pull","stun","burn","fear","panic","ch
 const ELEMENTS := ["neutral","ember","frost","venom","storm"]
 const DESCRIPTIONS := {
 	"sketch":"First identify the defining actions, then choose the cast and draw the main silhouette with up to five accents. The engine fits all joints. Pairs mirror left and right. Front faces right. Adaptive chooses an affordable cooldown.",
-	"compose":"Give the complete behavior for this drawing. main starts on cast. reactions spawn bodies from main or the previous body in order. Use [] for no reactions or no connections. hits limits each body. touch hits distinct foes, repeat can reapply. Element sets affinity, choose effects explicitly. Connections join copies of one body.",
+	"compose":"Complete behavior for this drawing. Main starts on cast. For each reaction choose its actual parent. on_spawn fires from each parent at birth. on_cast is independent of any parent. Use [] for absent lists. touch hits distinct foes, repeat can reapply. Choose effects explicitly. Connections join copies of one body.",
 	"offer":"Send this checked proposal to the player. List every requested feature omitted or changed in omissions. Use [] only for a faithful design. The game simulates it before the player can choose.",
 	"adjust_cast":"Change only trigger or recharge on this proposal. Copy unchanged choices. All artwork and behavior are preserved.",
 	"refine":"Change just 1-4 fields in the existing design. Part 1 is main, then each reaction in order, starting at 2. Use undo to restore one field in previous. Does not rebuild unrelated parts.",
@@ -35,6 +35,7 @@ static func instructions(names: Array) -> String:
 		result += "\nauto casts by itself, invoke uses the cast key, hurt requires surviving damage. Prefer adaptive. Reserve precision_cast for custom channels, paired gates, shared damage or copying a previous ability."
 		result += "\nCompose supports blades, projectiles, vulnerable companions, fields, links, signals, delayed chains, staged movement, wall impacts, triggered reactions, conditions, alternate modes, fear, charm, shields, healing, dashes, swaps and loot retrieval. Scale scope or duration before giving up. Effects are separate from appearance."
 	if "compose" in names:
+		result += "\nBuild the requested interaction first. For each outcome choose the acting body, trigger, contact effects or utility. A moving source can leave fixed fields with drop_three, fire on_spawn from each copy, or carry a field using on_spawn with attach source. follow_owner sticks to the hero, follow_behind pursues a point behind them at the chosen speed. Independent on_cast parts never use each other."
 		result += "\nAim: away points opposite the nearest foe, backward opposes player heading. Placement offsets the starting point and fans or circles copies. Approaching and retreating compare actual player motion to the nearest foe. On homing (including then homing), guidance chooses a live target. strongest and weakest use current HP. contact=locked passes through others. Use movement, radial or cursor without a target. Plain bounce redirects once at impact, homing_bounce tracks."
 		result += "\nA simple attack needs one body, nearest aim and touch. A bounce needs 2+ hits. Capture needs a companion, intercept needs a companion or field. Drain deals damage on the way out and heals on physical return. A fixed trail on touch follows the foe. A retrace starts on_expiry of a single brief or medium body. Convert_defeat raises a companion on a kill. Pins are passive. A passive body must cause a reaction or form links. Use drop_three or drop_five to leave nodes along a path. For pulses, spread starts once nodes are placed, source_expires waits for their maker to expire."
 		result += "\noptions=[] by default. Times are ticks (60/s), durations 48/90/150 except blades. delay waits before creation. attach sets the center: ground stays at impact, owner follows player, source follows live parent, victim follows a foe on_cast or on_touch, victim_only excludes all others. Use fixed + repeat to keep hitting that foe. Start straight or homing then change motion up to twice at increasing ages below life, return last. The sketch is the main art. For each reaction choose reuse, a tint, a simple accent shape, or its own complete figure. Cue is a visual only."
@@ -69,7 +70,7 @@ static func _composition(handle: int, wire: bool, avoid := []) -> Dictionary:
 	if "damage" in avoid or "heal" in avoid: contacts.erase("drain")
 	if "companion" in avoid: contacts.erase("capture")
 	var motion := {"path":C._enum(["straight","homing","bounce","homing_bounce","orbit","reverse_orbit","spiral",
-		"return","seek_return","fixed","follow_owner"]),"speed":C._enum(["slow","normal","fast"])}
+		"return","seek_return","fixed","follow_owner","follow_behind"]),"speed":C._enum(["slow","normal","fast"])}
 	var forms := {"projectile":motion,"companion":motion,"field":motion,"ring":motion,"trail":motion,
 		"sweep":{},"thrust":{},"pin":{},"retrace":{}}
 	if "companion" in avoid: forms.erase("companion")
@@ -81,7 +82,7 @@ static func _composition(handle: int, wire: bool, avoid := []) -> Dictionary:
 		"accent":{"shape":C._enum(Layout.SHAPES),"palette":C._enum(["inherit"]+C.PALETTES)},
 		"figure":_motif().properties})
 	var reaction := C._object({"from":C._enum(["main","previous"]),
-		"when":C._enum(["on_cast","on_touch","on_defeat","convert_defeat","on_expiry","on_return","on_release",
+		"when":C._enum(["on_spawn","on_cast","on_touch","on_defeat","convert_defeat","on_expiry","on_return","on_release",
 			"on_first_block","on_wall","on_slam","on_blocked","on_destroyed","on_second_hit","on_third_hit","on_fourth_hit","after_half_second","drop_three","drop_five"]),
 		"appearance":{"$ref":"#/$defs/appearance"} if wire else appearance,"part":reference})
 	var pulse := C._object({"start":C._enum(["oldest","newest"]),"after":C._enum(["spread","source_expires"]),"speed":C._enum(["slow","normal","fast"]),

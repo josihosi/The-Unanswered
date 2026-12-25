@@ -572,6 +572,7 @@ static func _body(d: Dictionary, id: int) -> String:
 				"homing":term("seek"),"return":term("return")}[step.motion]
 			parts.append(Ui.seconds(step.age)+" → "+label)
 		if path.has("speed"): parts.append(say("%d px/s","%d пкс/с")%path.speed)
+		if path.kind=="follow": parts.append(say("%d px behind","позади на %d пкс")%path.distance)
 		if path.has("angular"): parts.append(say("%d°/s","%d°/с")%path.angular)
 		if path.has("legs"): parts.append(say("up to %d legs","до %d отрезков")%path.legs)
 		if b.has("walls"):

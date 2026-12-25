@@ -87,14 +87,16 @@ static func _supports(d: Dictionary, id: int, need: Dictionary, proof: Dictionar
 	var triggers := ["any"]
 	var carriers := ["any",KINDS.get(b.kind,"")]
 	var current := id
+	var immediate := true
 	# Compact forms have a single creator. Follow its actual ancestry, even
 	# across a paid hit or death receipt. A sibling cannot lend its tags.
 	for depth in 5:
 		if current<=0 or not lineage.made.has(current): break
 		var creation: Dictionary = lineage.made[current]
-		if depth==0:
+		if immediate:
 			_triggers(creation,triggers)
 			if creation.event=="cast" and d.cast.trigger=="hurt": triggers.append("hurt")
+			immediate = creation.event=="spawn" and creation.delay==0
 		current = lineage.effects.get(creation.source,creation.source)
 		if current>0 and current<=d.bodies.size(): carriers.append(KINDS.get(d.bodies[current-1].kind,""))
 	var u: String = b.get("utility",{}).get("kind","")

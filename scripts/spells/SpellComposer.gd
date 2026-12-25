@@ -39,6 +39,7 @@ static func _path(form: Dictionary, size: String, life: int, hits: int) -> Dicti
 	var angular: int = ROTATION[form.speed]
 	match form.path:
 		"fixed","follow_owner": return {"kind":"fixed"}
+		"follow_behind": return {"kind":"follow","speed":speed,"distance":RADII[size]}
 		"straight": return {"kind":"line","speed":speed}
 		"homing": return {"kind":"seek","speed":speed,"turn":540,"reach":480}
 		"bounce","homing_bounce":
@@ -232,7 +233,7 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 		"heading":{"cursor":"aim","movement":"move","backward":"move","away":"nearest","forward":"tangent"}.get(part.aim,part.aim),
 		"angle":8 if part.aim in ["away","backward"] else 0,"offset":0,"count":part.copies,"spread":0,"exclude":false}
 	if part.copies>1 and part.aim!="radial": action.spread = 40
-	if part.copies>1 and (path in ["fixed","follow_owner"] or body.kind=="point"): action.offset = 36
+	if part.copies>1 and (path in ["fixed","follow_owner","follow_behind"] or body.kind=="point"): action.offset = 36
 	if extra.has("placement"):
 		if when=="convert_defeat" or form.kind=="retrace":
 			_fail("FIXED_ORIGIN","options","A conversion and a retrace already have a fixed starting point. Remove placement.")
@@ -240,9 +241,9 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 		action.offset = extra.placement.offset
 		if part.copies>1:
 			action.spread = {"circle":0,"wide":120,"normal":action.spread}[extra.placement.spacing]
-	if path in ["follow_owner","orbit","reverse_orbit","spiral"] or body.kind=="blade":
+	if path in ["follow_owner","follow_behind","orbit","reverse_orbit","spiral"] or body.kind=="blade":
 		action.frame = "owner"
-	if path=="follow_owner": action.at = "owner"
+	if path in ["follow_owner","follow_behind"]: action.at = "owner"
 	var source := 0
 	var event := "cast"
 	var opts := {}
@@ -259,6 +260,10 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 		var owner: Dictionary = _d.bodies[parent.id-1]
 		origin_end = parent.last+owner.life
 		match when:
+			"on_spawn":
+				# Unlike another on_cast, inherit this instance, position,
+				# condition and mode. Each actual parent emits exactly once.
+				event = "spawn"
 			"on_touch":
 				if owner.kind=="point":
 					_fail("NO_CONTACT","when","A pin cannot touch a foe. Choose a moving body or another event.")
@@ -495,7 +500,7 @@ func build(behavior: Dictionary, root: Dictionary, trigger: String, cadence: Str
 	for node in _nodes:
 		if not _used.has(node.id):
 			_part = node.field
-			_fail("UNUSED_BODY","contact","A passive body needs a child or connection. Give it a contact effect or remove it.")
+			_fail("UNUSED_BODY","contact","This passive part does nothing. on_cast is independent. Use on_spawn, on_touch or drop_three FROM this part, give it contact or utility, or remove it.")
 			return _problem
 	if _mode!="":
 		var choice := Choices.inspect(_d)

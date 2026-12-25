@@ -98,9 +98,57 @@ func _backtrack(a) -> bool:
 	await t.process_frame
 	return true
 
+func _emission(a) -> bool:
+	var t = a.t
+	var courier := V.piece("companion","follow_behind",V.PASSIVE,{"aim":"movement","duration":"lasting"})
+	var bubble := V.piece("field","fixed",V.touch(1,["slow"]),
+		{"size":"small","aim":"radial","options":[X.attach("source")]})
+	var independent := X.compose(courier,[V.child("on_cast",bubble)])
+	t.check(not independent.ok and independent.feedback.code=="ATTACH_SOURCE","independent casts cannot attach to nonexistent parents")
+	bubble.options = []
+	var unused := X.compose(courier,[V.child("on_cast",bubble)])
+	t.check(not unused.ok and unused.feedback.code=="UNUSED_BODY" and "on_spawn" in unused.feedback.hint,
+		"an independent sibling is not a use for the courier")
+	bubble.options = [X.attach("source")]
+	if not await a.begin("direction/carried",X.request(courier,[V.child("on_spawn",bubble,"arc")])): return false
+	Input.action_press("move_right")
+	for i in 20: await a.step()
+	Input.action_release("move_right")
+	var born: Array = a.events("spawn")
+	if born.size()!=2:
+		t.check(false,"parent and carried field must both spawn")
+		return false
+	var actor: Dictionary = a.rt.bodies[born[0].id]
+	var field: Dictionary = a.rt.bodies[born[1].id]
+	t.check(born[0].tick==born[1].tick and born[1].parent==actor.id and field.frame==actor.id and
+		actor.pos==field.pos and actor.pos.x<a.main.player.global_position.x-68 and
+		"76 px behind" in str(Lines.timeline(a.rt.spell)),"a birth emission rides its parent behind the player")
+	var touched = a.unit(1,actor.pos-a.origin+Vector2.LEFT*12)
+	var clear = a.unit(2,a.main.player.global_position-a.origin+Vector2.RIGHT*16)
+	for i in 5: await a.step()
+	t.check(touched.slow_factor<1 and clear.slow_factor==1.0 and a.rt.stats.slow>0,
+		"the follower's field only reaches a foe near the follower")
+	await a.finish()
+	await t.process_frame
+	var group := V.piece("companion","fixed",V.PASSIVE,{"aim":"radial","copies":3,
+		"options":[{"kind":"placement","offset":144,"spacing":"circle"}]})
+	if not await a.begin("direction/children",X.request(group,[V.child("on_spawn",bubble,"arc")])): return false
+	for i in 3: a.unit(i+1,Vector2.RIGHT.rotated(TAU*i/3)*144)
+	for i in 5: await a.step()
+	var parents := {}
+	for item in a.events("spawn"):
+		if item.type==1: parents[item.id] = item.pos
+		elif item.type==2 and parents.get(item.parent)==item.pos: parents.erase(item.parent)
+	t.check(parents.is_empty() and a.ticks("spawn").size()==6 and a.ticks("slow").size()==3,
+		"one origin, one child and one payment per actual parent")
+	await a.finish()
+	await t.process_frame
+	return true
+
 func run(t):
 	_direction(t)
 	var a := A.new(t)
+	if not await _emission(a): return false
 	if not await _backtrack(a): return false
 	for action in ["move_right","move_left"]:
 		if not await a.begin("direction/"+action,pair()): return false
