@@ -28,20 +28,24 @@ static func cue() -> Dictionary:
 static func walls() -> Dictionary:
 	return {"bounces":C._enum([0,1,2,3,4]),"gain":C._enum([0,15,30]),"reset":C._enum(["cast","hit"])}
 
-static func schema(motif: Dictionary) -> Dictionary:
-	return C._list(C._kind({
+static func schema(avoid := []) -> Dictionary:
+	var variants := {
 		"delay":{"ticks":C._enum(AGES)},
 		"attach":{"to":C._enum(["ground","owner","source","victim","victim_only"])},
 		"then":phase(),
 		"guidance":guidance(),
 		"walls":walls(),
 		"vitality":{"hp":C._enum(LIFE)},
-		"choice":{"mode":C._enum(Choices.MODES)},
+		"choice":{"mode":C._enum(Choices.MODES.filter(func(m):return m!="seeded" or "random" not in avoid))},
 		"only_if":{"test":C._enum(Choices.FOE+Choices.GENERAL),"on":C._enum(["create","hit"])},
-		"tint":{"palette":motif.properties.palette},
-		"figure":motif.properties,
 		"cue":cue()
-	}.merged(Utility.options())),6,0)
+	}.merged(Utility.options())
+	if "movement" in avoid:
+		variants.erase("dash")
+		variants.erase("exchange")
+	if "heal" in avoid: variants.erase("restore")
+	if "companion" in avoid: variants.erase("vitality")
+	return C._list(C._kind(variants),6,0)
 
 static func group(items: Array) -> Dictionary:
 	var result := {}
@@ -56,8 +60,6 @@ static func group(items: Array) -> Dictionary:
 		elif result.has(key):
 			return {"code":"DUPLICATE_OPTION","hint":"Use one "+key+" option per body."}
 		else: result[key] = value
-	if result.has("tint") and result.has("figure"):
-		return {"code":"ART_CONFLICT","hint":"Set the palette on the new figure and remove tint."}
 	return result
 
 static func returns(b: Dictionary) -> bool:

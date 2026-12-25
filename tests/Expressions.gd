@@ -50,8 +50,8 @@ func run(t):
 	var out := V.piece("projectile","straight",V.touch(1,["damage"]),{"aim":"radial",
 		"options":[stage(18,"dwell"),stage(30,"return"),cue("turn","ripples")]})
 	var leaf := V.piece("field","fixed",V.touch(1,["slow"]),{"aim":"radial",
-		"options":[{"kind":"tint","palette":"jade"},cue("spawn","confetti")]})
-	if not await a.begin("X01/legs",request(out,[V.child("on_return",leaf,"arc")])): return false
+		"options":[cue("spawn","confetti")]})
+	if not await a.begin("X01/legs",request(out,[V.child("on_return",leaf,{"kind":"accent","shape":"arc","palette":"jade"})])): return false
 	a.unit(1,Vector2(100,0))
 	a.unit(2,Vector2(0,42))
 	a.unit(3,Vector2(230,0))
@@ -76,8 +76,8 @@ func run(t):
 	var motif: Dictionary = V.sketch("invoke","ellipse","fly","violet",[V.detail("wing","taper","upper_pair","flap")]).figure
 	motif.kind = "figure"
 	var rider := V.piece("field","fixed",V.touch(3,["damage"],"storm","repeat"),{"aim":"radial",
-		"options":[attach("victim_only"),{"kind":"delay","ticks":12},motif,cue("hit","rain")]})
-	if not await a.begin("X02/victim",request(leader,[V.child("on_touch",rider)])): return false
+		"options":[attach("victim_only"),{"kind":"delay","ticks":12},cue("hit","rain")]})
+	if not await a.begin("X02/victim",request(leader,[V.child("on_touch",rider,motif)])): return false
 	a.unit(1,Vector2(65,0))
 	a.unit(2,Vector2(68,26))
 	for tick in 55:

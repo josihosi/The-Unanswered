@@ -35,7 +35,7 @@ static func instructions(names: Array) -> String:
 	if "compose" in names:
 		result += "\nAim sets launch direction. On homing (including then homing), guidance chooses a live target when pursuit begins. strongest and weakest use current HP. contact=locked passes harmlessly through others, including before pursuit. Use movement, radial or cursor for an untargeted launch. An acquire cue marks selection. Plain bounce redirects once at impact, homing_bounce tracks."
 		result += "\nA simple attack needs one body, nearest aim and touch. A bounce needs 2+ hits. Capture needs a companion, intercept needs a companion or field. Drain deals damage on the way out and heals on physical return. A fixed trail on touch follows the foe. A retrace starts on_expiry of a single brief or medium body. Convert_defeat raises a companion on a kill. Pins are passive. A passive body must cause a reaction or form links. Use drop_three or drop_five to leave nodes along a path. For pulses, spread starts once nodes are placed, source_expires waits for their maker to expire."
-		result += "\noptions=[] by default. Times are ticks (60/s), durations 48/90/150 except blades. delay waits before creation. attach sets the center: ground stays at impact, owner follows player, source follows live parent, victim follows a foe on_cast or on_touch, victim_only excludes all others. Use fixed + repeat to keep hitting that foe. Start straight or homing then change motion up to twice at increasing ages below life, return last. Reactions may tint or replace art (figure with reuse). Cue is a visual only."
+		result += "\noptions=[] by default. Times are ticks (60/s), durations 48/90/150 except blades. delay waits before creation. attach sets the center: ground stays at impact, owner follows player, source follows live parent, victim follows a foe on_cast or on_touch, victim_only excludes all others. Use fixed + repeat to keep hitting that foe. Start straight or homing then change motion up to twice at increasing ages below life, return last. The sketch is the main art. For each reaction choose reuse, a tint, a simple accent shape, or its own complete figure. Cue is a visual only."
 		result += "\nwalls on a straight disk or projectile is distinct from bouncing between enemies. Stop at a wall (0 bounces) or gain a percent of base speed per reflection up to 900px/s, reset on hit or new cast. on_wall fires at each wall. A fast lasting shot can reach walls from the center."
 		result += "\nchoice on main only makes each on_cast part an alternative. Pick one per cast: sequence cycles, seeded varies reproducibly (2-4 total), manual switches A/B with a shared cooldown. Reactions follow their parent's choice. only_if checks creation or contact. still is 18 ticks, near_wall within 96px, crowded 3+ nearby foes, isolated up to one, close within 128px. Hit numbers count actual paid hits per parent."
 		result += "\nOne utility option per part, including passive. On spawn: barrier protects owner while body lives, restore heals now (8 HP/3s shared cap), dash moves owner over 6 ticks along aim, exchange swaps with nearest ordinary enemy. retrieve collects existing materials near the body. Use movement, cursor or radial aim to work without a foe. on_blocked reacts to dash collision."
@@ -56,42 +56,52 @@ static func _motif() -> Dictionary:
 		"palette":C._enum(C.PALETTES),"motion":C._enum(["still","walk","crawl","fly","bank"]),
 		"details":C._list(detail,5,0)})
 
-static func _composition(handle: int, wire: bool) -> Dictionary:
-	var effects := C._list(C._enum(EFFECTS),3)
+static func _composition(handle: int, wire: bool, avoid := []) -> Dictionary:
+	# Advertise only choices compatible with previously accepted exclusions.
+	# Final validation checks the expanded graph independently of this hint.
+	var allowed := EFFECTS.filter(func(e):return "damage" not in avoid or e not in ["damage","burn","charm"])
+	var effects := C._list(C._enum(allowed),3)
 	var strike := {"hits":C._enum([1,2,3,4]),"element":C._enum(ELEMENTS),"effects":effects}
-	var contact := C._kind({"touch":strike,"repeat":strike,"capture":{},"intercept":{"shots":C._enum([1,2,3])},
-		"drain":{"hits":C._enum([1,2,3]),"element":C._enum(ELEMENTS)},"passive":{}})
+	var contacts := {"touch":strike,"repeat":strike,"capture":{},"intercept":{"shots":C._enum([1,2,3])},
+		"drain":{"hits":C._enum([1,2,3]),"element":C._enum(ELEMENTS)},"passive":{}}
+	if "damage" in avoid or "heal" in avoid: contacts.erase("drain")
+	if "companion" in avoid: contacts.erase("capture")
 	var motion := {"path":C._enum(["straight","homing","bounce","homing_bounce","orbit","reverse_orbit","spiral",
 		"return","seek_return","fixed","follow_owner"]),"speed":C._enum(["slow","normal","fast"])}
-	var form := C._kind({"projectile":motion,"companion":motion,"field":motion,"ring":motion,"trail":motion,
-		"sweep":{},"thrust":{},"pin":{},"retrace":{}})
-	var part := C._object({"form":form,"aim":C._enum(["nearest","strongest","cursor","movement","forward","radial"]),
+	var forms := {"projectile":motion,"companion":motion,"field":motion,"ring":motion,"trail":motion,
+		"sweep":{},"thrust":{},"pin":{},"retrace":{}}
+	if "companion" in avoid: forms.erase("companion")
+	var part := C._object({"form":C._kind(forms),"aim":C._enum(["nearest","strongest","cursor","movement","forward","radial"]),
 		"copies":C._enum([1,2,3]),"size":C._enum(["small","medium","large"]),
-		"duration":C._enum(["brief","medium","lasting"]),"contact":contact,"options":Options.schema(_motif())})
+		"duration":C._enum(["brief","medium","lasting"]),"contact":C._kind(contacts),"options":Options.schema(avoid)})
 	var reference := {"$ref":"#/$defs/part"} if wire else part
+	var appearance := C._kind({"reuse":{},"tint":{"palette":C._enum(C.PALETTES)},
+		"accent":{"shape":C._enum(Layout.SHAPES),"palette":C._enum(["inherit"]+C.PALETTES)},
+		"figure":_motif().properties})
 	var reaction := C._object({"from":C._enum(["main","previous"]),
 		"when":C._enum(["on_cast","on_touch","on_defeat","convert_defeat","on_expiry","on_return","on_release",
 			"on_first_block","on_wall","on_blocked","on_destroyed","on_second_hit","on_third_hit","on_fourth_hit","after_half_second","drop_three","drop_five"]),
-		"appearance":C._enum(["reuse","ellipse","diamond","wedge","crescent","arc","taper"]),"part":reference})
+		"appearance":{"$ref":"#/$defs/appearance"} if wire else appearance,"part":reference})
 	var pulse := C._object({"start":C._enum(["oldest","newest"]),"after":C._enum(["spread","source_expires"]),"speed":C._enum(["slow","normal","fast"]),
 		"effects":effects})
 	var connection := C._object({"among":C._enum(["main","last"]),"neighbors":C._enum([1,2]),
-		"crossing":C._list(C._enum(EFFECTS),2,0),"pulse":C._list(pulse,1,0),"element":C._enum(ELEMENTS)})
+		"crossing":C._list(C._enum(allowed),2,0),"pulse":C._list(pulse,1,0),"element":C._enum(ELEMENTS)})
 	var full := C._object({"drawing":C._enum([handle]),"main":reference,"reactions":C._list(reaction,3,0),
 		"connections":C._list(connection,1,0)})
 	if wire:
 		var defs := {}
 		defs.part = C._compact(part,defs)
+		defs.appearance = C._compact(appearance,defs)
 		full["$defs"] = defs
 	return full
 
-static func schema(name: String, handle: int, wire := false, count := 4) -> Dictionary:
-	var timing := {"trigger":C._enum(["auto","invoke","hurt"]),"cadence":C._enum(CADENCES)}
+static func schema(name: String, handle: int, wire := false, count := 4, avoid := []) -> Dictionary:
+	var timing := {"trigger":C._enum(["invoke","hurt"] if "automatic" in avoid else ["auto","invoke","hurt"]),"cadence":C._enum(CADENCES)}
 	match name:
 		"sketch": return C._object(timing.merged({"essentials":C._list(C._enum(Evidence.FEATURES),6,0),
 			"avoid":C._list(C._enum(Evidence.AVOID),3,0),"figure":_motif()}))
-		"compose": return _composition(handle,wire)
-		"refine": return Refiner.schema(handle,_composition(handle,false),_motif(),count,wire)
+		"compose": return _composition(handle,wire,avoid)
+		"refine": return Refiner.schema(handle,_composition(handle,false,avoid),_motif(),count,wire)
 		"open_composer": return C._object({"proposal":C._enum([handle])})
 		"adjust_cast": return C._object(timing.merged({"proposal":C._enum([handle])}))
 		"offer":
@@ -111,12 +121,12 @@ static func check(name: String, handle: int, args: Variant) -> Dictionary:
 		error.hint = "Use the current handle returned by the game."
 	return error
 
-static func tools(names: Array, sections: Array, handle: int, count := 4, answered := []) -> Array:
+static func tools(names: Array, sections: Array, handle: int, count := 4, answered := [], avoid := []) -> Array:
 	var result := []
 	for name in names:
 		if DESCRIPTIONS.has(name):
 			result.append({"type":"function","name":name,"strict":true,"description":DESCRIPTIONS[name],
-				"parameters":schema(name,handle,true,count)})
+				"parameters":schema(name,handle,true,count,avoid)})
 		elif name=="ask" and not answered.is_empty():
 			var axes: Array = C.schema(name).properties.axis.enum.filter(func(axis):return axis not in answered)
 			if not axes.is_empty():

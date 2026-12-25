@@ -379,7 +379,7 @@ func _next() -> void:
 	_legal = available.names
 	_sections = available.sections
 	var request := {"context":_context,"history":_transcript.duplicate(true),"sections":_sections,
-		"design":_page=="design","handle":_plan.get("handle",0),
+		"design":_page=="design","handle":_plan.get("handle",0),"avoid":_requirements.get("avoid",[]),
 		"parts":1+_plan.get("behavior",{}).get("reactions",[]).size()}
 	provider.submit(_ticket.duplicate(),request,_legal.duplicate())
 	changed.emit()

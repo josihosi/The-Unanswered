@@ -21,7 +21,9 @@ static func piece(kind: String, path: String, contact: Dictionary, opts := {}) -
 	return {"form":form,"aim":"nearest","copies":1,"duration":"medium",
 		"size":"medium","contact":contact,"options":[]}.merged(opts,true)
 
-static func child(when: String, part: Dictionary, look := "reuse", source := "previous") -> Dictionary:
+static func child(when: String, part: Dictionary, look: Variant = "reuse", source := "previous") -> Dictionary:
+	if look is String:
+		look = {"kind":"reuse"} if look=="reuse" else {"kind":"accent","shape":look,"palette":"inherit"}
 	return {"from":source,"when":when,"part":part,"appearance":look}
 
 static func behavior(main: Dictionary, reactions := [], connections := [], handle := 1) -> Dictionary:

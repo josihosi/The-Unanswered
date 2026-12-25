@@ -86,6 +86,38 @@ func _boundaries() -> void:
 		"the final decision sees focused instructions")
 
 func _art_controls() -> void:
+	var schema := Tools.schema("compose",1,true)
+	var options: String = JSON.stringify(schema["$defs"].options)
+	t.check(not options.contains('"figure"') and not options.contains('"tint"') and
+		schema["$defs"].appearance.anyOf.size()==4,
+		"one art decision per reaction and none on a main body")
+	var main_body := V.piece("projectile","homing",V.touch(1,["slow"]))
+	var burst := V.piece("ring","fixed",V.touch(2,["damage"]),{"aim":"radial"})
+	var primary := Tools.edit(Compiler.blank(),{},0,"sketch",V.sketch(),{})
+	var reference := ""
+	for look in [{"kind":"reuse"},{"kind":"accent","shape":"arc","palette":"inherit"},
+			{"kind":"tint","palette":"violet"},{"kind":"figure"}.merged(V.sketch("auto","line","fly","jade").figure)]:
+		var behavior := V.behavior(main_body,[V.child("on_touch",burst,look)])
+		var result := Tools.edit(primary.draft,primary.plan,1,"compose",behavior,{})
+		t.check(result.ok and result.review.data.art.size()==(1 if look.kind=="reuse" else 2),
+			"complete secondary drawing "+look.kind)
+		if not result.ok: continue
+		if reference.is_empty(): reference = result.review.data.mechanics
+		t.check(reference==result.review.data.mechanics,"no physics changes from "+look.kind)
+		for body in [main_body,burst]:
+			for key in ["tint","figure"]:
+				body.options.append({"kind":key,"palette":"ice"})
+				t.check(Tools.check("compose",1,behavior).code=="KIND","conflicting artwork cannot be encoded as an option")
+				body.options.pop_back()
+		behavior.reactions[0].appearance.bad = true
+		t.check(Tools.check("compose",1,behavior).code=="EXTRA","no unvalidated fields in any appearance")
+	var restricted := Tools.schema("compose",1,true,1,["damage","heal","movement","random","companion"])
+	var text := JSON.stringify(restricted)
+	for id in ["damage","burn","drain","charm","restore","dash","exchange","seeded","companion","capture","vitality"]:
+		t.check(not text.contains('"'+id+'"') and JSON.stringify(schema).contains('"'+id+'"'),
+			"accepted restrictions remove "+id+" from the wire for this prayer only")
+	t.check(text.contains('"slow"') and text.contains('"manual"') and text.contains('"retrieve"'),
+		"retains unrelated control, choice and utility")
 	var poses := ["blink","flap","rotate","sway","stride"]
 	for index in Layout.SHAPES.size():
 		var details := []

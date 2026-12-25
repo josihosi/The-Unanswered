@@ -49,7 +49,7 @@ static func _set_option(part: Dictionary, key: String, value: Variant) -> void:
 		if old==-1: part.options.append(row)
 		else: part.options[old] = row
 
-static func _visual(state: Dictionary, react: Dictionary, part: Dictionary, key: String, value: Variant, undo: bool) -> Dictionary:
+static func _visual(state: Dictionary, react: Dictionary, key: String, value: Variant, undo: bool) -> Dictionary:
 	if react.is_empty():
 		if key=="palette":
 			var old: String = state.figure.palette
@@ -58,22 +58,12 @@ static func _visual(state: Dictionary, react: Dictionary, part: Dictionary, key:
 		var old: Dictionary = state.figure
 		state.figure = value.duplicate(true)
 		return {"old":old}
-	# Restoring a tint can mean going back to inherited ink. Preserve that
-	# distinction without having to send another full drawing.
-	var figure = _option(part,"figure")
-	var tint = _option(part,"tint")
-	if key=="palette":
-		if figure!=null:
-			var old: String = figure.palette
-			figure.palette = value
-			_set_option(part,"figure",figure)
-			return {"old":old}
-		_set_option(part,"tint",null if value==null else {"palette":value})
-		return {"old":null if tint==null else tint.palette}
-	var previous := {"appearance":react.appearance,"figure":figure,"tint":tint}
-	react.appearance = value.appearance if undo else "reuse"
-	_set_option(part,"tint",value.tint if undo else null)
-	_set_option(part,"figure",value.figure if undo else value)
+	# Undo restores both the drawing and whether it inherited its palette.
+	var previous: Dictionary = react.appearance.duplicate(true)
+	if undo: react.appearance = value.duplicate(true)
+	elif key=="figure": react.appearance = {"kind":"figure"}.merged(value.duplicate(true))
+	elif previous.kind=="reuse": react.appearance = {"kind":"tint","palette":value}
+	else: react.appearance.palette = value
 	return {"old":previous}
 
 static func _apply(state: Dictionary, id: int, key: String, value: Variant, undo: bool) -> Dictionary:
@@ -86,7 +76,7 @@ static func _apply(state: Dictionary, id: int, key: String, value: Variant, undo
 		var old = _option(part,key)
 		_set_option(part,key,value)
 		return {"old":old}
-	if key in ["palette","figure"]: return _visual(state,react,part,key,value,undo)
+	if key in ["palette","figure"]: return _visual(state,react,key,value,undo)
 	var record: Dictionary = part
 	if key in MOTION: record = part.form
 	if key in CONTACT: record = part.contact

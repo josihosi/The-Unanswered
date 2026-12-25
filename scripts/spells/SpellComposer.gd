@@ -19,7 +19,6 @@ const TYPES := {"projectile":"shot","companion":"actor","field":"zone","ring":"z
 	"trail":"zone","sweep":"blade","thrust":"blade","pin":"point","retrace":"shot"}
 var _d := Compiler.blank()
 var _nodes := []
-var _art := {"reuse":1}
 var _problem := {}
 var _part := "main"
 var _used := {}
@@ -77,12 +76,6 @@ func _body(part: Dictionary, art: int) -> Dictionary:
 			"projectile","retrace": shape = {"kind":"disk","radius":{"small":5,"medium":9,"large":15}[tier]}
 			"companion": shape = {"kind":"disk","radius":{"small":9,"medium":15,"large":22}[tier]}
 	return {"kind":type,"life":life,"art":art,"shape":shape,"path":motion,"loss":"expire","track":0}
-
-func _art_id(look: String) -> int:
-	if not _art.has(look):
-		_d.drawings.append(Layout.accent(look,_d.drawings[0].palette))
-		_art[look] = _d.drawings.size()
-	return _art[look]
 
 func _rule(source: int, event: String, select: Dictionary, actions: Array, quota: int, opts := {}) -> void:
 	var r := {"source":source,"event":event,"at":0,"tests":[],"select":select,"delay":0,
@@ -165,30 +158,29 @@ func _contact(node: Dictionary, spec: Dictionary) -> void:
 		return
 	_rule(node.id,"contact",SUBJECT,[_apply(packet)],uses,opts)
 
-func _drawing(look: String, extra: Dictionary, first: bool) -> int:
-	if not extra.has("figure") and not extra.has("tint"): return _art_id(look)
-	if first:
-		_fail("PRIMARY_ART","options","Set the primary figure and palette in sketch. Only reactions can have new art.")
-		return 1
+# One appearance decision per reaction. The sketch always owns the main
+# drawing. Parts cannot carry contradictory extra tints or figures.
+func _drawing(look: Dictionary) -> int:
+	if look.kind=="reuse": return 1
 	var drawing: Dictionary
-	if extra.has("figure"):
-		if look!="reuse":
-			_fail("TWO_FIGURES","appearance","Use reuse with figure. The new figure supplies the whole appearance.")
-			return 1
-		var fitted := Layout.layout(extra.figure)
+	if look.kind=="figure":
+		var fitted := Layout.layout(look)
 		if fitted.has("code"):
 			_problem = fitted
 			return 1
 		drawing = fitted.drawing
+	elif look.kind=="accent":
+		var palette: String = _d.drawings[0].palette if look.palette=="inherit" else look.palette
+		drawing = Layout.accent(look.shape,palette)
 	else:
-		drawing = _d.drawings[0].duplicate(true) if look=="reuse" else Layout.accent(look,extra.tint.palette)
-		drawing.palette = extra.tint.palette
+		drawing = _d.drawings[0].duplicate(true)
+		drawing.palette = look.palette
 	var previous: int = _d.drawings.find(drawing)
 	if previous>=0: return previous+1
 	_d.drawings.append(drawing)
 	return _d.drawings.size()
 
-func _emit(part: Dictionary, look: String, parent: Dictionary, when: String) -> void:
+func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String) -> void:
 	var form: Dictionary = part.form
 	var extra := Options.group(part.options)
 	if extra.has("code"):
@@ -214,7 +206,7 @@ func _emit(part: Dictionary, look: String, parent: Dictionary, when: String) -> 
 			return
 		_tracks += 1
 		writer.track = _tracks
-	var body := _body(part,_drawing(look,extra,parent.is_empty()))
+	var body := _body(part,_drawing(look))
 	if not _problem.is_empty(): return
 	if extra.has("then"): body.steps = extra.then
 	if extra.has("guidance"): body.guidance = extra.guidance
@@ -462,7 +454,7 @@ func build(behavior: Dictionary, root: Dictionary, trigger: String, cadence: Str
 	_d.cast = {"trigger":trigger,"cooldown":cooldown(cadence),"requires_target":false}
 	_d.drawings = [root]
 	_d.style = TEMP_STYLE.duplicate(true)
-	_emit(behavior.main,"reuse",{},"on_cast")
+	_emit(behavior.main,{"kind":"reuse"},{},"on_cast")
 	if not _problem.is_empty(): return _problem
 	for i in behavior.reactions.size():
 		var r: Dictionary = behavior.reactions[i]
