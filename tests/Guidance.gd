@@ -5,6 +5,7 @@ const V := preload("res://tests/CompositionSamples.gd")
 const X := preload("res://tests/Expressions.gd")
 const Runtime := preload("res://scripts/spells/SpellRuntime.gd")
 const World := preload("res://scripts/spells/Battlefield.gd")
+const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
 
 static func guide(order: String, contact := "locked") -> Dictionary:
 	return {"kind":"guidance","order":order,"contact":contact}
@@ -14,6 +15,17 @@ static func staged(order: String) -> Dictionary:
 		"options":[X.stage(12,"dwell"),X.stage(30,"homing"),guide(order),X.cue("acquire","rays")]})
 
 func _selection(t) -> void:
+	var nearest := X.compose(staged("nearest"))
+	var aimed := X.compose(staged("strongest").merged({"aim":"strongest"},true))
+	var late := X.compose(staged("strongest"))
+	var weak := X.compose(staged("weakest"))
+	t.check(nearest.review.data.bounds.power==13 and aimed.review.data.bounds.power==14 and
+		late.review.data.bounds.power==14 and weak.review.data.bounds.power==14,
+		"launch and late HP selection cost one premium per application")
+	var reordered: Dictionary = aimed.draft.duplicate(true)
+	reordered.rules.reverse()
+	var price := Compiler.compile(reordered,false)
+	t.check(not price.has("code") and price.bounds.power==14,"HP premium independent of declaration order "+str(price.get("code","")))
 	var w := World.new()
 	for x in [7,3,1]:
 		w.add(x,w.caster+Vector2(90,0),30)

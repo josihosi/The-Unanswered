@@ -178,6 +178,12 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 		for a in r.actions:
 			if a.has("body"):
 				counts[a.body] = mini(65, counts.get(a.body, 0) + r.quota * a.get("count", 1))
+				# Find HP-based aim before pricing any receiving rule. A later
+				# homing leg can acquire by HP even after a radial launch.
+				if a.body>0 and a.body<=d.bodies.size():
+					var order: String = d.bodies[a.body-1].get("guidance",{}).get("order","nearest")
+					if a.get("heading")=="strongest" or order in ["strongest","weakest"]:
+						live_types[a.body] = true
 			if a.kind == "transfer":
 				routes[r.source] = routes.get(r.source, 0) + r.quota
 			if a.kind == "turn": action_flags[r.source] = true
@@ -259,7 +265,6 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 					if path.get("kind") == "playback":
 						if readers.has(path.track) or count > 1: return {"code": "ONE_READER", "rule": id}
 						readers[path.track] = true
-					if a.get("heading") == "strongest": live_types[a.body] = true
 				"apply":
 					var p: Dictionary = d.payloads[a.payload-1]
 					if not Graph.named(p.effects,"charm").is_empty(): total.requests += quota
