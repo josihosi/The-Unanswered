@@ -173,6 +173,8 @@ static func _upgrade(d: Dictionary, change: Dictionary) -> bool:
 static func _copy(d: Dictionary, prior: Dictionary) -> Dictionary:
 	if prior.is_empty(): return {"code": "NO_HISTORY"}
 	var saved: Dictionary = prior.spell.data
+	if not saved.get("choice",{}).is_empty() or d.rules.any(func(r):return r.has("branch")):
+		return {"code":"COPY_CHOICE","hint":"A prior multi-mode ability cannot be replayed as a single launch."}
 	if not saved.source.copy.is_empty(): return {"code": "NESTED_COPY"}
 	if d.copy.rule > d.rules.size(): return {"code": "COPY_SOURCE"}
 	var old: Dictionary = saved.effective.duplicate(true)
@@ -272,7 +274,7 @@ static func compile(spec: Dictionary, final := true, prior := {}, upgrades := []
 		topology.append([r.source, r.event, r.select.kind, r.actions.map(func(a): return [a.kind, a.get("body"), a.get("payload")])])
 	var identity := C.fingerprint([C.RULES, Art.VERSION, spec, upgrades, cost, copied])
 	var record := {"source": spec.duplicate(true), "effective": d, "trigger": d.cast.trigger,
-		"cooldown": cooldown, "children": graph.children, "bounds": cost, "style": d.style, "art": d.drawings,
+		"cooldown": cooldown, "children": graph.children, "choice":graph.choice, "bounds": cost, "style": d.style, "art": d.drawings,
 		"atlas_bytes": bytes, "id": identity, "mechanics": mechanics, "topology": C.fingerprint(topology),
 		"upgrades": upgrades.duplicate(true), "copy_id": copied, "copy_aim": copy_aim}
 	result.spell = Compiled.new(C.freeze(record))

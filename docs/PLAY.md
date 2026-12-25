@@ -19,6 +19,7 @@ with `chmod +x TheUnanswered.x86_64`. The game uses OpenGL Compatibility.
 | Title | F2 | Remap movement or casting, enlarge text, mute sound or reduce motion |
 | Arena | WASD or arrows | Move. Guns fire at the nearest enemy in range |
 | Arena | Mouse, Q | Aim directional spells and invoke an equipped manual spell |
+| Arena | E | Switch A/B on a two-mode spell. Both modes share one cooldown |
 | Arena | Esc | Pause or resume |
 | Shop | F1, F2, F3, F4 | Weapons, training, relics, prayer |
 | Pray | Ctrl+Enter | Send the current message |
@@ -36,6 +37,11 @@ ally that catches one foe and leaves a lingering mist. You have 400 characters
 for a new wish and 240 for a follow-up. When Luna asks a question, write your
 own answer or select **Suggest a reply**. You can edit that suggestion before
 pressing **Send**. Your draft stays available while you switch shop tabs.
+
+Spells can cycle between forms, select a form at random, or let you change modes
+yourself. A choice lasts for the entire cast, including delayed effects. A projectile
+can rebound off an arena wall or seek a new enemy after impact. These are separate
+behaviors. Check **Details** for timing, conditions and the effects of each mode.
 
 Read the card for the trigger, cooldown, effects and any parts left out. Select
 **Details** for the timeline, limits and comparison. An upper damage limit

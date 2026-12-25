@@ -131,6 +131,31 @@ func price(d: Dictionary, links: Dictionary, cooldown: int, upgrades: int, final
 	if not error.is_empty(): return error
 	if last > C.MAX_HORIZON: return _over("horizon", last, C.MAX_HORIZON)
 	if final and reached.size() < d.rules.size(): return {"code": "UNREACHABLE_RULE"}
+	if graph.choice.is_empty(): return _price(d,cooldown,upgrades,0)
+	# Charge the strongest complete alternative, including its descendants.
+	# For overlap, take componentwise maxima across choices so different
+	# branches on consecutive casts still fit the shared resource ceiling.
+	var worst := {}
+	var costs := []
+	for index in graph.choice.count:
+		var quote := _price(d,cooldown,upgrades,index+1)
+		if quote.has("code"):
+			quote.branch = index+1
+			return quote
+		costs.append(quote.power)
+		if worst.is_empty():
+			worst = quote
+			continue
+		if quote.power>worst.power: worst.costs = quote.costs
+		for k in quote:
+			if quote[k] is int and k!="remaining": worst[k] = maxi(worst[k],quote[k])
+		for i in quote.rules.size():
+			if not quote.rules[i].is_empty(): worst.rules[i] = quote.rules[i]
+	worst.branch_power = costs
+	worst.remaining = worst.budget-worst.power
+	return worst
+
+func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionary:
 	var total := {"power": 0, "damage": 0, "slow": 0, "control": 0, "forced": 0, "blocked": 0,
 		"last": last, "rate": C.RATE + mini(10, upgrades), "rules": [], "uses": {}, "costs": []}
 	for key in C.ROOT: total[key] = 0
@@ -143,6 +168,7 @@ func price(d: Dictionary, links: Dictionary, cooldown: int, upgrades: int, final
 	var action_flags := {}
 	for i in d.rules.size():
 		var r: Dictionary = d.rules[i]
+		if slot and r.branch.slot!=slot: continue
 		for a in r.actions:
 			if a.has("body"):
 				counts[a.body] = mini(65, counts.get(a.body, 0) + r.quota * a.get("count", 1))
@@ -153,6 +179,9 @@ func price(d: Dictionary, links: Dictionary, cooldown: int, upgrades: int, final
 	for i in d.rules.size():
 		var id: int = i + 1
 		var r: Dictionary = d.rules[i]
+		if slot and r.branch.slot!=slot:
+			total.rules.append({})
+			continue
 		var quota: int = r.quota
 		var selects: int = r.select.get("limit", 2 if r.select.kind == "endpoints" else 1)
 		var source: Dictionary = d.bodies[r.source-1] if r.source > 0 and r.source != 100 else {}
@@ -170,6 +199,7 @@ func price(d: Dictionary, links: Dictionary, cooldown: int, upgrades: int, final
 		if r.delay or r.repeat > 1: total.queued += quota
 		if r.select.kind == "near":
 			total.requests += peak
+		if r.get("condition","") in ["crowded","isolated","foe_near"]: total.requests += 1
 		if r.event in ["contact", "enter", "exit", "cross", "stay", "coverage"]:
 			total.encounters += quota
 			total.pairs += quota

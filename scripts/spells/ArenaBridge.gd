@@ -6,6 +6,7 @@ var _player: CharacterBody2D
 func _init(player: CharacterBody2D, generation: int) -> void:
 	_player = player
 	_generation = generation
+	run_seed = GameManager.run_seed
 	grid = GameManager.grid
 	recovery = GameManager.recovery
 	facts = GameManager.arena_facts
@@ -42,6 +43,7 @@ func refresh() -> void:
 		f.previous = enemy.previous
 		f.pos = enemy.global_position
 		f.hp = enemy.hp
+		f.max_hp = enemy.max_hp
 		f.held = enemy.held
 		f.silhouette = enemy.silhouette
 

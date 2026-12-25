@@ -150,6 +150,9 @@ static func apply(engine, root: Dictionary, e: Dictionary, target: int, payload:
 	if accepted:
 		receipt.loss = total
 		var body: Dictionary = engine.bodies.get(e.source,{})
+		if not body.is_empty() and not engine.rules(-payload,"hit").is_empty():
+			body.paid_hits = body.get("paid_hits",0)+1
+			receipt.hit_number = body.paid_hits
 		if body.get("boost",0)>0 and body.def.walls.reset=="hit":
 			body.boost = 0
 			engine.record("reset_speed",{"id":e.source,"pos":receipt.pos,"speed":body.def.path.speed})

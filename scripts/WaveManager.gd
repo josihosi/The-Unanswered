@@ -71,7 +71,10 @@ func _hurt() -> void:
 	if magic != null: magic.hurt()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if magic != null and GameManager.live(_wave_id) and not get_tree().paused and event.is_action_pressed("cast_spell"):
+	if magic==null or not GameManager.live(_wave_id) or get_tree().paused: return
+	if event.is_action_pressed("switch_spell") and magic.switch_mode():
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("cast_spell"):
 		magic.invoke()
 		get_viewport().set_input_as_handled()
 

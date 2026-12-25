@@ -6,6 +6,7 @@ const C := preload("res://scripts/spells/SpellContract.gd")
 const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
 const Layout := preload("res://scripts/spells/SpriteLayout.gd")
 const Options := preload("res://scripts/spells/SpellOptions.gd")
+const Choices := preload("res://scripts/spells/SpellChoices.gd")
 const SELF := {"kind":"self"}
 const SUBJECT := {"kind":"subject"}
 const TEMP_STYLE := {"trail":"none","sound":"quiet","emphasis":"motion","fit":"direct","omissions":[]}
@@ -23,6 +24,9 @@ var _part := "main"
 var _used := {}
 var _origins := {}
 var _tracks := 0
+var _mode := ""
+var _slots := 0
+var _slot := 0
 
 func _fail(code: String, field: String, hint: String) -> void:
 	if _problem.is_empty(): _problem = {"code":code,"field":_part+"."+field,"hint":hint}
@@ -82,6 +86,7 @@ func _art_id(look: String) -> int:
 func _rule(source: int, event: String, select: Dictionary, actions: Array, quota: int, opts := {}) -> void:
 	var r := {"source":source,"event":event,"at":0,"tests":[],"select":select,"delay":0,
 		"repeat":1,"gap":0,"each":1,"quota":quota,"policy":"event","rehit":0,"actions":actions}
+	if _slot: r.branch = {"mode":_mode,"slot":_slot}
 	_d.rules.append(r.merged(opts,true))
 	_origins[_d.rules.size()] = _part
 
@@ -138,6 +143,7 @@ func _contact(node: Dictionary, spec: Dictionary) -> void:
 	node.packet = packet
 	node.hits = hits
 	var opts := {"each":hits,"policy":"once"}
+	if node.has("condition"): opts.condition = node.condition
 	if spec.kind=="repeat":
 		opts.policy = "interval"
 		opts.rehit = 12
@@ -185,6 +191,16 @@ func _emit(part: Dictionary, look: String, parent: Dictionary, when: String) -> 
 	if extra.has("code"):
 		_fail(extra.code,"options",extra.hint)
 		return
+	if extra.has("choice"):
+		if not parent.is_empty():
+			_fail("CHOICE_ROOT","options","Put choice on main only. Each other on_cast part becomes an alternative.")
+			return
+		_mode = extra.choice.mode
+	if _mode!="":
+		if when=="on_cast":
+			_slots += 1
+			_slot = _slots
+		else: _slot = parent.slot
 	if form.kind=="retrace":
 		if when!="on_expiry" or parent.is_empty() or parent.count!=1 or part.copies!=1 or _tracks>=2:
 			_fail("RETRACE_SOURCE","form","Retrace one body at its expiry with one copy. At most two tracks.")
@@ -238,6 +254,15 @@ func _emit(part: Dictionary, look: String, parent: Dictionary, when: String) -> 
 					action.frame = "subject"
 					action.exclude = true
 				elif form.kind=="projectile": action.exclude = true
+			"on_second_hit","on_third_hit","on_fourth_hit":
+				var index: int = {"on_second_hit":2,"on_third_hit":3,"on_fourth_hit":4}[when]
+				if parent.get("hits",0)<index or not parent.get("packet",0):
+					_fail("NEED_HITS","when","Allow at least %d paid hits on the parent. Repeat can hit the same foe."%index)
+					return
+				event = "hit"
+				source = -parent.packet
+				opts.hit_number = index
+				last += owner.life
 			"on_defeat","convert_defeat":
 				if not parent.get("packet",0) or not parent.damaging:
 					_fail("NO_DAMAGE","when","A defeat needs damage or burn on the parent. Use on_touch for contact alone.")
@@ -314,7 +339,7 @@ func _emit(part: Dictionary, look: String, parent: Dictionary, when: String) -> 
 				select = {"kind":"near","body":0,"order":"strongest" if part.aim=="strongest" else "nearest","radius":480,"limit":1}
 				action.frame = "target"
 				_d.cast.requires_target = true
-			elif when=="on_touch":
+			elif event in ["contact","hit"]:
 				action.frame = "subject"
 			else:
 				_fail("ATTACH_VICTIM","options","Attach to a victim on_cast or on_touch, while the target is alive.")
@@ -340,11 +365,23 @@ func _emit(part: Dictionary, look: String, parent: Dictionary, when: String) -> 
 	if calls>64 or calls*part.copies>C.ROOT.live:
 		_fail("MULTIPLICITY","copies","Too many descendants. Reduce copies or use a single reaction.")
 		return
-	_rule(source,event,select,[action],calls,opts)
 	var effects: Array = part.contact.get("effects",[])
-	var node := {"id":id,"last":last,"origin_end":origin_end,"count":calls*part.copies,"field":_part,
+	var node := {"id":id,"slot":_slot,"last":last,"origin_end":origin_end,"count":calls*part.copies,"field":_part,
 		"contact":part.contact.kind,"damaging":"damage" in effects or "burn" in effects or part.contact.kind=="drain",
 		"tail":36 if "burn" in effects else 0}
+	if extra.has("only_if"):
+		var guard: Dictionary = extra.only_if
+		if guard.on=="hit":
+			if part.contact.kind in ["passive","intercept"]:
+				_fail("NEED_CONTACT","options","For a passive or intercept body, use a creation condition.")
+				return
+			node.condition = guard.test
+		else:
+			if guard.test in Choices.FOE and event not in ["contact","hit"] and select.kind!="near":
+				_fail("NEED_VICTIM","options","A foe condition needs a hit, on_touch or an attached victim. Player and area conditions can guard any creation.")
+				return
+			opts.condition = guard.test
+	_rule(source,event,select,[action],calls,opts)
 	_nodes.append(node)
 	_contact(node,part.contact)
 
@@ -352,6 +389,7 @@ func _emit(part: Dictionary, look: String, parent: Dictionary, when: String) -> 
 # how its endpoints were created. A pulse requires live edges at every hop.
 func _join(spec: Dictionary) -> void:
 	var node: Dictionary = _nodes[0] if spec.among=="main" else _nodes.back()
+	_slot = node.slot
 	if node.count<2:
 		_fail("NEED_INSTANCES","among","Join at least two copies. Emit several bodies or use drop_three or drop_five.")
 		return
@@ -409,6 +447,10 @@ func build(behavior: Dictionary, root: Dictionary, trigger: String, cadence: Str
 			_part = node.field
 			_fail("UNUSED_BODY","contact","A passive body needs a child or connection. Give it a contact effect or remove it.")
 			return _problem
+	if _mode!="":
+		var choice := Choices.inspect(_d)
+		if choice.has("code"): return choice
+		_d.cast.requires_target = choice.needs.values().all(func(v):return v)
 	var result := Compiler.compile(_d,true)
 	if result.has("code"):
 		if _origins.has(result.get("rule",0)): result.stage = _origins[result.rule]

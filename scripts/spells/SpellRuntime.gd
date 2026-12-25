@@ -12,6 +12,7 @@ const Graph := preload("res://scripts/spells/SpellGraph.gd")
 const Actions := preload("res://scripts/spells/RuleActions.gd")
 const Effects := preload("res://scripts/spells/SpellEffects.gd")
 const Dynamics := preload("res://scripts/spells/SpellDynamics.gd")
+const Choices := preload("res://scripts/spells/SpellChoices.gd")
 const OWNER := -2000000000
 const INVALID := 2000000000
 
@@ -51,6 +52,9 @@ var _dense_tick := false
 var _seen_packets := {}
 var coverage := {}
 var last_launch := {}
+var manual := 1
+var still_ticks := 0
+var close_count := -1
 
 func _init(compiled: Compiler.Compiled, field: World) -> void:
 	spell = compiled.data
@@ -116,6 +120,28 @@ func stop() -> void:
 func invoke() -> void:
 	_invoked = true
 
+func switch_mode() -> bool:
+	if stopped or spell.choice.get("mode")!="manual": return false
+	manual = 3-manual
+	return true
+
+func next_slot() -> int:
+	return Choices.slot(spell.choice,world.run_seed,spell.mechanics,stats.casts,manual)
+
+func _ready(slot: int) -> bool:
+	var needs: bool = d.cast.requires_target if not slot else spell.choice.needs[slot]
+	if needs and world.pick(world.caster,480,1).is_empty(): return false
+	# A conditional manual cast waits for eligibility without spending its
+	# cooldown. Delayed or hit conditions are also checked when executed.
+	var any := false
+	for rid in rules(0,"cast"):
+		var r: Dictionary = d.rules[rid-1]
+		if slot and r.branch.slot!=slot: continue
+		if not r.has("condition") or r.condition in Choices.FOE: return true
+		any = true
+		if Choices.permits(self,r.condition,0): return true
+	return not any
+
 func hurt() -> void:
 	_hurt = tick + 1
 
@@ -143,6 +169,8 @@ func stage(previous: Vector2, contacts: Array) -> void:
 	if stopped: return
 	world.before = previous
 	world.prepare()
+	still_ticks = mini(480,still_ticks+1) if world.caster.distance_squared_to(previous)<=0.0001 else 0
+	close_count = -1
 	if not world.valid():
 		stop()
 		return
@@ -152,11 +180,12 @@ func stage(previous: Vector2, contacts: Array) -> void:
 			or (spell.trigger == "hurt" and _hurt == tick)
 	_invoked = false
 	if intent and tick >= ready_at:
-		if d.cast.requires_target and world.pick(world.caster, 480, 1).is_empty():
+		var slot := next_slot()
+		if not _ready(slot):
 			if spell.trigger == "auto": ready_at = tick + 6
 			record("waiting")
 		elif not world.dense:
-			_launch()
+			_launch(slot)
 	if world.dense: _density()
 
 func _density() -> void:
@@ -286,7 +315,7 @@ func step(press := false, damaged := false, hostiles := []) -> void:
 func rules(type: int, name: String) -> Array:
 	return spell.children.get(type, {}).get(name, [])
 
-func _launch() -> void:
+func _launch(slot := 0) -> void:
 	var id := next_id()
 	var root := {"id": id, "born": tick, "deadline": tick + spell.bounds.last,
 		"origin": Motion.quantize(world.caster), "aim": Motion.direction(world.aim, world.heading),
@@ -294,9 +323,11 @@ func _launch() -> void:
 		"per_rule": {}, "per_source": {}, "policies": {}, "visits": {}, "claimed": {},
 		"copied": false, "copy_at": -1, "formations": 0, "hard": 0, "encounters": 0}
 	roots[id] = root
+	root.slot = slot
 	ready_at = tick + spell.cooldown
 	stats.casts += 1
 	last_launch = {"cast": id, "aim": root.aim, "tick": tick, "origin": root.origin}
+	if slot: last_launch.slot = slot
 	record("cast", last_launch.duplicate())
 	publish(_cast_event(root, 0, "cast"))
 

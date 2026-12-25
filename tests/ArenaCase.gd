@@ -112,13 +112,13 @@ func events(kind: String) -> Array:
 func ticks(kind: String) -> Array:
 	return events(kind).map(func(e):return e.tick)
 
-func press() -> void:
+func press(binding := KEY_Q) -> void:
 	# Exercise the physical keyboard binding as well as the input handler.
 	for down in [true,false]:
 		var key := InputEventKey.new()
 		key.device = 0
-		key.keycode = KEY_Q
-		key.physical_keycode = KEY_Q
+		key.keycode = binding
+		key.physical_keycode = binding
 		key.pressed = down
 		t.root.push_input(key)
 

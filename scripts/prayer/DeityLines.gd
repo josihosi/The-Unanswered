@@ -169,6 +169,16 @@ static func brief(s: Dictionary) -> String:
 				break
 	elif s.copy_id=="": description += _reaction(s.effective)
 	if s.copy_id!="": description += say(" Echoes your last cast."," Повторяет прошлое заклинание.")
+	if not s.get("choice",{}).is_empty():
+		var lead := say("One effect per cast, picked at random.","Случайный вариант при каждом запуске.")
+		match s.choice.mode:
+			"sequence": lead = say("Cycles through %d modes.","Чередует %d режима.")%s.choice.count
+			"manual": lead = say("%s switches A/B. Shared cooldown.","%s меняет A/B. Общая перезарядка.")%Ui.action("switch_spell")
+		description = lead+" "+description
+	for r in s.effective.rules:
+		if r.has("condition"):
+			description += " "+say("Requires ","Условие — ")+_guard(r.condition)+"."
+			break
 	return description.strip_edges()
 
 # One memorable consequence from the admitted graph. The full ordered
@@ -186,6 +196,8 @@ static func _reaction(d: Dictionary) -> String:
 			var causes := {"contact":say("On contact","При касании"),"death":say("After a kill","После убийства"),
 				"expire":say("On expiry","При исчезновении"),"return":say("On return","При возврате"),
 				"wall":say("At a wall","У стены"),"release":say("On release","При освобождении")}
+			if r.has("hit_number"):
+				causes.hit = say("On hit %d","На ударе %d")%r.hit_number
 			if r.event=="timer" and not r.delay:
 				causes.timer = say("After ","Через ")+Ui.seconds(r.at)
 				if r.repeat>1: causes.timer += say(", up to %d times",", до %d раз")%r.repeat
@@ -369,6 +381,19 @@ static func _action(d: Dictionary, a: Dictionary) -> String:
 		"transfer": return say("move to other gate","перейти в другие врата")
 	return term(a.kind)
 
+static func _guard(test: String) -> String:
+	var words := {
+		"ordinary":["a non-boss foe","обычный враг"],"boss":["a boss","босс"],
+		"wounded":["a wounded foe","раненый враг"],"ahead":["a foe ahead","враг впереди"],
+		"behind":["a foe behind","враг позади"],"close":["a foe within 128 px","враг в радиусе 128 пкс"],
+		"distant":["a foe beyond 128 px","враг дальше 128 пкс"],"injured":["missing health","потеря здоровья"],
+		"half_hp":["half health or less","половина здоровья или меньше"],"healthy":["full health","полное здоровье"],
+		"still":["standing still for 0.3s","стоять 0,3 с"],"moving":["movement","движение"],
+		"near_wall":["a wall within 96 px","стена ближе 96 пкс"],"crowded":["3+ foes within 128 px","3+ врага в радиусе 128 пкс"],
+		"isolated":["at most 1 foe within 128 px","не более 1 врага в радиусе 128 пкс"],
+		"foe_near":["a foe within 128 px","враг в радиусе 128 пкс"]}
+	return say(words[test][0],words[test][1])
+
 static func _condition(f: Dictionary) -> String:
 	match f.kind:
 		"shot": return say("shot up to %d damage","снаряд до %d урона")%f.max_hp
@@ -422,6 +447,9 @@ static func timeline(s: Dictionary) -> PackedStringArray:
 	for i in d.rules.size():
 		var r: Dictionary = d.rules[i]
 		var cue := _entity(d,r.source)+" · "+term(r.event)
+		if r.has("branch"): cue = "ABCD"[r.branch.slot-1]+" · "+cue
+		if r.has("condition"): cue += " · "+_guard(r.condition)
+		if r.has("hit_number"): cue += " #"+str(r.hit_number)
 		if r.event=="timer": cue += " "+Ui.seconds(r.at)
 		if r.event=="distance": cue += " "+change_value("reach",r.at)
 		for f in r.tests: cue += ", "+_condition(f)

@@ -5,7 +5,7 @@ const Runtime := preload("res://scripts/spells/SpellRuntime.gd")
 const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
 const Arena := preload("res://scripts/spells/Battlefield.gd")
 const C := preload("res://scripts/spells/SpellContract.gd")
-const VERSION := "walk-4.1"
+const VERSION := "walk-4.2"
 const SEEDS := [19, 73]
 const LAYOUTS := ["lone", "pack", "line", "boss", "returns", "wounded"]
 const LENGTH := 720
@@ -57,10 +57,11 @@ func _position(layout: String, index: int, rng: RandomNumberGenerator) -> Vector
 		"wounded": offset = Vector2.from_angle(index*1.2)*110
 	return ORIGIN+offset
 
-func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bool, horizon: int) -> Dictionary:
+func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bool, horizon: int, setting := "") -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var w := Arena.new()
+	w.run_seed = seed_value
 	var runtime := Runtime.new(spell,w) if spell != null else null
 	var n: int = {"lone":1,"pack":12,"line":7,"boss":5,"returns":4,"wounded":5}[layout]
 	var births := []
@@ -87,6 +88,7 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 	# recovery separately. Incoming pressure still creates real missing HP.
 	w.max_hp = 100.0
 	w.hp = 20.0 if layout=="wounded" else 85.0
+	if setting=="healthy": w.hp = w.max_hp
 	for clock in horizon:
 		if clock % 24 == 0 and token.requested(): return {"code":"CANCELLED"}
 		var before_loss := losses
@@ -99,6 +101,8 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 			next_id += 1
 			var boss := layout=="boss" and ordinal==0
 			var at := _position(layout,ordinal,rng)
+			if setting=="near_wall":
+				at.x = Arena.ARENA.end.x-64-absf(at.x-ORIGIN.x)
 			w.add(next_id,at,1200.0 if boss else (15.0 if layout in ["line","pack"] else 45.0),boss)
 			w.foes[next_id].index = ordinal
 			w.facts.append({"kind":"birth","enemy":next_id,"pos":at,"boss":boss})
@@ -106,6 +110,8 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 		w.before = w.caster
 		var reach := 128.0 if layout=="returns" else 26.0
 		w.caster = ORIGIN + Vector2(reach*sin(age*2.25),24*sin(age*1.3))
+		if setting=="still": w.caster = ORIGIN
+		if setting=="near_wall": w.caster = Vector2(Arena.ARENA.end.x-64,w.caster.y)
 		w.heading = w.before.direction_to(w.caster)
 		if w.heading.is_zero_approx(): w.heading = Vector2.RIGHT
 		var aim := Vector2.RIGHT
@@ -139,6 +145,8 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 		if runtime:
 			if clock < LENGTH:
 				if clock%spell.data.cooldown == 0: potential += 1
+				if clock>=runtime.ready_at and spell.data.choice.get("mode")=="manual":
+					runtime.manual = 1+(SEEDS.find(seed_value)+runtime.stats.casts)%2
 				if spell.data.trigger == "invoke" and clock >= runtime.ready_at: runtime.invoke()
 			# Do not start another automatic root while draining a trial.
 			else: runtime.ready_at = horizon+1
@@ -204,10 +212,10 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 	else: report.gun_vector = gun_vector
 	return report
 
-func _reference(layout: String, seed_value: int, extra: bool) -> Dictionary:
-	var id := "%s-%d-%d" % [layout,seed_value,int(extra)]
+func _reference(layout: String, seed_value: int, extra: bool, setting := "") -> Dictionary:
+	var id := "%s-%d-%d-%s" % [layout,seed_value,int(extra),setting]
 	if not references.has(id):
-		var report := _trial(layout,seed_value,null,extra,LENGTH+C.MAX_HORIZON+1)
+		var report := _trial(layout,seed_value,null,extra,LENGTH+C.MAX_HORIZON+1,setting)
 		if report.has("code"): return report
 		references[id] = report
 	return references[id]
@@ -222,11 +230,13 @@ func evaluate(spell: Compiler.Compiled) -> Dictionary:
 		"boss_hits":0,"boss_damage":0.0,"cues":{},"seen":{},"work":{}}
 	for layout in LAYOUTS:
 		var warnings := 0
+		var setting: String = {"lone":"healthy","line":"still","pack":"near_wall"}.get(layout,"")
+		if not spell.data.effective.rules.any(func(r):return r.get("condition","")==setting): setting = ""
 		for seed_value in SEEDS:
 			if token.requested(): return {"ok":false,"code":"CANCELLED"}
-			var base := _reference(layout,seed_value,false)
-			var extra := _reference(layout,seed_value,true)
-			var result := _trial(layout,seed_value,spell,false,horizon)
+			var base := _reference(layout,seed_value,false,setting)
+			var extra := _reference(layout,seed_value,true,setting)
+			var result := _trial(layout,seed_value,spell,false,horizon,setting)
 			for row in [base,extra,result]:
 				if row.has("code"): return {"ok":false,"code":row.code,"layout":layout}
 			var capacity: int = result.potential*spell.data.bounds.budget

@@ -2,6 +2,7 @@ extends RefCounted
 ## Optional, bounded operations on compact parts. The expanded draft is
 ## revalidated separately, including when it is upgraded or loaded for replay.
 const C := preload("res://scripts/spells/SpellContract.gd")
+const Choices := preload("res://scripts/spells/SpellChoices.gd")
 const AGES := [6,12,18,24,30,36,45,60,75,90,120]
 const PHASES := ["straight","homing","dwell","return"]
 const MARKERS := ["spawn","hit","catch","turn","return","retire","wall"]
@@ -23,6 +24,8 @@ static func schema(motif: Dictionary) -> Dictionary:
 		"attach":{"to":C._enum(["ground","owner","source","victim","victim_only"])},
 		"then":phase(),
 		"walls":walls(),
+		"choice":{"mode":C._enum(Choices.MODES)},
+		"only_if":{"test":C._enum(Choices.FOE+Choices.GENERAL),"on":C._enum(["create","hit"])},
 		"tint":{"palette":motif.properties.palette},
 		"figure":motif.properties,
 		"cue":cue()
@@ -59,6 +62,10 @@ static func guided(b: Dictionary) -> bool:
 static func _rule(record: Dictionary, base: Dictionary) -> Dictionary:
 	var shape: Dictionary = base.properties.duplicate()
 	shape.event = C._enum(C.EVENTS+EXTRA_EVENTS)
+	if record.has("branch"):
+		shape.branch = C._object({"slot":C._integer(1,4),"mode":C._enum(Choices.MODES)})
+	if record.has("condition"): shape.condition = C._enum(Choices.FOE+Choices.GENERAL)
+	if record.has("hit_number"): shape.hit_number = C._enum([2,3,4])
 	return C._check(C._object(shape),record,"rules")
 
 static func validate(record: Variant, base: Dictionary, key: String) -> Dictionary:

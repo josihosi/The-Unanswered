@@ -2,7 +2,7 @@ extends RefCounted
 const Ui := preload("res://scripts/ui/Ui.gd")
 const Sigil := preload("res://scripts/ui/Eclipse.gd")
 const PORTRAIT := preload("res://assets/sprites/player.png")
-const KEYS := ["move_up","move_left","move_down","move_right","cast_spell"]
+const KEYS := ["move_up","move_left","move_down","move_right","cast_spell","switch_spell"]
 var game
 var host
 var panel: PanelContainer

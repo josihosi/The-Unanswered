@@ -9,6 +9,7 @@ var before := caster
 var heading := Vector2.RIGHT
 var recovery := []
 var stamp := 0
+var run_seed := 0
 var facts := []
 var spent_defeats := {}
 var dense := false
@@ -26,7 +27,7 @@ func valid() -> bool:
 	return active
 
 func add(id: int, pos: Vector2, health := 100.0, boss := false) -> void:
-	foes[id] = {"pos": pos, "previous": pos, "hp": health, "boss": boss, "radius": 40.0 if boss else 16.0,
+	foes[id] = {"pos": pos, "previous": pos, "hp": health, "max_hp":health, "boss": boss, "radius": 40.0 if boss else 16.0,
 		"held": false, "silhouette": "fast", "slow": 0.0, "stagger": false}
 
 func targetable(id: int) -> bool:

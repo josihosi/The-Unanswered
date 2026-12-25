@@ -1,5 +1,6 @@
 extends RefCounted
 const Options := preload("res://scripts/spells/SpellOptions.gd")
+const Choices := preload("res://scripts/spells/SpellChoices.gd")
 ## All handles are draft-local. Source 0 is this cast, positive IDs are
 ## body types and negative IDs are receipts from the corresponding payload.
 const C := preload("res://scripts/spells/SpellContract.gd")
@@ -69,6 +70,7 @@ static func _payload(p: Dictionary, d: Dictionary, final: bool, upgraded: bool) 
 	return ""
 
 static func _producer(r: Dictionary, d: Dictionary) -> String:
+	if r.has("hit_number") and (r.event!="hit" or r.source>=0): return "HIT_COUNTER"
 	if r.source in [0, 100]:
 		if not r.event in ["cast", "timer", "threshold"]: return "ROOT_EVENT"
 	elif r.source > 0:
@@ -243,7 +245,9 @@ static func check(d: Dictionary, final: bool, upgraded: bool) -> Dictionary:
 	if final:
 		var dependency := _validate_emissions(d,children)
 		if not dependency.is_empty(): return dependency
-	return {"children": children, "open": open, "tracks": chart}
+	var choice := Choices.inspect(d)
+	if choice.has("code"): return choice
+	return {"children": children, "open": open, "tracks": chart, "choice":choice}
 
 # The resource proof covers all potential movement and timer events. These
 # additional edges capture synchronous reactions that have no clock of their

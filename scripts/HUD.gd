@@ -121,6 +121,8 @@ func update_hud(time_left: float) -> void:
 		meter.hide()
 		return
 	var left: int = maxi(0,magic.ready_at-magic.tick)
+	if magic.spell.choice.get("mode")=="manual":
+		condition.text = " %s · %s · %s ↔" % [("A" if magic.manual==1 else "B"),Ui.trigger(magic.spell.trigger),Ui.action("switch_spell")]
 	meter.value = meter.max_value-left
 	if magic.tick-magic.last_launch.get("tick",-60)<18:
 		cooldown.text = Ui.lang("Cast!","Призыв!")

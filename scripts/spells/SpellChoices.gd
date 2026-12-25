@@ -1,0 +1,75 @@
+extends RefCounted
+## A cast selects once. Every child, delayed job and receipt belongs to that
+## same root. All random information is public run state, never global RNG.
+const C := preload("res://scripts/spells/SpellContract.gd")
+const Arena := preload("res://scripts/spells/Battlefield.gd")
+const MODES := ["seeded","sequence","manual"]
+const FOE := ["ordinary","boss","wounded","ahead","behind","close","distant"]
+const GENERAL := ["injured","half_hp","healthy","still","moving","near_wall","crowded","isolated","foe_near"]
+
+static func inspect(d: Dictionary) -> Dictionary:
+	var mode := ""
+	var branches := {}
+	var owners := {}
+	var needed := {}
+	for r in d.rules:
+		if not r.has("branch"): continue
+		var slot: int = r.branch.slot
+		if mode!="" and mode!=r.branch.mode: return {"code":"MIXED_CHOICES"}
+		mode = r.branch.mode
+		if r.source==0 and r.event=="cast":
+			if branches.has(slot): return {"code":"DUPLICATE_CHOICE"}
+			branches[slot] = true
+			needed[slot] = r.select.kind=="near" or r.actions.any(func(a):return a.get("heading") in ["nearest","strongest"])
+		for a in r.actions:
+			var handle: int = a.get("body",-a.get("payload",0))
+			if handle:
+				if owners.has(handle) and owners[handle]!=slot: return {"code":"CROSS_CHOICE"}
+				owners[handle] = slot
+	if mode=="": return {}
+	if branches.size()<2 or branches.size()>4 or (mode=="manual" and branches.size()!=2):
+		return {"code":"CHOICE_COUNT","hint":"For choice add on_cast alternatives. Use two total forms for manual, two to four otherwise."}
+	for i in branches.size():
+		if not branches.has(i+1): return {"code":"CHOICE_GAP"}
+	for r in d.rules:
+		if not r.has("branch") or not branches.has(r.branch.slot): return {"code":"MIXED_CHOICES"}
+		if r.source and owners.get(r.source)!=r.branch.slot: return {"code":"CROSS_CHOICE"}
+		if r.select.get("body",0)>0 and owners.get(r.select.body)!=r.branch.slot: return {"code":"CROSS_CHOICE"}
+	return {"mode":mode,"count":branches.size(),"needs":needed}
+
+static func slot(choice: Dictionary, seed_value: int, key: String, ordinal: int, manual: int) -> int:
+	if choice.is_empty(): return 0
+	match choice.mode:
+		"sequence": return 1 + ordinal % choice.count
+		"manual": return manual
+	var token := C.fingerprint([seed_value,key,ordinal])
+	return 1 + token.left(7).hex_to_int() % choice.count
+
+static func permits(engine, test: String, h: int) -> bool:
+	var w: Arena = engine.world
+	match test:
+		"injured": return w.hp<w.max_hp
+		"half_hp": return w.hp*2<=w.max_hp
+		"healthy": return w.hp>=w.max_hp
+		"still": return engine.still_ticks>=18
+		"moving": return engine.still_ticks==0
+		"near_wall": return not Arena.ARENA.grow(-96).has_point(w.caster)
+		"crowded","isolated","foe_near":
+			if engine.close_count<0:
+				engine.close_count = w.pick(w.caster,128,3).size()
+			if w.dense: return false
+			if test=="crowded": return engine.close_count>=3
+			if test=="isolated": return engine.close_count<=1
+			return engine.close_count>=1
+	if h>=0 or h==engine.OWNER or not w.targetable(-h): return false
+	var f: Dictionary = w.foes[-h]
+	var relative: Vector2 = f.pos-w.caster
+	match test:
+		"ordinary": return not f.boss
+		"boss": return f.boss
+		"wounded": return f.hp<f.max_hp
+		"ahead": return relative.dot(w.heading)>=0
+		"behind": return relative.dot(w.heading)<0
+		"close": return relative.length_squared()<=128*128
+		"distant": return relative.length_squared()>128*128
+	return false

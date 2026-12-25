@@ -7,6 +7,7 @@ const Motion := preload("res://scripts/spells/SpellMotion.gd")
 const Dynamics := preload("res://scripts/spells/SpellDynamics.gd")
 const Effects := preload("res://scripts/spells/SpellEffects.gd")
 const C := preload("res://scripts/spells/SpellContract.gd")
+const Choices := preload("res://scripts/spells/SpellChoices.gd")
 
 static func slot_key(engine, e: Dictionary, channel: int, target: int) -> Vector2i:
 	var slot: Dictionary = engine.d.channels[channel-1]
@@ -58,6 +59,10 @@ static func _body(engine, ctx: Dictionary, h: int) -> Dictionary:
 	return ctx.new.get(h, engine.bodies.get(h, {}))
 
 static func _filters(engine, root: Dictionary, r: Dictionary, e: Dictionary, target: int) -> bool:
+	if r.has("condition"):
+		var foe: int = e.subject if r.select.kind=="self" else target
+		if not Choices.permits(engine,r.condition,foe): return false
+	if r.has("hit_number") and e.get("hit_number",0)!=r.hit_number: return false
 	for test in r.tests:
 		match test.kind:
 			"phase", "role":
@@ -134,9 +139,10 @@ static func _select(engine, root: Dictionary, rid: int, r: Dictionary, e: Dictio
 	return []
 
 static func _available(engine, root: Dictionary, rid: int, e: Dictionary) -> bool:
+	var r: Dictionary = engine.d.rules[rid-1]
+	if r.has("branch") and r.branch.slot!=root.slot: return false
 	var used: int = root.per_rule.get(rid, 0)
 	if used >= engine.spell.bounds.rules[rid-1].quota: return false
-	var r: Dictionary = engine.d.rules[rid-1]
 	var key := Vector2i(rid, e.source)
 	var per_source: int = root.per_source.get(key, 0)
 	return per_source < r.each * r.repeat
@@ -159,7 +165,8 @@ static func schedule(engine, root: Dictionary, rid: int, e: Dictionary) -> void:
 			var waiting: int = root.per_source.get(key, 0)
 			if waiting + root.per_source.get(token, 0) >= r.each*r.repeat: break
 			if root.per_rule.get(rid, 0) + root.per_rule.get(-rid, 0) >= engine.spell.bounds.rules[rid-1].quota: break
-			if e.name not in ["timer", "spawn", "distance", "phase", "return", "turn", "threshold", "release"] \
+			if (r.has("hit_number") and e.get("hit_number",0)!=r.hit_number): continue
+			if r.select.kind!="near" and e.name not in ["timer", "spawn", "distance", "phase", "return", "turn", "threshold", "release"] \
 					and not _filters(engine, root, r, emission, e.subject): continue
 			root.per_source[key] = waiting+1
 			root.per_rule[-rid] = root.per_rule.get(-rid, 0)+1

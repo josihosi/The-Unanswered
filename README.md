@@ -22,7 +22,8 @@ should move, and what should trigger its effect. Read the offer, counter it if
 needed, choose **Accept spell** and take a free improvement. Press **Ctrl+N**
 to continue. A clarification keeps the accepted parts of the draft. Suggested
 answers stay editable until the player presses **Send**.
-Invoke a manual cast with **Q**. Pause with **Esc**.
+Invoke a manual cast with **Q**. Use **E** to switch modes on two-mode spells.
+Pause with **Esc**.
 
 ## How it works
 
@@ -42,6 +43,11 @@ Invoke a manual cast with **Q**. Pause with **Esc**.
   its first victim and ignore bystanders. A shot can fly, dwell and seek home.
   A child can carry an independent figure or palette. Combat events can change
   a pose and emit a visual cue without changing the price or collision shape.
+* A single cast can select a branch by seeded draw, cycle or player input. The
+  compiler prices the most expensive full branch, limits each resource by its
+  worst case, and rechecks the entire set after an upgrade. Pending actions
+  keep their original branch. Conditional effects can use movement, current HP,
+  nearby foes, the arena boundary or accepted hits against a real target.
 * `SpriteLayout.gd` fits geometric parts to sockets. `SpellComposer.gd`
   derives valid paths, references, recipients and finite execution limits
   from each group. Neither reads player words or selects named recipes.
