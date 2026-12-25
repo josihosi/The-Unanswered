@@ -185,7 +185,7 @@ static func _reaction(d: Dictionary) -> String:
 				return say(" An echo retraces the path in reverse."," Эхо повторяет путь в обратном порядке.")
 			var causes := {"contact":say("On contact","При касании"),"death":say("After a kill","После убийства"),
 				"expire":say("On expiry","При исчезновении"),"return":say("On return","При возврате"),
-				"release":say("On release","При освобождении")}
+				"wall":say("At a wall","У стены"),"release":say("On release","При освобождении")}
 			if r.event=="timer" and not r.delay:
 				causes.timer = say("After ","Через ")+Ui.seconds(r.at)
 				if r.repeat>1: causes.timer += say(", up to %d times",", до %d раз")%r.repeat
@@ -399,6 +399,11 @@ static func _body(d: Dictionary, id: int) -> String:
 		if path.has("speed"): parts.append(say("%d px/s","%d пкс/с")%path.speed)
 		if path.has("angular"): parts.append(say("%d°/s","%d°/с")%path.angular)
 		if path.has("legs"): parts.append(say("up to %d legs","до %d отрезков")%path.legs)
+		if b.has("walls"):
+			parts.append(say("wall reflections ≤ %d","отражения от стен ≤ %d")%b.walls.bounces)
+			if b.walls.gain:
+				parts.append(say("+%d%% per wall, up to 900 px/s","+%d%% за стену, до 900 пкс/с")%b.walls.gain)
+				if b.walls.reset=="hit": parts.append(say("resets on hit","сброс при попадании"))
 		if path.has("age"): parts.append(say("turn at ","возврат через ")+Ui.seconds(path.age))
 		match shape.kind:
 			"disk": parts.append(say("radius %d px","радиус %d пкс")%shape.radius)

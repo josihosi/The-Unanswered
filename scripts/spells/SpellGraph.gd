@@ -5,7 +5,7 @@ const Options := preload("res://scripts/spells/SpellOptions.gd")
 const C := preload("res://scripts/spells/SpellContract.gd")
 const BODY_EVENTS := ["spawn", "timer", "distance", "contact", "enter", "stay", "exit", "cross",
 	"phase", "turn", "return", "release", "transfer", "arrival", "expire", "arena_death",
-	"arena_birth", "coverage", "catch", "threshold"]
+	"arena_birth", "coverage", "catch", "threshold"] + Options.EXTRA_EVENTS
 const VICTIM_EVENTS := ["hit", "tick", "death", "contact", "enter", "stay", "exit", "cross",
 	"arena_death", "arena_birth", "coverage", "release", "threshold"]
 
@@ -75,6 +75,7 @@ static func _producer(r: Dictionary, d: Dictionary) -> String:
 		if r.source > d.bodies.size() or not r.event in BODY_EVENTS: return "BODY_EVENT"
 		var b: Dictionary = d.bodies[r.source - 1]
 		var mode: String = b.get("path", {}).get("kind", "")
+		if r.event=="wall" and not b.has("walls"): return "NO_WALL"
 		if r.event == "transfer" and b.kind != "shot": return "SHOT_ONLY"
 		if b.kind == "point" and r.event in ["contact","enter","stay","exit","distance"]: return "SENSOR_REQUIRED"
 		if b.kind == "blade" and r.event in ["enter","stay","exit","coverage","catch","arena_birth","arena_death"]:
@@ -150,6 +151,8 @@ static func _action(a: Dictionary, r: Dictionary, d: Dictionary, i: int) -> Stri
 		if a.kind == "link" and a.a == a.b: return "SELF_LINK"
 		if a.kind == "create":
 			if a.spread and (a.spread < 5 or a.count < 2): return "FAN"
+			if b.has("walls") and a.frame!="world": return "WALL_FRAME"
+			if b.get("only_victim",false) and a.frame not in ["subject","target"]: return "VICTIM_LOCK"
 			if a.frame in ["target", "subject"] and r.event in ["death", "arena_death"] and r.select.kind == "self":
 				return "DEAD_ANCHOR"
 			if a.frame == "subject" and r.event not in VICTIM_EVENTS: return "NO_SUBJECT"

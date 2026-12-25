@@ -198,6 +198,7 @@ func _emit(part: Dictionary, look: String, parent: Dictionary, when: String) -> 
 	var body := _body(part,_drawing(look,extra,parent.is_empty()))
 	if not _problem.is_empty(): return
 	if extra.has("then"): body.steps = extra.then
+	if extra.has("walls"): body.walls = extra.walls
 	if extra.has("cue"): body.cue = extra.cue
 	_d.bodies.append(body)
 	var id: int = _d.bodies.size()
@@ -259,6 +260,14 @@ func _emit(part: Dictionary, look: String, parent: Dictionary, when: String) -> 
 					action.heading = "tangent"
 					opts.delay = 6
 					last += opts.delay
+			"on_wall":
+				if not owner.has("walls"):
+					_fail("NO_WALL","when","Give the parent walls on a straight path. Enemy bounce does not reflect off walls.")
+					return
+				event = "wall"
+				opts.each = 1+owner.walls.bounces
+				calls *= opts.each
+				last += owner.life
 			"on_first_block":
 				if parent.contact!="intercept":
 					_fail("NO_BLOCK","when","Only a body with intercept can react to a blocked shot.")
@@ -317,9 +326,13 @@ func _emit(part: Dictionary, look: String, parent: Dictionary, when: String) -> 
 			action.frame = "world" if to=="ground" else to
 			action.at = "impact" if to=="ground" else to
 			if form.kind=="trail": action.exclude = false
+	if body.has("walls") and action.get("frame")!="world":
+		_fail("WALL_FRAME","options","A wall collision requires free motion. Remove the moving attachment.")
+		return
 	if extra.has("cue"):
 		var marker: String = extra.cue.when
 		if (marker in ["turn","return"] and not Options.returns(body)) or \
+				(marker=="wall" and not body.has("walls")) or \
 				(marker=="catch" and part.contact.kind!="intercept") or \
 				(marker=="hit" and part.contact.kind in ["passive","intercept"]):
 			_fail("CUE_EVENT","options","Choose an event this body can produce. Spawn and retire work for any body.")

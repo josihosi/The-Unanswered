@@ -243,6 +243,7 @@ static func stage(engine, contacts: Array) -> void:
 	for b in engine.bodies.values():
 		if b.born >= engine.tick or b.gone: continue
 		if b.leg == "rest": continue
+		if b.has("wall_hit"): contacts.append(b.wall_hit)
 		if b.leg == "back":
 			var t := Grid.impact(b.before-engine.world.before,b.pos-engine.world.caster,16)
 			if t < INF:

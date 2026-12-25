@@ -24,6 +24,9 @@ static func build(engine, root: Dictionary, type: int, e: Dictionary, at: Vector
 	if def.kind == "blade":
 		initial = Motion.pose(at, dir.angle(), m.kind, def.shape, 0)
 	initial = Motion.quantize(initial)
+	if def.has("walls"):
+		var safe := World.ARENA.grow(-float(def.shape.radius))
+		initial = initial.clamp(safe.position,safe.end)
 	return {"id": engine.next_id(), "root": root.id, "type": type, "def": def,
 		"born": engine.tick, "end": engine.tick + def.life, "gen": gen, "frame": frame,
 		"parent": e.source, "series": e.series, "ordinal": e.ordinal, "credit": "ally" if e.credit == "ally" else "spell",
@@ -104,6 +107,9 @@ static func bounce(engine, b: Dictionary, target: int, at: Vector2) -> void:
 static func _path(engine, b: Dictionary, m: Dictionary, age: int) -> void:
 	var speed: float = m.get("speed", 0) / 60.0
 	if b.frozen: return
+	if b.def.has("walls"):
+		_advance_to_wall(b,wall_speed(b)/60.0)
+		return
 	if b.detached:
 		b.pos += b.dir * b.detach_speed
 		return
@@ -225,7 +231,7 @@ static func move(engine, b: Dictionary) -> void:
 		b.pos = start
 		_piece(b, end, 0, 1)
 	b.speed = b.pieces.back().a.distance_to(b.pos)
-	if not b.pos.is_equal_approx(b.pieces.back().a):
+	if not b.def.has("walls") and not b.pos.is_equal_approx(b.pieces.back().a):
 		b.dir = Motion.direction(b.pos - b.pieces.back().a, b.dir)
 	engine.pieces += b.pieces.size()
 	b.outside = b.def.kind == "shot" and not World.ARENA.has_point(b.pos)
@@ -292,3 +298,56 @@ static func transfer(engine, b: Dictionary, route: Dictionary, e: Dictionary) ->
 		b.recorded = true
 	engine.record("transfer", {"id": b.id, "from": e.pos, "pos": b.pos, "exit": route.exit})
 	engine.publish(engine.event(b, "transfer", route.exit, b.pos))
+
+
+# Each wall contact owns a time in the same ledger as hostile bullets and
+# foe contacts. Hold at the boundary for the remainder of this tick. The
+# resolved reflection supplies the next step's heading. A corner is one event.
+static func _advance_to_wall(b: Dictionary, speed: float) -> void:
+	var safe := World.ARENA.grow(-float(b.def.shape.radius))
+	b.erase("wall_hit")
+	var from: Vector2 = b.pos
+	var delta: Vector2 = b.dir * speed
+	var ratios := Vector2(INF,INF)
+	for axis in 2:
+		if absf(delta[axis])<0.00001: continue
+		var limit: float = safe.end[axis] if delta[axis]>0 else safe.position[axis]
+		ratios[axis] = maxf(0.0,(limit-from[axis])/delta[axis])
+	var fraction := minf(ratios.x,ratios.y)
+	if fraction>1.0:
+		b.pos += delta
+		return
+	var axes := Vector2.ZERO
+	var point := Motion.quantize(from+delta*fraction).clamp(safe.position,safe.end)
+	for axis in 2:
+		if absf(ratios[axis]-fraction)<0.00001:
+			axes[axis] = signf(delta[axis])
+			point[axis] = safe.end[axis] if delta[axis]>0 else safe.position[axis]
+	if fraction>0.0: _piece(b,point,0.0,fraction)
+	if fraction<1.0: _piece(b,point,fraction,1.0)
+	b.wall_hit = {"kind":"wall","time":Grid.time_key(fraction),"priority":8,"source":b.id,
+		"target":0,"body":b.id,"axes":axes,"pos":point,"dir":b.dir}
+
+static func reflect(engine, b: Dictionary, item: Dictionary) -> void:
+	if not b.has("wall_hit"): return
+	b.erase("wall_hit")
+	var done: int = b.get("reflections",0)
+	var active: bool = done<b.def.walls.bounces
+	if active:
+		b.reflections = done+1
+		b.boost = b.get("boost",0)+1
+		b.dir = item.dir
+		for axis in 2:
+			if item.axes[axis]!=0.0: b.dir[axis] *= -1.0
+		b.pass_id += 1
+	else:
+		b.frozen = true
+		b.wall_end = true
+	engine.record("wall",{"id":b.id,"pos":item.pos,"axes":item.axes,"ordinal":done+1,
+		"out":b.dir if active else Vector2.ZERO,"speed":wall_speed(b) if active else 0})
+	var signal_event: Dictionary = engine.event(b,"wall",0,item.pos)
+	signal_event.time = item.time
+	engine.publish(signal_event)
+
+static func wall_speed(b: Dictionary) -> float:
+	return minf(900.0,b.def.path.speed*(1.0+b.def.walls.gain*0.01*b.get("boost",0)))

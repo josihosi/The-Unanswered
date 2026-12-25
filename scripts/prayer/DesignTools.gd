@@ -29,6 +29,7 @@ static func instructions(names: Array) -> String:
 	if "compose" in names:
 		result += "\nA simple attack needs one body, nearest aim and touch. A bounce needs 2+ hits. Capture needs a companion, intercept needs a companion or field. Drain deals damage on the way out and heals on physical return. A fixed trail on touch follows the foe. A retrace starts on_expiry of a single brief or medium body. Convert_defeat raises a companion on a kill. Pins are passive. A passive body must cause a reaction or form links. Use drop_three or drop_five to leave nodes along a path. For pulses, spread starts once nodes are placed, source_expires waits for their maker to expire."
 		result += "\noptions=[] by default. Times are ticks (60/s), durations 48/90/150 except blades. delay waits before creation. attach sets the center: ground stays at impact, owner follows player, source follows live parent, victim follows a foe on_cast or on_touch, victim_only excludes all others. Use fixed + repeat to keep hitting that foe. Start straight or homing then change motion up to twice at increasing ages below life, return last. Reactions may tint or replace art (figure with reuse). Cue is a visual only."
+		result += "\nwalls on a straight disk or projectile is distinct from bouncing between enemies. Stop at a wall (0 bounces) or gain a percent of base speed per reflection up to 900px/s, reset on hit or new cast. on_wall fires at each wall. A fast lasting shot can reach walls from the center."
 	if "adjust_cast" in names:
 		result += "\nUse adjust_cast for trigger or recharge alone. Use compose to change full behavior while keeping the drawing. Restart with sketch to change the drawing."
 	if "offer" in names:
@@ -58,7 +59,7 @@ static func _composition(handle: int, wire: bool) -> Dictionary:
 	var reference := {"$ref":"#/$defs/part"} if wire else part
 	var reaction := C._object({"from":C._enum(["main","previous"]),
 		"when":C._enum(["on_cast","on_touch","on_defeat","convert_defeat","on_expiry","on_return","on_release",
-			"on_first_block","after_half_second","drop_three","drop_five"]),
+			"on_first_block","on_wall","after_half_second","drop_three","drop_five"]),
 		"appearance":C._enum(["reuse","ellipse","diamond","wedge","crescent","arc","taper"]),"part":reference})
 	var pulse := C._object({"start":C._enum(["oldest","newest"]),"after":C._enum(["spread","source_expires"]),"speed":C._enum(["slow","normal","fast"]),
 		"effects":effects})

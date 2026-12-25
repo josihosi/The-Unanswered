@@ -201,6 +201,9 @@ func price(d: Dictionary, links: Dictionary, cooldown: int, upgrades: int, final
 					var path: Dictionary = b.get("path", {})
 					var shape: Dictionary = b.get("shape", {})
 					var pieces := 4 if path.get("kind") in ["spiral", "orbit"] else 1
+					if b.has("walls"):
+						pieces = 2
+						total.power += count*(1+b.walls.bounces+int(b.walls.gain>0))
 					if shape.get("kind") == "strip": pieces = shape.points
 					total.pieces += count * pieces
 					if path.get("kind") in ["seek", "sortie", "rebound"] or Options.guided(b): total.requests += count

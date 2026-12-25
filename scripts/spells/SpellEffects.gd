@@ -149,6 +149,10 @@ static func apply(engine, root: Dictionary, e: Dictionary, target: int, payload:
 			threshold = threshold or result == 2
 	if accepted:
 		receipt.loss = total
+		var body: Dictionary = engine.bodies.get(e.source,{})
+		if body.get("boost",0)>0 and body.def.walls.reset=="hit":
+			body.boost = 0
+			engine.record("reset_speed",{"id":e.source,"pos":receipt.pos,"speed":body.def.path.speed})
 		engine.record("hit", {"id": e.source, "target": -target, "pos": receipt.pos, "amount": total,
 			"payload": payload, "ordinal": e.ordinal, "leg": e.leg, "packet": packet, "element": p.element})
 		engine.publish(receipt)

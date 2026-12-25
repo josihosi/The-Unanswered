@@ -174,7 +174,7 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 				if e.kind == "payment" and e.target==1 and layout=="boss":
 					boss_damage += e.amount
 					boss_hits += 1
-				if e.kind in ["arrival","spawn","hit","threshold","recovery","catch","slow","stun","push","pull","stage","turn","return","release","rebound"]:
+				if e.kind in ["arrival","spawn","hit","threshold","recovery","catch","slow","stun","push","pull","stage","turn","return","release","rebound","wall","reset_speed"]:
 					cues[e.kind] = cues.get(e.kind,0)+1
 				if e.kind == "spawn":
 					appearance[e.type] = appearance.get(e.type,0)+1

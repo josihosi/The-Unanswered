@@ -4,7 +4,8 @@ extends RefCounted
 const C := preload("res://scripts/spells/SpellContract.gd")
 const AGES := [6,12,18,24,30,36,45,60,75,90,120]
 const PHASES := ["straight","homing","dwell","return"]
-const MARKERS := ["spawn","hit","catch","turn","return","retire"]
+const MARKERS := ["spawn","hit","catch","turn","return","retire","wall"]
+const EXTRA_EVENTS := ["wall"]
 const PATTERNS := ["rain","rays","confetti","ripples"]
 
 static func phase() -> Dictionary:
@@ -13,11 +14,15 @@ static func phase() -> Dictionary:
 static func cue() -> Dictionary:
 	return {"when":C._enum(MARKERS),"pattern":C._enum(PATTERNS),"pose":C._enum(["action","impact"])}
 
+static func walls() -> Dictionary:
+	return {"bounces":C._enum([0,1,2,3,4]),"gain":C._enum([0,15,30]),"reset":C._enum(["cast","hit"])}
+
 static func schema(motif: Dictionary) -> Dictionary:
 	return C._list(C._kind({
 		"delay":{"ticks":C._enum(AGES)},
 		"attach":{"to":C._enum(["ground","owner","source","victim","victim_only"])},
 		"then":phase(),
+		"walls":walls(),
 		"tint":{"palette":motif.properties.palette},
 		"figure":motif.properties,
 		"cue":cue()
@@ -51,10 +56,16 @@ static func guided(b: Dictionary) -> bool:
 
 # These fields have no direct writable counterpart in the precision tools.
 # Validate the original record without them too. Unknown keys always fail.
+static func _rule(record: Dictionary, base: Dictionary) -> Dictionary:
+	var shape: Dictionary = base.properties.duplicate()
+	shape.event = C._enum(C.EVENTS+EXTRA_EVENTS)
+	return C._check(C._object(shape),record,"rules")
+
 static func validate(record: Variant, base: Dictionary, key: String) -> Dictionary:
+	if key=="rules" and record is Dictionary: return _rule(record,base)
 	if not record is Dictionary or key!="bodies": return C._check(base,record,key)
 	var plain: Dictionary = record.duplicate()
-	for field in ["steps","cue","only_victim"]: plain.erase(field)
+	for field in ["steps","cue","only_victim","walls"]: plain.erase(field)
 	var error := C._check(base,plain,key)
 	if not error.is_empty(): return error
 	if record.has("only_victim"):
@@ -63,6 +74,13 @@ static func validate(record: Variant, base: Dictionary, key: String) -> Dictiona
 	if record.has("cue"):
 		error = C._check(C._object(cue()),record.cue,"cue")
 		if not error.is_empty(): return error
+	if record.has("walls"):
+		error = C._check(C._object(walls()),record.walls,"walls")
+		if not error.is_empty(): return error
+		if plain.get("path",{}).get("kind")!="line" or plain.shape.kind!="disk" or record.has("steps"):
+			return {"code":"WALL_MOTION","hint":"Use walls on a straight projectile, companion or disk field without then steps."}
+		if record.walls.bounces==0 and record.walls.gain>0:
+			return {"code":"WALL_SPEED","hint":"Use gain=0 when stopping at the first wall."}
 	if record.has("steps"):
 		error = C._check(C._list(C._object(phase()),2),record.steps,"steps")
 		if not error.is_empty(): return error

@@ -175,6 +175,9 @@ func resolve(item: Dictionary) -> void:
 	if not exists(h): return
 	var b: Dictionary = bodies[h]
 	if b.cutoff or b.born == tick: return
+	if item.kind=="wall":
+		Dynamics.reflect(self,b,item)
+		return
 	if item.kind == "shield":
 		if item.shot.done: return
 		var e := event(b, "catch", 0, item.pos)
@@ -232,7 +235,7 @@ func finish() -> void:
 			if b.def.get("track", 0):
 				roots[b.root].tracks[b.def.track].sealed = true
 			publish(event(b, "expire", 0, b.pos))
-		elif b.get("outside", false): retire(b.id)
+		elif b.get("outside", false) or b.get("wall_end",false): retire(b.id)
 	_drain()
 	for id in dying: retire(id)
 	_clean_links()

@@ -62,7 +62,7 @@ func consume() -> void:
 				for partner in [e.a,e.b]:
 					_animate(partner,"action",12)
 					if game.exists(partner): _cue("rim",{"pos":game.pos(partner)},12)
-			"catch","hit","phase","charge","turn","depart","rebound","copy":
+			"catch","hit","phase","charge","turn","depart","rebound","copy","wall":
 				if accents.has(h) and e.kind==accents[h].when: continue
 				_animate(h,"impact" if e.kind in ["catch","hit"] else "action",9)
 				_cue("flash",e,9)
