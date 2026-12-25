@@ -250,6 +250,95 @@ func _reset_scene() -> void:
 	main.start_game()
 	await _frame()
 
+func _new_visit(allowance: int) -> void:
+	await _reset_scene()
+	speaker = Scripted.new()
+	speaker.request_limit = allowance
+	speaker.pretty_echo = true
+	s.configure(speaker)
+	main._on_wave_ended()
+	await _frame()
+	surface = prayer.audience
+	prayer.connect_btn.pressed.emit()
+
+func _adverse_packets() -> bool:
+	# Synthetic equivalents only. No live response or private prayer is stored.
+	await _new_visit(12)
+	var diamond := F.definition([F.SHOT],[F.packet([F.damage(6)])],
+		[F.cast([F.make(1)]),F.rule(1,"contact",F.SUBJECT,[F.apply(),F.RETIRE])],
+		{"drawings":[F.art("still","amber")]})
+	var operations := F.edits(diamond)
+	operations.insert(2,["quote",{}])
+	speaker.failure_at = 5
+	speaker.script_calls = operations.duplicate(true)
+	var text := "Fire an amber diamond once at my command."
+	await _submit(text)
+	await Scripted.until(t,s,Session.WAIT)
+	t.check(s.phase=="failed" and s.notice=="BAD_RESPONSE" and s.cause=="ARGUMENT_DUPLICATE"
+		and speaker.requests==5 and s.metered_requests==5 and s.totals.input_tokens==500
+		and s.totals.output_tokens==60,"a bad fifth response has a redacted cause and metered usage")
+	t.check(book.identity()=="" and s.offers.is_empty() and prayer.editor.text==text
+		and s.draft.bodies.size()==1 and s.draft.payloads.is_empty(),"never auto-repair malformed wire data")
+	await _frame()
+	t.check(speaker.requests==5,"no hidden resubmission")
+	speaker.script_calls = operations.duplicate(true)
+	await _submit(text)
+	if not await _await_offer("amber after explicit retry"): return false
+	t.check(speaker.requests==12 and speaker.handled and not speaker.capabilities().verified
+		and s.current_offer().spell.data.art[0].palette=="amber","ordinary offer at the joint request ceiling")
+	var keep: String = s.current_offer().id
+	t.check(not s.submit("please try again") and s.current_offer().id==keep and speaker.requests==12,
+		"exhaustion preserves a verified card")
+	print("SYNTHETIC diamond calls=",speaker.requests," peak_bytes=",speaker.largest_echo)
+	await _new_visit(16)
+	var pulse := F.definition([F.ring(30,10,156,8)],
+		[F.packet([F.damage(2),{"kind":"slow","amount":20,"duration":24}],{"element":"frost"})],
+		[F.cast([F.make(1,{"frame":"owner"})]),F.rule(1,"enter",F.SUBJECT,[F.apply()],3,{"each":3,"policy":"once"})])
+	pulse.cast.trigger = "auto"
+	var paths := F.edits(pulse)
+	speaker.script_calls = [paths[0]]
+	for key in ["role","mirror","parent"]:
+		var rig := F.art()
+		if key=="parent": rig.parts[1].parent = 0
+		elif key=="role": rig.parts[0].role = "effect"
+		else: rig.parts[0].mirror = "tree"
+		speaker.script_calls.append(["draw_sprite",rig])
+	speaker.script_calls.append(["ask",{"axis":"appearance"}])
+	await _submit("Cast a little frost pulse automatically and slow three nearby enemies.")
+	await Scripted.until(t,s,Session.WAIT)
+	t.check(s.phase=="clarify" and s.repairs==3 and s.revision==1 and s.draft.drawings.is_empty()
+		and speaker.rejected.map(func(x):return x.code)==["ROOT_ROLE","ROOT_MIRROR","EXTRA_ROOT"]
+		and speaker.rejected.all(func(x):return x.has("field") and x.has("hint") and x.revision==1),
+		"three rejected rig edits carry precise corrections and leave the valid cast intact")
+	speaker.delayed = true
+	speaker.script_calls = [paths[0]]
+	await _submit("cancel this answer")
+	await _key(KEY_ESCAPE)
+	speaker.replay()
+	t.check(s.phase=="clarify" and s.axis=="appearance" and s._resume.draft.cast.trigger=="auto",
+		"cancelled answer restores the question and ignores its late callback")
+	speaker.delayed = false
+	speaker.script_calls = paths.duplicate(true)
+	await _submit("Use an ice blue ring with a bright center.")
+	if not await _await_offer("automatic pulse after clarification"): return false
+	t.check(speaker.context.clarification_axis=="appearance" and speaker.context.decision_limit==10 and
+		speaker.context.editing.cast.trigger=="auto" and speaker.handled and speaker.requests==12,
+		"answer resumes saved cast with the combined ceiling and no empty handshake")
+	var first: Dictionary = s.current_offer()
+	speaker.script_calls = [["ask",{"axis":"timing"}]]
+	var revision_text := "Keep its shape but make the pulse faster."
+	await _submit(revision_text)
+	await Scripted.until(t,s,Session.WAIT)
+	t.check(s.phase=="clarify" and s.current_offer().id==first.id,"counter question leaves the old card usable")
+	speaker.script_calls = [["set_cast",pulse.cast.merged({"cooldown":240},true)],["present",F.STYLE]]
+	await _submit("Every four seconds.")
+	if not await _await_offer("counter reply"): return false
+	t.check(speaker.context.pending_change==revision_text and speaker.context.clarification_axis=="timing"
+		and s.current_offer().spell.data.cooldown==240 and first.spell.data.cooldown==300,
+		"counter survives a follow-up without altering the earlier offer")
+	print("SYNTHETIC pulse calls=",speaker.requests," peak_bytes=",speaker.largest_echo)
+	return true
+
 func run(runner):
 	t = runner
 	main = t.main
@@ -304,4 +393,6 @@ func run(runner):
 	Ui.language = "en"
 	Ui.large = false
 	main.front.refresh()
+	if not await _adverse_packets(): return false
+	await _reset_scene()
 	return true

@@ -43,7 +43,15 @@ func run(t):
 	_reject(t,broken,"PART_LIMIT")
 	broken = mesh.duplicate(true)
 	broken.parts[1].parent = 3
-	_reject(t,broken,"JOINT")
+	_reject(t,broken,"FORWARD_PARENT")
+	for bad in [[0,"parent",1,"ROOT_PARENT"],[0,"role","head","ROOT_ROLE"],[0,"mirror","part","ROOT_MIRROR"],
+			[1,"parent",0,"EXTRA_ROOT"],[1,"parent",2,"SELF_PARENT"],[1,"parent",4,"FORWARD_PARENT"]]:
+		broken = mesh.duplicate(true)
+		broken.parts[bad[0]][bad[1]] = bad[2]
+		var error := Art.raster(broken)
+		t.check(error.get("code")==bad[3] and error.get("part")==bad[0]+1 and error.get("actual")==bad[2]
+			and error.field=="parts[%d].%s"%[bad[0],bad[1]] and error.has("allowed") and not error.hint.is_empty(),
+			"typed rig repair "+bad[3])
 	broken = D.wool()
 	broken.parts[0].x = 12
 	_reject(t,broken,"CLIPPED")

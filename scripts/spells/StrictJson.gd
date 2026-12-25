@@ -133,16 +133,29 @@ func _value(depth: int) -> Variant:
 					return _fail("INTEGER")
 				number = number * 10 + digit
 				_cursor += 1
-			if _cursor == start or (_source[start] == "0" and (negative or _cursor > start + 1)):
+			if _cursor == start or (_source[start] == "0" and ((not _envelope and negative) or _cursor > start + 1)):
 				return _fail("INTEGER")
-			if _envelope and _take("."):
-				var after := _cursor
-				while _cursor < _source.length() and _source.unicode_at(_cursor) >= 48 and _source.unicode_at(_cursor) <= 57:
-					_cursor += 1
-				if _cursor == after: return _fail()
-				return _source.substr(start, _cursor - start).to_float() * (-1.0 if negative else 1.0)
+			# Sampling and billing metadata can use JSON decimal or exponent
+			# notation. Never coerce one of these into a tool integer.
+			var fractional := _take(".")
+			if fractional and not _digits(): return _fail("NUMBER")
+			var exponent := _take("e") or _take("E")
+			if exponent:
+				if not _take("-"): _take("+")
+				if not _digits(): return _fail("NUMBER")
+			if fractional or exponent:
+				if not _envelope: return _fail("INTEGER")
+				var value := _source.substr(start, _cursor - start).to_float()
+				if not is_finite(value): return _fail("NUMBER")
+				return -value if negative else value
 			return -number if negative else number
 	return _fail()
+
+func _digits() -> bool:
+	var start := _cursor
+	while _cursor < _source.length() and _source.unicode_at(_cursor) >= 48 and _source.unicode_at(_cursor) <= 57:
+		_cursor += 1
+	return _cursor>start
 
 func _hex4() -> int:
 	if _cursor + 4 > _source.length():

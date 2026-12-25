@@ -5,6 +5,11 @@ signal completed(ticket: Dictionary, result: Dictionary)
 var generation := 1
 var enabled := false
 var requests := 0
+var request_limit := 0 # An explicit verification run may lower the ceiling across turns.
+
+func remaining(maximum: int) -> int:
+	if request_limit<=0: return maximum
+	return clampi(request_limit-requests,0,maximum)
 
 func capabilities() -> Dictionary:
 	return {"configured": false, "enabled": enabled, "verified": false}

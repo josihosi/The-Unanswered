@@ -24,18 +24,42 @@ const EVENTS := ["cast", "spawn", "timer", "distance", "contact", "hit", "death"
 	"transfer", "arrival", "tick", "expire", "arena_death", "arena_birth", "coverage", "catch"]
 const DESCRIPTIONS := {
 	"set_cast": "Start or revise. Auto, manual invoke or surviving damage. Cooldown 60..360 by 6. requires_target checks living foes in 480px.",
-	"draw_sprite": "Make art. First part body with parent 0, centered. Others attach to earlier part IDs. Pivot/socket grid 0..8 row-major (4 center). x,y offsets, turn in sixteenths. 0 dark to 3 bright. Mirror about parent. Keep all poses on canvas.",
+	"draw_sprite": "Make a small original rig. Part IDs start at 1. Part 1 MUST be parent=0, role=body, mirror=none. Part 2 MUST attach to 1. On a 3x3 pivot/socket grid 4=center. x,y are local offsets. turn in sixteenths. Ink 0 dark to 3 bright. Keep every pose on canvas. size*scale<=4800.",
 	"revise_sprite": "Redraw an existing rig with its original drawing ID.",
 	"define_bodies": "Declare friendly bodies. Shots contact, actors move, zones sense, links attach. Life ticks. Art is a returned drawing ID. Center anchor chosen on creation. speed in px/s, angular in degrees/s.",
 	"define_payloads": "Declare effects on enemies, or heal owner at return only. Neutral defaults scale=100 extra=0 share=0 neighbors=0 group=0 leech=0 bank=0. Share conserves damage; leech credits actual loss in a bank channel.",
 	"add_rules": "Append channels and 1..4 rules. Source 0=root, positive body ID, negative payload ID for receipts. at=0 except timer age or distance. Each source fires <=each, <=quota total selected executions per cast. delay=0 repeat=1 gap=0 rehit=0 for immediate once. self for creation, subject for contacts. body 0 in queries means foes. store refers to a handle channel. Outputs out1..out3 refer to earlier tuple actions.",
 	"copy_ability": "Replay the latest actual non-copy launch once after the selected rule, from its live source or captured point. Change one rider or scale direct power.",
 	"replace_node": "Atomically replace existing body, payload or rule records. Keep IDs. All references must remain valid.",
-	"quote": "Check costs, open dependencies, work and simulation before offering.",
-	"present": "Finish with a complete proposal. Direct requires empty omissions; approximate requires every applicable omission.",
-	"ask": "Ask one authored clarification question. Ends this turn.",
+	"quote": "Optional detailed price check. Edits already report price. Skip this when ready to present.",
+	"present": "Finish now. The game will check the price and test this in combat. Direct requires empty omissions. Approximate requires every applicable omission.",
+	"ask": "End the turn with an authored question only for a blocking ambiguity or trade. Never repeat an answered question.",
 	"decline": "Decline an unsupported, out-of-scope or unaffordable wish. Ends this turn.",
+	"browse": "Show another set of legal tools next decision. No edit. parts for art/bodies/payloads, logic for rules/copy, edit for replacement. Only if a needed tool is absent.",
 }
+
+# Staging avoids echoing both the rule and replacement unions on every
+# response. This is presentation only. The compiler still checks each edit.
+const PAGES := {
+	"parts":["draw_sprite","revise_sprite","define_bodies","define_payloads"],
+	"logic":["add_rules","copy_ability","define_payloads"],
+	"edit":["replace_node"]
+}
+const COMMON := ["ask","decline","set_cast","quote","present"]
+
+static func surface(legal: Array, preferred: String, left: int) -> Dictionary:
+	var visible := []
+	var sections := []
+	for name in legal:
+		if name in COMMON or name in PAGES[preferred]: visible.append(name)
+	if left>=3:
+		for page in PAGES:
+			for name in PAGES[page]:
+				if name in legal and name not in visible:
+					sections.append(page)
+					break
+		if not sections.is_empty(): visible.append("browse")
+	return {"names":visible,"sections":sections}
 
 static var _schemas := {}
 static var _wire := {}
@@ -67,13 +91,13 @@ static func schema(tool: String) -> Dictionary:
 
 static func _rig() -> Dictionary:
 	var xy := _integer(-16, 16)
-	var part := _object({"parent": _integer(0, 23), "role": _enum(["body", "head", "limb", "eye", "wing",
+	var part := _object({"parent": _integer(0, 23).merged({"description":"Only the first part has parent 0. Part N>1 must use an earlier ID in 1..N-1. Use 1 to attach to the body."}), "role": _enum(["body", "head", "limb", "eye", "wing",
 		"tail", "shell", "crest", "appendage", "ornament", "effect"]),
 		"shape": _enum(["ellipse", "rectangle", "capsule", "diamond", "wedge", "triangle",
 		"crescent", "arc", "line", "taper"]), "w": _integer(1, 32), "h": _integer(1, 32),
 		"turn": _integer(0, 15), "pivot": _integer(0, 8), "socket": _integer(0, 8),
 		"x": xy, "y": xy, "z": _integer(-8, 8), "ink": _integer(0, 3),
-		"mirror": _enum(["none", "part", "tree"]),
+		"mirror": _enum(["none", "part", "tree"]).merged({"description":"Always none on the first part and inside a mirrored subtree. Mirror only a child."}),
 		"pose": _enum(["still", "breathe", "blink", "stride", "sway", "flap", "extend", "rotate"]),
 		"travel": _integer(0, 3), "swing": _integer(0, 2), "phase": _integer(0, 3)})
 	var socket := _object({"name": _enum(["grip", "gaze", "emit", "trail"]),
@@ -81,7 +105,7 @@ static func _rig() -> Dictionary:
 	return _object({"size": _enum([16, 24, 32]), "scale": _enum([100, 150, 200]),
 		"palette": _enum(["ice", "amber", "violet", "jade"]), "period": _enum([12, 24, 36, 48]),
 		"stride": _enum([8, 16, 24]), "motion": _enum(["still", "walk", "crawl", "fly", "bank"]),
-		"parts": _list(part, 24), "sockets": _list(socket, 4, 0)})
+		"parts": _list(part, 24).merged({"description":"First part is the only root. Use parent 0, role body, mirror none, pivot 4, socket 4, x 0, y 0. Give it visible ink 1..3."}), "sockets": _list(socket, 4, 0)})
 
 static func _body() -> Dictionary:
 	var speed := _integer(30, 900)
@@ -194,6 +218,7 @@ static func _build_schemas() -> Dictionary:
 					"ticks": _integer(1, 5), "interval": _integer(12, 60)}})}),
 		"replace_node": _object({"changes": _list(_kind(replacements), 4)}),
 		"quote": _object({}),
+		"browse": _object({"section":_enum(PAGES.keys())}),
 		"present": _object({"trail": _enum(["none", "dots", "ribbon"]), "sound": _enum(["quiet", "chime", "crack"]),
 			"emphasis": _enum(["motion", "control", "force", "timing"]),
 			"fit": _enum(["direct", "approximate"]),
@@ -202,24 +227,52 @@ static func _build_schemas() -> Dictionary:
 		"decline": _object({"reason": _enum(["scope", "unsupported", "unaffordable"])}),
 	}
 
-# Responses echoes tool definitions. Factor repeated JSON Schema types into
-# local definitions so even a fully editable draft can use the body byte cap.
+# Responses may echo all tools with indentation. Keep nested tagged unions
+# shallow. Merge tags only when all fields, types and bounds are identical.
+static func _variants(variants: Array) -> Array:
+	var choices := []
+	var groups := []
+	for variant in variants:
+		var fields: Dictionary = variant.properties.duplicate()
+		var tag: String = fields.kind.enum[0]
+		fields.erase("kind")
+		var index := groups.find(fields)
+		if index<0:
+			groups.append(fields)
+			choices.append(_object({"kind":_enum([tag])}.merged(fields)))
+		else:
+			choices[index].properties.kind.enum.append(tag)
+	return choices
+
+static func _reference(name: String, shape: Dictionary, defs: Dictionary) -> Dictionary:
+	if not defs.has(name): defs[name] = _compact(shape,defs)
+	return {"$ref":"#/$defs/"+name}
+
 static func _compact(shape: Dictionary, defs: Dictionary) -> Dictionary:
 	if shape.has("anyOf"):
-		return {"anyOf":shape.anyOf.map(func(part): return _compact(part,defs))}
+		return {"anyOf":_variants(shape.anyOf).map(func(part): return _compact(part,defs))}
 	if shape.type == "array":
 		return shape.merged({"items":_compact(shape.items,defs)},true)
 	if shape.type != "object":
 		if shape.get("enum",[]).size() > 8 and shape.enum[0] == "source":
 			defs.handle = shape
 			return {"$ref":"#/$defs/handle"}
+		if shape.get("enum",[]).size()==1:
+			return {"type":shape.type, "const":shape.enum[0]}
+		if shape.has("minimum") and shape.minimum==1 and shape.maximum in [8,12,16,24,360]:
+			var key := "n"+str(shape.maximum)
+			defs[key] = shape
+			return {"$ref":"#/$defs/"+key}
 		return shape
 	var properties := {}
 	for key in shape.properties:
 		var value: Dictionary = shape.properties[key]
-		if key in ["shape","path"] and value.has("anyOf"):
-			if not defs.has(key): defs[key] = _compact(value,defs)
-			properties[key] = {"$ref":"#/$defs/"+key}
+		if key=="record":
+			properties[key] = _reference(shape.properties.kind.enum[0],value,defs)
+		elif value.has("anyOf"):
+			properties[key] = _reference(key,value,defs)
+		elif value.type=="array" and value.items.has("anyOf"):
+			properties[key] = value.merged({"items":_reference(key,value.items,defs)},true)
 		else: properties[key] = _compact(value,defs)
 	return _object(properties)
 
@@ -231,11 +284,14 @@ static func wire_schema(name: String) -> Dictionary:
 		_wire[name] = freeze(compressed)
 	return _wire[name]
 
-static func tools(names: Array) -> Array:
+static func tools(names: Array, sections := []) -> Array:
 	var result := []
 	for name in names:
+		var params := wire_schema(name)
+		if name=="browse" and not sections.is_empty():
+			params = _object({"section":_enum(sections)})
 		result.append({"type": "function", "name": name, "strict": true,
-			"description": DESCRIPTIONS[name], "parameters": wire_schema(name)})
+			"description": DESCRIPTIONS[name], "parameters": params})
 	return result
 
 static func validate(name: String, args: Variant) -> Dictionary:

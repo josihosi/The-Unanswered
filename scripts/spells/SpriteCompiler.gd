@@ -114,7 +114,8 @@ static func _pixels(art: Dictionary, track: String, frame: int) -> Dictionary:
 				pixels[y*size_px+x] = p.ink + 1
 				visible[y*size_px+x] = layer.id
 	if off > 0:
-		return {"code": "CLIPPED", "part": clipped_part, "track": track, "frame": frame, "pixels": off}
+		return {"code": "CLIPPED", "part": clipped_part, "track": track, "frame": frame, "pixels": off,
+			"hint":"Move this part closer to its parent or reduce size, travel or swing. Check every pose."}
 	var sockets := {}
 	for socket in art.sockets:
 		var joint: Dictionary = joints[socket.part]
@@ -140,32 +141,46 @@ static func _pixels(art: Dictionary, track: String, frame: int) -> Dictionary:
 					or (y > 0 and pixels[index-size_px]) or (y+1 < size_px and pixels[index+size_px]):
 				outline[index] = 1
 	if coverage < 6 or ink[1] + ink[2] + ink[3] < 3:
-		return {"code": "UNREADABLE", "coverage": coverage, "track": track}
+		return {"code": "UNREADABLE", "coverage": coverage, "track": track, "frame":frame,
+			"hint":"Show at least 6 pixels, including 3 in ink 1..3."}
 	if track == "idle" and frame == 0:
 		for i in art.parts.size():
 			var p: Dictionary = art.parts[i]
 			if not visible.has(i+1) and p.role not in ["effect", "ornament"]:
-				return {"code": "HIDDEN_PART", "part": i + 1}
+				return {"code": "HIDDEN_PART", "part": i + 1, "hint":"Expose part of this layer at idle. Adjust offset, size or z."}
 			if p.parent and p.role not in ["effect", "ornament"]:
 				var parent: Dictionary = joints[p.parent]
 				if joints[i+1].pos.distance_to(parent.pos) > (joints[i+1].span.length() + parent.span.length()) / 2 + 2:
-					return {"code": "DETACHED_PART", "part": i + 1}
+					return {"code": "DETACHED_PART", "part": i + 1, "parent":p.parent, "hint":"Move closer to the parent. Socket and pivot 4 are center."}
 	return {"pixels": outline, "sockets": sockets, "metrics": {"bounds": bounds,
 		"coverage": coverage, "inks": ink, "parts": layers.size(), "sockets": sockets, "clipped": 0}}
+
+static func _joint_error(code: String, i: int, field: String, actual: Variant, allowed: Variant) -> Dictionary:
+	return {"code":code, "part":i+1, "field":"parts[%d].%s"%[i,field],
+		"actual":actual, "allowed":allowed,
+		"hint":"Part 1 is the only root (parent 0, role body, mirror none). Each later part must attach to an earlier ID starting at 1. Resend the whole corrected drawing."}
 
 static func raster(art: Dictionary) -> Dictionary:
 	var error := Contract.validate("draw_sprite", art)
 	if not error.is_empty(): return error
-	if art.size * art.scale > 4800: return {"code": "WORLD_SIZE"}
+	if art.size * art.scale > 4800:
+		return {"code":"WORLD_SIZE","field":"scale","actual":art.scale,"allowed":[100,150],"hint":"size * scale must be <=4800."}
 	var depths := [0]
 	var mirrored := [false]
 	for i in art.parts.size():
 		var p: Dictionary = art.parts[i]
-		if p.parent > i or (p.parent == 0) != (i == 0) or (i == 0 and (p.role != "body" or p.mirror != "none")):
-			return {"code": "JOINT", "part": i + 1}
+		if i==0:
+			if p.parent!=0: return _joint_error("ROOT_PARENT",i,"parent",p.parent,0)
+			if p.role!="body": return _joint_error("ROOT_ROLE",i,"role",p.role,"body")
+			if p.mirror!="none": return _joint_error("ROOT_MIRROR",i,"mirror",p.mirror,"none")
+		elif p.parent==0 or p.parent>i:
+			var cause := "EXTRA_ROOT" if p.parent==0 else ("SELF_PARENT" if p.parent==i+1 else "FORWARD_PARENT")
+			return _joint_error(cause,i,"parent",p.parent,{"min":1,"max":i})
 		if p.w > art.size or p.h > art.size: return {"code": "CANVAS", "part": i + 1}
-		if depths[p.parent] >= 5: return {"code": "JOINT_DEPTH", "part": i + 1}
-		if mirrored[p.parent] and p.mirror != "none": return {"code": "DOUBLE_MIRROR", "part": i + 1}
+		if depths[p.parent] >= 5:
+			return _joint_error("JOINT_DEPTH",i,"parent",p.parent,{"max_parent_depth":4})
+		if mirrored[p.parent] and p.mirror != "none":
+			return _joint_error("DOUBLE_MIRROR",i,"mirror",p.mirror,"none")
 		depths.append(depths[p.parent] + 1)
 		mirrored.append(mirrored[p.parent] or p.mirror == "tree")
 	var names := {}

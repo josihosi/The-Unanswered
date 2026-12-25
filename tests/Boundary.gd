@@ -4,6 +4,7 @@ const F := preload("res://tests/Fixtures.gd")
 const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
 const C := preload("res://scripts/spells/SpellContract.gd")
 const Strict := preload("res://scripts/spells/StrictJson.gd")
+const Adapter := preload("res://scripts/prayer/LunaAdapter.gd")
 
 func run(t):
 	for text in ['{"a":1,"\\u0061":2}', '{"x":true,}', '[1,]', '{"a":1.0}', '1e2',
@@ -27,6 +28,8 @@ func run(t):
 	complete.instructions = Wire.INSTRUCTIONS
 	complete.usage = {"input_tokens":13000,"output_tokens":54}
 	t.check(_decode(complete).status=="CALL","provider echo with every native schema fits in 64 KiB")
+	_transport(t,body,call)
+	_surfaces(t,body)
 	var history := []
 	var draft := Compiler.blank()
 	var terminal := {}
@@ -45,7 +48,59 @@ func run(t):
 	invalid = history.duplicate(true)
 	invalid[3].id = invalid[2].id
 	t.check(not Wire.used_handles(invalid,terminal),"duplicate native correlation")
+	t.check(not Wire.used_handles(history,terminal.merged({"model":Wire.MODEL})),"cannot stitch proof across model changes")
 	return true
 
 func _decode(body: Dictionary) -> Dictionary:
 	return Wire.decode(JSON.stringify(body).to_utf8_buffer(), ["ask"])
+
+func _transport(t, body: Dictionary, call: Dictionary) -> void:
+	var usage := {"input_tokens":300,"output_tokens":23}
+	var opaque := {"type":"reasoning","content":null,"summary":[],"encrypted_content":"untrusted_trace"}
+	var b := body.merged({"usage":usage,"output_text":null,"output":[opaque,call]},true)
+	var ok := _decode(b)
+	t.check(ok.status=="CALL" and ok.usage==usage and "untrusted_trace" not in str(ok),"ignore empty opaque metadata")
+	var encoded := JSON.stringify(b).trim_suffix("}") + ',"metadata":{"x":-0.13E-4,"y":1e+2}}'
+	t.check(Wire.decode(encoded.to_utf8_buffer(),["ask"]).status=="CALL","exponents in metadata only")
+	for pair in [
+			[{"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}},"OUTPUT_LIMIT"],
+			[{"error":{"message":"untrusted_trace"}},"RESPONSE_ERROR"],
+			[{"output":[call,call]},"MULTIPLE_CALLS"],
+			[{"output":[{"type":"message","content":[{"type":"output_text","text":"untrusted_trace"}]}]},"ASSISTANT_MESSAGE"],
+			[{"output":[{"type":"message","content":[{"type":"refusal","refusal":"untrusted_trace"}]}]},"REFUSAL"],
+			[{"output":[opaque.merged({"summary":[{"text":"untrusted_trace"}]},true),call]},"REASONING_SHAPE"],
+			[{"output":[call.merged({"name":"untrusted_trace"},true)]},"ILLEGAL_TOOL"],
+			[{"output":[call.merged({"status":"incomplete"},true)]},"CALL_INCOMPLETE"],
+			[{"output":[call.merged({"arguments":'{"x":1e2}'},true)]},"ARGUMENT_INTEGER"],
+			[{"output":[call.merged({"arguments":'{"x":1,"x":2}'},true)]},"ARGUMENT_DUPLICATE"],
+			[{"output":[call.merged({"arguments":" ".repeat(8193)},true)]},"ARGUMENT_SIZE"],
+			[{"output":[call.merged({"namespace":"untrusted_trace"})]},"CALL_NAMESPACE"]]:
+		var rejected := _decode(b.merged(pair[0],true))
+		t.check(rejected.get("cause")==pair[1] and rejected.usage==usage and not rejected.has("args")
+			and "untrusted_trace" not in str(rejected),"metered redacted error "+pair[1])
+	for triple in [[HTTPRequest.RESULT_BODY_SIZE_LIMIT_EXCEEDED,200,"BODY_LIMIT"],
+			[HTTPRequest.RESULT_TIMEOUT,0,"TRANSPORT_TIMEOUT"],[HTTPRequest.RESULT_TLS_HANDSHAKE_ERROR,0,"TLS"],
+			[HTTPRequest.RESULT_SUCCESS,200,"ENVELOPE_INTEGER"],[HTTPRequest.RESULT_SUCCESS,429,"HTTP_RATE"],
+			[HTTPRequest.RESULT_SUCCESS,401,"HTTP_AUTH"],[HTTPRequest.RESULT_SUCCESS,400,"HTTP_REQUEST"]]:
+		var error := Adapter.classify(triple[0],triple[1],"untrusted_trace".to_utf8_buffer(),["ask"])
+		t.check(error.get("cause")==triple[2] and not str(error).contains("untrusted_trace"),"safe transport "+triple[2])
+	t.check(Wire.decode("x".repeat(65537).to_utf8_buffer(),["ask"]).cause=="ENVELOPE_SIZE","cap the entire envelope")
+
+func _surfaces(t,body: Dictionary) -> void:
+	var all := C.DESCRIPTIONS.keys()
+	all.erase("browse")
+	var largest := 0
+	for page in C.PAGES:
+		var shown := C.surface(all,page,8)
+		var packet := body.duplicate(true)
+		packet.tools = C.tools(shown.names,shown.sections)
+		packet.instructions = Wire.INSTRUCTIONS
+		packet.metadata = {"padding":"x".repeat(3500)}
+		var pretty := JSON.stringify(packet,"  ",false).to_utf8_buffer()
+		largest = maxi(largest,pretty.size())
+		t.check(Wire.decode(pretty,shown.names).status=="CALL","indented Responses echo fits "+page)
+		var reachable: Array = shown.names.duplicate()
+		for other in shown.sections: reachable.append_array(C.surface(all,other,7).names)
+		t.check(all.all(func(tool):return tool in reachable),"no operation lost on "+page)
+		t.check("browse" not in C.surface(all,page,2).names,"no navigation on last edit")
+	print("WIRE maximum padded echo bytes=",largest," cap=",Strict.BODY_BYTES)

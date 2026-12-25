@@ -3,6 +3,9 @@ extends Node
 ## and a terminal reply, explicit cancellation, visit exit or deadline.
 signal changed
 signal focus_requested(place: String)
+# The optional integration runner observes only closed status codes. No text,
+# function arguments, correlation IDs or raw envelopes enter this signal.
+signal decision_complete(operation: String, outcome: String)
 
 const Adapter := preload("res://scripts/prayer/ModelAdapter.gd")
 const Luna := preload("res://scripts/prayer/LunaAdapter.gd")
@@ -36,6 +39,9 @@ var decisions := 0
 var accepted := 0
 var repairs := 0
 var totals := {"input_tokens":0,"output_tokens":0}
+var metered_requests := 0
+var turn_limit := C.MAX_DECISIONS
+var cause := ""
 var last_edit := ""
 var _run := -1
 var _visit := -1
@@ -45,6 +51,8 @@ var _used := {}
 var _transcript := []
 var _context := {}
 var _legal := []
+var _page := "parts"
+var _sections := []
 var _worker := Worker.new()
 var _verdict := {}
 var _start_draft := {}
@@ -52,7 +60,11 @@ var _deadline := 0
 var _turn_deadline := 0
 var _previous_phase := ""
 var _previous_mode := "new"
-var _last_valid := {}
+var _previous_axis := ""
+var _resume := {}
+var _evidence := []
+var _pending_change := ""
+var _answered := []
 var _last_input := ""
 var _balance_only := false
 var _language := "en"
@@ -68,6 +80,9 @@ func configure(next: Adapter) -> void:
 		provider.cancel({})
 		provider.queue_free()
 	provider = next
+	_resume.erase("evidence")
+	totals = {"input_tokens":0,"output_tokens":0}
+	metered_requests = 0
 	add_child(provider)
 	provider.completed.connect(_complete)
 	changed.emit()
@@ -76,6 +91,7 @@ func enable(value: bool) -> void:
 	if provider.enabled==value: return
 	if phase in WAIT: cancel()
 	provider.set_enabled(value)
+	_resume.erase("evidence")
 	changed.emit()
 
 func enter(authority: Book, wave: int, language: String) -> void:
@@ -112,7 +128,7 @@ func close() -> void:
 	_visit = -1
 	_clear_turn()
 	_last_input = ""
-	_last_valid = {}
+	_resume = {}
 	initial = ""
 	latest = ""
 	draft = {}
@@ -131,8 +147,18 @@ func _clear_turn() -> void:
 	_context = {}
 	_transcript = []
 	_legal = []
+	_sections = []
 	_used = {}
 	_start_draft = {}
+	_evidence = []
+	_pending_change = ""
+	_answered = []
+
+func _save_draft() -> void:
+	# The next player submission is a new Responses conversation. Carry only
+	# the accepted graph, edit origin and a bounded local proof of handle use.
+	_resume = {"draft":draft.duplicate(true),"base":_start_draft,"evidence":_evidence,
+		"page":_page,"change":_pending_change,"answered":_answered}
 
 static func filter_controls(value: String) -> String:
 	var out := ""
@@ -161,6 +187,7 @@ func pick_mode(value: String) -> bool:
 	if value=="counter" and selected<0: return false
 	if not value in ["new","reshape","counter"]: return false
 	mode = value
+	_resume = {}
 	notice = ""
 	axis = ""
 	phase = "offered" if selected>=0 else "ready"
@@ -170,6 +197,8 @@ func pick_mode(value: String) -> bool:
 func select(index: int) -> bool:
 	if not _current() or phase in WAIT or book.settled or index<0 or index>=offers.size(): return false
 	selected = index
+	_resume = {}
+	axis = ""
 	mode = "counter"
 	phase = "offered"
 	notice = ""
@@ -182,7 +211,7 @@ func current_offer() -> Dictionary:
 func _base() -> Dictionary:
 	if mode=="reshape" and book.equipped!=null: return book.equipped.data.source.duplicate(true)
 	if mode=="counter" and selected>=0: return offers[selected].spell.data.source.duplicate(true)
-	if mode in ["continue","reply"] and not _last_valid.is_empty(): return _last_valid.duplicate(true)
+	if mode in ["continue","reply"] and not _resume.is_empty(): return _resume.draft.duplicate(true)
 	return Compiler.blank()
 
 func _snapshot() -> Dictionary:
@@ -199,7 +228,9 @@ func _snapshot() -> Dictionary:
 			"channels":previous.effective.channels,"art_count":previous.art.size()}
 	return {"wish":initial,"latest":latest,"mode":mode,"clarification_axis":axis,"language":_language,
 		"editing":draft,"equipped":current,"previous_launch":remembered,"last_wave":book.last_wave,
-		"next_wave":_next_wave,"boss":_next_wave%5==0,"rules":C.RULES,"decision_limit":C.MAX_DECISIONS}
+		"next_wave":_next_wave,"boss":_next_wave%5==0,"rules":C.RULES,"decision_limit":turn_limit,
+		"pending_change":_pending_change if mode in ["reply","continue"] else "",
+		"answered_axes":_answered.duplicate()}
 
 func submit(raw: String) -> bool:
 	if not _current() or phase in WAIT or book.settled: return false
@@ -210,6 +241,12 @@ func submit(raw: String) -> bool:
 		return false
 	if not provider.enabled or not provider.capabilities().configured:
 		notice = "UNAVAILABLE"
+		changed.emit()
+		return false
+	turn_limit = provider.remaining(C.MAX_DECISIONS)
+	if turn_limit==0:
+		notice = "ALLOWANCE"
+		cause = "REQUEST_LIMIT"
 		changed.emit()
 		return false
 	if Time.get_ticks_msec()<provider.capabilities().get("retry_at",0):
@@ -225,6 +262,7 @@ func submit(raw: String) -> bool:
 	if mode=="counter" and selected<0 or mode=="reshape" and book.equipped==null: return false
 	_previous_phase = phase
 	_previous_mode = mode
+	_previous_axis = axis
 	_invalidate()
 	_clear_turn()
 	turn += 1
@@ -232,6 +270,7 @@ func submit(raw: String) -> bool:
 	decisions = 0
 	accepted = 0
 	repairs = 0
+	cause = ""
 	last_edit = ""
 	if mode=="counter" and selected>=0: initial = _offer_origins[selected]
 	if mode in ["new","reshape"] or initial=="":
@@ -241,6 +280,16 @@ func submit(raw: String) -> bool:
 	_last_input = text
 	draft = base
 	_start_draft = base.duplicate(true)
+	_page = "edit" if mode in ["reshape","counter"] else "parts"
+	if mode=="counter": _pending_change = text
+	if mode in ["reply","continue"] and not _resume.is_empty():
+		_page = _resume.page
+		_start_draft = _resume.base
+		_pending_change = _resume.change
+		_answered = _resume.answered.duplicate()
+		_evidence = _resume.get("evidence",[]).duplicate()
+		for item in _evidence: _used[item.id] = true
+		if axis!="" and axis not in _answered: _answered.append(axis)
 	_context = _snapshot()
 	phase = "composing"
 	notice = ""
@@ -254,25 +303,31 @@ func _make_ticket() -> Dictionary:
 	return {"run":_run,"visit":_visit,"turn":turn,"attempt":attempt,"round":round_index,
 		"revision":revision,"provider":provider.generation}
 
+func _surface(left: int) -> Dictionary:
+	var legal := Compiler.legal(draft,book.history)
+	if not _start_draft.cast.is_empty() and _start_draft==draft: legal.erase("present")
+	if left<=1: legal = legal.filter(func(tool):return tool in ["ask","decline","present"])
+	return C.surface(legal,_page,left)
+
 func _next() -> void:
 	if not _current() or phase!="composing" or not _ticket.is_empty(): return
 	if Time.get_ticks_msec()>=_turn_deadline:
 		_fail("TIMEOUT")
 		return
-	if decisions>=C.MAX_DECISIONS:
-		_last_valid = draft.duplicate(true)
+	if decisions>=turn_limit:
+		_save_draft()
 		mode = "continue"
+		cause = "DECISION_LIMIT"
 		_fail("ALLOWANCE")
 		return
+	var available := _surface(turn_limit-decisions)
 	round_index += 1
 	decisions += 1
 	_ticket = _make_ticket()
 	_deadline = mini(_turn_deadline,Time.get_ticks_msec()+CALL_MSEC)
-	_legal = Compiler.legal(draft,book.history)
-	if not _start_draft.cast.is_empty() and accepted==0: _legal.erase("present")
-	if decisions==C.MAX_DECISIONS:
-		_legal = _legal.filter(func(tool):return tool in ["ask","decline","present"])
-	var request := {"context":_context,"history":_transcript.duplicate(true)}
+	_legal = available.names
+	_sections = available.sections
+	var request := {"context":_context,"history":_transcript.duplicate(true),"sections":_sections}
 	provider.submit(_ticket.duplicate(),request,_legal.duplicate())
 	changed.emit()
 
@@ -282,20 +337,36 @@ func _complete(ticket: Dictionary, reply: Dictionary) -> void:
 		_fail("TIMEOUT" if ticket.provider==provider.generation else "CANCELLED")
 		return
 	_ticket = {}
+	var usage: Dictionary = reply.get("usage",{})
+	for key in totals:
+		totals[key] += usage.get(key,0)
+	if usage.has("input_tokens") and usage.has("output_tokens"): metered_requests += 1
 	if reply.get("status")!="CALL":
+		cause = reply.get("cause","PROVIDER")
+		decision_complete.emit("",cause)
 		_fail(reply.get("status","BAD_RESPONSE"))
 		return
 	if typeof(reply.get("id"))!=TYPE_STRING or reply.id=="" or _used.has(reply.id) or \
 			not reply.get("name") in _legal or not reply.has("args"):
+		cause = "REUSED_CALL" if _used.has(reply.get("id")) else "CALL_CONTRACT"
+		decision_complete.emit("",cause)
 		_fail("BAD_RESPONSE")
 		return
 	_used[reply.id] = true
-	for key in totals:
-		totals[key] += reply.get("usage",{}).get(key,0)
+	if reply.name=="browse":
+		var err := C.validate("browse",reply.args)
+		if err.is_empty() and reply.args.section not in _sections: err = {"code":"SECTION","allowed":_sections}
+		if not err.is_empty():
+			_feedback(reply,{"ok":false,"feedback":err.merged({"ok":false})})
+			return
+		_page = reply.args.section
+		_feedback(reply,{"ok":true,"draft":draft,"feedback":{"ok":true,"section":_page}})
+		return
 	var result := Compiler.edit(draft,reply.name,reply.args,book.history)
 	if result.ok and result.has("terminal"):
-		_last_valid = draft.duplicate(true)
+		decision_complete.emit(reply.name,"OK")
 		if result.terminal=="ask":
+			_save_draft()
 			axis = result.fact.axis
 			phase = "clarify"
 			mode = "reply"
@@ -326,13 +397,19 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 	if result.ok:
 		draft = result.draft
 		last_edit = reply.name
-		if reply.name!="quote":
+		if reply.name not in ["quote","browse"]:
 			revision += 1
 			accepted += 1
+			_page = "logic" if not draft.bodies.is_empty() else "parts"
+			if reply.name=="replace_node": _page = "edit"
+			_record_evidence(reply,feedback)
 	else:
 		repairs += 1
+		if reply.name=="present" and feedback.get("code")!="INCOMPLETE": _page = "edit"
+	decision_complete.emit(reply.name,feedback.get("code","OK"))
 	feedback.revision = revision
-	feedback.decisions_left = C.MAX_DECISIONS-decisions
+	feedback.decisions_left = turn_limit-decisions
+	feedback.next_tools = _surface(feedback.decisions_left).names
 	if reply.name=="quote" and feedback.get("bounds") is Dictionary:
 		var b: Dictionary = feedback.bounds
 		feedback.bounds = {"power":b.power,"remaining":b.remaining,"budget":b.budget,"last":b.last,
@@ -342,6 +419,24 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 	changed.emit()
 	# Defer even for the in-memory adapter. Never re-enter a tool callback.
 	_next.call_deferred()
+
+func _record_evidence(reply: Dictionary, feedback: Dictionary) -> void:
+	# Accepted append-only operations have at most 1 + 4 + 12 + 24 entries.
+	# No previous arguments or drawings need to be echoed on a new turn.
+	var item := {"id":reply.id,"name":reply.name,"model":reply.get("model",""),"args":{},"feedback":{"ok":true}}
+	match reply.name:
+		"set_cast":
+			if not _evidence.is_empty(): return
+		"draw_sprite":
+			item.feedback.drawing = feedback.drawing
+			item.feedback.silhouette = feedback.silhouette
+		"define_bodies":
+			item.feedback.bodies = feedback.bodies
+			item.args.bodies = reply.args.bodies.map(func(b):return {"art":b.art})
+		"add_rules":
+			item.args.rules = reply.args.rules.map(func(r):return {"actions":r.actions.map(func(a):return {"body":a.get("body",0)})})
+		_: return
+	_evidence.append(item)
 
 func _balanced(proof: Dictionary) -> void:
 	var call: Dictionary = _verdict.call
@@ -363,8 +458,9 @@ func _balanced(proof: Dictionary) -> void:
 		return
 	accepted += 1
 	draft = edit.draft
-	_last_valid = draft.duplicate(true)
-	provider.accepted_offer(_transcript,call)
+	_resume = {}
+	provider.accepted_offer(_evidence,call)
+	decision_complete.emit("present","OK")
 	offers.append(offer)
 	_offer_origins.append(initial)
 	if offers.size()>2:
@@ -402,6 +498,7 @@ func _process(_delta: float) -> void:
 func _fail(reason: String) -> void:
 	_invalidate()
 	phase = "failed"
+	if mode=="reply": axis = _previous_axis
 	notice = reason if reason in ["UNAVAILABLE","BUSY","TIMEOUT","BAD_RESPONSE","INCOMPATIBLE","REFUSED",
 		"ALLOWANCE","CANCELLED","UNAUTHORIZED","STALE"] else "BAD_RESPONSE"
 	_clear_turn()
@@ -414,6 +511,7 @@ func cancel() -> void:
 	_clear_turn()
 	phase = _previous_phase
 	mode = _previous_mode
+	axis = _previous_axis
 	notice = "CANCELLED"
 	changed.emit()
 	focus_requested.emit("editor")
@@ -435,6 +533,7 @@ func keep() -> bool:
 func _upgrades() -> void:
 	_invalidate()
 	_clear_turn()
+	_resume = {}
 	notice = ""
 	var context := book.upgrade_context()
 	if book.equipped==null:
