@@ -137,6 +137,68 @@ func _space(t) -> void:
 	runtime.step(true)
 	t.check(runtime.stopped and runtime.fault=="DENSE" and runtime.stats.casts==0,"refuse incomplete nearest set")
 
+func _field_limits(t) -> void:
+	var spell := F.definition([F.ACTOR,F.ZONE],[F.packet([F.damage(2)])],
+		[F.cast([F.make(1)]),F.rule(1,"timer",F.SELF,[F.make(2)],2,{"at":4,"gap":6,"repeat":2}),
+		F.rule(2,"contact",F.SUBJECT,[F.apply()],2,{"policy":"once"})])
+	var result := A.compile(spell)
+	if not result.ok:
+		t.check(false,"timer and paired fields "+str(result.feedback))
+		return
+	var emitter := {"field":"radius","id":1}
+	var data: Dictionary = result.spell.data
+	t.check(Upgrades._unused_radius(data,emitter) and
+		not Upgrades._unused_radius(data,{"field":"radius","id":2}) and
+		not Upgrades._unused_radius(data,{"field":"life","id":1}),
+		"only the emitter radius is inert, the child still needs its full trials")
+	for dependency in ["catch","arena_birth","vitality","pair","one_in","branch"]:
+		var dependent := data.duplicate(true)
+		match dependency:
+			"vitality": dependent.effective.bodies[0].vitality = 6
+			"pair": dependent.effective.bodies.append({"relation":"pair"})
+			"one_in": dependent.effective.rules[1].one_in = 2
+			"branch": dependent.choice = {"mode":"seeded"}
+			_: dependent.children[1][dependency] = [3]
+		t.check(not Upgrades._unused_radius(dependent,emitter),"retain radius trial for "+dependency)
+	var w := World.new()
+	w.add(1,w.caster+Vector2.RIGHT*42)
+	var rt := Runtime.new(result.spell,w)
+	var due := []
+	for tick in 17:
+		rt.step(tick==0)
+		if rt.events.any(func(e):return e.kind=="hit"): due.append(tick)
+	t.check(due==[5,11] and w.foes[1].hp==96 and rt.stats.casts==1,
+		"each timed child pays once despite continuous contact "+str(due))
+	t.check(w.target_tests==2 and rt.fault=="","spent fields still undergo the density limit")
+	rt.stop()
+	var zone := F.definition([F.ZONE],[F.packet([F.damage(3)]),F.packet([F.damage(5)])],
+		[F.cast([F.make(1)]),F.rule(1,"contact",F.SUBJECT,[F.apply()]),
+		F.rule(1,"exit",F.SUBJECT,[F.apply(2)])])
+	var mixed := A.compile(zone)
+	if not mixed.ok:
+		t.check(false,"contact then exit "+str(mixed.feedback))
+		return
+	w = World.new()
+	w.add(1,w.caster)
+	rt = Runtime.new(mixed.spell,w)
+	rt.step(true)
+	rt.step()
+	rt.step()
+	t.check(w.foes[1].hp==97,"a continuous contact has only spent the first rule")
+	w.foes[1].pos = w.caster+Vector2.RIGHT*95
+	rt.step()
+	t.check(w.foes[1].hp==92 and rt.stats.hits==2,"an exit listener still receives the sweep")
+	rt.stop()
+	for offset in [88.0,88.02,120.0]:
+		w = World.new()
+		w.add(1,w.caster+Vector2(-120,offset))
+		rt = Runtime.new(result.spell,w)
+		for i in 5: rt.step(i==0)
+		w.foes[1].pos = w.caster+Vector2(120,offset)
+		rt.step()
+		t.check(w.foes[1].hp==(98 if offset==88 else 100),"only the exact tangent touches "+str(offset))
+		rt.stop()
+
 func _rolling_heal(t) -> void:
 	var w := World.new()
 	w.hp = 10
@@ -165,6 +227,7 @@ func run(t):
 	_bounds(t)
 	_authority(t)
 	_space(t)
+	_field_limits(t)
 	_rolling_heal(t)
 	if not await _timed_stun(t): return false
 	if not await _lethal(t): return false

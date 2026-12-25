@@ -61,6 +61,24 @@ static func _useful(change: Dictionary, base: Dictionary, result: Dictionary) ->
 				or result.get("retrieved",0)>base.get("retrieved",0) or result.get("blocked",0)>base.get("blocked",0))
 	return false
 
+static func _unused_radius(s: Dictionary, change: Dictionary) -> bool:
+	# A passive emitter can drop a large field but have no collision of
+	# its own. Its orbit, timer and emission offset use separate values.
+	# Keep the shuffled order and prove all potentially useful cards.
+	if change.field!="radius" or not s.choice.is_empty(): return false
+	var body: Dictionary = s.effective.bodies[change.id-1]
+	if body.kind not in ["actor","zone"] or body.shape.kind!="disk": return false
+	if body.has("walls") or body.has("vitality") or body.has("ramp"): return false
+	for event in s.children.get(change.id,{}):
+		if event not in ["spawn","timer","expire","distance","phase"]: return false
+	# A paired gate reads the radius of its endpoints. Random draws use
+	# the mechanics identity. Use the full calculation in both cases.
+	for b in s.effective.bodies:
+		if b.get("relation")=="pair": return false
+	for r in s.effective.rules:
+		if r.has("one_in"): return false
+	return true
+
 static func generate(context: Dictionary, balance: Balance) -> Dictionary:
 	var spell: Compiler.Compiled = context.spell
 	var rng := RandomNumberGenerator.new()
@@ -74,6 +92,7 @@ static func generate(context: Dictionary, balance: Balance) -> Dictionary:
 		for lane in _options(spell.data,rng):
 			for change in lane:
 				if balance.token.requested(): return {"code":"CANCELLED"}
+				if _unused_radius(spell.data,change): continue
 				var upgraded := Compiler.compile(spell.data.source,true,context.prior,spell.data.upgrades+[change])
 				if not upgraded.has("spell"): continue
 				var before := value(spell.data,change)

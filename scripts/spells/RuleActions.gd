@@ -142,12 +142,12 @@ static func _select(engine, root: Dictionary, rid: int, r: Dictionary, e: Dictio
 	if engine.exists(h): return [h]
 	return []
 
-static func _available(engine, root: Dictionary, rid: int, e: Dictionary) -> bool:
+static func available(engine, root: Dictionary, rid: int, source: int) -> bool:
 	var r: Dictionary = engine.d.rules[rid-1]
 	if r.has("branch") and r.branch.slot!=root.slot: return false
 	var used: int = root.per_rule.get(rid, 0)
 	if used >= engine.spell.bounds.rules[rid-1].quota: return false
-	var key := Vector2i(rid, e.source)
+	var key := Vector2i(rid, source)
 	var per_source: int = root.per_source.get(key, 0)
 	return per_source < r.each * r.repeat
 
@@ -169,7 +169,7 @@ static func eligible_cast(engine, root: Dictionary, rid: int, e: Dictionary) -> 
 	return false
 
 static func schedule(engine, root: Dictionary, rid: int, e: Dictionary) -> void:
-	if not _available(engine, root, rid, e): return
+	if not available(engine, root, rid, e.source): return
 	var r: Dictionary = engine.d.rules[rid-1]
 	if r.has("one_in"):
 		# Exactly one draw per real hit. Nothing is re-rolled at delivery,
@@ -215,7 +215,7 @@ static func _allowed(engine, root: Dictionary, rid: int, r: Dictionary, e: Dicti
 
 static func claim(engine, root: Dictionary, e: Dictionary, rid: int, shot) -> bool:
 	var r: Dictionary = engine.d.rules[rid-1]
-	if not _available(engine, root, rid, e) or not _filters(engine, root, r, e, e.source): return false
+	if not available(engine, root, rid, e.source) or not _filters(engine, root, r, e, e.source): return false
 	if not _allowed(engine, root, rid, r, e, e.source): return false
 	var plan := _prepare(engine, root, r, e, e.source)
 	if plan.is_empty() or not shot.claim(): return false
@@ -235,7 +235,7 @@ static func deliver(engine, root: Dictionary, rid: int, e: Dictionary) -> void:
 			if not engine.exists(e.source): return
 			if engine.bodies[e.source].phase != e.phase: return
 			if e.name in ["timer", "distance", "return", "spawn"]: e.pos = engine.pos(e.source)
-	if not _available(engine, root, rid, e): return
+	if not available(engine, root, rid, e.source): return
 	var picks: Array
 	if e.name=="cast" and not e.get("paid",false) and root.first_picks.has(rid):
 		picks = root.first_picks[rid]
@@ -245,7 +245,7 @@ static func deliver(engine, root: Dictionary, rid: int, e: Dictionary) -> void:
 	if engine.world.dense: return
 	var fired := false
 	for target in picks:
-		if engine.stopped or not engine.world.valid() or not _available(engine, root, rid, e): break
+		if engine.stopped or not engine.world.valid() or not available(engine, root, rid, e.source): break
 		if e.name=="cast" and target and not engine.exists(target): continue
 		if not _filters(engine, root, r, e, target) or not _allowed(engine, root, rid, r, e, target): continue
 		var plan := _prepare(engine, root, r, e, target)

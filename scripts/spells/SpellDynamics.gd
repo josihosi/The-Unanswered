@@ -172,14 +172,35 @@ static func _sense(engine, b: Dictionary, contacts: Array, groups: Dictionary) -
 	var reach := maxf(_radius(b,engine.tick),_radius(b,engine.tick-1))
 	if shape.kind == "annulus": reach += shape.width
 	var pad := Vector2.ONE * reach
+	var candidates: Array = engine.world.candidates(low-pad,high+pad,false)
+	# Keep the full broad phase and its safety limits. A spent field with
+	# only one contact rule cannot produce more effects. Nothing else can
+	# read its overlap state. Bounces and multi-event sensors still run.
+	if b.def.kind=="zone" and shape.kind=="disk" and b.def.path.kind!="rebound" and \
+			listeners.size()==1 and listeners.has("contact") and listeners.contact.size()==1 and \
+			engine.spent(b,listeners.contact[0]): return
+	var disk: bool = shape.kind=="disk" and b.pieces.size()==1 and b.pieces[0].t0==0 and b.pieces[0].t1==1
 	var tested := {}
-	for id in engine.world.candidates(low-pad,high+pad,false):
+	for id in candidates:
 		if b.def.get("only_victim",false) and b.frame!=-id: continue
 		if b.def.get("guidance",{}).get("contact")=="locked" and b.lock!=-id: continue
 		if b.exclude.has(-id) or b.visited.has(-id) or not engine.world.targetable(id): continue
-		tested[id] = true
 		var f: Dictionary = engine.world.foes[id]
-		var spans := _spans(engine,b,f)
+		var spans: Array
+		if disk:
+			var segment: Dictionary = b.pieces[0]
+			var a: Vector2 = f.previous-segment.a
+			var z: Vector2 = f.pos-segment.b
+			var r: float = reach+f.radius
+			# A positive margin keeps grazes and growth on the exact path.
+			# Convexity proves full occupancy for two interior endpoints.
+			if minf(a.x,z.x)>r+0.01 or maxf(a.x,z.x)<-r-0.01 or minf(a.y,z.y)>r+0.01 or maxf(a.y,z.y)<-r-0.01:
+				continue
+			if not b.has("earned_radius") and maxf(a.length_squared(),z.length_squared())<(r-0.01)*(r-0.01):
+				spans = [Vector2(0,1)]
+			else: spans = _spans(engine,b,f)
+		else: spans = _spans(engine,b,f)
+		tested[id] = true
 		if spans.is_empty() and not b.inside.has(id):
 			# An exact end-point hit has no positive occupancy interval.
 			# Physical contact is inclusive, entry/crossing remain strict.

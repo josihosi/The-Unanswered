@@ -390,6 +390,9 @@ func resolve_practice(hostiles: Array) -> float:
 func rules(type: int, name: String) -> Array:
 	return spell.children.get(type, {}).get(name, [])
 
+func spent(b: Dictionary, rid: int) -> bool:
+	return not Actions.available(self,roots[b.root],rid,b.id)
+
 func _candidate(slot: int) -> Dictionary:
 	return {"id": planned_id(0), "born": tick, "deadline": tick + spell.bounds.last,
 		"slot":slot, "first_picks":{}, "cast_ordinal":stats.casts,
@@ -436,11 +439,11 @@ func receipt(e: Dictionary, name: String, type: int, subject: int) -> Dictionary
 func _root_timer(root: Dictionary, type: int) -> void:
 	var age: int = tick - (root.born if type == 0 else root.copy_at)
 	for rid in rules(type, "timer"):
-		_scheduled(_cast_event(root, type, "timer"), rid, age)
+		_scheduled(rid,age,root,type)
 
 func _timers(b: Dictionary) -> void:
 	for rid in rules(b.type, "timer"):
-		_scheduled(event(b, "timer", 0, b.pos), rid, tick - b.born)
+		_scheduled(rid,tick-b.born,b,b.type)
 	for rid in rules(b.type, "distance"):
 		var r: Dictionary = d.rules[rid-1]
 		var last: Dictionary = b.progress.get(rid, {"at": 0, "tick": b.born - 6})
@@ -450,12 +453,14 @@ func _timers(b: Dictionary) -> void:
 			e.required = rid
 			publish(e)
 
-func _scheduled(e: Dictionary, rid: int, age: int) -> void:
+func _scheduled(rid: int, age: int, source: Dictionary, type: int) -> void:
 	var r: Dictionary = d.rules[rid-1]
 	var offset: int = age - r.at
 	if offset < 0 or offset and (not r.gap or offset % r.gap != 0): return
 	var ordinal := 1 + floori(offset / float(maxi(1, r.gap)))
 	if ordinal > r.repeat: return
+	# Build the event only for the ticks on which this timer fires.
+	var e := _cast_event(source,type,"timer") if type in [0,100] else event(source,"timer",0,source.pos)
 	e.ordinal = ordinal
 	e.series = rid
 	e.required = rid
