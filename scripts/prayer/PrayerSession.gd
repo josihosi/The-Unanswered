@@ -61,6 +61,7 @@ var _run := -1
 var _visit := -1
 var _next_wave := 0
 var _ticket := {}
+var _dispatch_queued := false
 var _used := {}
 var _transcript := []
 var _context := {}
@@ -140,6 +141,7 @@ func _current() -> bool:
 func _invalidate() -> void:
 	var active := _ticket
 	_ticket = {}
+	_dispatch_queued = false
 	attempt += 1
 	_deadline = 0
 	_worker.cancel()
@@ -370,7 +372,11 @@ func submit(raw: String) -> bool:
 	if mode=="counter" and selected>=0: _plan = _offer_plans[selected].duplicate(true)
 	elif mode=="reshape": _plan = book.design.duplicate(true)
 	if mode in ["counter","reshape"]:
-		for key in ["assigned","observations","reading","direct","weave","transfers","alternative","editable","relation"]: _plan.erase(key)
+		# Keep the accepted behavior and player constraints. A correction
+		# belongs to the old reading and its part map, never the next edit.
+		for key in ["assigned","observations","reading","direct","weave","transfers","alternative","editable",
+				"relation","addition","regroup","trial","amended","retune","repair_once","retry_fit"]:
+			_plan.erase(key)
 	_page = "design" if not _plan.is_empty() or draft.cast.is_empty() else "edit"
 	if mode=="counter": _pending_change = text
 	if mode in ["reply","continue"] and not _resume.is_empty():
@@ -495,6 +501,7 @@ func _history() -> Array:
 	return history
 
 func _next() -> void:
+	_dispatch_queued = false
 	if not _current() or phase!="composing" or not _ticket.is_empty(): return
 	if Time.get_ticks_msec()>=_turn_deadline:
 		_fail("TIMEOUT")
@@ -597,6 +604,10 @@ func _complete(ticket: Dictionary, reply: Dictionary) -> void:
 			_feedback(reply,{"ok":false,"feedback":reading.merged({"ok":false})})
 			return
 		_reading = reading
+		# A new edit may cite a different number of phrases. An unbound
+		# clause searches the whole graph until explicitly assigned by an edit.
+		if _plan.has("behavior"):
+			_plan.assigned = reading.facts.essential.map(func(_term):return -1)
 		_protect()
 		_context.locked = _reading
 		wish_read.emit(reading.facts.duplicate(true))
@@ -869,6 +880,7 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 			"peak":b.live,"arrivals":b.arrivals,"damage":b.damage,"applications":b.applications,"top":b.costs.slice(0,3)}
 	_transcript.append({"id":reply.id,"name":reply.name,"args":reply.args,"feedback":feedback})
 	phase = "composing"
+	_dispatch_queued = true
 	changed.emit()
 	# Defer even for the in-memory adapter. Never re-enter a tool callback.
 	_next.call_deferred()
@@ -905,10 +917,32 @@ func _record_evidence(reply: Dictionary, feedback: Dictionary) -> void:
 		_: return
 	_evidence.append(item)
 
+# A revision test and the indices it refers to are one transaction.
+# Reject an incomplete handoff before reading a single clause by index.
+func _consistent_edit(plan: Dictionary) -> bool:
+	var count: int = _reading.get("facts",{}).get("essential",[]).size()
+	var assigned: Array = plan.get("assigned",[])
+	if not assigned.is_empty() and assigned.size()!=count: return false
+	for key in ["relation","addition","regroup"]:
+		if not plan.has(key): continue
+		var change: Dictionary = plan[key]
+		if count==0 or assigned.size()!=count or not plan.has("actions") or \
+				change.get("tests",{}).get("essential",[]).size()!=count: return false
+		var ids: Array = change.get("starts",[]) if key=="regroup" else [change.get("part",0)]
+		if key=="relation": ids = [change.get("source",0),change.get("child",0)]
+		if ids.is_empty() or ids.any(func(id):return id<1 or id>count or assigned[id-1]!=id): return false
+	return true
+
 func _balanced(proof: Dictionary) -> void:
 	var call: Dictionary = _verdict.call
 	var edit: Dictionary = _verdict.edit
 	_verdict = {}
+	if proof.get("ok",false):
+		var artifact = edit.review if _balance_only else edit.spell
+		if proof.get("id")!=artifact.data.mechanics or proof.get("samples")!=12 or \
+				not proof.get("witness") is Dictionary or not _consistent_edit(edit.get("plan",_plan)):
+			_fail("STALE")
+			return
 	if proof.get("ok",false) and (call.name in Design.REVIEW or not _balance_only):
 		var checked_spell = edit.review if _balance_only else edit.spell
 		var conflict := Evidence.difference(checked_spell.data.effective,_requirements)
@@ -1167,6 +1201,9 @@ func _balanced(proof: Dictionary) -> void:
 	focus_requested.emit("offer")
 
 func _process(_delta: float) -> void:
+	if phase in WAIT and _ticket.is_empty() and (phase=="checking" or not _dispatch_queued):
+		_fail("STALE")
+		return
 	if phase in WAIT and not _ticket.is_empty():
 		if not _current() or _ticket.provider!=provider.generation: _fail("CANCELLED")
 		elif Time.get_ticks_msec()>=_deadline: _fail("TIMEOUT")
