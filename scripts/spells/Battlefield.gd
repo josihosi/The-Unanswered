@@ -16,6 +16,7 @@ var dense := false
 var queries := 0
 var target_tests := 0
 var aim := Vector2.RIGHT
+var focus := Vector2.INF
 var hp := 100.0
 var max_hp := 100.0
 var active := true

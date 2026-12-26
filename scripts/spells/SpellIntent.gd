@@ -6,7 +6,7 @@ const C := preload("res://scripts/spells/SpellContract.gd")
 const Options := preload("res://scripts/spells/SpellOptions.gd")
 const CARRIERS := ["any","player","companion","projectile","field","melee"]
 const TRIGGERS := ["any","cast","hurt","contact","hit","chance_hit","delay","periodic","return","expiry","defeat","destroyed",
-	"block","enemy_wall","body_wall","approaching","retreating","still","moving","distance","hit_streak"]
+	"block","enemy_wall","body_wall","approaching","retreating","still","moving","distance","hit_streak","landing"]
 const ACTIONS := ["move_player","backtrack","exchange","barrier","heal","retrieve","intercept","damage",
 	"burn","slow","stun","capture","push","pull","panic","fear","charm","spawn_companion","create_field",
 	"leave_trail","fire_projectile","melee","orbit","home","return","grow","accelerate","link",
@@ -14,7 +14,7 @@ const ACTIONS := ["move_player","backtrack","exchange","barrier","heal","retriev
 const KINDS := {"actor":"companion","zone":"field","shot":"projectile","blade":"melee"}
 const CAUSES := {"contact":"contact","hit":"contact","timer":"delay","return":"return","expire":"expiry",
 	"death":"defeat","destroyed":"destroyed","phase":"block","absorb":"block","catch":"block",
-	"slam":"enemy_wall","wall":"body_wall","cast":"cast"}
+	"slam":"enemy_wall","wall":"body_wall","land":"landing","cast":"cast"}
 const TIPS := {
 	"same_foe":"For a follow-up that can hit only the original victim use a reaction on_hit, aim same_foe, homing or fixed, and a real contact effect. Lost targets are not replaced.",
 	"another_foe":"For a secondary form which must hit a different enemy use on_hit, aim another_foe and homing. Each transfer excludes previous recipients.",
@@ -54,6 +54,7 @@ const TIPS := {
 	"link":"Connect at least two live copies. A passive node must participate in the connection."
 }
 const HOW := {
+	"landing":"Use path lob or fall with an on_land reaction, independent of touching a foe.",
 	"periodic":"drop_three or drop_five emits at intervals along the parent's path. Repeat is repeated contact, not repeated creation.",
 	"delay":"Delay in ticks before launch, or after_half_second to let the parent appear first.",
 	"contact":"Use on_touch for a body triggered by contact. A direct contact also qualifies.",
@@ -111,6 +112,9 @@ static func _origins(d: Dictionary) -> Dictionary:
 			if a.kind=="apply": sources[-a.payload] = rule.source
 	return {"made":created,"effects":sources}
 
+static func _contact_result(verb: String) -> bool:
+	return verb in ["burn","stun","push","pull","damage","slow","charm","fear","panic","capture"]
+
 static func _supports(d: Dictionary, id: int, need: Dictionary, proof: Dictionary, lineage: Dictionary) -> bool:
 	var b: Dictionary = d.bodies[id-1]
 	if not proof.is_empty() and not proof.seen.has(id): return false
@@ -135,6 +139,7 @@ static func _supports(d: Dictionary, id: int, need: Dictionary, proof: Dictionar
 		current = lineage.effects.get(creation.source,creation.source)
 		if current>0 and current<=d.bodies.size(): carriers.append(KINDS.get(d.bodies[current-1].kind,""))
 	var u: String = b.get("utility",{}).get("kind","")
+	if b.has("flight") and _contact_result(verb): triggers.append("landing")
 	var path: String = b.get("path",{}).get("kind","")
 	var observed: Dictionary = proof.get("evidence",{})
 	var applies := false
@@ -196,6 +201,7 @@ static func _supports(d: Dictionary, id: int, need: Dictionary, proof: Dictionar
 			if a.kind!="apply" or need.via not in carriers: continue
 			for effect in d.payloads[a.payload-1].effects:
 				var name: String = "capture" if effect.kind=="hold" else effect.kind
+				if need.when=="landing" and b.has("flight") and not proof.is_empty() and not observed.has(str(-a.payload)+".landing_hit"): continue
 				if name==verb and (proof.is_empty() or observed.has(str(-a.payload)+"."+effect.kind)): return true
 	return false
 

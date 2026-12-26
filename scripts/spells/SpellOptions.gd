@@ -5,11 +5,12 @@ const C := preload("res://scripts/spells/SpellContract.gd")
 const Choices := preload("res://scripts/spells/SpellChoices.gd")
 const Utility := preload("res://scripts/spells/SpellUtility.gd")
 const Progress := preload("res://scripts/spells/SpellProgress.gd")
+const Geometry := preload("res://scripts/spells/SpellGeometry.gd")
 const AGES := [6,12,18,24,30,36,45,60,75,90,120]
 const PHASES := ["straight","homing","dwell","return"]
 const ORDERS := ["nearest","strongest","weakest","farthest"]
 const MARKERS := ["spawn","hit","catch","turn","return","retire","wall","absorb","blocked","retrieve","destroyed","acquire"]
-const EXTRA_EVENTS := ["wall","blocked","destroyed","absorb","slam"]
+const EXTRA_EVENTS := ["wall","blocked","destroyed","absorb","slam","land"]
 const LIFE := [8,16,24]
 # Durations in ticks for up to two, three, or four or more applications.
 # The shortest panic still includes at least two changes of direction.
@@ -32,7 +33,7 @@ static func walls() -> Dictionary:
 static func schema(avoid := []) -> Dictionary:
 	var variants := {
 		"delay":{"ticks":C._enum(AGES)},
-		"placement":{"offset":C._enum([0,36,60,96,144,180]),"spacing":C._enum(["normal","wide","circle"])},
+		"placement":{"offset":C._enum([0,36,60,96,144,180]),"spacing":C._enum(["normal","wide","circle","row","column"])},
 		"force":{"distance":C._enum([10,15,20,25,30])},
 		"attach":{"to":C._enum(["ground","owner","source","victim","victim_only"])},
 		"then":phase(),
@@ -103,8 +104,10 @@ static func validate(record: Variant, base: Dictionary, key: String) -> Dictiona
 		return C._check(C._object(spec),record,key)
 	if not record is Dictionary or key!="bodies": return C._check(base,record,key)
 	var plain: Dictionary = record.duplicate()
-	for field in ["steps","cue","only_victim","walls","utility","vitality","guidance","ramp","handoff","recipient","orbit_shift"]: plain.erase(field)
+	for field in ["steps","cue","only_victim","walls","utility","vitality","guidance","ramp","handoff","recipient","orbit_shift","flight","layout"]: plain.erase(field)
 	var error := C._check(base,plain,key)
+	if not error.is_empty(): return error
+	error = Geometry.validate(record)
 	if not error.is_empty(): return error
 	if record.has("only_victim"):
 		if not record.only_victim is bool or not record.only_victim or plain.kind in ["link","point"]:

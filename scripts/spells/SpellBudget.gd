@@ -233,6 +233,8 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 					# even if the required event never happens in this wave.
 					if b.has("ramp"): total.power += count*b.ramp.levels*2
 					if b.has("orbit_shift"): total.power += 2*count
+					if b.has("flight"): total.power += 3*count
+					if b.has("layout"): total.power += count
 					if b.has("vitality"):
 						total.vitality += count*b.vitality
 						# A projectile that finishes a companion can be worth

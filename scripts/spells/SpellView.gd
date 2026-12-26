@@ -154,7 +154,14 @@ func _draw() -> void:
 	if game == null or game.stopped: return
 	var start := Time.get_ticks_usec()
 	for b in game.bodies.values():
-		if b.def.kind == "link": _link(b)
+		if b.has("goal") and not b.landed:
+			var t: float = float(game.tick-b.born)/b.airtime
+			var radius := clampf(float(b.def.shape.radius),9.0,64.0)
+			draw_circle(b.goal,radius,Color(FRIEND,0.09))
+			draw_arc(b.goal,radius,-PI/2,-PI/2+TAU*t,44,Color(FRIEND,0.8),2.0)
+			draw_circle(b.goal,2,Color(FRIEND,0.8))
+			_trail(b)
+		elif b.def.kind == "link": _link(b)
 		elif b.def.kind in ["zone","blade","actor"]: _shape(b)
 		elif b.def.kind == "shot": _trail(b)
 	for job in game.queue:

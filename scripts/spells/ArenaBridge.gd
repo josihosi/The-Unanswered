@@ -30,7 +30,8 @@ func refresh() -> void:
 	caster = _player.global_position
 	hp = GameManager.player_stats.hp
 	max_hp = GameManager.player_stats.max_hp
-	aim = caster.direction_to(_player.aim_position())
+	focus = _player.aim_position()
+	aim = caster.direction_to(focus)
 	if aim.is_zero_approx(): aim = _player.last_direction
 	for id in foes.keys():
 		if not GameManager.enemies.has(id): foes.erase(id)

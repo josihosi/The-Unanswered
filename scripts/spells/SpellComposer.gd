@@ -40,7 +40,7 @@ static func _path(form: Dictionary, size: String, life: int, hits: int) -> Dicti
 	match form.path:
 		"fixed","follow_owner": return {"kind":"fixed"}
 		"follow_behind": return {"kind":"follow","speed":speed,"distance":RADII[size]}
-		"straight": return {"kind":"line","speed":speed}
+		"straight","lob","fall": return {"kind":"line","speed":speed}
 		"homing": return {"kind":"seek","speed":speed,"turn":540,"reach":480}
 		"bounce","homing_bounce","relay":
 			return {"kind":"rebound","speed":speed,"turn":0 if form.path=="bounce" else 540,
@@ -234,6 +234,7 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 	if body.has("utility"): _used[id] = true
 	if body.has("vitality"): _used[id] = true
 	var path: String = form.get("path","")
+	if path in Options.Geometry.FLIGHTS: body.flight = path
 	if path in ["widen_on_move","tighten_on_move"]:
 		body.orbit_shift = "out" if path=="widen_on_move" else "in"
 	if path=="relay":
@@ -252,7 +253,13 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 			_fail("FIXED_ORIGIN","options","A conversion and a retrace already have a fixed starting point. Remove placement.")
 			return
 		action.offset = extra.placement.offset
-		if part.copies>1:
+		if extra.placement.spacing in ["row","column"]:
+			if part.copies<2:
+				_fail("FORMATION","copies","Rows and columns need two or three copies.")
+				return
+			body.layout = extra.placement.spacing
+			action.spread = 0
+		elif part.copies>1:
 			action.spread = {"circle":0,"wide":120,"normal":action.spread}[extra.placement.spacing]
 	if path in ["follow_owner","follow_behind","orbit","reverse_orbit","widen_on_move","tighten_on_move","spiral"] or body.kind=="blade":
 		action.frame = "owner"
@@ -351,6 +358,12 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 					return
 				event = "blocked"
 				last += Utility.STEPS
+			"on_land":
+				if not owner.has("flight"):
+					_fail("NO_FLIGHT","when","Choose lob or fall on the parent for on_land. on_touch reacts to an enemy.")
+					return
+				event = "land"
+				last += 42
 			"on_wall":
 				if not owner.has("walls"):
 					_fail("NO_WALL","when","Give the parent walls on a straight path. Enemy bounce does not reflect off walls.")
@@ -432,6 +445,11 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 		action.heading = "tangent" if part.aim=="same_foe" else "nearest"
 		action.exclude = part.aim=="another_foe"
 		if Options.seeks(body): body.guidance = {"order":body.get("guidance",{}).get("order","nearest"),"contact":"locked"}
+	if body.has("flight"):
+		if Options.Geometry.action(body,action)!="":
+			_fail("FLIGHT_AIM","aim","Aim lob or fall at cursor, nearest, strongest or an impact victim. Remove placement and attachment.")
+			return
+		action.spread = 0
 	if body.has("walls") and action.get("frame")!="world":
 		_fail("WALL_FRAME","options","A wall collision requires free motion. Remove the moving attachment.")
 		return

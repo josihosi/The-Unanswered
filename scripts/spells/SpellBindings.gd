@@ -16,12 +16,17 @@ const RAMPS := {
 	"faster_on_return":["return","speed"],"grow_on_block":["absorb","radius"]
 }
 const AFTER := {
-	"after_touch":"on_touch","after_hit":"on_hit","after_final_hit":"on_last_hit",
+	"after_landing":"on_land","after_touch":"on_touch","after_hit":"on_hit","after_final_hit":"on_last_hit",
 	"after_kill":"on_defeat","after_block":"on_first_block","after_break":"on_destroyed",
 	"emitted_along_path":"drop_three","after_return":"on_return"
 }
-const EXTRA := ["same_foe","another_foe","highest_hp","refill","switch_with_movement"]
+const EXTRA := ["same_foe","another_foe","highest_hp","refill","switch_with_movement","row_ahead","column","fall_from_above","arc_to_aim"]
 const HINTS := {
+	"after_landing":"Reaction. Give the parent lob or fall. Child appears once at the landing point, even on empty ground.",
+	"row_ahead":"2–3 copies shoulder to shoulder 60 px along aim. Try follow_owner, fixed or straight.",
+	"column":"2–3 copies 44 px apart along aim. Choose follow_owner with backward aim to trail behind you.",
+	"fall_from_above":"Disk projectile, field or companion descends above a foe or cursor. Contact on landing. No attachment.",
+	"arc_to_aim":"Disk projectile, field or companion rises then lands at cursor or chosen target. Contact on landing. No attachment.",
 	"handoff":"Projectile or companion. Choose touch with 2–4 hits. Pauses, then passes to an unvisited enemy. No repeated victim.",
 	"return":"Projectile, companion or field. Travels outward then physically returns to you.",
 	"orbit":"Orbit the player. Multiple copies stay in the same orbit.",
@@ -34,7 +39,7 @@ const HINTS := {
 	"grow_on_block":"A disk field. Give it a barrier or intercept, and real contact or shot interception for the larger area.",
 	"same_foe":"Reaction only. After a paid hit, only that victim can receive this part's contact. Choose homing or fixed.",
 	"another_foe":"Reaction only. After a paid hit, exclude that victim. Use a homing projectile or companion.",
-	"highest_hp":"A homing part locks to the foe with most HP, including ordinary foes. No boss condition needed.",
+	"highest_hp":"A homing, lob or fall part aims for the foe with most HP, including ordinary foes. No boss condition needed.",
 	"refill":"Protection shrinks with damage and refills on real pickups. Leave utility empty. Prefer lasting.",
 	"switch_with_movement":"Two separate on_cast parts. One requires moving, the other standing still.",
 	"after_touch":"Contact sensor fires even without effects. Choose a passive or active parent.",
@@ -119,6 +124,15 @@ static func bind(behavior: Dictionary, locks: Array) -> Array:
 			if trigger not in ["on_hit","on_last_hit","on_touch","on_second_hit","on_third_hit","on_fourth_hit","on_slam","sometimes_on_hit"]:
 				r.when = "on_hit"
 			p.aim = k
+		elif k in ["row_ahead","column"]:
+			if p.form.get("path","fixed") not in ["straight","fixed","follow_owner","homing"]: continue
+			if _option(p,{"kind":"placement","offset":60,"spacing":"row" if k=="row_ahead" else "column"}):
+				p.copies = maxi(2,p.copies)
+		elif k in ["fall_from_above","arc_to_aim"]:
+			if p.form.kind not in ["field","projectile","companion"]: continue
+			p.form.path = "fall" if k=="fall_from_above" else "lob"
+			if p.aim not in ["nearest","cursor","strongest","same_foe","another_foe"]: p.aim = "cursor"
+			p.options = p.options.filter(func(o):return o.kind!="guidance")
 		elif k=="highest_hp":
 			p.aim = "strongest"
 			if p.form.get("path") in ["homing","seek_return","homing_bounce","relay"]:
@@ -148,7 +162,7 @@ static func _matches(d: Dictionary, lock: Dictionary, proof: Dictionary) -> bool
 	var path: String = b.get("path",{}).get("kind","")
 	var witness := ""
 	if AFTER.has(k):
-		var event: String = {"after_touch":"contact","after_hit":"hit","after_final_hit":"hit",
+		var event: String = {"after_landing":"land","after_touch":"contact","after_hit":"hit","after_final_hit":"hit",
 			"after_kill":"death","after_block":"absorb","after_break":"destroyed",
 			"emitted_along_path":"timer","after_return":"return"}[k]
 		if k=="after_block" and r.event=="phase": event = "phase"
@@ -179,8 +193,16 @@ static func _matches(d: Dictionary, lock: Dictionary, proof: Dictionary) -> bool
 			"same_foe","another_foe":
 				if b.get("recipient")!=k: return false
 				witness = k
+			"row_ahead","column":
+				witness = "row" if k=="row_ahead" else "column"
+				if b.get("layout")!=witness or (k=="row_ahead" and r.actions[0].get("offset",0)<36): return false
+			"fall_from_above","arc_to_aim":
+				witness = "fall" if k=="fall_from_above" else "lob"
+				if b.get("flight")!=witness: return false
 			"highest_hp":
-				if b.get("guidance",{}).get("order")!="strongest" or b.guidance.contact!="locked": return false
+				if b.has("flight"):
+					if r.actions[0].get("heading")!="strongest": return false
+				elif b.get("guidance",{}).get("order")!="strongest" or b.guidance.contact!="locked": return false
 				witness = "ranked_hit"
 			"expand_moving","contract_moving":
 				if b.get("orbit_shift")!=("out" if k=="expand_moving" else "in"): return false

@@ -70,6 +70,8 @@ static func system_error(code: String) -> String:
 	return say("Luna unavailable. Your spell is unchanged. You can play the next wave.","Луна недоступна. Заклинание не изменилось. Можно идти в следующую волну.")
 
 const WORDS := {
+	"lob":["arcs to a landing","летит по дуге"],"fall":["drops from above","падает сверху"],
+	"land":["landing","приземление"],"landing":["landing","приземление"],
 	"wall":["at a wall","у стены"],"blocked":["when a dash is blocked","при прерванном рывке"],
 	"slam":["when a displaced foe reaches a wall","когда враг врезается в стену"],
 	"absorb":["on first absorption","при первом поглощении"],
@@ -124,6 +126,7 @@ static func term(key: String) -> String:
 	return WORDS[key][int(Ui.language=="ru")]
 
 static func _motion(d: Dictionary, id: int) -> String:
+	if d.bodies[id-1].has("flight"): return d.bodies[id-1].flight
 	var path: String = d.bodies[id-1].get("path",{}).get("kind","fixed")
 	if path!="fixed": return path
 	# Fixed motion is relative to the reference frame, which can move.
@@ -238,7 +241,7 @@ static func _reaction(d: Dictionary) -> String:
 			var body: Dictionary = d.bodies[a.body-1]
 			if body.get("path",{}).get("kind")=="playback":
 				return say(" An echo retraces the path in reverse."," Эхо повторяет путь в обратном порядке.")
-			var causes := {"contact":say("On contact","При касании"),"death":say("After a kill","После убийства"),
+			var causes := {"land":say("On landing","При приземлении"),"contact":say("On contact","При касании"),"death":say("After a kill","После убийства"),
 				"expire":say("On expiry","При исчезновении"),"return":say("On return","При возврате"),
 				"wall":say("At a wall","У стены"),"blocked":say("On a blocked dash","При прерванном рывке"),
 				"slam":say("When a foe is forced into a wall","При ударе врага о стену"),
@@ -298,6 +301,11 @@ static func _feature(key: String) -> String:
 		"moving_orbit":["orbit changes with movement","смена орбиты при движении"],
 		"expand_moving":["a wider orbit while moving","расширение орбиты при движении"],
 		"contract_moving":["a tighter orbit while moving","сужение орбиты при движении"],
+		"row_ahead":["a row in front","шеренга впереди"],
+		"column":["single file","одна колонна"],
+		"fall_from_above":["a drop from above","падение сверху"],
+		"arc_to_aim":["an arcing flight","полёт по дуге"],
+		"after_landing":["a reaction on landing","действие при приземлении"],
 		"grow_in_flight":["growth during flight","рост в полёте"],
 		"reach_until_miss":["increasing reach until a miss","увеличение дальности до промаха"],
 		"grow_on_block":["growth after blocking","рост после блока"],
@@ -347,7 +355,7 @@ static func _interaction(need: Dictionary) -> String:
 		"fire_projectile":say("launching a bolt","запуск снаряда"),"melee":say("a blade strike","удар клинком"),
 		"home":say("pursuit","наведение"),"link":say("linking","связь")}
 	phrases.append(outcomes[need.outcome] if outcomes.has(need.outcome) else _feature(need.outcome))
-	var conditions := {"cast":term("cast"),"hurt":say("after you take damage","после ранения"),
+	var conditions := {"landing":term("land"),"cast":term("cast"),"hurt":say("after you take damage","после ранения"),
 		"hit":say("after a hit","после попадания"),"chance_hit":say("a chance on hit","шанс при попадании"),
 		"contact":term("contact"),"delay":say("after a delay","с задержкой"),
 		"periodic":say("at intervals","периодически"),"return":say("on return","при возврате"),
@@ -548,7 +556,12 @@ static func _action(d: Dictionary, a: Dictionary) -> String:
 			elif a.angle==8 and a.heading=="move": heading = say("backward","назад")
 			elif a.angle: heading += " +%s°"%str(a.angle*22.5)
 			if a.offset: heading += say(" · start %d px out"," · отступ %d пкс")%a.offset
-			if a.count>1: heading += " · %d°"%(a.spread if a.spread else 360)
+			var form: Dictionary = d.bodies[a.body-1]
+			if form.has("layout"):
+				heading += say(" · row, 44 px apart"," · шеренга, шаг 44 пкс") if form.layout=="row" else say(" · column, 44 px apart"," · колонна, шаг 44 пкс")
+			elif form.has("flight"):
+				if a.count>1: heading += say(" · spread 16 px"," · шаг 16 пкс")
+			elif a.count>1: heading += " · %d°"%(a.spread if a.spread else 360)
 			return "%d × "%a.count+_entity(d,a.body)+" · "+loc+" · "+heading
 		"convert": return say("raise an ally","вызвать союзника")+" · "+_entity(d,a.body)
 		"link": return say("connect","связать")+" · "+_entity(d,a.body)
@@ -644,7 +657,10 @@ static func _body(d: Dictionary, id: int) -> String:
 			var label: String = {"dwell":say("pause","пауза"),"straight":term("line"),
 				"homing":term("seek"),"return":term("return")}[step.motion]
 			parts.append(Ui.seconds(step.age)+" → "+label)
-		if path.has("speed"): parts.append(say("%d px/s","%d пкс/с")%path.speed)
+		if b.has("flight"):
+			var ticks := clampi(51-roundi(path.speed/25.0),24,42)
+			parts.append(say("lands in %s within 480 px, then touches foes","приземление через %s в пределах 480 пкс, затем касания")%Ui.seconds(ticks))
+		elif path.has("speed"): parts.append(say("%d px/s","%d пкс/с")%path.speed)
 		if path.kind=="follow": parts.append(say("%d px behind","позади на %d пкс")%path.distance)
 		if path.has("angular"): parts.append(say("%d°/s","%d°/с")%path.angular)
 		if path.has("legs"): parts.append(say("up to %d legs","до %d отрезков")%path.legs)

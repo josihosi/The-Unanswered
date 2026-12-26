@@ -1,0 +1,92 @@
+extends RefCounted
+## World-space aim is sampled at cast. Aimed flight chooses one landing
+## site. It never sweeps through bystanders while above the arena floor.
+const Motion := preload("res://scripts/spells/SpellMotion.gd")
+const World := preload("res://scripts/spells/Battlefield.gd")
+const FLIGHTS := ["lob","fall"]
+const SPACING := 44.0
+const REACH := 480.0
+const ALTITUDE := 120.0
+
+static func focus(world) -> Vector2:
+	var target: Vector2 = world.focus
+	if not target.is_finite(): target = world.caster+world.aim*180
+	var point: Vector2 = world.caster+(target-world.caster).limit_length(REACH)
+	return safe(point)
+
+static func safe(p: Vector2) -> Vector2:
+	var room := World.ARENA.grow(-5)
+	return Motion.quantize(p.clamp(room.position,room.end))
+
+static func validate(b: Dictionary) -> Dictionary:
+	if b.has("flight"):
+		if b.flight not in FLIGHTS or b.kind not in ["shot","actor","zone"] or b.path.kind!="line" or \
+			b.shape.kind!="disk" or b.life<48 or b.has("steps") or b.has("walls") or b.has("layout") or \
+			b.get("ramp",{}).get("stat")=="speed":
+			return {"code":"FLIGHT","hint":"Use lob or fall on a disk projectile, field or companion. No walls, steps, formation or speed ramp."}
+	if b.has("layout"):
+		if b.layout not in ["row","column"] or b.kind not in ["shot","actor","zone","point"] or \
+				b.get("path",{}).get("kind","fixed") not in ["fixed","line","seek"]:
+			return {"code":"FORMATION","hint":"Use 2–3 copies with fixed, follow_owner, straight or homing and row or column spacing."}
+	return {}
+
+static func action(b: Dictionary, a: Dictionary) -> String:
+	if b.has("flight"):
+		if a.kind!="create" or a.frame!="world" or a.offset!=0 or a.angle!=0 or \
+				(a.heading not in ["strongest","nearest","aim"] and b.get("recipient")!="same_foe"):
+			return "FLIGHT_AIM"
+	if b.has("layout") and (a.kind!="create" or a.count<2 or a.count>3 or a.spread!=0):
+		return "FORMATION"
+	return ""
+
+static func place(center: Vector2, heading: Vector2, index: int, count: int, axis: String) -> Vector2:
+	var bearing := heading.orthogonal() if axis=="row" else heading
+	return safe(center+bearing*SPACING*(index-0.5*(count-1)))
+
+static func plan(b: Dictionary, at: Vector2, target: Vector2, selected: int, i: int, count: int) -> void:
+	var scatter := Vector2.RIGHT*(i-0.5*(count-1))*16.0
+	b.goal = safe(at+(target-at).limit_length(REACH)+scatter)
+	b.launch = safe(at) if b.def.flight=="lob" else safe(b.goal-Vector2.DOWN*ALTITUDE)
+	b.pos = b.launch
+	b.before = b.launch
+	b.trail = [b.pos]
+	b.selected = selected
+	b.scatter = scatter
+	b.landed = false
+	b.airtime = clampi(51-roundi(b.def.path.speed/25.0),24,42)
+	b.rise = minf(ALTITUDE,minf(b.goal.y,b.pos.y)-World.ARENA.position.y-5.0)
+	b.dir = Vector2.DOWN if b.def.flight=="fall" else Motion.direction(b.goal-b.pos-Vector2.DOWN*4.0*b.rise,b.dir)
+
+static func advance(engine, b: Dictionary, age: int) -> void:
+	if b.landed: return
+	# Follow a marked landing target by at most 3 px per tick. Losing
+	# the foe leaves the last site fixed, with no hidden retargeting.
+	if b.selected and engine.exists(b.selected):
+		var target: Vector2 = engine.pos(b.selected)+b.scatter
+		var desired := safe(b.origin+(target-b.origin).limit_length(REACH))
+		b.goal = safe(b.goal.move_toward(desired,3.0))
+	var t := clampf(float(age)/b.airtime,0.0,1.0)
+	var pos: Vector2 = b.launch.lerp(b.goal,t)
+	if b.def.flight=="lob": pos.y -= b.rise*4.0*t*(1.0-t)
+	b.pos = safe(pos)
+	if b.pos.y<b.launch.y-20: b.rose = true
+	if age<b.airtime: return
+	b.landed = true
+	if (b.def.flight=="lob" and b.get("rose",false)) or \
+			(b.def.flight=="fall" and b.pos.y>b.launch.y+20):
+		engine.observe(b.type,b.def.flight)
+	engine.record("land",{"id":b.id,"target":-b.selected,"pos":b.pos,"origin":b.launch,"duration":age})
+	engine.publish(engine.event(b,"land",0,b.pos))
+
+# Keep both ranked candidates in the event. One foe, or a tie broken by
+# proximity, cannot demonstrate a choice based specifically on HP.
+static func rank(engine,b: Dictionary,picks: Array) -> void:
+	b.erase("rank")
+	if picks.size()<2: return
+	var hp: float = engine.world.foes[-picks[0]].hp
+	var second: float = engine.world.foes[-picks[1]].hp
+	if hp>second:
+		b.rank = {"selected_hp":hp,"runner_up":-picks[1],"other_hp":second}
+
+static func airborne(b: Dictionary) -> bool:
+	return b.has("landed") and not b.landed

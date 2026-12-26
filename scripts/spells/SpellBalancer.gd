@@ -128,6 +128,7 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 		if w.heading.is_zero_approx(): w.heading = Vector2.RIGHT
 		var aim := Vector2.RIGHT
 		var distance := INF
+		w.focus = Vector2.INF
 		for id in w.foes:
 			var f: Dictionary = w.foes[id]
 			if f.held: continue
@@ -143,6 +144,7 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 			var d: float = f.pos.distance_to(w.caster)
 			if f.order!="charm" and d < distance:
 				distance = d
+				w.focus = f.pos
 				aim = w.caster.direction_to(f.pos)
 			if not denied and f.order=="" and d < f.radius+12 and contact.get(id,-1)<=clock:
 				contact[id] = clock+60

@@ -1,6 +1,7 @@
 extends RefCounted
 ## One definition may produce any number of independently moving instances.
 ## Each step yields an ordered list of *continuous* segments for sensing.
+const Geometry := preload("res://scripts/spells/SpellGeometry.gd")
 const Motion := preload("res://scripts/spells/SpellMotion.gd")
 const World := preload("res://scripts/spells/Battlefield.gd")
 const Links := preload("res://scripts/spells/InstanceLinks.gd")
@@ -53,6 +54,11 @@ static func install(engine, root: Dictionary, b: Dictionary) -> void:
 			"fraction": 0, "jump": false}], "sealed": false}
 	engine.record("spawn", {"id": b.id, "pos": b.pos, "type": b.type, "gen": b.gen,
 		"parent": b.parent, "ordinal": b.ordinal, "credit": b.credit, "dir": b.dir})
+	if b.def.has("layout"):
+		engine.record("formation",{"id":b.id,"index":b.index,"count":b.total,"pos":b.pos,"dir":b.dir})
+		engine.observe(b.type,b.def.layout)
+	if b.has("goal"):
+		engine.record("destination",{"id":b.id,"pos":b.pos,"at":b.goal,"target":-b.selected,"duration":b.airtime}.merged(b.get("rank",{})))
 	if b.parent>0 and engine.exists(b.parent):
 		var parent: Dictionary = engine.bodies[b.parent]
 		if not parent.has("emissions"): parent.emissions = {}
@@ -105,7 +111,10 @@ static func _seek(engine, b: Dictionary, m: Dictionary, immediate := false) -> v
 		if b.def.get("recipient")=="same_foe":
 			if engine.exists(b.trigger_foe) and b.pos.distance_to(engine.pos(b.trigger_foe))<=m.reach:
 				picks.append(b.trigger_foe)
-		else: picks = engine.world.pick(b.pos,m.reach,1,guidance.get("order","nearest"),skip)
+		else:
+			var order: String = guidance.get("order","nearest")
+			picks = engine.world.pick(b.pos,m.reach,2 if order=="strongest" else 1,order,skip)
+			if order=="strongest": Geometry.rank(engine,b,picks)
 		if not picks.is_empty():
 			b.lock = picks[0]
 			if fixed: b.committed = b.lock
@@ -113,7 +122,7 @@ static func _seek(engine, b: Dictionary, m: Dictionary, immediate := false) -> v
 			if m.turn>0:
 				engine.observe(b.type,"homing")
 				if not guidance.is_empty() or b.def.get("cue",{}).get("when")=="acquire":
-					engine.record("acquire",{"id":b.id,"pos":b.pos,"target":-b.lock,"at":engine.pos(b.lock)})
+					engine.record("acquire",{"id":b.id,"pos":b.pos,"target":-b.lock,"at":engine.pos(b.lock)}.merged(b.get("rank",{})))
 				# A locked attack first commits to the selected target, then steers.
 				if guidance.get("contact")=="locked": immediate = true
 	if b.lock:
@@ -143,6 +152,9 @@ static func bounce(engine, b: Dictionary, target: int, at: Vector2) -> void:
 static func _path(engine, b: Dictionary, m: Dictionary, age: int) -> void:
 	var speed: float = b.get("earned_speed",m.get("speed",0)) / 60.0
 	if b.frozen: return
+	if b.has("goal"):
+		Geometry.advance(engine,b,age)
+		return
 	if b.has("holder"):
 		if engine.tick<b.depart_at:
 			if engine.exists(b.holder): b.pos = engine.pos(b.holder)

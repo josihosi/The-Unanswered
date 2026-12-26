@@ -201,7 +201,11 @@ static func _sense(engine, b: Dictionary, contacts: Array, groups: Dictionary) -
 			# Convexity proves full occupancy for two interior endpoints.
 			if minf(a.x,z.x)>r+0.01 or maxf(a.x,z.x)<-r-0.01 or minf(a.y,z.y)>r+0.01 or maxf(a.y,z.y)<-r-0.01:
 				continue
-			if not b.has("earned_radius") and maxf(a.length_squared(),z.length_squared())<(r-0.01)*(r-0.01):
+			if b.get("landed",false) and engine.tick==b.born+b.airtime:
+				# A drop touches the ground only at the end of this tick.
+				spans = [Vector2(1,1)] if z.length_squared()<=r*r else []
+				if spans.is_empty(): continue
+			elif not b.has("earned_radius") and maxf(a.length_squared(),z.length_squared())<(r-0.01)*(r-0.01):
 				spans = [Vector2(0,1)]
 			else: spans = _spans(engine,b,f)
 		else: spans = _spans(engine,b,f)
@@ -313,6 +317,7 @@ static func stage(engine, contacts: Array) -> void:
 	var groups := {}
 	for b in engine.bodies.values():
 		if b.born >= engine.tick or b.gone: continue
+		if Geometry.airborne(b): continue
 		if b.has("hp"): _bites(engine,b,contacts)
 		if b.leg == "rest": continue
 		if b.has("wall_hit"): contacts.append(b.wall_hit)
@@ -328,7 +333,7 @@ static func stage(engine, contacts: Array) -> void:
 
 static func hostile(engine, shot, before: Vector2, after: Vector2, contacts: Array) -> void:
 	for b in engine.bodies.values():
-		if b.born >= engine.tick: continue
+		if b.born >= engine.tick or Geometry.airborne(b): continue
 		if b.has("hp") and shot.damage<=16:
 			for piece in b.pieces:
 				var contact := Grid.impact(before.lerp(after,piece.t0)-piece.a, before.lerp(after,piece.t1)-piece.b,

@@ -42,6 +42,7 @@ In interactions, specify 1-2 distinctive outcomes with their cause and acting fo
 Use the sketch's binding_rules first. Part 1 is main. Parts 2–4 are reactions in list order. Each binding overrides that one setting, so include the right form and contact and leave redundant options out. Include every required part. Link the payoff to its real cause. Avoid unrelated extra forms. Affinity and art alone do nothing.
 Parent timing: on_cast is independent. on_spawn fires from each parent at birth. on_touch is first contact, even for a passive sensor. on_hit fires per successful paid hit, sometimes_on_hit rolls 50% per such hit. on_defeat follows a kill. drop_three or drop_five emits at intervals along the parent's path. Use fixed pools for persistent ground effects. Pins are passive. A passive form needs a utility, children or connections. Pulses spread once nodes are placed or after their maker expires.
 Aim nearest for attacks or cursor without a foe. Away opposes nearest threat, backward opposes movement. follow_owner sticks to hero, follow_behind pursues behind. For a follow-up aim same_foe or another_foe. Homing follows, strongest ranks by HP, locked never switches. Bounce redirects on impact, relay pauses then hands off to unvisited foes. Both need 2–4 hits. on_last_hit means the declared hit count. For stages start straight or homing, then change up to twice before expiry, return last.
+Use lob to fly up and descend, fall to drop from above. Both land after 24–42 ticks at cursor or chosen foe, up to 480 px. Contact begins on landing. on_land is independent of hitting anyone. Use only disk forms, no attachment. For 2–3 parallel copies use placement row across aim or column along it. For a group ahead choose row, offset 60, follow_owner.
 Ticks 60/s. Brief, medium, lasting are 48,90,150 ticks except blades. delay precedes creation. attach source rides parent, victim follows a foe on cast or contact. For sustained damage to one foe choose fixed, victim_only and repeat. Retrace on_expiry of one brief or medium form. Reaction art can reuse, recolor, draw an accent or use a distinct figure.
 options=[] unless needed. One utility per form. Barrier protects during life. refill_barrier alone collects crystals to repair itself. Restore heals on creation. Drain requires a paid hit and physical return. Dash moves hero along aim. Backtrack reverses recent footsteps and needs walking. Exchange swaps with an ordinary foe. Retrieve collects materials.
 Ordinary foes can flee (fear), zigzag (panic), join your side and attack once (charm), or be stunned. One per hit. Capture and vitality require companions. convert_defeat raises an ally. on_destroyed needs real HP loss. Intercept needs a companion or disk field. on_first_block follows first absorption or interception.
@@ -76,7 +77,7 @@ static func _composition(handle: int, wire: bool, avoid := []) -> Dictionary:
 	if "damage" in avoid or "heal" in avoid: contacts.erase("drain")
 	if "companion" in avoid: contacts.erase("capture")
 	var motion := {"path":C._enum(["straight","homing","bounce","homing_bounce","relay","orbit","reverse_orbit","widen_on_move","tighten_on_move","spiral",
-		"return","seek_return","fixed","follow_owner","follow_behind"]),"speed":C._enum(["slow","normal","fast"])}
+		"return","seek_return","fixed","follow_owner","follow_behind","lob","fall"]),"speed":C._enum(["slow","normal","fast"])}
 	var forms := {"projectile":motion,"companion":motion,"field":motion,"ring":motion,"trail":motion,
 		"sweep":{},"thrust":{},"pin":{},"retrace":{}}
 	if "companion" in avoid: forms.erase("companion")
@@ -88,7 +89,7 @@ static func _composition(handle: int, wire: bool, avoid := []) -> Dictionary:
 		"accent":{"shape":C._enum(Layout.SHAPES),"palette":C._enum(["inherit"]+C.PALETTES)},
 		"figure":_motif().properties})
 	var events := ["on_spawn","on_cast","on_touch","on_hit","sometimes_on_hit","on_defeat","convert_defeat","on_expiry","on_return","on_release",
-		"on_first_block","on_wall","on_slam","on_blocked","on_destroyed","on_second_hit","on_third_hit","on_fourth_hit","on_last_hit","after_half_second","drop_three","drop_five"]
+		"on_first_block","on_land","on_wall","on_slam","on_blocked","on_destroyed","on_second_hit","on_third_hit","on_fourth_hit","on_last_hit","after_half_second","drop_three","drop_five"]
 	if "random" in avoid: events.erase("sometimes_on_hit")
 	var reaction := C._object({"from":C._enum(["main","previous"]),
 		"when":C._enum(events),
@@ -222,7 +223,10 @@ static func facts(d: Dictionary) -> Dictionary:
 				summary.aim = a.heading
 				if a.angle: summary.rotate_degrees = a.angle*22.5
 				if a.offset: summary.start_offset = a.offset
-				if a.count>1: summary.arc_degrees = a.spread if a.spread else 360
+				var def: Dictionary = d.bodies[a.body-1]
+				if def.has("layout"): summary.spacing = def.layout+" 44px"
+				elif def.has("flight"): summary.landing = "at aim within 480px, contact starts on landing"
+				elif a.count>1: summary.arc_degrees = a.spread if a.spread else 360
 				if a.exclude: summary.skip_trigger = true
 			elif a.kind=="apply":
 				var p: Dictionary = d.payloads[a.payload-1]

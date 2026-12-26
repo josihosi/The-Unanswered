@@ -209,6 +209,7 @@ func advance_tick(direction: Vector2, aim: Vector2) -> void:
 		world.heading = direction.normalized()
 		world.move_owner(world.caster+world.heading*_speed/60.0)
 	runtime.move_player()
+	world.focus = world.caster+aim
 	world.aim = world.heading if aim.is_zero_approx() else aim.normalized()
 	_foes()
 	_volleys()

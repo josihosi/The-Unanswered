@@ -81,6 +81,7 @@ static func _producer(r: Dictionary, d: Dictionary) -> String:
 		if r.source > d.bodies.size() or not r.event in BODY_EVENTS: return "BODY_EVENT"
 		var b: Dictionary = d.bodies[r.source - 1]
 		var mode: String = b.get("path", {}).get("kind", "")
+		if r.event=="land" and not b.has("flight"): return "NO_FLIGHT"
 		if r.event=="wall" and not b.has("walls"): return "NO_WALL"
 		if r.event=="slam": return "RECEIPT_EVENT"
 		if r.event=="absorb" and b.get("utility",{}).get("kind") not in ["barrier","refill_barrier"]: return "NO_BARRIER"
@@ -176,6 +177,8 @@ static func _action(a: Dictionary, r: Dictionary, d: Dictionary, i: int, retired
 		var b: Dictionary = d.bodies[a.body - 1]
 		if (a.kind == "link") != (b.kind == "link"): return "LINK_BODY"
 		if a.kind == "link" and a.a == a.b: return "SELF_LINK"
+		var placement := Options.Geometry.action(b,a)
+		if placement!="": return placement
 		if b.has("recipient"):
 			if a.kind!="create" or r.event not in ["contact","hit","slam"]: return "FOLLOWUP_TARGET"
 			if a.exclude!=(b.recipient=="another_foe") or (a.exclude and a.frame=="subject"): return "FOLLOWUP_FRAME"

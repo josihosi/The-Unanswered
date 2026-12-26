@@ -403,7 +403,7 @@ func spent(b: Dictionary, rid: int) -> bool:
 func _candidate(slot: int) -> Dictionary:
 	return {"id": planned_id(0), "born": tick, "deadline": tick + spell.bounds.last,
 		"slot":slot, "first_picks":{}, "cast_ordinal":stats.casts,
-		"origin": Motion.quantize(world.caster), "aim": Motion.direction(world.aim, world.heading),
+		"origin": Motion.quantize(world.caster), "focus": Dynamics.Geometry.focus(world), "aim": Motion.direction(world.aim, world.heading),
 		"members": {}, "edges": {}, "incident": {}, "tracks": {}, "slots": {}, "used": {},
 		"per_rule": {}, "per_source": {}, "policies": {}, "visits": {}, "claimed": {},
 		"copied": false, "copy_at": -1, "formations": 0, "hard": 0, "encounters": 0}

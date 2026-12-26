@@ -269,8 +269,9 @@ static func _heading(engine, root: Dictionary, ctx: Dictionary, a: Dictionary, a
 			if a.get("exclude",false) and ctx.e.subject:
 				skip = skip.duplicate()
 				skip[ctx.e.subject] = true
-			var targets: Array = engine.world.pick(at, 480, 1, a.heading, skip)
+			var targets: Array = engine.world.pick(at, 480, 2 if a.heading=="strongest" else 1, a.heading, skip)
 			if targets.is_empty(): return Vector2.ZERO
+			ctx.selection = targets
 			aim = Motion.direction(engine.pos(targets[0])-at, aim)
 		"toward":
 			var goal = _point(engine, root, ctx, "target")
@@ -321,6 +322,7 @@ static func _prepare(engine, root: Dictionary, r: Dictionary, e: Dictionary, tar
 					if pa == null or pb == null or pa.distance_to(pb) > def.span or pa.distance_to(pb) < 1: return {}
 					at = pa.lerp(pb, 0.5)
 				else:
+					ctx.selection = []
 					var point = _point(engine, root, ctx, a.at)
 					if point == null: return {}
 					at = point
@@ -329,6 +331,7 @@ static func _prepare(engine, root: Dictionary, r: Dictionary, e: Dictionary, tar
 						if not engine.exists(frame): return {}
 					if def.get("recipient")=="same_foe":
 						if e.subject>=0 or e.subject==engine.OWNER or not engine.exists(e.subject): return {}
+						ctx.selection = [e.subject]
 						heading = Motion.direction(engine.pos(e.subject)-at,e.dir)
 					else: heading = _heading(engine, root, ctx, a, at)
 					if heading.is_zero_approx(): return {}
@@ -338,12 +341,21 @@ static func _prepare(engine, root: Dictionary, r: Dictionary, e: Dictionary, tar
 				var n: int = a.get("count", 1)
 				for j in n:
 					var angle := 0.0
-					if n > 1:
+					if n > 1 and not def.has("layout") and not def.has("flight"):
 						angle = (TAU*j/n if not a.spread else deg_to_rad(a.spread)*(j/float(n-1)-0.5))
 					var dir := heading.rotated(angle)
 					var center: Vector2 = at + dir * a.get("offset", 0)
+					if def.has("layout"): center = Dynamics.Geometry.place(center,heading,j,n,def.layout)
 					var b := Dynamics.build(engine, root, a.body, e, center, dir, frame, gen,
 						engine.planned_id(ctx.new.size()))
+					if def.has("layout"):
+						b.index = j
+						b.total = n
+					if def.has("flight"):
+						var selected: int = ctx.selection.front() if not ctx.selection.is_empty() else 0
+						var site: Vector2 = engine.pos(selected) if selected else root.focus
+						Dynamics.Geometry.plan(b,center,site,selected,j,n)
+						if a.heading=="strongest": Dynamics.Geometry.rank(engine,b,ctx.selection)
 					if a.get("heading") == "toward" and target < 0 and target != engine.OWNER:
 						b.lock = target
 					if a.kind == "link":

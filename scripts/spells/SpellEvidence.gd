@@ -17,7 +17,7 @@ const FEATURES := MOTION+EFFECT+SPECIAL
 const MARKERS := ["catch","wall","return","rebound","destroyed","absorb","dash","backtrack","exchange","retrieve","ally_hit","arrival","grow","accelerate"]
 
 static func category(key: String) -> String:
-	if key in MOTION or key in ["movement","expand_moving","contract_moving","grow_in_flight","reach_until_miss","faster_on_return"]: return "motion"
+	if key in MOTION or key in ["movement","row_ahead","column","fall_from_above","arc_to_aim","expand_moving","contract_moving","grow_in_flight","reach_until_miss","faster_on_return"]: return "motion"
 	if key in ["victim_only","repeat_victim","same_foe","another_foe","handoff","highest_hp"]: return "target"
 	if Bindings.AFTER.has(key): return "timing"
 	if key in ["delay","hit_count","automatic","permanent"]: return "timing"
