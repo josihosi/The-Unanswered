@@ -145,9 +145,16 @@ func _bonus(t) -> bool:
 	t.check(bill.power==all_hits.review.data.bounds.power and bill.created==5 and bill.forced==40 and
 		bill.applications==8 and "50%" in Lines.brief(maybe.review.data) and "50%" not in Lines.brief(all_hits.review.data),
 		"per-hit chance always charges for every child")
-	t.check(Evidence.difference(maybe.draft,{"avoid":["random"]}).conflicts==["random"] and
-		not Tools.schema("compose",1,true,1,["random"]).properties.reactions.items.properties.when.enum.has("sometimes_on_hit"),
-		"no chance event under a random prohibition")
+	t.check(Evidence.difference(maybe.draft,{"avoid":["random"]}).conflicts==["random"],
+		"chance conflicts with a random prohibition")
+	for avoid in [[],["random"]]:
+		var wire := Tools.schema("compose",1,true,1,avoid)
+		var local := Tools.schema("compose",1,false,1,avoid)
+		var events: Dictionary = wire["$defs"].event
+		t.check(wire.properties.reactions.items.properties.when=={"$ref":"#/$defs/event"} and
+			events==local.properties.reactions.items.properties.when and
+			events.enum.has("sometimes_on_hit")==avoid.is_empty(),
+			"shared event choices respect the local chance restriction "+str(avoid))
 	var passive := V.piece("field","fixed",V.PASSIVE)
 	t.check(X.compose(passive,chance).feedback.code=="NEED_HITS","touch alone is not a paid hit")
 	var bad: Dictionary = maybe.draft.duplicate(true)
