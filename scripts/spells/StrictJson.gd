@@ -3,8 +3,11 @@ extends RefCounted
 ## numbers into floats and silently overwrite duplicate decoded keys.
 
 const BODY_BYTES := 65536
-# Opt in only for the outer Responses object, which echoes tool schemas.
-const RESPONSE_BYTES := 128 * 1024
+# The outer Responses object can echo the tools and opaque reasoning.
+# Bound that overhead separately. Budget 64 KiB for the indented tool
+# echo, 96 KiB for opaque output and 32 KiB for framing and metadata.
+# Only this aggregate is transport data. Commands still use CALL_BYTES.
+const RESPONSE_BYTES := 192 * 1024
 const CALL_BYTES := 8192
 const MAX_DEPTH := 12
 const MAX_ITEMS := 1024

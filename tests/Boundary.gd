@@ -108,9 +108,12 @@ func _response_size(t,body: Dictionary,call: Dictionary) -> void:
 	large.instructions = menus.instructions
 	large.usage = {"input_tokens":100,"output_tokens":9}
 	large.output.push_front({"type":"reasoning","content":null,"summary":[],"encrypted_content":"private"})
+	# Exercise an ordinary echo with a large opaque field. Its contents
+	# never enter the transcript and cannot increase the command allowance.
+	large.output[0].encrypted_content = "private".repeat(12288)
 	var echo := JSON.stringify(large,"    ",false).to_utf8_buffer()
 	var r := Adapter.classify(HTTPRequest.RESULT_SUCCESS,200,echo,names)
-	t.check(echo.size()>Strict.BODY_BYTES and echo.size()<Wire.RESPONSE_BYTES and not Strict.decode(echo).ok,
+	t.check(echo.size()>128*1024 and echo.size()<Wire.RESPONSE_BYTES and not Strict.decode(echo).ok,
 		"only the Responses envelope has the larger allowance")
 	t.check(r.status=="CALL" and r.args=={"axis":"timing"} and r.usage==large.usage and "private" not in str(r),
 		"a valid call and usage survive a large schema echo")
@@ -119,6 +122,8 @@ func _response_size(t,body: Dictionary,call: Dictionary) -> void:
 	t.check(client.body_size_limit==Wire.RESPONSE_BYTES and not client.accept_gzip and client.max_redirects==0,
 		"transport and decoder share one bounded allowance")
 	client.free()
+	t.check(not Strict.decode(echo,128*1024,true).ok and Wire.RESPONSE_BYTES==192*1024 and
+		Strict.CALL_BYTES==8192 and Strict.BODY_BYTES==65536,"larger envelope, unchanged payload and file limits")
 	var padded := echo.get_string_from_utf8()+" ".repeat(Wire.RESPONSE_BYTES-echo.size())
 	t.check(Wire.decode(padded.to_utf8_buffer(),names).status=="CALL" and
 		Wire.decode((padded+" ").to_utf8_buffer(),names).cause=="ENVELOPE_SIZE","honor the exact outer byte limit")
