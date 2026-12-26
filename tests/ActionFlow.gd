@@ -85,9 +85,13 @@ func _separation() -> void:
 	var a := act("projectile","boomerang",["slow"])
 	var b := act("area","stay_here",["hurt"])
 	var chain := D.Actions.request(sketch(a,[after("on_return",b)]))
-	var correct := [[1,-1,["cast_source","slow","turn","return","form_projectile"]],[2,0,["return_source","world_frame","damage","form_area"]]]
+	var correct := [[1,-1,["cast_source","slow","turn","return","form_projectile","returned_hero"]],[2,0,["return_source","world_frame","damage","form_area"]]]
 	var observed := {"episodes":[correct]}
 	t.check(D.Proof.assess(chain,observed).unverified.is_empty(),"same return paid a consequence")
+	var wrong_destination := correct.duplicate(true)
+	wrong_destination[0][2][-1] = "returned_launch"
+	t.check([1,"returned_hero"] in D.Proof.assess(chain,{"episodes":[wrong_destination]}).unverified,
+		"reaching the old casting spot cannot certify a return to the moving hero")
 	var split := correct.duplicate(true)
 	split[0][2].erase("slow")
 	split.append([1,-1,["cast_source","slow","form_projectile"]])
