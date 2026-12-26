@@ -84,6 +84,9 @@ func _notification(what: int) -> void:
 		magic.clear_input()
 
 func seconds_left() -> float:
+	# The boss timer still rolls its scheduling deadline forward. Once
+	# time is up, the HUD shows the objective, never another countdown.
+	if overtime: return 0.0
 	return maxf(0.0, (timeout_tick - age) / 60.0)
 
 func _schedule(kind: String, delay: int, data := {}) -> void:
@@ -193,6 +196,7 @@ func _deliver() -> void:
 			wave_ended.emit()
 			return
 		overtime = true
+		timeout_tick += int(GameManager.get_wave_duration()*60)
 	# All entries are registered in stable serial order. New entries have a
 	# strictly positive delay, so never deliver them during the creating pass.
 	for item in deadlines.duplicate():

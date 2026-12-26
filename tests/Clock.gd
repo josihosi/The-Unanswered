@@ -52,6 +52,7 @@ func run(t):
 		main._leave_fight("gameover")
 		game.wave = index
 		main._start_wave()
+		t.check(not waves.overtime and waves.seconds_left()>0, "fresh boss countdown")
 		waves.timeout_tick = 2
 		# Isolate the boss from unrelated adds. The last boss uses its real delay.
 		waves.deadlines = waves.deadlines.filter(func(d): return d.kind == "boss")
@@ -59,6 +60,12 @@ func run(t):
 		await _pause(t)
 		while waves.age < 45: await t.physics_frame
 		t.check(game.game_state == "fight" and waves.timeout_tick > waves.age, "boss timer rollover")
+		t.check(waves.overtime and waves.seconds_left()==0, "no new countdown after boss overtime")
+		waves.timeout_tick = waves.age + 1
+		var prior := int(waves.timeout_tick)
+		while waves.age < prior+1: await t.physics_frame
+		t.check(waves.overtime and waves.timeout_tick==prior+int(game.get_wave_duration()*60)
+			and waves.seconds_left()==0, "later boss deadlines retain the objective")
 		await _pause(t)
 		while game.enemies.is_empty() and waves.age <= 120: await t.physics_frame
 		t.check(waves.age == (120 if index == 20 else 94), "boss spawn %d" % index)
