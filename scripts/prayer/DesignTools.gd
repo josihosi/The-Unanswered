@@ -70,7 +70,7 @@ Choose from the priced profiles. Prefer reach and lasting contact for sustained 
 		result += "\nCompare the resolved actions to the wish. Is it the right actor doing the right thing to the right recipient, in the right order and direction? Only for a material mismatch or requested change, use amend_action once. Otherwise proceed directly. Do not change a distinctive action to ordinary damage."
 	if "compose" in names:
 		result += """
-Main 1, reactions 2–4. Follow binding_rules. Affinity colors only. on_cast independent, on_spawn birth, on_touch first touch even passive, on_hit every paid hit, sometimes_on_hit 50%, on_defeat kill. Each passive needs a utility, dependent child or connection. Pins use connections. Pulses spread along links. cross_only needs span. cue_at needs a real marker and matching payment.
+Main 1, reactions 2–4. Follow binding_rules. Affinity colors only. on_cast independent, on_spawn birth, on_touch first touch even passive, on_hit every paid hit, sometimes_on_hit 50%, on_defeat kill. Each passive needs a utility, dependent child or connection. Pins use connections. Pulses spread along links. Span creates exactly two grounded posts and their line. Use touch on the line, [] options or cross_only. Every on_spawn child fires from BOTH endpoints. Endpoints cannot be addressed separately. For passive posts use pin plus connections. push_direction requires push in that SAME part's contact.effects. force requires push or pull. cue_at needs a real marker and matching payment.
 Nearest ranks distance, strongest HP, largest/smallest collision radius. Away opposes nearest, backward opposes hero motion. Use same_foe or another_foe after hits. Fixed + victim_only + repeat locks one victim. Bounce redirects, relay pauses then transfers. Both need 2–4 hits. Use on_last_hit after all. Stages start straight or homing, return last. lob/fall land after 24–42 ticks within 480px. on_land needs no enemy. Rows across aim, columns along. Retrace one brief/medium form on expiry.
 60 ticks/s. Brief/medium/lasting=48/90/150 except blades. One utility. Barrier absorbs, veil hides occupants, restore heals at birth, drain on paid return. Recoil moves hero backwards. No immunity. Bosses resist control. Use one control per hit. Capture and vitality need companions. on_destroyed means lethal hit. Intercept needs companion or disk field plus incoming shots. on_first_block after absorb or catch. on_wall straight disks, on_slam displace foe into wall.
 Choice on main turns on_cast parts into alternatives. Sequence cycles, seeded random, manual A/B share recharge. only_if gates birth or contact. Approaching/retreating test HERO motion, still needs 18 ticks. on_reclaim takes a fixed or landed parent when you return. Give situational branches an ordinary payoff too."""
@@ -403,6 +403,32 @@ static func interpreted(draft: Dictionary,plan: Dictionary,revision: int,name: S
 			result.feedback.previous_drawing = args.drawing
 	else: result.costed = tx.args
 	return result
+
+# An angle or distance cannot create a missing force. Check all parts in
+# one pass so the next attempt doesn't have to discover the same error on
+# each child. This is advice only. Never invent an attack to make it legal.
+static func modifier_advice(draft: Dictionary, plan: Dictionary, revision: int, args: Variant, prior: Dictionary) -> Dictionary:
+	if not check("compose",plan.get("handle",0),args).is_empty(): return {}
+	var proposal: Dictionary = args.duplicate(true)
+	var parts: Array = [proposal.main]+proposal.reactions.map(func(r):return r.part)
+	var remove := []
+	for i in parts.size():
+		var effects: Array = parts[i].contact.get("effects",[])
+		var unused: Array = parts[i].options.filter(func(o):
+			return (o.kind=="push_direction" and "push" not in effects) or (o.kind=="force" and "push" not in effects and "pull" not in effects))
+		if unused.is_empty(): continue
+		var field := "main" if i==0 else "reactions[%d].part"%(i-1)
+		remove.append({"field":field+".options","remove":unused.map(func(o):return o.kind)})
+		for option in unused: parts[i].options.erase(option)
+	if remove.is_empty(): return {}
+	var retry := edit(draft,plan,revision,"compose",proposal,prior)
+	var advice := {"inactive":remove,"preserves":"All contact effects. No additional push or pull."}
+	if retry.ok:
+		advice.price = [retry.feedback.power,retry.feedback.budget]
+		advice.instruction = "Verified price. Resend compose with only the listed modifiers removed. Keep every other field. Trials follow."
+	else:
+		advice.instruction = "These modifiers cannot act. Remove them or explicitly select a compatible touch effect on that same part. Also fix the main error."
+	return advice
 
 static func adjustment(draft: Dictionary, requirements: Dictionary, revision: int, number: int,
 		args: Dictionary, problem: Dictionary, prior: Dictionary, smaller := false) -> Dictionary:

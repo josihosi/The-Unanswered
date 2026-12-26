@@ -827,6 +827,9 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 		elif reply.name in ["amend_action","change_part","change_link","change_group","replace_parts"] and _plan.has("trial") and draft!=_start_draft:
 			feedback.proposal = _plan.handle
 			feedback.hint = "The tested proposal is intact. Offer that proposal now with honest limitations."
+		if reply.name=="compose" and _limitation in ["PAIR_ACTION","FORCE_AXIS","NO_FORCE"] and not _plan.has("behavior"):
+			var advice := Design.modifier_advice(draft,_plan,revision,reply.args,book.history)
+			if not advice.is_empty(): feedback.modifiers = advice
 		if reply.name=="compose" and _plan.has("observations") and draft!=_start_draft:
 			feedback.proposal = _plan.handle
 			feedback.hint = "The edit failed. The tested proposal is intact. Offer that proposal with its original limitations."

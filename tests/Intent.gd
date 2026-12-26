@@ -264,6 +264,35 @@ func _bindings() -> bool:
 		"growth during flight" in _labels(),"the fallback explains the real missing motion")
 	return true
 
+func _paired_options() -> void:
+	var first := Tools.edit(X.Compiler.blank(),{},0,"sketch",V.sketch(),{})
+	var post := V.piece("span","",V.touch(1,["slow"]),{"aim":"radial"})
+	post.form = {"kind":"span"}
+	var plain := Tools.edit(first.draft,first.plan,1,"compose",V.behavior(post),{})
+	post.options = [{"kind":"attach","to":"ground"}]
+	var grounded := Tools.edit(first.draft,first.plan,1,"compose",V.behavior(post),{})
+	t.check(grounded.ok and plain.ok and grounded.draft==plain.draft,"explicit world frame on an independent span is identical to its default")
+	post.options[0].to = "owner"
+	var walking := Tools.edit(first.draft,first.plan,1,"compose",V.behavior(post),{})
+	t.check(walking.feedback.get("code")=="PAIR_ACTION" and walking.feedback.field=="main.options" and
+		"attach" in walking.feedback.hint,"invalid attachment points at the actual option")
+	post.options[0].to = "ground"
+	post.contact = V.PASSIVE
+	var bare := Tools.edit(first.draft,first.plan,1,"compose",V.behavior(post),{})
+	t.check(bare.feedback.get("code")=="PAIR_ACTION" and bare.feedback.field=="main.contact","world frame does not invent a line attack")
+	var current := V.piece("field","fixed",V.touch(1,["slow"]),{"options":[{"kind":"force","distance":15}]})
+	var child := V.piece("projectile","straight",V.touch(1,["damage"]),{"options":[{"kind":"push_direction","basis":"along_aim"}]})
+	var args := V.behavior(current,[V.child("on_cast",child)])
+	var saved := args.duplicate(true)
+	var advice := Tools.modifier_advice(first.draft,first.plan,1,args,{})
+	t.check(args==saved and advice.get("inactive",[]).size()==2 and advice.has("price") and advice.price[0]<=advice.price[1],
+		"side-effect-free checked advice addresses all unused modifiers")
+	child.contact = V.touch(1,["push"])
+	var one := Tools.modifier_advice(first.draft,first.plan,1,args,{})
+	t.check(one.get("inactive",[])==[{"field":"main.options","remove":["force"]}],"other part's direction is still paid for")
+	current.contact = V.touch(1,["pull"])
+	t.check(Tools.modifier_advice(first.draft,first.plan,1,args,{}).is_empty(),"actual directional choices remain unchanged")
+
 func run(runner):
 	t = runner
 	main = t.main
@@ -274,6 +303,7 @@ func run(runner):
 	s = prayer.session
 	Ui.language = "en"
 	_targets()
+	_paired_options()
 	if not await _correct() or not await _limits() or not await _retain(): return false
 	if not await _bindings() or not await _threats(): return false
 	shop.continue_btn.pressed.emit()

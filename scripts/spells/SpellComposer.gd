@@ -203,8 +203,17 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 		_fail("CROSSING","options","Use cross_only on a line between two posts.")
 		return
 	if form.kind=="span":
-		if part.contact.kind!="touch" or extra.keys().any(func(k):return k not in ["delay","only_if","art_extent","choice","push_direction","force","cue","placement","axis_site","cross_only"]) or extra.get("push_direction",{}).get("basis","away_from_owner")!="away_from_owner":
-			_fail("PAIR_ACTION","contact","Choose touch on a single pair. Use an outward impulse or an ordinary effect without attachments.")
+		# An on-cast span is already fixed to the world at its launch.
+		# Accept that redundant setting only where the frame is identical.
+		if when=="on_cast" and not extra.has("axis_site") and extra.get("attach",{}).get("to")=="ground":
+			extra.erase("attach")
+		if part.contact.kind!="touch":
+			_fail("PAIR_ACTION","contact","Span joins two grounded posts. Choose touch with actual effects on the line. For passive posts use pin and connections. Each on_spawn reaction fires from BOTH posts.")
+			return
+		var unsupported := extra.keys().filter(func(k):return k not in ["delay","only_if","art_extent","choice","push_direction","force","cue","placement","axis_site","cross_only"])
+		if not unsupported.is_empty() or extra.get("push_direction",{}).get("basis","away_from_owner")!="away_from_owner":
+			if unsupported.is_empty(): unsupported.append("push_direction")
+			_fail("PAIR_ACTION","options","Remove "+", ".join(unsupported)+" from the fixed pair. Only an outward push from the hero works on a span. Preserve the line’s touch effects.")
 			return
 	if extra.has("choice"):
 		if not parent.is_empty():
