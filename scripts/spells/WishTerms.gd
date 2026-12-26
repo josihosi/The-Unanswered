@@ -94,7 +94,10 @@ static func hints(wish: Dictionary) -> Array:
 		for key in [c.when,c.reference,c.action,c.extent]:
 			if guide.has(key) and guide[key] not in tips: tips.append(guide[key])
 		if c.when.begins_with("every_") and c.when.ends_with("_cast"):
-			tips.append("For a periodic actor, keep an ordinary usable main action and put "+c.when+" on a child. Mere chance does not count casts.")
+			if c.extent=="random":
+				tips.push_front("For a random periodic result use two useful alternatives in random_per_cast. Each has a distinct when_parent_appears child with "+c.when+". In order: first, child of first, also_on_cast, child of previous. Each child needs a role.")
+			else:
+				tips.append("For a periodic actor, keep an ordinary usable main action and put "+c.when+" on a child. Mere chance does not count casts.")
 		if c.when in ["while_running","while_still"] and c.action in ["circle","grow","shrink","move"]:
 			tips.append("Use ONE continuous widen_when_running or tighten_when_running orbit. No movement guard. The same instance changes on stop.")
 	return tips.slice(0,6)

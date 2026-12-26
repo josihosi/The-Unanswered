@@ -42,6 +42,9 @@ func begin(label: String, request: Dictionary, preserve := false) -> bool:
 	seed(6461)
 	wm.set_physics_process(false)
 	if not preserve:
+		# A preceding UI test may end on an unbound offer. Finish its
+		# visit through Continue before resetting the game authority.
+		if game.game_state=="shop": main.shop.continue_btn.pressed.emit()
 		if game.game_state == "fight": main._leave_fight("gameover")
 		main.start_game()
 	if game.game_state != "fight": return false

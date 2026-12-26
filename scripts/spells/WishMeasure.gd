@@ -4,7 +4,7 @@ extends RefCounted
 ## from the actual combat resolver. Never use total damage as a proxy.
 const FOE := {
 	"take_damage":"damage","burn":"burn","slow":"slow","stop":"stun","flee":"fled_object|fled_hero",
-	"be_pushed":"outward|along_aim|away_from_owner|scatter","be_pulled":"inward|converge",
+	"be_pushed":"outward|along_aim|scatter","be_pulled":"inward|converge",
 	"shrink":"shrink","become_ally":"charm","change_form":"transfigure","move":"outward|inward|fled_object|fled_hero|panic|lure",
 	"follow":"lure","pursue":"lure","swap":"exchange","release":"release"}
 const PLAYER := {"heal":"heal","guard":"absorb|catch","collect":"retrieve|reclaim","swap":"exchange",
@@ -33,6 +33,8 @@ const DIRECTIONAL := ["be_pushed","be_pulled","flee"]
 const CONTROLS := ["only_behind_player","only_in_front"]
 const MOTION := ["move","fly","circle","pursue","follow","return"]
 const BODY := ["creation","offspring"]
+const OPPOSITE := {"right":"left","left":"right","down":"up","up":"down",
+	"against_movement":"movement","movement":"against_movement"}
 
 static func _action(c: Dictionary) -> String:
 	var variants: Dictionary = FOE if c.subject=="foe" else PLAYER if c.subject=="player" else OBJECT if c.subject in BODY else {}
@@ -41,10 +43,10 @@ static func _action(c: Dictionary) -> String:
 		if c.reference=="created_object": return "fled_object"
 		if c.reference=="hero": return "fled_hero"
 	if c.action=="be_pushed" and c.subject=="foe":
-		if c.reference=="hero": return "away_from_owner"
-		if c.reference=="created_object": return "outward"
+		if c.reference=="hero": return "owner_push"
+		if c.reference=="created_object": return "object_push"
 	if c.action=="be_pulled" and c.subject=="foe" and c.reference=="hero": return "toward_hero"
-	if c.action=="grow":
+	if c.action=="grow" and c.subject in BODY:
 		match c.when:
 			"while_running": return "widen_running"
 			"while_still": return "narrow_running"
@@ -70,12 +72,17 @@ static func _tests(c: Dictionary,action: String) -> Array:
 	if c.reference=="parent": tests.append("parent_frame" if c.action in MOTION else "child")
 	if c.reference=="hero" and c.subject in BODY:
 		if c.action in ["follow","circle","stay"]: tests.append("hero_frame|follows_hero")
+		if c.action=="appear": tests.append("hero_frame|cast_site")
 		if c.action=="return": tests.append("returned_hero")
 	if c.reference=="created_object" and c.subject in BODY and c.action in MOTION: tests.append("parent_frame")
 	if c.reference=="created_object" and c.subject=="player" and c.action=="heal": tests.append("sanctuary|reclaim_source")
 	if c.reference=="created_object" and c.action=="be_pulled" and c.subject=="foe": tests.append("inward")
 	if c.reference=="original_victim" and c.action=="pursue": tests.append("pursue")
-	if PATH.has(c.reference): tests.append(PATH[c.reference])
+	if PATH.has(c.reference):
+		var axis: String = PATH[c.reference]
+		if c.subject in ["foe","player"] and axis in OPPOSITE and (c.action in DIRECTIONAL or c.action in MOTION):
+			axis = c.subject+"_"+axis
+		tests.append(axis)
 	if CAUSES.has(c.when): tests.append(CAUSES[c.when])
 	if c.when=="in_danger": tests.append("alarm_source|surrounded_source|guard_half_hp|guard_crowded|guard_foe_near|hurt_cast")
 	if c.when in PERIODS: tests.append("guard_"+c.when)
@@ -122,9 +129,16 @@ static func _rejects(c: Dictionary,witness: Dictionary) -> Dictionary:
 	for entry in witness.get("reversed",[]):
 		if c.action in DIRECTIONAL or (c.subject=="player" and c.action=="move"):
 			wrong[int(entry.get_slice(".",0))] = "reversed_direction"
-	if c.reference in CONTROLS or c.when=="after_full_turn" or c.when=="after_handoffs":
+	var axis: String = PATH.get(c.reference,"")
+	var counter := ""
+	if c.subject in ["foe","player"] and axis in OPPOSITE and (c.action in DIRECTIONAL or c.action in MOTION):
+		counter = c.subject+"_"+OPPOSITE[axis]
+	elif c.subject=="foe" and c.reference=="hero" and c.action in ["be_pushed","be_pulled"]:
+		counter = "toward_hero" if c.action=="be_pushed" else "away_from_hero"
+	if counter!="" or c.reference in CONTROLS or c.when=="after_full_turn":
 		for episode in witness.get("episodes",[]):
 			for row in episode:
+				if counter!="" and counter in row[2]: wrong[row[0]] = "reversed_direction"
 				if c.reference in CONTROLS and ("front_contact" if c.reference==CONTROLS[0] else "rear_contact") in row[2]:
 					# A global direction prohibition must hold on every recipient.
 					wrong[0] = "recipient_on_wrong_side"
@@ -132,16 +146,36 @@ static func _rejects(c: Dictionary,witness: Dictionary) -> Dictionary:
 					wrong[row[0]] = "premature_contact"
 	return wrong
 
-static func _one(c: Dictionary, witness: Dictionary, previous: Dictionary, hits: Dictionary, part: int) -> Dictionary:
+# An interval and a random selection are different promises. Seeing
+# the same branch several times cannot prove that two alternatives
+# actually produce the requested kind of actor on that interval.
+static func _variety(witness: Dictionary, needs: Array) -> Dictionary:
+	var forms := {}
+	for episode in witness.get("episodes",[]):
+		for row in episode:
+			if "seeded_selection" not in row[2] or not needs.all(func(k):return _find(k,row,witness)!=""): continue
+			var form := ""
+			var slot := ""
+			for key in row[2]:
+				if key.begins_with("form_"): form = key
+				if key.begins_with("branch_"): slot = key
+			if form=="" or slot=="": continue
+			if not forms.has(form): forms[form] = {}
+			forms[form][slot] = true
+	return forms
+
+static func _one(c: Dictionary, witness: Dictionary, previous: Dictionary, hits: Dictionary, part: int, linked := false) -> Dictionary:
 	var verb := _action(c)
 	if c.action=="appearance_only": return {"state":"visual","observed":[],"missing":["recognition"]}
 	if verb=="" or c.action in UNSUPPORTED or c.when in UNSUPPORTED or c.extent in UNSUPPORTED:
 		return {"state":"unavailable","observed":[],"missing":[c.when if c.when in UNSUPPORTED else c.extent if c.extent in UNSUPPORTED else c.action]}
 	if part==0: return {"state":"unassigned","observed":[],"missing":["unassigned"]}
 	var needs := _tests(c,verb)
+	var require_variety: bool = c.when in PERIODS and c.extent=="random" and c.subject in BODY
+	var alternatives := _variety(witness,needs) if require_variety else {}
 	var best := {"state":"unseen","observed":[],"missing":["present"]+needs}
 	var wrong := _rejects(c,witness)
-	var best_score := -1
+	var best_score := -100
 	var episodes: Array = witness.get("episodes",[])
 	for n in episodes.size():
 		var episode: Array = episodes[n]
@@ -155,9 +189,13 @@ static func _one(c: Dictionary, witness: Dictionary, previous: Dictionary, hits:
 				var got := _find(test,row,witness)
 				if got=="": missing.append(test)
 				elif got not in observed: observed.append(got)
+			if require_variety:
+				if alternatives.keys().any(func(k):return k in row[2] and alternatives[k].size()>=2): observed.append("distinct_periodic_branches")
+				else: missing.append("distinct_periodic_branches")
 			if c.when=="after_previous" and not _order(row,i,episode,previous.get(n,{}),fact): missing.append("later_in_same_lineage")
 			if c.when in ["after_full_turn","after_handoffs"]:
 				var cause := "full_turn" if c.when=="after_full_turn" else "handoff"
+				if linked and not previous.get(n,{}).has(row[1]): missing.append("previous_actor")
 				if row[1]<0 or cause not in episode[row[1]][2]: missing.append("parent_"+cause)
 				elif c.when=="after_handoffs" and "last_holder_hit" not in row[2]: missing.append("last_holder_hit")
 			if wrong.has(0) or wrong.has(row[0]): missing.append(wrong.get(0,wrong.get(row[0])))
@@ -185,7 +223,14 @@ static func assess(wish: Dictionary,witness: Dictionary, assigned := []) -> Dict
 	for c in wish.essential:
 		var hits := {}
 		var i: int = result.items.size()
-		var item := _one(c,witness,previous,hits,assigned[i] if i<assigned.size() else -1)
+		var requirement: Dictionary = c
+		# Ordering an effect after a circuit or a transfer implies the
+		# predecessor finished. Seeing it start is insufficient.
+		if i>0 and c.when=="after_previous":
+			var earlier: Dictionary = wish.essential[i-1]
+			if earlier.action=="circle": requirement = c.merged({"when":"after_full_turn"},true)
+			elif earlier.action=="pass_on": requirement = c.merged({"when":"after_handoffs"},true)
+		var item := _one(requirement,witness,previous,hits,assigned[i] if i<assigned.size() else -1,requirement.when!=c.when)
 		result.items.append(item)
 		if item.state!="seen": result.unconfirmed.append(result.items.size())
 		previous = hits

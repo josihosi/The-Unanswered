@@ -73,6 +73,37 @@ func _measure() -> void:
 	field[1] = -1
 	t.check(Measure.assess(read([x]),{"episodes":[[ring,field]]}).unconfirmed==[1],"a separate burst cannot borrow a completed turn")
 
+func _subjects() -> void:
+	var w := Witness.new()
+	var row := {"actor":1,"index":0,"parent":-1,"facts":{"right":true},"at":{},"emission":1,"origin":0}
+	w._objects[1] = row
+	w._casts[1] = [row]
+	w.walk = Vector2.RIGHT
+	var second := {"id":1,"pos":Vector2(25,0),"origin":Vector2(40,0),"from":Vector2(60,0),"at":Vector2.ZERO}
+	w.event("push",second)
+	var directions := read([clause("foe","be_pushed","right"),clause("foe","be_pushed","left"),
+		clause("foe","be_pushed","along_motion"),clause("foe","be_pushed","against_motion")])
+	t.check(Measure.assess(directions,w.result()).unconfirmed==[1,3],
+		"the recipient moves left even if the carrier and player move right")
+	var axes := read([clause("foe","be_pushed","hero"),clause("foe","be_pushed","created_object")])
+	t.check(Measure.assess(axes,w.result()).unconfirmed==[1],"an outward push from an object can move toward the owner")
+	row.hero_impulse = true
+	w.event("push",second.merged({"pos":Vector2(55,0),"from":Vector2.ZERO},true))
+	t.check(Measure.assess(axes,w.result()).unconfirmed==[1],"an occasional good push cannot cancel a reversed push")
+	t.check(Measure.assess(directions,w.result()).unconfirmed==[1,2,3,4],"mixed directions never prove a single fixed direction")
+	var growth := read([clause("player","grow","any","on_hit"),clause("creation","grow","any","on_hit")])
+	t.check(Measure.assess(growth,{"episodes":[[[1,-1,["grow_on_hit"]]]]}).unconfirmed==[1],
+		"growth of an actor never counts as growth of the player")
+	var ask := read([clause("creation","circle"),clause("offspring","burst","any","after_previous")])
+	var pair := [[1,-1,["orbit_arc"],-1,0,{"orbit_arc":10}],[2,0,["form_area","paid","child","hit_source"],-1,1,{"paid":11}]]
+	t.check(Measure.assess(ask,{"episodes":[pair]}).unconfirmed==[2],"after a circuit means after completion even without an explicit quantity")
+	pair[0][2].append("full_turn")
+	pair[1][2].append("lap_source")
+	t.check(Measure.assess(ask,{"episodes":[pair]}).unconfirmed.is_empty(),"completed turn is sufficient")
+	pair.insert(1,[3,-1,["full_turn"],-1,1,{"full_turn":9}])
+	pair[2][1] = 1
+	t.check(Measure.assess(ask,{"episodes":[pair]},[1,2]).unconfirmed==[2],"another actor completing its turn is insufficient")
+
 func _repair() -> bool:
 	await _new_visit(C.MAX_DECISIONS)
 	var requests := read([clause("foe","slow","any","any","any",1,3),clause("player","gain_energy","any","after_previous","any",4)])
@@ -91,6 +122,9 @@ func _repair() -> bool:
 	var card: Dictionary = s.current_offer()
 	t.check(locked.size()==1 and observed.size()==1 and observed[0].wish.unconfirmed==[2],"reading precedes measured design")
 	t.check(speaker.requests==6 and speaker.valid_request and speaker.handled and speaker.rejected.size()==1 and speaker.rejected[0].code=="KEPT_PROPOSAL","a correction that loses the proven action restores the checked chain "+str(speaker.rejected))
+	if not card.report.has("wish_check"):
+		t.check(false,"missing independent evidence on the visible card")
+		return false
 	t.check(card.report.wish_check.unconfirmed==[2] and card.report.comparison==["met","met"] and card.spell.data.style.fit=="approximate","false self-certification cannot make an unavailable effect direct")
 	t.check("energy pool" in _labels() and not "gain_energy" in _labels(),"concrete game-authored disclosure without internal codes")
 	surface.find_child("Bind",true,false).pressed.emit()
@@ -126,5 +160,6 @@ func run(runner):
 	Ui.language = "en"
 	_language()
 	_measure()
+	_subjects()
 	if not await _repair(): return false
 	return await _wave()

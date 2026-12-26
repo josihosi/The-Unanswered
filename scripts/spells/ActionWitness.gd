@@ -110,6 +110,7 @@ func birth(b: Dictionary, root: Dictionary) -> void:
 	var owner: int = _objects.get(b.parent,{}).get("index",-1)
 	var row := {"index":cluster.size(),"actor":b.type,"parent":owner,"facts":{},"origin":root.born,"at":{}}
 	if b.has("nearest_seen"): row.nearest = -b.nearest_seen
+	if b.def.get("push_direction","")=="away_from_owner": row.hero_impulse = true
 	if b.has("last_holder"): row.holder = b.last_holder
 	if b.def.has("handoff"): row.legs = b.def.path.legs
 	if not _events.has(b.root): _events[b.root] = {}
@@ -139,7 +140,9 @@ func birth(b: Dictionary, root: Dictionary) -> void:
 	if b.def.get("art_extent",100)<100: note(b.id,"undersize")
 	if b.frame==0 and b.origin.distance_to(root.origin)<0.5: note(b.id,"cast_site")
 	if trigger!="": note(b.id,trigger+"_cast")
-	if mode!="" and root.slot>0: note(b.id,mode+"_selection")
+	if mode!="" and root.slot>0:
+		note(b.id,mode+"_selection")
+		if mode=="seeded": note(b.id,"branch_"+str(root.slot))
 	note(b.id,b.get("cause","cast")+"_source")
 	row.form = _form(b.def)
 	note(b.id,"form_"+row.form)
@@ -208,9 +211,22 @@ func movement(b: Dictionary, mode: String, age: int) -> void:
 		if absf(delta.y)>=12: note(b.id,"up" if delta.y<0 else "down")
 	if b.def.has("steps") and b.get("stage","")=="dwell" and b.speed<0.05: note(b.id,"still_phase")
 
+# An emitter can be travelling forward while a contacted foe is sent
+# backward. Retain the signed displacement of the subject separately.
+func _recipient(id: int, who: String, delta: Vector2) -> void:
+	if delta.length()<0.001: return
+	var unit := delta.normalized()
+	if absf(unit.x)>0.7: note(id,who+("_left" if unit.x<0 else "_right"))
+	if absf(unit.y)>0.7: note(id,who+("_up" if unit.y<0 else "_down"))
+	if walk.length()>0.001:
+		var projected := unit.dot(walk.normalized())
+		if absf(projected)>0.7: note(id,who+("_movement" if projected>0 else "_against_movement"))
+
 func event(kind: String, data: Dictionary) -> void:
 	var id: int = data.get("id",0)
 	if not _objects.has(id): return
+	if kind in ["fled","push","pull"]: _recipient(id,"foe",data.pos-data.origin)
+	elif kind in ["dash","recoil","glide","grapple","backtrack","steer","exchange"]: _recipient(id,"player",data.pos-data.from)
 	match kind:
 		"fled":
 			if data.pos.distance_to(data.at)>data.origin.distance_to(data.at):
@@ -253,8 +269,12 @@ func event(kind: String, data: Dictionary) -> void:
 			if change*(1 if kind=="push" else -1)>0.001: note(id,"outward" if kind=="push" else "inward")
 			elif change*(1 if kind=="push" else -1)<-0.001: flaw(id,"reversed")
 			var hero_change: float = data.pos.distance_to(data.at)-data.origin.distance_to(data.at)
-			if hero_change>0.001: note(id,"away_from_hero")
+			if hero_change>0.001:
+				note(id,"away_from_hero")
+				if kind=="push" and _objects[id].get("hero_impulse",false) and data.at.distance_to(data.from)<0.001:
+					note(id,"owner_push")
 			if hero_change< -0.001: note(id,"toward_hero")
+			if kind=="push" and change>0.001 and not _objects[id].get("hero_impulse",false): note(id,"object_push")
 		"wall":
 			note(id,"wall")
 			if data.speed>0: note(id,"reflection")

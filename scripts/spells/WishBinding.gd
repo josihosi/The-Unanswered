@@ -100,7 +100,7 @@ func _edge(i: int, n: int, c: Dictionary) -> void:
 	var trigger: String = c.when
 	if trigger=="after_previous" and n>0 and assignment[n-1]==p+1:
 		var previous: Dictionary = facts[n-1]
-		if previous.action=="circle" and previous.extent=="full_circle": trigger = "after_full_turn"
+		if previous.action=="circle": trigger = "after_full_turn"
 		if previous.action=="pass_on": trigger = "after_handoffs"
 	if trigger=="after_full_turn" and parent.motion in ORBITS:
 		_assign(i,incoming,"when","after_full_turn")

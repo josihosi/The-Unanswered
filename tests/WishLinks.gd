@@ -20,15 +20,26 @@ static func contrasts() -> Dictionary:
 	var end := V.act("area","place_at_target",["hurt"])
 	var sharpen := V.act("sweep","natural",["slow"],"nothing",{"traits":["grow_after_hit"]})
 	var branches := V.act("projectile","orbit_hero",["slow"],"nothing",{"copies":2})
+	var delayed := {"only_when":"every_third_cast"}
+	var variants := V.sketch(V.act("projectile","seek",["slow"]),[
+		V.after("when_parent_appears",V.act("familiar","orbit_hero",[],"protect",delayed)),
+		V.after("also_on_cast",V.act("projectile","fly",["knock_away"])),
+		V.after("when_parent_appears",V.act("familiar","seek",["ignite"],"nothing",delayed))],
+		{"cast_parts":"random_per_cast"})
 	return {
+		"variants":[variants,[R.clause("offspring","appear","any","every_third_cast","random")],[2]],
 		"actor":[V.sketch(mobile),[R.clause("foe","flee","created_object")],[1]],
 		"player":[V.sketch(mobile),[R.clause("foe","flee","hero")],[1]],
+		"repel":[V.sketch(V.act("sweep","natural",["knock_away"])),[R.clause("foe","be_pushed","hero")],[1]],
+		"radial":[V.sketch(V.act("area","place_ahead",["push_away_from_me"])),[R.clause("foe","be_pushed","created_object")],[1]],
 		"fixed":[V.sketch(center),[R.clause("creation","stay","arena_middle")],[1]],
 		"visit":[V.sketch(center.merged({"hero":"heal"},true)),[R.clause("player","heal","created_object","inside")],[1]],
 		"behind":[V.sketch(center),[R.clause("foe","slow","only_behind_player")],[1]],
 		"front":[V.sketch(center),[R.clause("foe","slow","only_in_front")],[1]],
 		"turn":[V.sketch(source,[V.after("first_touch",child)]),[R.clause("creation","circle","nearest_foe","any","full_circle"),
 			R.clause("offspring","burst","original_victim","after_full_turn")],[1,2]],
+		"ordered":[V.sketch(source,[V.after("first_touch",child)]),[R.clause("creation","circle","nearest_foe"),
+			R.clause("offspring","burst","original_victim","after_previous")],[1,2]],
 		"transfer":[V.sketch(ray,[V.after("on_timeout",end)]),[R.clause("creation","pass_on","new_victim"),
 			R.clause("offspring","burst","any","after_handoffs")],[1,2]],
 		"reset":[V.sketch(sharpen),[R.clause("creation","grow","any","hit_streak_until_miss")],[1]],
@@ -57,6 +68,10 @@ func _test(key: String,data: Array) -> void:
 	t.check(D.Evidence.payoff(result) and status.unconfirmed.is_empty() and check.unverified.is_empty(),key+" observations "+str(status)+" "+str(check)+" "+str(result.witness.gates))
 	if not status.unconfirmed.is_empty(): print("GAP ",key," ",result.witness.episodes.slice(0,1)," ",priced.feedback.resolved)
 	else: print("OBSERVED ",key," ",JSON.stringify(status)," ",result.samples)
+	if key=="variants":
+		var repeated: Dictionary = result.witness.duplicate(true)
+		repeated.episodes = repeated.episodes.filter(func(e):return not e.any(func(r):return "branch_2" in r[2]))
+		t.check(M.assess(wish,repeated,[2]).unconfirmed==[1],"one random branch cannot prove periodic variety")
 	if key=="triple": t.check(action.review.data.bounds.barrier==12,"three real shields share a finite pool")
 	if key in ["behind","front","actor","player","running","stopped"]:
 		var other: String = {"behind":"front","front":"behind","actor":"player","player":"actor","running":"stopped","stopped":"running"}[key]
