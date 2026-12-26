@@ -151,6 +151,7 @@ func run(runner) -> bool:
 	_emitters()
 	_bearings()
 	_landing()
+	_split()
 	return true
 
 func _bearings() -> void:
@@ -207,6 +208,65 @@ func _landing() -> void:
 				"landing at cast-time focus vs nearby enemy "+str([path,goal,sites,rt.stats.slow]))
 			_take(path,p,rt,{"sites":sites.map(func(s):return s.pos),"slowed":rt.stats.slow})
 		_compare()
+
+func _split() -> void:
+	var first := V.part("shot","straight_at_enemy")
+	var timing := "split_parent_on_foe_contact"
+	var second := V.part("shot","fan_out",["slow"],{"traits":["smaller"],"copies":2})
+	var up := V.after("replace_parent_on_foe_contact",V.part("shot","up",["slow"]),"first")
+	var down := V.after("replace_parent_on_foe_contact",V.part("shot","down",["slow"]),"first")
+	for bad in [[up,down],[V.after(timing,second.merged({"copies":1},true))],
+		[V.after(timing,second.merged({"traits":["delay_briefly"]},true))],
+		[V.after(timing,second.merged({"travel":"straight_at_enemy"},true))]]:
+		var attempt := W.start(V.idea(first,bad),"trial",V.Compiler.blank(),{},0,{})
+		var error: Dictionary = attempt.feedback.get("counteroffer",{}).get("original_failure",attempt.feedback)
+		t.check(error.get("code")==("COMPETING_RETIREMENTS" if bad.size()==2 else "SPLIT_SOURCE"),
+			"reject bad split in the original before offering any fallback "+str(error))
+	for n in [2,3]:
+		for retire in [false,true]:
+			var child := second.merged({"copies":n},true)
+			var p := _compile(first,[V.after(timing if retire else "parent_touches_foe",child)],"quick")
+			if p.is_empty(): continue
+			var w := World.new()
+			w.add(12,w.caster+Vector2.DOWN*120,500)
+			var rt := Runtime.new(p.review,w)
+			rt.monitor = Monitor.new()
+			var siblings := []
+			var ended := -1
+			var recipients := []
+			for tick in 48:
+				rt.step(tick==0)
+				for e in rt.events:
+					if e.kind=="retire" and e.type==1: ended = tick
+					if e.kind=="slow": recipients.append(e.target)
+					if e.kind!="spawn" or e.type!=2: continue
+					for other in siblings:
+						t.check(other.parent==e.parent and other.tick==e.tick and other.pos==e.pos and other.dir.dot(e.dir)<0.01,
+							"siblings diverge from one parent and one contact point")
+					siblings.append(e)
+					w.add(21+siblings.size(),e.pos+e.dir*116,500)
+			var facts: Dictionary = rt.monitor.result()
+			var fragments: Array = facts.episodes[0].filter(func(row):return row[0]==2 and "fragmented" in row[2])
+			t.check(siblings.size()==n and recipients.size()==n and 12 not in recipients and rt.fault=="",
+				"every projectile can reach its own target, no second hit on the original "+str([n,recipients,rt.fault]))
+			t.check(not siblings.is_empty() and (ended==siblings[0].tick)==retire and fragments.size()==(n if retire else 0),
+				"payoff requires disappearance, not a fan alone "+str([retire,ended,fragments.size()]))
+			print("SPLIT ",n," retire=",ended," verified=",fragments.size()," recipients=",recipients)
+			rt.stop()
+	# Independently shaped siblings are still a split if they share an
+	# actual contact and diverge. Each type must retain its own count.
+	up.when = "parent_touches_foe"
+	var unlike := _compile(first,[up,down],"quick")
+	if unlike.is_empty(): return
+	var arena := World.new()
+	arena.add(12,arena.caster+Vector2.DOWN*120,500)
+	var game := Runtime.new(unlike.review,arena)
+	game.monitor = Monitor.new()
+	for tick in 40: game.step(tick==0)
+	var split: Array = game.monitor.result().episodes[0].filter(func(row):return "fragmented" in row[2])
+	t.check(split.size()==2 and split[0][0]!=split[1][0] and split.all(func(row):return "copies_1" in row[2]),
+		"separate types on one event keep per-type counts")
+	game.stop()
 
 func _location() -> void:
 	for site in ["between_hero_and_closest_enemy","past_closest_enemy_from_hero"]:

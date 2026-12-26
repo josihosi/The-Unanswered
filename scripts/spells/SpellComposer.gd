@@ -644,7 +644,26 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 				return
 			opts.condition = guard.test
 	var creation := [action]
-	if extra.has("replace_source"):
+	# A retired emitter cannot start another sibling on this contact.
+	# Keep the legal ordering (emissions, then one retirement) available.
+	if event=="contact":
+		for earlier in _d.rules:
+			if earlier.source!=source or earlier.event!="contact": continue
+			if earlier.has("condition") and earlier.condition!=opts.get("condition",""): continue
+			if earlier.actions.any(func(op):return op.kind=="retire" and op.ref=="source"):
+				_fail("COMPETING_RETIREMENTS","when","Emit siblings before the final replacement, or use one split_source.")
+				return
+	if extra.has("split_source"):
+		# Reuse the normal atomic create and retire actions. Descendant
+		# count, work, payload uses and quota are priced for every copy.
+		if when!="on_touch" or extra.has("replace_source") or action.kind!="create" or action.count not in [2,3] or \
+				action.offset or opts.get("delay",0) or action.at!="impact" or action.frame!="world" or \
+				body.kind!="shot" or path!="straight" or part.aim!="radial" or action.spread or body.has("layout"):
+			_fail("SPLIT_SOURCE","options","Split on touch into two or three radial straight projectiles at impact. No layout, delay or second replacement.")
+			return
+		action.exclude = true
+		creation.append({"kind":"retire","ref":"source"})
+	elif extra.has("replace_source"):
 		# A replacement is one simultaneous transaction. Keep the old
 		# instance if no legal successor could be made at contact. Expiry
 		# already removes a parent at the end of its normal lifetime.

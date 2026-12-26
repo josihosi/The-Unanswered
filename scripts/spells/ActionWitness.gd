@@ -516,7 +516,9 @@ func result() -> Dictionary:
 	# Renumber the parent inside each cast. Discard coordinates, serials
 	# and global time. Deduplicate equivalent observations, never union two casts.
 	var casts := []
-	for volley in _volleys.values():
+	var pieces := {}
+	for volley_key in _volleys:
+		var volley: Array = _volleys[volley_key]
 		if volley.size() not in [1,2,3]: continue
 		for item in volley: item.facts["copies_"+str(volley.size())] = true
 		if volley.size()==1 and volley.front().has("emitter"):
@@ -530,6 +532,14 @@ func result() -> Dictionary:
 				if child.different:
 					child.facts.new_outline = true
 					child.at.new_outline = child.at.present
+		# Count identical copies per type, but allow several deliberately
+		# different projectile types to split off on the same contact.
+		for item in volley:
+			if not item.has("emitter") or item.form!="projectile" or not volley_key.x: continue
+			var key := Vector3i(volley_key.x,item.emitter,item.origin+item.at.present)
+			if not pieces.has(key): pieces[key] = []
+			pieces[key].append(item)
+	for volley in pieces.values():
 		# A split is the disappearance of a particular emitter and
 		# diverging trajectories from a shared point. A simultaneous
 		# cast, a row, or an emitter that survives is not a shatter.

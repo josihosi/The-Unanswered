@@ -29,7 +29,7 @@ const HERO := {"nothing":"","protect":"barrier","repair_shield_with_loot":"refil
 	"hide":"veil","collect_loot":"retrieve","dash_toward":"dash","move_opposite":"recoil","glide_toward":"glide",
 	"move_to_safety":"evade","steer_with_input":"steer","pull_me_to_hit_enemy":"grapple","retrace_my_steps":"backtrack","swap_positions":"exchange"}
 const REPLACE := ["replace_after_pause","replace_on_touch"]
-const WHEN := {"replace_after_pause":"on_expiry","replace_on_touch":"on_touch","also_on_cast":"on_cast","when_parent_appears":"on_spawn","first_touch":"on_touch","each_paid_hit":"on_hit",
+const WHEN := {"replace_after_pause":"on_expiry","replace_on_touch":"on_touch","split_on_touch":"on_touch","also_on_cast":"on_cast","when_parent_appears":"on_spawn","first_touch":"on_touch","each_paid_hit":"on_hit",
 	"chance_per_hit":"sometimes_on_hit","second_hit":"on_second_hit","third_hit":"on_third_hit",
 	"last_hit":"on_last_hit","on_kill":"on_defeat","raise_kill_as_ally":"convert_defeat","nearby_death":"nearby_defeat",
 	"when_enemy_closes":"enemy_closing","when_three_close":"group_closing","nearby_spawn":"nearby_birth","after_half_second":"after_half_second","three_times_along_path":"drop_three",
@@ -279,6 +279,7 @@ static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, elem
 		if parent(plan,j)==i and plan.then[j-1].when=="replace_after_pause": duration = "brief"
 	var options := []
 	if i>0 and plan.then[i-1].when in REPLACE: options.append({"kind":"replace_source"})
+	if i>0 and plan.then[i-1].when=="split_on_touch": options.append({"kind":"split_source"})
 	for test in ["inside_circle","outside_circle"]:
 		if test in a.traits:
 			options.append({"kind":"region","side":"inside" if test=="inside_circle" else "outside"})

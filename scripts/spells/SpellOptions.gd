@@ -74,7 +74,7 @@ static func schema(avoid := []) -> Dictionary:
 		"vitality":{"hp":C._enum(LIFE)},
 		"choice":{"mode":C._enum(Choices.MODES.filter(func(m):return m!="seeded" or "random" not in avoid))},
 		"only_if":{"test":C._enum(Choices.FOE+Choices.GENERAL),"on":C._enum(["create","hit"])},
-		"cue":cue(),"cue_at":signal_shape(avoid),"cross_only":{},"replace_source":{}
+		"cue":cue(),"cue_at":signal_shape(avoid),"cross_only":{},"replace_source":{},"split_source":{}
 	}.merged(Utility.options())
 	if "movement" in avoid:
 		for kind in Utility.DRIVES: variants.erase(kind)
