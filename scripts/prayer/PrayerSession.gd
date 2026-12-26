@@ -405,7 +405,14 @@ func _make_ticket() -> Dictionary:
 	return {"run":_run,"visit":_visit,"turn":turn,"attempt":attempt,"round":round_index,
 		"revision":revision,"provider":provider.generation}
 
+func _resuming_trial() -> bool:
+	return mode=="continue" and _resume.get("delivery",false) and _plan.has("observations") and draft!=_start_draft
+
 func _surface(left: int) -> Dictionary:
+	if _resuming_trial():
+		# A delivery retry only compares and presents the already tested
+		# version. Further creative changes belong to a player revision.
+		return {"names":["offer","decline"],"sections":[]}
 	if _adjustment.get("direct",false) and left>=3:
 		var names := ["accept_adjustment","decline"]
 		if not _adjustment.get("repeated",false): names.insert(1,"weave")
@@ -431,7 +438,7 @@ func _surface(left: int) -> Dictionary:
 					options.append("change_link")
 				if (left>=4 or "offer" in options) and not Weave.group_options(_plan).is_empty():
 					options.append("change_group")
-			if options.is_empty(): options.append("ask")
+			if options.is_empty() and not _plan.profiles.is_empty() and left>=3: options.append("ask")
 			options.append("decline")
 			return {"names":options,"sections":[]}
 		if not _adjustment.is_empty() and left>=3 and _plan.is_empty():
@@ -499,7 +506,7 @@ func _next() -> void:
 		_fail("ALLOWANCE")
 		return
 	var available := _surface(turn_limit-decisions)
-	if _answered.size()>=C.schema("ask").properties.axis.enum.size() or \
+	if turn_limit-decisions<2 or _answered.size()>=C.schema("ask").properties.axis.enum.size() or \
 			("offer" in available.names and turn_limit-decisions<=2):
 		available.names.erase("ask")
 	round_index += 1
@@ -512,6 +519,10 @@ func _next() -> void:
 	var request := {"context":_context,"history":_history(),"sections":_sections,
 		"design":_page=="design","handle":_plan.get("handle",0),"avoid":_requirements.get("avoid",[]),
 		"parts":1+_plan.get("behavior",{}).get("reactions",[]).size()}
+	if _resuming_trial() and not _plan.get("direct",false):
+		request.context.tested_proposal = _plan.handle
+		request.context.checked = _plan.observations
+		request.context.outstanding = _resume.get("outstanding",{})
 	if _adjustment.get("direct",false): request.direct_quote = true
 	if "weave" in _legal or request.get("direct_quote",false):
 		request.context = {"prayer":_source,"numbered_words":Reading.numbered(_source),"language":_language,
@@ -676,7 +687,8 @@ func _complete(ticket: Dictionary, reply: Dictionary) -> void:
 			return
 		decision_complete.emit(reply.name,"OK")
 		var trade: bool = result.terminal=="decline" and result.fact.reason in ["unsupported","unaffordable"]
-		if result.terminal=="ask" or (trade and "trade" not in _answered and decisions<turn_limit):
+		var exhausted: bool = _resuming_trial() or (_plan.get("direct",false) and not _plan.has("behavior") and _plan.profiles.is_empty())
+		if result.terminal=="ask" or (trade and not exhausted and "trade" not in _answered and decisions<turn_limit):
 			_save_draft()
 			axis = "trade" if trade else result.fact.axis
 			phase = "clarify"
@@ -815,6 +827,9 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 		elif reply.name in ["amend_action","change_part","change_link","change_group","replace_parts"] and _plan.has("trial") and draft!=_start_draft:
 			feedback.proposal = _plan.handle
 			feedback.hint = "The tested proposal is intact. Offer that proposal now with honest limitations."
+		if reply.name=="compose" and _plan.has("observations") and draft!=_start_draft:
+			feedback.proposal = _plan.handle
+			feedback.hint = "The edit failed. The tested proposal is intact. Offer that proposal with its original limitations."
 		if reply.name in ["compose_action","illustrate"] and _limitation in ["NO_PAYOFF","OUTLIER","UNPAID_BANK"] and _plan.has("profiles"):
 			_plan.profiles.erase(reply.args.profile)
 			feedback.other_profiles = _plan.profiles.duplicate()
@@ -1178,8 +1193,14 @@ func _fail(reason: String) -> void:
 	# No automatic request, reissued allowance or inferred model verdict.
 	if reason in ["BAD_RESPONSE","TIMEOUT","UNAVAILABLE"] and decisions<turn_limit:
 		_restore_checked()
-		if _plan.has("trial") and _plan.has("behavior") and draft!=_start_draft and not _reading.is_empty():
+		# Both the detailed graph editor and the compact editor store
+		# observations only after the current revision passes combat trials.
+		if _plan.has("observations") and _plan.has("behavior") and _plan.get("handle",0)==revision \
+				and not _evidence.is_empty() and draft!=_start_draft and not _reading.is_empty():
+			var outstanding: Dictionary = _resume.get("outstanding",{}) if _resuming_trial() else _checked_gaps
 			_save_draft()
+			_resume.delivery = true
+			_resume.outstanding = outstanding
 			notice = "DRAFT_SAVED"
 			mode = "continue"
 			axis = ""

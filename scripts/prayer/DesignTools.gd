@@ -253,7 +253,7 @@ static func surface(plan: Dictionary, changed: bool, left: int, error := "", rev
 	if plan.has("behavior") and changed:
 		if not revising and error=="UNCHANGED": return {"names":["offer","ask","decline"],"sections":[]}
 		if plan.get("repair_once",false) and not revising:
-			if error=="" and left>=2: return {"names":["compose","ask","decline"],"sections":[]}
+			if error=="" and left>=2: return {"names":["offer","compose","ask","decline"],"sections":[]}
 			return {"names":["offer","ask","decline"],"sections":[]}
 		# A verified composition is complete. Avoid sending the full graph
 		# grammar again unless a player has added information since then.

@@ -20,6 +20,8 @@ var handled := false
 var rejected := []
 var shapes := []
 var failure_at := 0
+var oversized_at := 0
+var last_tools := []
 
 func accepted_offer(history: Array, terminal: Dictionary) -> void:
 	# Check the same correlation predicate without marking this route live.
@@ -54,6 +56,7 @@ func submit(ticket: Dictionary, snapshot: Dictionary, legal_tools: Array) -> voi
 		completed.emit.call_deferred(ticket,{"status":"ALLOWANCE","cause":"REQUEST_LIMIT"})
 		return
 	requests += 1
+	last_tools = legal_tools.duplicate()
 	var native := Wire.request(snapshot,legal_tools)
 	transmitted += JSON.stringify(native,"",false).to_utf8_buffer().size()
 	# Validate serial correlation, legal schemas and storage options at the
@@ -72,7 +75,8 @@ func submit(ticket: Dictionary, snapshot: Dictionary, legal_tools: Array) -> voi
 		last_feedback = snapshot.history.back().feedback
 		if not last_feedback.ok: rejected.append(last_feedback)
 	var reply := {"status":"UNAVAILABLE"}
-	if outcome!="": reply.status = outcome
+	if requests==oversized_at: reply = Adapter.classify(HTTPRequest.RESULT_BODY_SIZE_LIMIT_EXCEEDED,200,PackedByteArray(),legal_tools)
+	elif outcome!="": reply.status = outcome
 	elif not script_calls.is_empty():
 		var edit: Array = script_calls.pop_front()
 		var call := {"type":"function_call","id":"fc_test","status":"completed","name":edit[0],

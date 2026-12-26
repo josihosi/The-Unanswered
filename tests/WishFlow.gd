@@ -172,6 +172,39 @@ func _interrupted() -> bool:
 	t.check(speaker.requests==5 and speaker.handled and speaker.valid_request and s.turn_limit==C.MAX_DECISIONS-4 and speaker.shapes.back().back()<25000,"resume checked chain with the remaining budget and compact tools")
 	return true
 
+func _graph_interrupted() -> bool:
+	await _new_visit(C.MAX_DECISIONS)
+	var terms := packet_for(read([clause("foe","slow")]))
+	var graph := V.V.frost()
+	graph[0][1].essentials = ["grow"]
+	graph[0][1].interactions = [{"via":"any","when":"cast","outcome":"create_field"}]
+	graph[2] = ["offer",V.V.offer(2,["scale"]).merged({"comparison":["met"]})]
+	speaker.script_calls = [["read_wish",terms],["advanced_tools",{"editor":"graph"}]]+graph
+	speaker.oversized_at = 5
+	await _submit("Make a growing shot that slows them and leaves a patch")
+
+	if not await Scripted.until(t,s,["composing","checking"]): return false
+	print("GRAPH lost reply ",s.phase,"/",s.cause,"/",s.notice," previous=",speaker.last_feedback.get("code","OK")," tools=",speaker.last_tools)
+	t.check("offer" in speaker.last_tools and "compose" in speaker.last_tools and speaker.last_feedback.get("proposal")==2,
+		"a verified graph can be offered directly even with an optional repair")
+	t.check(s.phase=="failed" and s.cause=="BODY_LIMIT" and s.notice=="DRAFT_SAVED" and s.current_offer().is_empty() and
+		speaker.requests==5 and not speaker.handled and not book.settled,"a lost response cannot grant a verified graph")
+	if s.notice!="DRAFT_SAVED": return false
+	await _submit("continue")
+	if not await _await_offer("resume after lost graph reply"): return false
+	t.check(speaker.requests==6 and speaker.handled and speaker.valid_request and s.turn_limit==C.MAX_DECISIONS-5 and
+		speaker.last_tools==["offer","decline"] and speaker.context.tested_proposal==2 and speaker.context.has("checked") and
+		"grow" in speaker.context.outstanding.missing and "grow" in s.current_offer().report.missing and
+		s.current_offer().spell.data.style.fit=="approximate","recovery keeps the tested graph, unmet feature, handle and limits")
+	await _new_visit(C.MAX_DECISIONS)
+	speaker.script_calls = [["read_wish",terms],["advanced_tools",{"editor":"graph"}]]+graph
+	speaker.oversized_at = 4
+	await _submit("Make a shot that slows them")
+	if not await Scripted.until(t,s,["composing","checking"]): return false
+	t.check(s.phase=="failed" and s.notice=="BAD_RESPONSE" and s.current_offer().is_empty() and s.mode!="continue",
+		"a sketch alone is never recoverable as a measured graph")
+	return true
+
 func _retained_offer() -> bool:
 	await _new_visit(C.MAX_DECISIONS)
 	var clauses := read([clause("foe","slow"),clause("player","gain_energy")])
@@ -318,6 +351,7 @@ func run(runner):
 	_subjects()
 	if not await _advanced(): return false
 	if not await _interrupted(): return false
+	if not await _graph_interrupted(): return false
 	if not await _retained_offer(): return false
 	if not await _rebind(): return false
 	if not await _same_turn(): return false
