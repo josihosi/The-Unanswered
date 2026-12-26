@@ -366,13 +366,19 @@ static func when(s: Dictionary) -> String:
 
 static func summary(s: Dictionary) -> String:
 	var entities := PackedStringArray()
+	var effects := PackedStringArray()
 	for i in s.effective.bodies.size():
 		var b: Dictionary = s.effective.bodies[i]
 		var item := term(b.kind)
 		var path := _motion(s.effective,i+1)
 		if b.has("path") and path!="fixed": item += " ("+term(path)+")"
 		if not entities.has(item): entities.append(item)
-	var effects := PackedStringArray()
+		if b.has("utility"):
+			var action := _utility(b.utility)
+			if action!="" and not effects.has(action): effects.append(action)
+	if s.copy_id!="": entities.append(say("echo of last cast","эхо прошлого заклинания"))
+	if not s.get("choice",{}).is_empty():
+		return ", ".join(entities)+"   →   "+_modes(s)
 	for p in s.effective.payloads:
 		for e in p.effects:
 			var item := term(e.kind).to_lower()
@@ -380,7 +386,7 @@ static func summary(s: Dictionary) -> String:
 		if p.leech and not effects.has(term("settle")): effects.append(term("settle"))
 	if s.bounds.catches: effects.append(say("shot interception","перехват снарядов"))
 	if s.bounds.arrivals: effects.append(say("chain signals","цепная реакция"))
-	if s.copy_id!="": entities.append(say("echo of last cast","эхо прошлого заклинания"))
+	if effects.is_empty(): return ", ".join(entities)
 	return ", ".join(entities)+"   →   "+", ".join(effects)
 
 static func limits(s: Dictionary) -> String:

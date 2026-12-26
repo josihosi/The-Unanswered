@@ -28,6 +28,7 @@ func _bounds(t) -> void:
 	for distance in [60,90,120,150]:
 		var plan := X.compose(part({"kind":"dash","distance":distance}))
 		t.check(plan.ok and plan.review.data.cooldown*35>=distance*60,"bounded average travel "+str(distance))
+		t.check("dash up to %d px"%distance in Lines.summary(plan.review.data),"details include actual dash distance")
 	for option in [{"kind":"dash","distance":160},{"kind":"barrier","hp":13},
 			{"kind":"exchange","reach":10000},{"kind":"restore","hp":10},
 			{"kind":"retrieve","limit":4,"radius":240}]:
@@ -44,6 +45,7 @@ func _bounds(t) -> void:
 	t.check(rt.stats.casts==2 and rt.stats.healing==8 and w.hp==20,"second root shares rolling recovery cap")
 	rt.stop()
 	var check := X.compose(part({"kind":"exchange","reach":180}))
+	t.check("swap with a non-boss within 180 px" in Lines.summary(check.review.data),"swap details include exclusions")
 	w = World.new()
 	w.add(1,w.caster+Vector2(25,0),100,true)
 	w.add(2,w.caster+Vector2(220,0),100)
@@ -52,6 +54,7 @@ func _bounds(t) -> void:
 	t.check(rt.stats.swaps==0 and w.caster==World.ARENA.get_center(),"no exchange with boss or distant foe")
 	rt.stop()
 	var ward := X.compose(part({"kind":"barrier","hp":8}))
+	t.check("absorb up to 8 damage" in Lines.summary(ward.review.data),"utility-only details have a result")
 	w = World.new()
 	rt = Runtime.new(ward.review,w)
 	for i in 50: rt.step(i==0)
@@ -91,6 +94,9 @@ func run(t):
 	t.check(stats.hp==stats.max_hp and a.rt.stats.healing==3 and a.units[1].hp==100 and
 		a.rt.spell.bounds.branch_power==[13,25] and a.rt.spell.bounds.power==25,"mode B restores only missing HP and pays worst branch")
 	t.check("8 HP" in Lines.limits(a.rt.spell) and "successful return" not in Lines.limits(a.rt.spell),"healing condition is accurate")
+	var summary := Lines.summary(a.rt.spell)
+	t.check("Shared cooldown" in summary and "A · deal damage" in summary and "B · restore up to 6 HP" in summary,
+		"details distinguish the two alternatives and shared cost")
 	a.press(KEY_E)
 	a.press()
 	await a.step()
