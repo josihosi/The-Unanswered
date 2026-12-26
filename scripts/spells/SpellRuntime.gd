@@ -663,24 +663,41 @@ func _scheduled(rid: int, age: int, source: Dictionary, type: int) -> void:
 	publish(e)
 
 func publish(e: Dictionary) -> void:
+	_route(e,true)
+
+func dispatch(e: Dictionary) -> void:
+	_route(e,false)
+
+func _listens(e: Dictionary, rid: int) -> bool:
+	if e.get("required",0) and e.required!=rid: return false
+	return e.get("gate",false)==(not Graph.named(d.rules[rid-1].actions,"transfer").is_empty())
+
+# Physical events run synchronously. Receipts wait for the next layer.
+# Both must select before *any* listener changes endpoints or severs an
+# edge. Queued events and delayed deliveries never come back through here.
+func _route(e: Dictionary, queued: bool) -> void:
 	if stopped or not roots.has(e.root): return
 	var listeners := rules(e.type,e.name)
-	if listeners.is_empty(): return
+	if queued and listeners.is_empty(): return
+	# A threshold or periodic tick may be a shallow copy of another event.
+	e.erase("linked")
 	for rid in listeners:
-		if d.rules[rid-1].select.kind!="connected" or e.get("required",rid)!=rid: continue
+		if d.rules[rid-1].select.kind!="connected" or not _listens(e,rid): continue
 		if not Actions.available(self,roots[e.root],rid,e.source): continue
 		if not Actions.snapshot_links(self,roots[e.root],rid,e):
 			fail("LINK_ORIGIN")
 			return
-	_todo.append({"kind": "emit", "root": e.root, "event": e})
+	if queued: _todo.append({"kind": "emit", "root": e.root, "event": e})
+	else: _deliver_event(e)
 
-func dispatch(e: Dictionary) -> void:
+func _deliver_event(e: Dictionary) -> void:
 	if stopped or not roots.has(e.root): return
 	if monitor: monitor.stamp(e,tick)
 	for rid in rules(e.type, e.name):
-		if e.get("required", 0) and e.required != rid: continue
-		var r: Dictionary = d.rules[rid-1]
-		if e.get("gate", false) != (not Graph.named(r.actions, "transfer").is_empty()): continue
+		if not _listens(e,rid): continue
+		# An empty selection is final. Do not reserve a delayed slot that
+		# would block a later event with a real recipient.
+		if e.has("linked") and e.linked.has(rid) and e.linked[rid].is_empty(): continue
 		if e.source and not exists(e.source) and e.type > 0 and e.name not in ["arrival", "expire"]: continue
 		if not roots.has(e.root): return
 		Actions.schedule(self, roots[e.root], rid, e)
@@ -761,7 +778,7 @@ func _drain() -> void:
 			if not roots.has(job.root): continue
 			var root: Dictionary = roots[job.root]
 			match job.kind:
-				"emit": dispatch(job.event)
+				"emit": _deliver_event(job.event)
 				"hop": Links.arrive(self, root, job)
 				"delivery": Actions.deliver(self, root, job.rid, job.event)
 				"copy":

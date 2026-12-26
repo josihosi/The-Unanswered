@@ -5,6 +5,107 @@ const F := preload("res://tests/Fixtures.gd")
 const Runtime := preload("res://scripts/spells/SpellRuntime.gd")
 const World := preload("res://scripts/spells/Battlefield.gd")
 const Trials := preload("res://scripts/spells/SpellBalancer.gd")
+const PARTNER := {"kind":"connected","group":1,"hops":1,"limit":1}
+
+func _touches(t) -> void:
+	# The contacted foe is 75px from its partner. The rune is 95px
+	# away. A traversal from the rune would incorrectly lose the link.
+	for scenario in ["contact","enter","stay","exit","lethal_first","cut_first","two","empty","early","later","removed"]:
+		var graph := F.network()
+		graph.bodies[1] = F.EDGE.merged({"span":80},true)
+		graph.bodies.append(F.mobile(F.ACTOR,18,{"kind":"fixed"},{"shape":F.disk(5)}))
+		graph.payloads = [F.packet([F.damage(2)]),F.packet([F.damage(3)])]
+		graph.rules[0].actions.append(F.launch(3,{"offset":80}))
+		var event: String = scenario if scenario in ["enter","stay","exit"] else "contact"
+		var wait := 6 if scenario in ["early","later","removed"] else 0
+		if scenario=="lethal_first":
+			graph.rules.append(F.rule(3,event,F.SUBJECT,[F.apply(1,"impact")]))
+		if scenario=="cut_first":
+			graph.rules.append(F.rule(3,event,F.members(2),[{"kind":"retire","ref":"target"}]))
+		if scenario=="two":
+			graph.rules.append(F.rule(3,event,PARTNER,[F.apply(1,"impact")]))
+		graph.rules.append(F.rule(3,event,PARTNER,[F.apply(2,"impact")],1,{"delay":wait}))
+		var result := A.compile(graph)
+		t.check(result.ok,"compile physical link "+scenario+" "+str(result.get("feedback",{})))
+		if not result.ok: continue
+		var w := World.new()
+		# An overlap at tick 1 predates the link. It cannot consume the
+		# delayed delivery needed by the first real partner at tick 2.
+		w.add(1,w.caster+Vector2(100 if scenario=="early" else 110,0),1 if scenario=="lethal_first" else 10)
+		w.add(2,w.caster+Vector2(175,0),10)
+		var rt := Runtime.new(result.spell,w)
+		var paid := []
+		for tick in 26:
+			if tick==4:
+				t.check(rt.stats.peak_links==1,"contact begins with an edge")
+				if scenario=="empty": rt.retire(rt.roots[1].edges.keys().front())
+				w.foes[1].pos.x = w.caster.x+100
+			if tick==5:
+				if scenario=="exit": w.foes[1].pos.x = w.caster.x+110
+				if scenario=="later": w.foes[2].pos.x += 140
+				if scenario=="removed":
+					w.hit(2,10)
+					w.add(3,w.caster+Vector2(175,0),10)
+			rt.step(tick==0)
+			for e in rt.events:
+				if e.kind=="payment": paid.append([tick,e.target,e.amount])
+			if rt.stopped: break
+		var expected := []
+		if scenario=="lethal_first": expected.append([4,1,1.0])
+		if scenario=="two": expected.append([4,2,2.0])
+		var touch := 2 if scenario=="early" else (5 if event=="exit" else 4)
+		if scenario not in ["empty","removed"]: expected.append([touch+wait,2,3.0])
+		if scenario!="lethal_first": expected.append([24,1,2.0])
+		t.check(rt.fault=="" and paid==expected,"physical "+scenario+" "+str([rt.fault,paid,expected]))
+		t.check(rt.stats.peak_adjacency==int(scenario!="empty")+int(scenario=="two"),"one snapshot per eligible listener "+scenario)
+		rt.stop()
+
+func _body_links(t) -> void:
+	for event in ["timer","destroyed","return"]:
+		var body := F.ACTOR.duplicate(true)
+		if event=="destroyed": body.vitality = 8
+		if event=="return": body.path = {"kind":"return","age":12,"speed":120}
+		var graph := F.definition([body,F.EDGE],[F.packet([F.damage(3)])],
+			[F.cast([F.launch()]),F.rule(1,"spawn",F.near(160),[F.edge(2,"source","target")])])
+		if event=="timer":
+			# Both timers are published before either listener runs. A second
+			# scan at dispatch would see the first timer's severed edge.
+			graph.rules.append(F.rule(1,event,{"kind":"incident","group":1,"limit":1},
+				[{"kind":"retire","ref":"target"}],1,{"at":6}))
+		graph.rules.append(F.rule(1,event,PARTNER,[F.apply(1,"impact")],1,{"at":6} if event=="timer" else {}))
+		var result := A.Compiler.compile(A.Compiler.blank().merged(graph,true).merged({"style":F.STYLE},true))
+		t.check(result.has("spell"),"compile body link "+event+" "+str(result.get("code","")))
+		if not result.has("spell"): continue
+		var w := World.new()
+		w.add(1,w.caster+Vector2(90,0),10)
+		var rt := Runtime.new(result.spell,w)
+		var paid := []
+		for tick in 40:
+			if event=="destroyed" and tick==4:
+				w.add(2,w.caster+Vector2(5,0),10)
+				w.foes[2].damage = 8
+			rt.step(tick==0)
+			for e in rt.events:
+				if e.kind=="payment": paid.append([e.target,e.amount])
+			if rt.stopped: break
+		t.check(rt.fault=="" and paid==[[1,3.0]] and rt.stats.peak_adjacency==1,
+			"one payment via the original body "+event+" "+str([rt.fault,paid,rt.stats.peak_adjacency]))
+		rt.stop()
+	var graph := F.network()
+	graph.rules.append(F.rule(1,"contact",PARTNER.merged({"group":2},true),[F.apply()]))
+	t.check(A.compile(graph).feedback.get("code")=="LINK_ORIGIN","no links in the requested group")
+	graph.rules.pop_back()
+	for case in [["alarm","ALARM_SENSOR"],["surrounded","ALARM_SENSOR"],["catch","SHOT_CLAIM"],
+			["meet","MEETING_PAIR"],["timer","LINK_ORIGIN"]]:
+		var rule := F.rule(1,case[0],PARTNER,[F.apply()])
+		if case[0]=="meet": rule.peer = 2
+		if case[0]=="timer":
+			rule.source = 2 # links cannot be endpoints of other links
+			rule.at = 2
+		graph.rules.append(rule)
+		var error := A.Compiler.compile(A.Compiler.blank().merged(graph,true).merged({"style":F.STYLE},true))
+		t.check(error.get("code")==case[1],"refuse impossible link origin "+case[0]+" "+str(error.get("code","")))
+		graph.rules.pop_back()
 
 func _followups(t) -> void:
 	for scenario in ["death","lethal","alive","later","detached","lost","two_routes"]:
@@ -76,6 +177,8 @@ func _moving_cross(t) -> void:
 func run(t):
 	_moving_cross(t)
 	_followups(t)
+	_touches(t)
+	_body_links(t)
 	var a := A.new(t)
 	if not await a.begin("P16",F.lightning()): return false
 	a.unit(1,Vector2(50,0))

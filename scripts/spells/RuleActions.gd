@@ -105,9 +105,14 @@ static func _filters(engine, root: Dictionary, r: Dictionary, e: Dictionary, tar
 # keep this exact selection and test each recipient again at payment.
 static func snapshot_links(engine, root: Dictionary, rid: int, e: Dictionary) -> bool:
 	var q: Dictionary = engine.d.rules[rid-1].select
-	var start: int = e.subject if e.subject<0 else e.source
+	# A return names the owner for settlement, but its endpoint is the
+	# returning body. Contacts name a foe and may be far from its center.
+	var foe: bool = e.subject<0 and e.subject!=engine.OWNER
+	var start: int = e.subject if foe else e.source
 	if start==0 or start==engine.OWNER: return false
-	var at: Vector2 = e.get("subject_at",e.pos) if e.subject<0 else e.pos
+	if foe and not e.has("subject_at"):
+		e.subject_at = engine.pos(start) if engine.exists(start) else e.pos
+	var at: Vector2 = e.subject_at if foe else e.pos
 	if not at.is_finite(): return false
 	if not e.has("linked"): e.linked = {}
 	e.linked[rid] = Links.connected(engine,root,start,q.group,q.hops,q.limit,at)

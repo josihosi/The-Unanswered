@@ -165,8 +165,13 @@ static func _producer(r: Dictionary, d: Dictionary) -> String:
 			return "SHOT_CLAIM"
 	if r.select.get("body", 0) > d.bodies.size(): return "SELECT_TYPE"
 	if r.select.kind == "stored" and not _channel(d, r.select.channel, "handle"): return "STORED"
-	if r.select.kind=="connected" and (r.source in [0,100] or not d.bodies.any(func(b):return b.kind=="link" and b.group==r.select.group)):
-		return "LINK_ORIGIN"
+	if r.select.kind=="connected":
+		if r.source in [0,100] or not d.bodies.any(func(b):return b.kind=="link" and b.group==r.select.group):
+			return "LINK_ORIGIN"
+		# Edges cannot be endpoints. A sensor on a link may still select
+		# from the foe that touched or crossed it.
+		if r.source>0 and d.bodies[r.source-1].kind=="link" and r.event not in VICTIM_EVENTS:
+			return "LINK_ORIGIN"
 	if r.select.kind == "subject" and r.event not in VICTIM_EVENTS: return "NO_SUBJECT"
 	if r.select.kind == "subject" and r.event in ["death", "arena_death"]: return "DEAD_SUBJECT"
 	if r.select.kind == "near" and r.select.order == "nonadjacent" and r.select.body == 0: return "LINK_DOMAIN"
