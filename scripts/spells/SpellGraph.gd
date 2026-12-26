@@ -107,7 +107,13 @@ static func _producer(r: Dictionary, d: Dictionary) -> String:
 			if mode!="orbit" or b.has("curve") or r.repeat!=1 or r.each!=1: return "NO_LAP"
 			# Reserve time for the full selection radius before the turn.
 			# A moving or lost foe still cannot grant a partial circuit.
-			var travel := C.ceil_div(480*60,b.path.approach) if b.path.approach else 0
+			var reach := C.TARGET_RADIUS
+			if b.path.approach:
+				for producer in d.rules:
+					if producer.actions.any(func(a):return a.get("body")==r.source and a.get("count",1)>1):
+						reach += b.path.radius
+						break
+			var travel := C.ceil_div(reach*60,b.path.approach) if b.path.approach else 0
 			if (b.life-travel)*absi(b.path.angular)<21600: return "NO_LAP"
 		if r.event=="land" and not b.has("flight"): return "NO_FLIGHT"
 		if r.event=="wall" and not b.has("walls"): return "NO_WALL"

@@ -566,9 +566,10 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 			action.at = "impact" if to=="ground" else to
 			if form.kind=="trail": action.exclude = false
 	if path=="approach_orbit":
-		if when!="on_cast" or action.frame!="target" or part.copies!=1 or action.offset!=0:
-			_fail("APPROACH_ORBIT","aim","Use one orbit on cast, attached to a victim, without an offset.")
+		if when!="on_cast" or action.frame!="target" or action.offset!=0 or body.has("layout"):
+			_fail("APPROACH_ORBIT","aim","Use orbit on cast, attached to one victim without an offset or row.")
 			return
+		if part.copies>1: action.spread = 0
 		action.at = "owner"
 	if part.aim in ["same_foe","another_foe"]:
 		if event not in ["contact","hit","slam","release","alarm","surrounded","lap"] or action.kind!="create" or body.kind not in ["zone","actor","shot","blade"]:

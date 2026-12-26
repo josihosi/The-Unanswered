@@ -179,8 +179,8 @@ static func _resolve(a: Dictionary, timing: String, events: Array, i: int) -> Di
 		return _problem(i,"TURN_CONFLICT","Homing turns toward a foe. For a fixed bearing choose fly, for pursuit choose nearest.")
 	if path in ["arc_to_target","drop_from_above","rise_from_below","place_at_target"] and target not in ["cursor","nearest","largest_in_size","smallest_in_size","most_hp","only_struck_enemy","different_enemy"]:
 		return _problem(i,"SITE_AIM","Choose cursor or a foe as the destination. For a fixed heading choose fly or place_ahead.")
-	if path=="fly_into_orbit" and (timing!="on_cast" or target not in ["nearest","largest_in_size","smallest_in_size","most_hp"] or a.copies!=1 or "in_front" in a.traits):
-		return _problem(i,"APPROACH_ORBIT","Launch one object on cast from the player toward a foe. For a satellite created directly on a target use orbit_foe.")
+	if path=="fly_into_orbit" and (timing!="on_cast" or target not in ["nearest","largest_in_size","smallest_in_size","most_hp"] or a.traits.any(func(v):return v in ["in_front","single_file","parallel_row"])):
+		return _problem(i,"APPROACH_ORBIT","Launch from the player toward one enemy. Copies spread around that enemy. For a satellite created directly on the target use orbit_foe.")
 	if path=="fetch_nearby_loot" and (a.actor!="familiar" or a.hero!="collect_loot"):
 		return _problem(i,"PHYSICAL_COLLECTOR","Use a familiar with hero collect_loot for physical gathering. For an area pickup, choose a different motion.")
 	if path=="visit_defeat_sites" and a.actor not in ["area","familiar","projectile"]:

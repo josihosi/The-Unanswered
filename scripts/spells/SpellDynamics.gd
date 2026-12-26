@@ -145,6 +145,9 @@ static func _occupancy(engine, b: Dictionary, id: int, spans: Array, events: Dic
 
 static func _sense(engine, b: Dictionary, contacts: Array, groups: Dictionary) -> void:
 	if b.has("holder"): return
+	# A group dispersing around a pivot cannot spend its contact
+	# crossing the pivot during formation. Wait for actual orbital motion.
+	if b.has("entry_axis") and (b.approach or b.angle_at>=engine.tick): return
 	var listeners: Dictionary = engine.spell.children.get(b.type, {})
 	if not SENSE.any(func(key): return listeners.has(key)): return
 	if b.def.kind == "link":

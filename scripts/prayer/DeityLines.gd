@@ -821,6 +821,8 @@ static func _action(d: Dictionary, a: Dictionary) -> String:
 			elif a.angle: heading += " +%s°"%str(a.angle*22.5)
 			if a.offset: heading += say(" · start %d px out"," · отступ %d пкс")%a.offset
 			var form: Dictionary = d.bodies[a.body-1]
+			if a.count>1 and form.get("path",{}).get("approach",0)>0:
+				heading += say(" · contact begins in orbit"," · контакт после выхода на орбиту")
 			if form.has("hinge"): heading += say(" · closing towards the middle"," · смыкаются к центру")
 			elif form.has("pair_center"): heading = say("midpoint of two nearby ordinary foes","между двумя ближайшими обычными врагами")
 			elif form.get("layout","")=="span":

@@ -396,6 +396,12 @@ static func _prepare(engine, root: Dictionary, r: Dictionary, e: Dictionary, tar
 							b.stride_interval = Choices.STEPS[r.condition]
 						if e.has("peer"): b.peer = e.peer
 						engine.monitor.context(b,a,e,root,engine.world,ctx.get("selection",[]),at)
+					if n>1 and b.approach:
+						# Independent rays prevent several copies converging on
+						# the same near edge. Allow enough time for the far edge.
+						var radial := Motion.direction(at-b.center,-heading)
+						b.entry_axis = radial.rotated(angle)
+						b.entry_due = engine.tick+ceili((at.distance_to(b.center)+def.path.radius)*60.0/def.path.approach)
 					if def.has("hinge"): Dynamics.Geometry.close_blade(b,j)
 					if def.has("pair_center"): b.pair = ctx.pair
 					if not site_plan.is_empty():

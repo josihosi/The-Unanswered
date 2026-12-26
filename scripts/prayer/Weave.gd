@@ -121,7 +121,7 @@ static func _part(end: int, cited: bool, avoid: Array, child: bool) -> Dictionar
 	if child:
 		fields.parent_attack = _about(C._enum(["none"]+INHERIT),"Copy keeps both attacks. Carry moves the attack to this child, leaving a passive emitter.")
 	fields.only_when = _about(C._enum(gates),"Test hero state at creation or foe state at contact. Moving/still are ongoing states. Front/back use hero facing. Close is within 128 px of hero.")
-	fields.copies = C._integer(1,3)
+	fields.copies = _about(C._integer(1,3),"Copies on approach_then_circle_foe spread out before striking in orbit.")
 	fields.traits = _about(C._list(C._enum(MODS),3,0),"Repeat_on_contact can hit one foe again. Pierce hits different foes with a shot. Delay holds back creation. Destructible gives a living_helper HP.")
 	return C._object(fields)
 
@@ -130,7 +130,6 @@ static func _part(end: int, cited: bool, avoid: Array, child: bool) -> Dictionar
 static func _factor(first: Dictionary, later: Dictionary) -> Dictionary:
 	var defs := {}
 	for key in first.properties:
-		if key=="copies": continue
 		var spec: Dictionary = first.properties[key]
 		var other: Dictionary = later.properties[key]
 		defs[key] = spec
@@ -596,6 +595,7 @@ static func timeline(resolved: Array) -> Array:
 			row.motion = "straight"
 		elif motion in ["orbit_foe","fly_into_orbit"]:
 			row.motion = "approach_then_circle_foe" if motion=="fly_into_orbit" else "start_on_foe_orbit"
+			if motion=="fly_into_orbit" and part.copies>1: row.contact = "after_spreading_around_pivot"
 		if part.from: row.parent = part.from
 		if part.copies!=1: row.copies = part.copies
 		if part.toward not in ["natural","all_sides"]: row.toward = part.toward
@@ -712,6 +712,7 @@ static func hint(feedback: Dictionary) -> String:
 		"UNUSED_BODY","NO_STRIKE": return "Each passive actor needs a real effect or a child it emits. independent_cast is separate. Try parent_born on the child."
 		"INTERCEPT_SHAPE": return "Put intercept_enemy_shots on a disk or living_helper. For ordinary damage use absorb_hits."
 		"EXCLUSIVE_CONTACT": return "Use carry_then_release, intercept_enemy_shots or drain_on_return alone. Trigger a second effect from a child, for instance on releases_foe."
+		"APPROACH_ORBIT": return "Use approach_then_circle_foe on cast without row or column. Otherwise choose circle_nearest_foe."
 		"NO_LAP": return "Use circle_hero_clockwise, circle_hero_counterclockwise, circle_nearest_foe, approach_then_circle_foe or orbit_parent. Let that actor finish its turn before the next actor strikes."
 		"NO_FLIGHT","FLIGHT_AIM": return "lands_on_ground needs arc_then_land or rain_from_above on its parent. For a foe collision use parent_touches_foe."
 		"RELAY","BOUNCE_COUNT": return "Only a shot or living_helper with a contact effect can pass between enemies. To stay around another helper, choose orbit_parent and describe the loss of a transfer."

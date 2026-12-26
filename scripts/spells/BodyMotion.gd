@@ -234,10 +234,13 @@ static func _path(engine, b: Dictionary, m: Dictionary, age: int) -> void:
 			b.pos = b.pos.move_toward(target, speed)
 		"spiral", "orbit":
 			if b.approach:
-				var dir := Motion.direction(b.pos-b.center, b.dir)
+				var dir: Vector2 = b.entry_axis if b.has("entry_axis") else Motion.direction(b.pos-b.center,b.dir)
 				var desired: Vector2 = b.center + dir*m.radius
-				b.pos = b.pos.move_toward(desired, m.approach/60.0)
-				if b.pos.distance_to(desired) <= 0.01:
+				var remaining := maxi(1,b.get("entry_due",engine.tick)-engine.tick+1)
+				var step: float = m.approach/60.0
+				if remaining>1: step = minf(step,b.pos.distance_to(desired)/remaining)
+				b.pos = b.pos.move_toward(desired,step)
+				if remaining==1 and b.pos.distance_to(desired) <= 0.01:
 					b.approach = false
 					b.angle_at = engine.tick
 					b.base = dir.angle()

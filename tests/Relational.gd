@@ -10,7 +10,53 @@ func run(runner) -> bool:
 	_regions()
 	_swap_form()
 	_release()
+	_formation()
 	return true
+
+func _formation() -> void:
+	for count in [2,3]:
+		var threat := V.part("disk","approach_then_circle_foe",["damage"],{"traits":["smaller"],"copies":count})
+		var p := _compile(threat,[],"quick")
+		if p.is_empty(): continue
+		var world := World.new()
+		world.add(13,world.caster+Vector2(260,-41),500)
+		var rt := Runtime.new(p.review,world)
+		rt.monitor = Monitor.new()
+		var entered := {}
+		var hit := {}
+		var phase := []
+		var before := Vector2.ZERO
+		var speed := 0.0
+		var angles := []
+		for tick in 130:
+			if tick==2: world.add(19,world.caster+Vector2(47,-6),500)
+			rt.step(tick==0)
+			for e in rt.events:
+				if e.kind=="orbit": entered[e.id] = tick
+				if e.kind=="hit":
+					t.check(entered.has(e.id) and entered[e.id]<tick and e.target==13 and e.id not in hit,"contact only after that copy entered orbit")
+					hit[e.id] = tick
+			if tick==55:
+				for body in rt.bodies.values():
+					var ray: Vector2 = body.pos-world.foes[13].pos
+					t.check(absf(ray.length()-48)<0.1 and body.frame==-13,"same real pivot and radius")
+					phase.append(ray)
+			for body in rt.bodies.values():
+				if body.approach:
+					speed = maxf(speed,body.before.distance_to(body.pos))
+				if body.id==2 and tick>40:
+					var ray: Vector2 = body.pos-world.foes[13].pos
+					if before.length()>1: angles.append(before.angle_to(ray))
+					before = ray
+		t.check(not rt.fault and phase.size()==count and entered.size()==count and hit.size()==count,"all separate physical copies held and paid "+str([entered,hit]))
+		t.check(speed<=12.01 and not angles.is_empty() and angles.all(func(n):return n>0 and n<0.1),"bounded approach and sustained rotation")
+		for j in phase.size():
+			var actual: float = absf(phase[j].angle_to(phase[(j+1)%phase.size()]))
+			t.check(absf(actual-TAU/count)<0.001,"distinct slots in orbit "+str(actual))
+		var paid: float = 500-world.foes[13].hp
+		t.check(paid>0 and paid<=p.review.data.bounds.damage and world.foes[19].hp==500,"bounded payments and no premature collision")
+		print("FORMATION copies=",count," entered=",entered," hit=",hit," damage=",paid," budget=",p.review.data.bounds.damage)
+		rt.stop()
 
 func _release() -> void:
 	for when in ["half_second_later","after_one_whole_orbit"]:
