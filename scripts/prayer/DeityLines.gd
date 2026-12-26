@@ -71,6 +71,7 @@ static func system_error(code: String) -> String:
 
 const WORDS := {
 	"reclaim":["when picked up","при подборе"],
+	"rise":["rises from below","поднимается снизу"],"placed":["placed at aim","у цели"],"stationary":["holding its position","сохранение позиции"],
 	"figure_eight":["figure eight","восьмёрка"],"ellipse":["oval loop","овал"],"alarm":["one approaching foe","приближение врага"],"surrounded":["three approaching foes","приближение трёх врагов"],"meet":["when two forms touch","при встрече двух форм"],"miss":["when a strike misses","при промахе"],"lob":["arcs to a landing","летит по дуге"],"fall":["drops from above","падает сверху"],
 	"land":["landing","приземление"],"landing":["landing","приземление"],
 	"wall":["at a wall","у стены"],"blocked":["when travel is blocked","при прерванном движении"],
@@ -203,6 +204,7 @@ static func _distinctive(b: Dictionary) -> String:
 		return say(" Side by side."," В шеренгу.") if b.layout=="row" else say(" In single file."," В колонну.")
 	if b.has("orbit_shift"):
 		return say(" Widens as you run."," Расширяется на ходу.") if b.orbit_shift=="out" else say(" Tightens as you run."," Сужается на ходу.")
+	if b.has("at_site"): return say(" It stays where you aimed."," Оно остаётся в точке прицеливания.")
 	if b.has("flight"): return say(" Contact starts on landing."," Касания после приземления.")
 	if b.has("recoverable"): return say(" Walk back to pick it up."," Вернись и подбери.")
 	match b.get("ramp",{}).get("on",""):
@@ -739,6 +741,7 @@ static func _body(d: Dictionary, id: int) -> String:
 			"away_from_owner":say("push away from you","толчок от тебя"),"scatter":say("fling in a random direction","бросок в случайном направлении")}[b.push_direction])
 	if b.has("recoverable"): parts.append(say("walk over 44 px away, then within 24 px to recover","отойди дальше 44 пкс и вернись в радиус 24 пкс для подбора"))
 	if b.has("hinge"): parts.append(say("blades close together","клинки смыкаются"))
+	if b.has("at_site"): parts.append(say("fixed at the sampled aim point","остаётся в исходной точке прицела"))
 	if b.has("pair_center"): parts.append(say("only the chosen pair","только выбранная пара"))
 	if b.has("utility"): parts.append(_utility(b.utility))
 	if b.has("recipient"):

@@ -127,13 +127,14 @@ static func unobserved(d: Dictionary, proof: Dictionary) -> Array:
 			out.append([i+1,"spawn"])
 			continue
 		if b.has("flight"):
-			_check(out,seen,i+1,b.flight,"arc_to_aim" if b.flight=="lob" else "fall_from_above")
+			_check(out,seen,i+1,b.flight,{"fall":"fall_from_above","rise":"rise","lob":"arc_to_aim"}[b.flight])
 		if b.has("hinge"): _check(out,seen,i+1,"hinge","close_inward")
 		if b.has("walls"):
 			_check(out,seen,i+1,"reflection" if b.walls.bounces else "wall","wall_bounce" if b.walls.bounces else "wall_impact")
 		if Options.returns(b): _check(out,seen,i+1,"return","return")
 		if Options.seeks(b): _check(out,seen,i+1,"homing","homing")
 		if b.has("recipient"): _check(out,seen,i+1,b.recipient,b.recipient)
+		if b.has("at_site"): _check(out,seen,i+1,"placed","placed")
 		if b.has("handoff"): _check(out,seen,i+1,"handoff","handoff")
 		if b.has("ramp"):
 			var change := "accelerate" if b.ramp.stat=="speed" else "grow"

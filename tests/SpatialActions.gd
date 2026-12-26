@@ -259,7 +259,66 @@ func _warn_live(a: A) -> bool:
 		"the response ignores the stationary bystander and reaches its recorded subject")
 	return true
 
+func _destination(t) -> void:
+	for aim in ["cursor","nearest"]:
+		var fixture := V.build(V.sketch(V.act("area","place_at_target",["slow"],"nothing",{"toward":aim})))
+		if not fixture.ok:
+			t.check(false,"stationary location "+str(fixture.feedback))
+			continue
+		var w := W.new()
+		var initial := w.caster
+		var point := initial+Vector2(145,0)
+		w.focus = point+Vector2(0,160)
+		var expected := w.focus if aim=="cursor" else point
+		w.add(1,point)
+		w.add(2,w.focus)
+		var rt := Runtime.new(fixture.review,w)
+		rt.monitor = Watch.new()
+		rt.step(true)
+		if rt.bodies.is_empty():
+			t.check(false,"spawned at site")
+			continue
+		var marker: Dictionary = rt.bodies.values().front()
+		t.check(marker.pos==expected and rt.events.any(func(e):return e.kind=="placed" and e.pos==expected and e.from==initial),
+			"snapshot selects the "+aim+" location")
+		for k in 10: rt.step()
+		t.check((w.foes[1].slow>0)==(aim=="nearest") and (w.foes[2].slow>0)==(aim=="cursor"),"only the selected site can affect a foe")
+		w.focus = initial
+		w.caster.x -= 70
+		w.foes[1].pos.x += 125
+		w.foes[2].pos.x += 125
+		for k in 10: rt.step()
+		var result := Proof.assess(fixture.plan.actions,rt.monitor.result())
+		t.check(marker.pos==expected and result.unverified.is_empty(),"later motion and cursor changes cannot drag a ground placement "+str(result))
+		rt.stop()
+		var bad: Dictionary = fixture.draft.duplicate(true)
+		bad.rules[0].actions[0].frame = "owner"
+		t.check(C.compile(bad,true).get("code")=="SITE_AIM","ground placement cannot ride a moving anchor")
+	for upside in [false,true]:
+		var path := "rise_from_below" if upside else "drop_from_above"
+		var chosen := V.build(V.sketch(V.act("projectile",path,["hurt"],"nothing",{"toward":"cursor"})))
+		if not chosen.ok:
+			t.check(false,"vertical trajectory "+str(chosen.feedback))
+			continue
+		var w := W.new()
+		w.focus = w.caster+Vector2(100,0)
+		w.add(1,w.focus)
+		w.add(2,w.focus+Vector2(0,70 if upside else -70))
+		var rt := Runtime.new(chosen.review,w)
+		rt.monitor = Watch.new()
+		rt.step(true)
+		var actor: Dictionary = rt.bodies.values().front()
+		var begin: Vector2 = actor.pos
+		for tick in actor.airtime-1: rt.step()
+		t.check(w.foes[1].hp==100 and w.foes[2].hp==100 and (actor.pos.y-begin.y)*(-1 if upside else 1)>100,
+			"opposite directions and no airborne damage "+path)
+		for k in 5: rt.step()
+		t.check(w.foes[1].hp<100 and w.foes[2].hp==100 and Proof.assess(chosen.plan.actions,rt.monitor.result()).unverified.is_empty(),
+			"impact deals damage only at the final location "+path)
+		rt.stop()
+
 func run(t):
+	_destination(t)
 	_warning(t)
 	_push(t)
 	_loops(t)

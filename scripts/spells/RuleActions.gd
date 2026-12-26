@@ -363,6 +363,9 @@ static func _prepare(engine, root: Dictionary, r: Dictionary, e: Dictionary, tar
 						angle = (TAU*j/n if not a.spread else deg_to_rad(a.spread)*(j/float(n-1)-0.5))
 					var dir := heading.rotated(angle)
 					var center: Vector2 = at + dir * a.get("offset", 0)
+					if def.has("at_site"):
+						var site: Vector2 = root.focus if ctx.selection.is_empty() else engine.pos(ctx.selection.front())
+						center = Dynamics.Geometry.safe(at+(site-at).limit_length(Dynamics.Geometry.REACH))
 					if def.has("layout"): center = Dynamics.Geometry.place(center,heading,j,n,def.layout)
 					var b := Dynamics.build(engine, root, a.body, e, center, dir, frame, gen,
 						engine.planned_id(ctx.new.size()))
@@ -372,6 +375,10 @@ static func _prepare(engine, root: Dictionary, r: Dictionary, e: Dictionary, tar
 						engine.monitor.context(b,a,e,root,engine.world,ctx.get("selection",[]),at)
 					if def.has("hinge"): Dynamics.Geometry.close_blade(b,j)
 					if def.has("pair_center"): b.pair = ctx.pair
+					if def.has("at_site"):
+						b.selected = ctx.selection.front() if not ctx.selection.is_empty() else 0
+						b.site_from = at
+						if a.heading in ["strongest","largest"]: Dynamics.Geometry.rank(engine,b,ctx.selection,a.heading)
 					if def.has("layout"):
 						b.index = j
 						b.total = n

@@ -38,9 +38,9 @@ static func _path(form: Dictionary, size: String, life: int, hits: int) -> Dicti
 	var speed: int = SPEED[form.speed]
 	var angular: int = ROTATION[form.speed]
 	match form.path:
-		"fixed","follow_owner": return {"kind":"fixed"}
+		"fixed","follow_owner","target_site": return {"kind":"fixed"}
 		"follow_behind": return {"kind":"follow","speed":speed,"distance":RADII[size]}
-		"straight","lob","fall": return {"kind":"line","speed":speed}
+		"straight","lob","fall","rise": return {"kind":"line","speed":speed}
 		"homing": return {"kind":"seek","speed":speed,"turn":540,"reach":480}
 		"bounce","homing_bounce","relay":
 			return {"kind":"rebound","speed":speed,"turn":0 if form.path=="bounce" else 540,
@@ -240,6 +240,7 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 	if body.has("vitality"): _used[id] = true
 	var path: String = form.get("path","")
 	if path in Options.Geometry.FLIGHTS: body.flight = path
+	if path=="target_site": body.at_site = true
 	if path in ["ellipse","figure_eight"]: body.curve = path
 	if form.kind=="band": body.band = true
 	if path in ["widen_on_move","tighten_on_move"]:

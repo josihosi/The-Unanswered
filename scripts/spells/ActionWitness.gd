@@ -111,6 +111,7 @@ func condition(id: int, test: String, passed: bool) -> void:
 func movement(b: Dictionary, mode: String, age: int) -> void:
 	if age<3: return
 	var facts: Dictionary = _objects[b.id].facts
+	if b.has("site_from") and b.pos.distance_to(b.origin)<0.1: note(b.id,"stationary")
 	if mode=="orbit":
 		if b.def.has("curve"):
 			var q: Vector2 = (b.pos-b.center)/float(b.def.path.radius)

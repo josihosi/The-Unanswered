@@ -11,7 +11,7 @@ const FORMS := {"projectile":"projectile","familiar":"companion","area":"field",
 	"trail":"trail","sweep":"sweep","thrust":"thrust","closing_pair":"closing_sweep","retrace":"retrace"}
 const STATIONARY := ["sweep","thrust","closing_pair","retrace"]
 const PATHS := {"fly":"straight","place_ahead":"fixed","seek":"homing","seek_and_return":"seek_return","boomerang":"return",
-	"arc_to_target":"lob","drop_from_above":"fall","bounce_between_foes":"homing_bounce","pass_between_foes":"relay",
+	"arc_to_target":"lob","drop_from_above":"fall","rise_from_below":"rise","place_at_target":"target_site","bounce_between_foes":"homing_bounce","pass_between_foes":"relay",
 	"orbit_hero":"orbit","figure_eight":"figure_eight","ellipse":"ellipse","widen_when_running":"widen_on_move","tighten_when_running":"tighten_on_move",
 	"spiral_out":"spiral","stay_here":"fixed","wear_on_hero":"follow_owner","follow_behind":"follow_behind",
 	"ride_parent":"fixed","orbit_parent":"orbit","stick_to_foe":"fixed","orbit_foe":"orbit",
@@ -133,7 +133,7 @@ static func _resolve(a: Dictionary, timing: String, events: Array, i: int) -> Di
 		return _problem(i,"FIXED_GESTURE","The gesture already defines its path. Use motion natural for sweeps, thrusts, closing pairs and retrace. For sustained flight use a projectile.")
 	if target==AUTOMATIC:
 		if a.hero=="pull_me_to_hit_enemy": target = "only_struck_enemy"
-		elif path in ["seek","boomerang","seek_and_return","fly","fly_pause_return","arc_to_target","drop_from_above","stick_to_foe","orbit_foe","bounce_off_walls","place_ahead","pass_between_foes","bounce_between_foes"] or a.actor in ["sweep","thrust","closing_pair"] or "in_front" in a.traits:
+		elif path in ["seek","boomerang","seek_and_return","fly","fly_pause_return","arc_to_target","drop_from_above","rise_from_below","place_at_target","stick_to_foe","orbit_foe","bounce_off_walls","place_ahead","pass_between_foes","bounce_between_foes"] or a.actor in ["sweep","thrust","closing_pair"] or "in_front" in a.traits:
 			target = "nearest"
 		elif a.hero in ["dash_toward","glide_toward","move_opposite"]: target = "cursor"
 		else: target = "all_sides"
@@ -143,6 +143,10 @@ static func _resolve(a: Dictionary, timing: String, events: Array, i: int) -> Di
 		return _problem(i,"NO_LATCH","Use a reaction on first_touch, toward only_struck_enemy to pull the hero to the foe.")
 	if target in ["up","down","left","right","cursor","movement","against_movement","away_from_enemy","along_parent"] and path in ["seek","seek_and_return","pass_between_foes","bounce_between_foes"]:
 		return _problem(i,"TURN_CONFLICT","Homing turns toward a foe. For a fixed bearing choose fly, for pursuit choose nearest.")
+	if path in ["arc_to_target","drop_from_above","rise_from_below","place_at_target"] and target not in ["cursor","nearest","largest_in_size","most_hp","only_struck_enemy","different_enemy"]:
+		return _problem(i,"SITE_AIM","Choose cursor or a foe as the destination. For a fixed heading choose fly or place_ahead.")
+	if path=="place_at_target" and (a.copies!=1 or "in_front" in a.traits):
+		return _problem(i,"SITE_LAYOUT","One stationary object goes at the actual aim point. To spread several use an arc or another action.")
 	if path in ["ride_parent","orbit_parent"] and timing=="on_cast":
 		return _problem(i,"NO_PARENT","Use when_parent_appears with the parent actor as emitter. A separate cast has no parent.")
 	return {"path":path,"target":target}
@@ -186,7 +190,7 @@ static func _contact(a: Dictionary, r: Dictionary, events: Array, i: int, impact
 		return _problem(i,"SINGLE_TARGET","Use repeat_on_contact to affect the same target again, or remove only_struck_enemy.")
 	if repeat and "pierce" in a.traits:
 		return _problem(i,"HIT_POLICY","Choose either distinct piercing hits or repeating contact on the same actor.")
-	if "pierce" in a.traits and (a.actor!="projectile" or r.path in ["pass_between_foes","bounce_between_foes","arc_to_target","drop_from_above"]):
+	if "pierce" in a.traits and (a.actor!="projectile" or r.path in ["pass_between_foes","bounce_between_foes","arc_to_target","drop_from_above","rise_from_below","place_at_target"]):
 		return _problem(i,"PIERCE_PATH","Piercing needs a travelling projectile. Bouncing already hits multiple enemies.")
 	var hits := minimum
 	if r.target=="two_enemies_together": hits = 2

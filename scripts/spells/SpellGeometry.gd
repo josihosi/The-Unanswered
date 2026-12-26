@@ -3,7 +3,7 @@ extends RefCounted
 ## site. It never sweeps through bystanders while above the arena floor.
 const Motion := preload("res://scripts/spells/SpellMotion.gd")
 const World := preload("res://scripts/spells/Battlefield.gd")
-const FLIGHTS := ["lob","fall"]
+const FLIGHTS := ["lob","fall","rise"]
 const SPACING := 44.0
 const REACH := 480.0
 const ALTITUDE := 120.0
@@ -23,6 +23,9 @@ static func validate(b: Dictionary) -> Dictionary:
 		return {"code":"PERIMETER","hint":"A steady perimeter needs matching radii on a ring field."}
 	if b.has("curve") and (b.curve not in ["ellipse","figure_eight"] or b.get("path",{}).get("kind")!="orbit" or b.path.approach or b.path.radius>120 or absi(b.path.angular)>360):
 		return {"code":"CURVE_LIMIT","hint":"Closed loops have up to 120 px radius and 360 degrees per second."}
+	if b.has("at_site") and (not b.at_site is bool or not b.at_site or b.kind not in ["shot","actor","zone"] or
+			b.get("path",{}).get("kind")!="fixed" or b.has("layout") or b.has("pair_center") or b.get("shape",{}).get("kind")=="strip"):
+		return {"code":"FIXED_SITE","hint":"One stationary area, ring, familiar or projectile can be placed at an aim point."}
 	if b.has("recoverable"):
 		if not b.recoverable is bool or not b.recoverable or b.kind not in ["shot","actor","zone","point"] or \
 				(not b.has("flight") and b.get("path",{}).get("kind","fixed")!="fixed") or b.get("track",0):
@@ -37,7 +40,7 @@ static func validate(b: Dictionary) -> Dictionary:
 		if b.flight not in FLIGHTS or b.kind not in ["shot","actor","zone"] or b.path.kind!="line" or \
 			b.shape.kind!="disk" or b.life<48 or b.has("steps") or b.has("walls") or b.has("layout") or \
 			b.get("ramp",{}).get("stat")=="speed":
-			return {"code":"FLIGHT","hint":"Use lob or fall on a disk projectile, field or companion. No walls, steps, formation or speed ramp."}
+			return {"code":"FLIGHT","hint":"Use arc_to_target, drop_from_above or rise_from_below on a disk projectile, field or companion. No walls, steps, formation or speed ramp."}
 	if b.has("layout"):
 		if b.layout not in ["row","column"] or b.kind not in ["shot","actor","zone","point"] or \
 				b.get("path",{}).get("kind","fixed") not in ["fixed","line","seek"]:
@@ -45,6 +48,9 @@ static func validate(b: Dictionary) -> Dictionary:
 	return {}
 
 static func action(b: Dictionary, a: Dictionary) -> String:
+	if b.has("at_site") and (a.kind!="create" or a.count!=1 or a.frame!="world" or a.offset!=0 or a.angle!=0 or
+			(a.heading not in ["strongest","largest","nearest","aim"] and b.get("recipient")!="same_foe")):
+		return "SITE_AIM"
 	if b.has("recoverable") and (a.kind!="create" or a.frame!="world"): return "RECLAIM_SITE"
 	if b.has("hinge") and (a.kind!="create" or a.count!=2 or a.spread!=0 or a.offset!=0): return "HINGE"
 	if b.has("pair_center") and (a.kind!="create" or a.count!=1 or a.frame!="world" or a.heading!="nearest" or a.offset!=0):
@@ -86,7 +92,8 @@ static func place(center: Vector2, heading: Vector2, index: int, count: int, axi
 static func plan(b: Dictionary, at: Vector2, target: Vector2, selected: int, i: int, count: int) -> void:
 	var scatter := Vector2.RIGHT*(i-0.5*(count-1))*16.0
 	b.goal = safe(at+(target-at).limit_length(REACH)+scatter)
-	b.launch = safe(at) if b.def.flight=="lob" else safe(b.goal-Vector2.DOWN*ALTITUDE)
+	var vertical := Vector2.UP if b.def.flight=="rise" else Vector2.DOWN
+	b.launch = safe(at) if b.def.flight=="lob" else safe(b.goal-vertical*ALTITUDE)
 	b.pos = b.launch
 	b.before = b.launch
 	b.trail = [b.pos]
@@ -95,7 +102,7 @@ static func plan(b: Dictionary, at: Vector2, target: Vector2, selected: int, i: 
 	b.landed = false
 	b.airtime = clampi(51-roundi(b.def.path.speed/25.0),24,42)
 	b.rise = minf(ALTITUDE,minf(b.goal.y,b.pos.y)-World.ARENA.position.y-5.0)
-	b.dir = Vector2.DOWN if b.def.flight=="fall" else Motion.direction(b.goal-b.pos-Vector2.DOWN*4.0*b.rise,b.dir)
+	b.dir = vertical if b.def.flight!="lob" else Motion.direction(b.goal-b.pos-Vector2.DOWN*4.0*b.rise,b.dir)
 
 static func advance(engine, b: Dictionary, age: int) -> void:
 	if b.landed: return
@@ -113,7 +120,8 @@ static func advance(engine, b: Dictionary, age: int) -> void:
 	if age<b.airtime: return
 	b.landed = true
 	if (b.def.flight=="lob" and b.get("rose",false)) or \
-			(b.def.flight=="fall" and b.pos.y>b.launch.y+20):
+			(b.def.flight=="fall" and b.pos.y>b.launch.y+20) or \
+			(b.def.flight=="rise" and b.pos.y<b.launch.y-20):
 		engine.observe(b.type,b.def.flight,b.id)
 	engine.record("land",{"id":b.id,"target":-b.selected,"pos":b.pos,"origin":b.launch,"duration":age})
 	engine.publish(engine.event(b,"land",0,b.pos))

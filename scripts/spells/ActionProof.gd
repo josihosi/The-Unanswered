@@ -11,7 +11,7 @@ const SOURCES := {"also_on_cast":"cast","when_parent_appears":"spawn","first_tou
 	"on_landing":"land","on_pickup":"reclaim","on_wall":"wall","on_enemy_slam":"slam","on_blocked_dash":"blocked"}
 const PATH_PROOF := {"fly":["forward"],"place_ahead":["world_frame","ahead"],"seek":["homing","travel"],"seek_and_return":["homing","turn","return"],
 	"boomerang":["turn","return"],"fly_pause_return":["still_phase","return"],"arc_to_target":["lob","land"],
-	"drop_from_above":["fall","land"],"bounce_between_foes":["rebound","distinct"],
+	"drop_from_above":["fall","land"],"rise_from_below":["rise","land"],"place_at_target":["world_frame","placed","stationary"],"bounce_between_foes":["rebound","distinct"],
 	"pass_between_foes":["attach","handoff"],"bounce_off_walls":["reflection"],"spiral_out":["spiral"],
 	"figure_eight":["left_lobe","right_lobe","cross_center"],"ellipse":["long_axis","short_axis"],"orbit_hero":["hero_frame","orbit_arc"],"orbit_parent":["parent_frame","orbit_arc"],"orbit_foe":["foe_frame","orbit_arc"],
 	"ride_parent":["parent_frame","follow_motion"],"wear_on_hero":["hero_frame","follow_motion"],
@@ -76,7 +76,7 @@ static func _required(contract: Dictionary, a: Dictionary, i: int) -> Array:
 		"movement","against_movement","away_from_enemy": required.append(a.toward)
 		"along_parent": required.append("parent_direction")
 		"cursor":
-			if a.motion not in ["arc_to_target","drop_from_above"]: required.append("cursor")
+			if a.motion not in ["arc_to_target","drop_from_above","rise_from_below","place_at_target"]: required.append("cursor")
 	for key in a.traits:
 		if key=="grow_when_blocking" and a.hero not in ["protect","repair_shield_with_loot"]:
 			required.append("grow_on_catch")

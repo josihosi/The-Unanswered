@@ -203,6 +203,7 @@ static func move(engine) -> void:
 		engine.stats.travel += actual
 		b.dash.left -= 1
 		if actual>0.0001:
+			if key=="grapple": engine.observe(b.type,"same_foe",b.id)
 			engine.record(key,{"id":b.id,"pos":engine.world.caster,"from":start_pos,"left":b.dash.left}.merged(info))
 		if not engine.world.caster.is_equal_approx(start_pos+offset):
 			b.dash.left = 0
