@@ -882,6 +882,10 @@ static func _condition(f: Dictionary) -> String:
 
 static func _utility(u: Dictionary) -> String:
 	match u.kind:
+		"guard_helper":
+			if u.order=="nearest":
+				return say("absorb up to %d total damage for the companion nearest you in this cast","поглотить до %d урона за ближайшего к вам спутника этого призыва")%u.hp
+			return say("absorb up to %d total damage for the companion farthest from you in this cast","поглотить до %d урона за самого далёкого от вас спутника этого призыва")%u.hp
 		"barrier": return say("absorb up to %d damage","поглотить до %d урона")%u.hp
 		"refill_barrier":
 			return say("shield %d HP and refill up to 4 HP per crystal (%d within %d px)",

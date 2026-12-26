@@ -77,6 +77,7 @@ var has_route := false
 var gains := {}
 var tracks_injury := false
 var tracks_movers := false
+var tracks_guards := false
 var accepts_pickups := false
 var follows_sites := false
 var counts_steps := false
@@ -88,6 +89,7 @@ func _init(compiled: Compiler.Compiled, field: World) -> void:
 	spell = compiled.data
 	d = spell.effective
 	world = field
+	tracks_guards = d.bodies.any(func(b):return b.get("utility",{}).get("kind")=="guard_helper")
 	tracks_movers = d.rules.any(func(r):return r.get("condition","") in ["foe_moving","foe_still"])
 	tracks_injury = d.bodies.any(func(b):return b.get("ramp",{}).get("on")=="hero_hurt")
 	follows_sites = d.bodies.any(func(b):return b.has("visits"))

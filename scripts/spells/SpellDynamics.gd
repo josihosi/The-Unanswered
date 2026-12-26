@@ -317,6 +317,9 @@ static func wound(engine, b: Dictionary, item: Dictionary) -> void:
 		amount = item.shot.damage
 		if amount>16 or amount<=0 or not item.shot.claim(): return
 		engine.stats.blocked += amount
+	if engine.tracks_guards:
+		amount = Utility.protect(engine,b,amount,item.kind=="bite")
+		if amount<=0: return
 	var paid := minf(b.hp,amount)
 	b.hp -= paid
 	engine.record("wound",{"id":b.id,"pos":item.pos,"amount":paid,"left":b.hp,"cause":item.kind})

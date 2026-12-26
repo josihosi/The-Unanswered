@@ -500,7 +500,7 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 				calls *= opts.each
 				last += owner.life
 			"on_first_block":
-				if owner.get("utility",{}).get("kind") in ["barrier","refill_barrier"]: event = "absorb"
+				if owner.get("utility",{}).get("kind") in ["barrier","refill_barrier","guard_helper"]: event = "absorb"
 				elif parent.contact=="intercept": event = "phase"
 				else:
 					_fail("NO_BLOCK","when","Use a barrier to absorb an incoming hit or intercept to catch a shot.")
@@ -596,7 +596,7 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 	if extra.has("cue"):
 		var marker: String = extra.cue.when
 		var applies := {"absorb":"barrier","blocked":"dash","retrieve":"retrieve"}
-		if body.get("utility",{}).get("kind")=="refill_barrier": applies = {"blocked":"dash"}
+		if body.get("utility",{}).get("kind") in ["refill_barrier","guard_helper"]: applies = {"blocked":"dash"}
 		if body.get("utility",{}).get("kind") in Utility.DRIVES: applies.erase("blocked")
 		if applies.has(marker) and body.get("utility",{}).get("kind")!=applies[marker]:
 			_fail("CUE_EVENT","options","Choose "+applies[marker]+" to use this cue, or react to spawn instead.")

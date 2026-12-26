@@ -86,6 +86,7 @@ static func schema(avoid := []) -> Dictionary:
 		variants.erase("mend")
 	if "companion" in avoid:
 		variants.erase("vitality")
+		variants.erase("guard_helper")
 		variants.erase("mend")
 	return C._list(C._kind(variants),6,0)
 

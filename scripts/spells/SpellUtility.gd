@@ -4,7 +4,7 @@ extends RefCounted
 const C := preload("res://scripts/spells/SpellContract.gd")
 const World := preload("res://scripts/spells/Battlefield.gd")
 const DRIVES := ["dash","recoil","glide","steer","grapple","evade"]
-const ACTIONS := ["barrier","refill_barrier","veil","lure","restore","sanctuary","mend","backtrack","exchange","retrieve"]+DRIVES
+const ACTIONS := ["barrier","refill_barrier","guard_helper","veil","lure","restore","sanctuary","mend","backtrack","exchange","retrieve"]+DRIVES
 const REFILL := 4
 const LIMITS := {"barrier":16,"travel":180,"swaps":1,"retrievals":6,"collectors":2,"vitality":24,"veils":1}
 const STEPS := 6
@@ -17,6 +17,7 @@ static func duration(u: Dictionary) -> int:
 static func options() -> Dictionary:
 	return {"lure":{"ticks":C._enum([24,36,48]),"limit":C._enum([1,2,3])},
 		"veil":{"ticks":C._enum([24,36,48]),"limit":C._enum([1,2,3])},
+		"guard_helper":{"hp":C._enum([4,8]),"order":C._enum(["nearest","farthest"])},
 		"barrier":{"hp":C._enum([4,8,12])},"restore":{"hp":C._enum([2,4,6,8])},"sanctuary":{"hp":C._enum([2,4,6])},"mend":{"hp":C._enum([2,4,6])},
 		"refill_barrier":{"hp":C._enum([4,8]),"radius":C._enum([96,160,240]),"limit":C._enum([1,2])},
 		"evade":{"distance":C._enum([60,90,120,150])},
@@ -42,7 +43,7 @@ static func price(total: Dictionary, u: Dictionary, count: int) -> void:
 			total.requests += count
 			total.control += u.ticks*u.limit*count
 			total.power += count*(1+u.limit*C.ceil_div(u.ticks,C.WEIGHTS.stun))
-		"barrier","refill_barrier":
+		"barrier","refill_barrier","guard_helper":
 			var pool: int = u.hp+u.get("limit",0)*REFILL
 			total.barrier += pool*count
 			total.power += pool*count*2
@@ -125,6 +126,11 @@ static func start(engine, root: Dictionary, b: Dictionary) -> void:
 	var u: Dictionary = b.def.utility
 	match u.kind:
 		"veil","lure": engine.conceal(root,b)
+		"guard_helper":
+			# Charge the ordinary barrier allowance, but never expose this
+			# pool to the hero's pre-hit hook.
+			if not engine.reserve(root,"barrier",u.hp): return
+			b.guard_hp = float(u.hp)
 		"barrier","refill_barrier":
 			if not engine.reserve(root,"barrier",u.hp+u.get("limit",0)*REFILL): return
 			b.barrier = float(u.hp)
@@ -345,6 +351,46 @@ static func move(engine) -> void:
 			b.dash.left = 0
 			engine.record("blocked",{"id":b.id,"pos":engine.world.caster,"dir":offset.normalized()})
 			engine.publish(engine.event(b,"blocked",0,engine.world.caster))
+
+# Rank living recipients at the hit, relative to the hero, within the
+# same cast. A tie has a deterministic winner but proves no preference.
+static func protected_helper(engine, source: Dictionary) -> Dictionary:
+	if source.get("guard_hp",0)<=0 or source.gone or source.end<engine.tick or source.born>=engine.tick: return {}
+	var nearest: bool = source.def.utility.order=="nearest"
+	var best := {}
+	var first := INF
+	var second := INF
+	for key in engine.roots[source.root].members:
+		var peer: Dictionary = engine.bodies[key]
+		if peer.id==source.id or peer.gone or peer.get("hp",0)<=0 or peer.born>=engine.tick or peer.end<engine.tick: continue
+		var squared: float = peer.pos.distance_squared_to(engine.world.caster)
+		var priority := squared if nearest else -squared
+		if priority<first or (priority==first and key<best.id):
+			second = first
+			first = priority
+			best = peer
+		else: second = minf(second,priority)
+	if best.is_empty(): return {}
+	return {"helper":best.id,"order":source.def.utility.order,"distance":sqrt(absf(first)),
+		"runner_up":sqrt(absf(second)) if second<INF else -1.0}
+
+static func protect(engine, recipient: Dictionary, amount: float, bite: bool) -> float:
+	for key in engine.roots[recipient.root].members:
+		var source: Dictionary = engine.bodies[key]
+		var selected := protected_helper(engine,source)
+		if selected.get("helper",0)!=recipient.id: continue
+		var used: float = minf(amount,source.guard_hp)
+		source.guard_hp -= used
+		amount -= used
+		# An intercepted projectile has already been counted exactly once.
+		if bite: engine.stats.blocked += used
+		engine.record("absorb",selected.merged({"id":source.id,"pos":recipient.pos,
+			"actor_at":source.pos,"hero":engine.world.caster,"amount":used,"left":source.guard_hp}))
+		if not source.get("absorbed",false):
+			source.absorbed = true
+			engine.publish(engine.event(source,"absorb",0,recipient.pos))
+		if amount<=0: break
+	return amount
 
 static func absorb(engine, amount: float) -> float:
 	if engine.stopped or amount<=0 or not engine.world.valid(): return amount

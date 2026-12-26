@@ -468,6 +468,9 @@ func event(kind: String, data: Dictionary) -> void:
 			if data.speed>0: note(id,"reflection")
 		"absorb","refill":
 			if data.amount>0: note(id,kind)
+			if data.amount>0 and data.get("runner_up",-1.0)>=0 and data.helper!=id:
+				if data.distance+0.01<data.runner_up: note(id,"shield_nearest")
+				if data.distance>data.runner_up+0.01: note(id,"shield_farthest")
 		"stage": note(id,"stage_"+data.motion)
 		"return":
 			if not data.has("destination"): note(id,"returned_hero")

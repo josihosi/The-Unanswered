@@ -92,10 +92,10 @@ static func _ramp(p: Dictionary, rule: String) -> void:
 		if p.form.path not in ["return","seek_return"]: p.form.path = "return"
 	if rule=="grow_on_block":
 		if p.form.kind!="field": return
-		if p.contact.kind=="intercept" and p.options.any(func(o):return o.kind in ["barrier","refill_barrier"]):
+		if p.contact.kind=="intercept" and p.options.any(func(o):return o.kind in ["barrier","refill_barrier","guard_helper"]):
 			pair = ["block","radius"]
 		elif p.contact.kind=="intercept": pair = ["catch","radius"]
-		elif not p.options.any(func(o):return o.kind in ["barrier","refill_barrier"]):
+		elif not p.options.any(func(o):return o.kind in ["barrier","refill_barrier","guard_helper"]):
 			if not _option(p,{"kind":"barrier","hp":8},Utility.ACTIONS): return
 	var levels := 3
 	for o in p.options:
@@ -259,7 +259,7 @@ static func _matches(d: Dictionary, lock: Dictionary, proof: Dictionary) -> bool
 		var pair: Array = RAMPS[k]
 		if ramp.get("stat")!=pair[1]: return false
 		if ramp.on!=pair[0] and not (k=="grow_on_block" and (ramp.on=="block" or
-				(ramp.on=="catch" and b.get("utility",{}).get("kind") not in ["barrier","refill_barrier"]))): return false
+				(ramp.on=="catch" and b.get("utility",{}).get("kind") not in ["barrier","refill_barrier","guard_helper"]))): return false
 		witness = {"grow_in_flight":"distance_gain","reach_until_miss":"hit_streak",
 			"grow_on_block":"grow_on_"+("absorb" if ramp.on=="block" else str(ramp.on)),"faster_on_return":"accelerate"}[k]
 	else:

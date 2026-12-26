@@ -53,6 +53,7 @@ const IMPACT := {
 	"panic":"panic","temporarily_recruit":"fight_for_me","shrink_enemy":"shrink","transform_enemy":"transform",
 	"carry_then_release":"carry_enemy","intercept_enemy_shots":"catch_shots","drain_on_return":"steal_life_on_return"}
 const BENEFIT := {"absorb_hits":"protect","refill_barrier_from_loot":"repair_shield_with_loot","heal_hero_at_birth":"heal",
+	"guard_helper_nearest_hero":"shield_nearest","guard_helper_farthest_from_hero":"shield_farthest",
 	"heal_hero_if_inside":"heal_inside","heal_nearby_other_helper":"heal_helper","hide_hero_inside":"hide","gather_materials":"collect_loot",
 	"dash":"dash_toward","recoil":"move_opposite","glide":"glide_toward","evade":"move_to_safety",
 	"steer":"steer_with_input","pull_hero_to_struck_foe":"pull_me_to_hit_enemy","hero_backtracks":"retrace_my_steps",
@@ -122,7 +123,7 @@ static func _part(end: int, cited: bool, avoid: Array, child: bool) -> Dictionar
 	fields.actor = _about(C._enum(actors),"A living_helper can move and strike. A disk overlaps foes. Inside/outside test enemy centers within the circle or in the next 48 px beyond it. Ring_edge touches both sides of the rim.")
 	fields.travel = _about(C._enum(paths),"Chase pursues. Straight fires toward or away from the nearest foe once. Fan_out spreads copies (one goes right). Arc, rain and rise track an enemy unless _at_aim or _to_aim fixes the landing on the player’s selected point. Largest/smallest compare collision radius, strongest compares current HP. Launch stays fixed, hero moves. Hit turns on effect, timed turns even on a miss. Use own_gesture for melee or default movement.")
 	fields.enemy_effects = _about(C._list(C._enum(impacts),2,0),"[] for a sensor or emitter. Stun stops foes. Repel_from_object pushes outward from the source. Push_along_path uses heading, even on a ring. Transform_enemy changes the victim. Carry, drain or intercept each needs its own contact. Intercept catches bullets on a disk or helper.")
-	fields.support = _about(C._enum(["none"]+benefits),"Hero unless named otherwise. Steer adds speed along walking input. Glide adds motion along aim. Nearby healing requires 0.2s inside a disk or helper halo. Supply a second living_helper with destructible to receive allied healing. Absorb_hits protects against ordinary hits.")
+	fields.support = _about(C._enum(["none"]+benefits),"Hero unless named otherwise. Steer adds speed along walking input. Glide adds motion along aim. Nearby healing requires 0.2s inside a disk or helper halo. Supply a second living_helper with destructible to receive allied healing. Absorb_hits shields the hero. Guard_helper protects the other helper nearest/farthest from the hero at each hit. Include two living_helper recipients in the same cast (copies 2 works).")
 	if child:
 		fields.parent_attack = _about(C._enum(["none"]+INHERIT),"Copy leaves the ordinary enemy attack on both. Carry moves that attack onto this child. Its parent can still emit on birth or touch, but loses its hit.")
 	fields.only_when = _about(C._enum(gates),"Hero state and source proximity gate creation. Foe_moving and foe_still check the enemy’s own motion at contact. Use recipient glow to mark the affected foe. Moving/still are ongoing states. Front/back use hero facing. Near hero = 128 px, near source = 96 px.")
@@ -303,7 +304,7 @@ static func _actor(part: Dictionary) -> Dictionary:
 			a.motion = "natural"
 		elif part.travel!="own_gesture":
 			return _error("GESTURE","These gestures already move. Use own_gesture or choose a travelling shot, disk or living_helper.")
-	if a.copies>1 and a.hero in ["protect","heal","heal_inside","heal_helper","repair_shield_with_loot"] and a.traits.size()<3: _add(a,"divide_power")
+	if a.copies>1 and a.hero in A.SCALABLE and a.traits.size()<3: _add(a,"divide_power")
 	if a.copies>1 and a.motion in ["stay_here","wear_on_hero"] and a.traits.size()<3 and "single_file" not in a.traits: _add(a,"parallel_row")
 	return a
 
@@ -416,12 +417,21 @@ static func _expand(score: Dictionary) -> Dictionary:
 	for i in range(1,parts.size()):
 		var problem := _edge(sketch,parts,i,score.then[i-1],transfers)
 		if not problem.is_empty(): return problem
-	# A living auxiliary needs an HP pool to receive an ally-only dose.
+	# Only living allies with an HP pool can receive healing or protection.
 	# Do not replace the intended target with the hero or silently add
 	# an unrequested spell. The emitted body and its price stay visible.
 	for i in parts.size():
-		if parts[i].hero!="heal_helper": continue
+		var guard: bool = parts[i].hero in A.GUARDS
+		if not guard and parts[i].hero!="heal_helper": continue
 		var choices: Array = range(parts.size()).filter(func(j):return i!=j and parts[j].actor=="familiar")
+		if guard:
+			var count := 0
+			for j in choices:
+				count += parts[j].copies
+				_add(parts[j],"destructible")
+			if count<2 or sketch.cast_parts!="together":
+				return _error("NO_GUARD_PAIR",hint({"code":"NO_GUARD_PAIR"}))
+			continue
 		if choices.is_empty(): return _error("NO_PATIENT",hint({"code":"NO_PATIENT"}))
 		if not choices.any(func(j):return "destructible" in parts[j].traits):
 			_add(parts[choices.front()],"destructible")
@@ -493,8 +503,7 @@ static func _cost_hint(score: Dictionary, failure: Dictionary, draft: Dictionary
 	var options := []
 	for i in parts.size():
 		var part: Dictionary = parts[i]
-		var scalable: bool = part.support in ["absorb_hits","heal_hero_at_birth","heal_hero_if_inside",
-			"heal_nearby_other_helper","refill_barrier_from_loot"]
+		var scalable: bool = BENEFIT.get(part.support,"") in A.SCALABLE
 		if scalable and metric in ["heal10","barrier","power"] and part.traits.size()<3 and "divide_power" not in part.traits:
 			options.append([i,"traits",part.traits+["divide_power"],"halve "+part.support])
 		if metric in ["vitality","power"] and "destructible" in part.traits:
@@ -635,7 +644,7 @@ static func group_options(plan: Dictionary) -> Dictionary:
 	var detached := []
 	var parts := A.steps(plan.actions)
 	for i in parts.size():
-		if parts[i].hero=="heal_helper" or parts[i].only_when in A.Choices.PERIOD: return {}
+		if parts[i].hero=="heal_helper" or parts[i].hero in A.GUARDS or parts[i].only_when in A.Choices.PERIOD: return {}
 		if i and plan.weave.then[i-1].when=="independent_cast": launches.append(i+1)
 	if launches.size()==1:
 		for j in plan.weave.then.size():
@@ -912,6 +921,7 @@ static func timeline(resolved: Array) -> Array:
 		if part["if"]!="always": row.only_when = GATES.find_key(part["if"])
 		if not part.foes.is_empty(): row.enemy_effects = part.foes.map(func(v):return IMPACT.find_key(v))
 		if part.hero!="nothing": row.support = BENEFIT.find_key(part.hero)
+		if part.hero in A.GUARDS: row.recipient = "other living helper ranked from hero at each incoming hit, same cast"
 		if part.hero in ["heal_inside","heal_helper"]:
 			row.dose = "once after 12 ticks in 84 px" if kind=="living_helper" else "once after 12 ticks inside the disk"
 		if motion in ["boomerang","seek_and_return","fly_pause_return"]:
@@ -991,7 +1001,7 @@ static func _signal(plan: Dictionary,body: Dictionary,actor: Dictionary,i: int,f
 			elif "chase_this_actor" in actor.foes: marker = "pursuit"
 			elif actor.hero!="nothing":
 				var kind: String = A.HERO[actor.hero]
-				marker = {"barrier":"absorb","refill_barrier":"absorb","sanctuary":"recovery","mend":"recovery",
+				marker = {"guard_helper":"absorb","barrier":"absorb","refill_barrier":"absorb","sanctuary":"recovery","mend":"recovery",
 					"restore":"recovery","veil":"divert"}.get(kind,kind)
 			elif emits: marker = "emit"
 			else: return {}
@@ -1012,7 +1022,7 @@ static func _signal(plan: Dictionary,body: Dictionary,actor: Dictionary,i: int,f
 		"crossing":
 			if "cross_only" not in actor.traits: return {}
 		"block":
-			if actor.hero in ["protect","repair_shield_with_loot"]: marker = "absorb"
+			if actor.hero in A.BARRIERS: marker = "absorb"
 			elif strike=="intercept": marker = "catch"
 			elif actor.hero in ["dash_toward","move_opposite","glide_toward","move_to_safety","steer_with_input"]: marker = "blocked"
 			else: return {}
@@ -1048,6 +1058,7 @@ static func hint(feedback: Dictionary) -> String:
 		"LURE_FORM": return "Use enemies_chase_this on a disk or living_helper. Leave its travel stay_here for a stationary decoy."
 		"PIERCE_PATH": return "Remove pierce from the landing, ricochet or stationary part. Keep its effects and follow-ups. Only use pierce on a traveling shot that can pass through foes."
 		"RETURN_BANK": return "Drain needs a return to the moving hero. For a fixed launch point keep that path and use an ordinary effect."
+		"NO_GUARD_PAIR": return "Include two other living helpers together, e.g. independent_cast with living_helper copies 2. Both get 8 HP. Only one is shielded per hit."
 		"NO_PATIENT": return "There is one spell slot. Include another living_helper with destructible, e.g. independent_cast in group together. A healer cannot heal itself."
 		"REGION": return "Inside and outside circles affect enemy centers. Put an enemy effect on a disk or use a contact child. Choose disk for a hero benefit or interception."
 		"SANCTUARY": return "Use a living_helper or a disk to heal a nearby hero or a distinct wounded helper. A ring_edge touches only the rim."

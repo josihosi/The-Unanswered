@@ -118,7 +118,7 @@ static func _producer(r: Dictionary, d: Dictionary) -> String:
 		if r.event=="land" and not b.has("flight"): return "NO_FLIGHT"
 		if r.event=="wall" and not b.has("walls"): return "NO_WALL"
 		if r.event=="slam": return "RECEIPT_EVENT"
-		if r.event=="absorb" and b.get("utility",{}).get("kind") not in ["barrier","refill_barrier"]: return "NO_BARRIER"
+		if r.event=="absorb" and b.get("utility",{}).get("kind") not in ["barrier","refill_barrier","guard_helper"]: return "NO_BARRIER"
 		if r.event=="blocked" and b.get("utility",{}).get("kind") not in Options.Utility.DRIVES: return "NO_DASH"
 		if r.event=="destroyed" and not b.has("vitality"): return "NO_HEALTH"
 		if r.event == "transfer" and b.kind != "shot": return "SHOT_ONLY"
@@ -379,9 +379,9 @@ static func _carriers(d: Dictionary, source: int) -> Array:
 
 static func _payoffs(d: Dictionary) -> Dictionary:
 	for i in d.bodies.size():
-		if d.bodies[i].get("utility",{}).get("kind")!="mend": continue
+		if d.bodies[i].get("utility",{}).get("kind") not in ["mend","guard_helper"]: continue
 		if not range(d.bodies.size()).any(func(j):return j!=i and d.bodies[j].has("vitality")):
-			return {"code":"NO_PATIENT","body":i+1,"hint":"Include a separate companion with vitality in this spell. Healing cannot target the healer."}
+			return {"code":"NO_PATIENT","body":i+1,"hint":"Include a separate companion with vitality in this spell. Support cannot target its own source."}
 	var deposits := {}
 	var settlements := {}
 	var practical: bool = d.bodies.any(func(b):return b.has("utility") or b.has("vitality"))

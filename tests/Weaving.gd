@@ -143,7 +143,7 @@ func _protocol() -> void:
 	var replacement := W.schema("change_part",{"avoid":no,"parts":2,"handle":1})
 	var allowed: Array = variants.enemy_effects.items.enum+variants.support.enum
 	var live: Array = first_options.enemy_effects.items.enum+first_options.support.enum
-	for e in ["damage","electric_hit","temporarily_recruit","poison","set_alight","drain_on_return","heal_hero_at_birth","heal_hero_if_inside","heal_nearby_other_helper","dash","evade","swap_hero_with_foe","carry_then_release","throw_randomly"]:
+	for e in ["damage","electric_hit","temporarily_recruit","poison","set_alight","drain_on_return","heal_hero_at_birth","heal_hero_if_inside","heal_nearby_other_helper","guard_helper_nearest_hero","guard_helper_farthest_from_hero","dash","evade","swap_hero_with_foe","carry_then_release","throw_randomly"]:
 		t.check(e not in allowed and e in live,"direct exclusion "+e)
 	t.check("living_helper" not in variants.actor.enum and "automatic" not in limited.properties.start.enum and
 		"random_one_each_cast" not in limited.properties.group.enum and "half_chance_per_hit" not in limited.properties.then.items.properties.when.enum,
@@ -170,7 +170,7 @@ func _wire(opening: Dictionary) -> void:
 		t.check(path not in d.travel.enum and path in extra.travel.anyOf[1].enum,"child-only reference "+path)
 	for code in ["rain_at_aim","arc_to_aim","rise_at_aim","straight_away_from_enemy","chase_smallest_enemy","chase_largest_enemy","chase_strongest_enemy","chase_hit_then_return_to_launch","chase_hit_then_return_to_hero","chase_then_timed_return_to_hero","chase_then_timed_return_to_launch"]:
 		t.check(code in d.travel.enum,"explicit launch relationship "+code)
-	for code in ["heal_hero_if_inside","heal_hero_at_birth","heal_nearby_other_helper"]:
+	for code in ["heal_hero_if_inside","heal_hero_at_birth","heal_nearby_other_helper","guard_helper_nearest_hero","guard_helper_farthest_from_hero"]:
 		t.check(code in d.support.enum and code not in d.enemy_effects.items.enum,"explicit support "+code)
 	t.check("stun_on_contact" in d.enemy_effects.items.enum and "alternate_on_successive_casts" in p.properties.group.enum and
 		"after_one_whole_orbit" in p.properties.then.items.properties.when.enum,"states, events and separate casts")

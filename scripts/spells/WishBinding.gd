@@ -14,7 +14,7 @@ const SWITCH := {"on_wall":"on_wall","on_expiry":"on_timeout","on_return":"on_re
 const TIMES := {"automatic":"auto","on_command":"invoke","when_hurt":"hurt","when_my_weapon_hits":"weapon_hit","when_movement_starts":"start_walking","when_movement_stops":"stop_walking"}
 const COUNTS := {"one":1,"two":2,"three":3}
 const MOVERS := ["projectile","familiar","area"]
-const SHAREABLE := ["protect","heal","heal_inside","heal_helper","repair_shield_with_loot"]
+const SHAREABLE := Actions.SCALABLE
 const RELAY := ["pass_between_foes","bounce_between_foes","seek","fly","natural"]
 var edits := []
 var parts := []
@@ -263,7 +263,7 @@ func _pose(i: int, c: Dictionary) -> void:
 			if a.only_when in ["still","moving"]: _assign(i,a,"only_when","always")
 		if c.when=="hit_streak_until_miss" and a.actor in ["sweep","thrust"] and not a.foes.is_empty():
 			_trait(i,"extend_until_miss",["grow_after_hit"])
-		if c.action=="grow" and c.when=="on_block" and a.actor=="area" and a.hero in ["protect","repair_shield_with_loot"]:
+		if c.action=="grow" and c.when=="on_block" and a.actor=="area" and a.hero in Actions.BARRIERS:
 			_trait(i,"grow_when_blocking",["grow_after_hit"])
 		if c.action=="grow" and c.when=="in_flight" and a.actor in ["projectile","familiar"] and a.motion in RELAY:
 			_trait(i,"grow_as_it_flies",["grow_after_hit"])

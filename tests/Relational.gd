@@ -8,6 +8,7 @@ func run(runner) -> bool:
 	_homes()
 	_budget_advice()
 	_doses()
+	_protection()
 	_regions()
 	_swap_form()
 	_release()
@@ -462,3 +463,77 @@ func _rank() -> void:
 				if not ties: _take(actor+"/"+size,pick,rt,{"hits":hits,"locks":locks})
 				else: rt.stop()
 		_compare()
+
+func _protection() -> void:
+	for order in ["nearest","farthest"]:
+		var effect := "guard_helper_nearest_hero" if order=="nearest" else "guard_helper_farthest_from_hero"
+		var source := V.part("living_helper","stay_here",[effect])
+		var others := V.part("living_helper","stay_here",[],{"copies":2})
+		var absent := W.start(V.idea(source),"Test",V.Compiler.blank(),{},0,{})
+		t.check(not absent.ok and absent.feedback.code=="NO_GUARD_PAIR","require recipients instead of a player shield")
+		var p := _compile(source,[V.after("independent_cast",others)],"quick")
+		if p.is_empty(): continue
+		t.check(p.review.data.bounds.vitality==16 and p.review.data.bounds.barrier==8,"two health pools and one bounded shield")
+		var w := World.new()
+		var rt := Runtime.new(p.review,w)
+		rt.monitor = Monitor.new()
+		rt.step(true)
+		var helpers := rt.bodies.values().filter(func(b):return b.type==2)
+		if helpers.size()!=2:
+			t.check(false,"expected pair, got "+str(helpers.size()))
+			rt.stop()
+			continue
+		var a: Dictionary = helpers[0]
+		var b: Dictionary = helpers[1]
+		var giver: Dictionary = rt.bodies.values().filter(func(body):return body.type==1).front()
+		var anchor := w.caster
+		var outward: Vector2 = b.pos.direction_to(a.pos)
+		t.check(a.pos.distance_to(b.pos)>32,"distinct companions "+str([a.pos,b.pos]))
+		t.check(rt.absorb(3.0)==3.0 and giver.guard_hp==8,"hero cannot use the ally pool")
+		var history := []
+		for side in [1,-1]:
+			var expected: Dictionary = a if (side==1)==(order=="nearest") else b
+			var other: Dictionary = b if expected.id==a.id else a
+			w.caster = anchor+outward*75*side
+			for helper in [a,b]:
+				var key: int = helper.id+100*side+200
+				w.add(key,helper.pos,400)
+				w.foes[key].damage = 5 if side==-1 else 3
+			rt.step(false)
+			var blocked: Array = rt.events.filter(func(e):return e.kind=="absorb")
+			var wounds: Array = rt.events.filter(func(e):return e.kind=="wound")
+			t.check(blocked.size()==1 and blocked[0].id==giver.id and blocked[0].helper==expected.id and
+				blocked[0].order==order and blocked[0].pos==expected.pos and blocked[0].amount==(3 if side==1 else 5),
+				"measured live ranking "+str([order,side,blocked]))
+			t.check(wounds.size()==1 and wounds[0].id==other.id and giver.guard_hp==(5 if side==1 else 0),
+				"only unprotected victim is wounded "+str(wounds))
+			history.append([w.caster,a.hp,b.hp,giver.guard_hp])
+		var last: Dictionary = b if order=="nearest" else a
+		w.add(999,last.pos,400)
+		rt.step(false)
+		t.check(rt.stats.blocked==8 and last.hp==1 and not rt.fault and rt.events.all(func(e):return e.kind!="absorb"),
+			"same pool exhausted across changes "+str([rt.stats.blocked,last.hp]))
+		_take(effect,p,rt,history)
+		_guard_tie(p,order)
+	_compare()
+
+func _guard_tie(p: Dictionary,order: String) -> void:
+	var w := World.new()
+	var rt := Runtime.new(p.review,w)
+	rt.monitor = Monitor.new()
+	rt.step(true)
+	var helpers := rt.bodies.values().filter(func(b):return b.type==2)
+	helpers.sort_custom(func(a,b):return a.id<b.id)
+	var focus: Dictionary = helpers.front()
+	var spread: Vector2 = w.caster.direction_to(focus.pos)
+	var shot = _wound(w,900,10)
+	shot.before = focus.pos+spread*55
+	shot.after = focus.pos+spread*3
+	rt.step(false,false,[shot])
+	var paid: Array = rt.events.filter(func(e):return e.kind=="absorb")
+	t.check(paid.size()==1 and paid[0].helper==focus.id and paid[0].distance==paid[0].runner_up and
+		paid[0].amount==8 and focus.hp==6 and helpers.back().hp==8 and rt.stats.blocked==10 and shot.done,
+		"stable tie, one claimed projectile, leftover damage "+str([order,paid,focus.hp,rt.stats.blocked]))
+	var satisfied := M.assess(p.facts,rt.monitor.result(),p.assigned)
+	t.check(not satisfied.unconfirmed.is_empty(),"tied targets cannot establish which rank was chosen")
+	rt.stop()

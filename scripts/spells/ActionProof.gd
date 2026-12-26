@@ -31,7 +31,7 @@ static func _required(contract: Dictionary, a: Dictionary, i: int) -> Array:
 	var when: String = "also_on_cast" if i==0 else contract.then[i-1].when
 	if when=="on_block":
 		var emitter: Dictionary = Plan.steps(contract)[Plan.parent(contract,i)]
-		required.append("absorb_source" if emitter.hero in ["protect","repair_shield_with_loot"] else "phase_source")
+		required.append("absorb_source" if emitter.hero in Plan.BARRIERS else "phase_source")
 	else: required.append(SOURCES[when]+"_source")
 	if when in Plan.REPLACE: required.append_array(["after_parent","replaced_in_place","new_outline"])
 	if when=="split_on_touch": required.append("fragmented")
@@ -70,7 +70,8 @@ static func _required(contract: Dictionary, a: Dictionary, i: int) -> Array:
 		required.append_array(["connected_pair","link_paid"])
 	if a.hero!="nothing":
 		var u: String = Plan.HERO[a.hero]
-		if u=="refill_barrier": required.append_array(["retrieve","refill","absorb"])
+		if u=="guard_helper": required.append_array(["absorb",a.hero])
+		elif u=="refill_barrier": required.append_array(["retrieve","refill","absorb"])
 		else: required.append({"veil":"divert","restore":"heal","barrier":"absorb"}.get(u,u))
 	match a.toward:
 		"closing_enemy","only_struck_enemy":

@@ -113,6 +113,9 @@ func consume() -> void:
 				_cue("warning",e,28,{"bearing":e.pos.direction_to(e.at),"count":e.count})
 			"pull","push": _cue(e.kind,e,10,{"from":e.origin})
 			"absorb","blocked":
+				if e.has("helper"):
+					_animate(h,"action",14)
+					_cue("beam",e,10,{"from":e.actor_at})
 				if not accents.has(h) or e.kind!=accents[h].when: _cue("rim",e,12)
 			"exchange","dash","recoil","glide","steer","evade","backtrack","retrieve": _cue("beam",e,10,{"from":e.from})
 			"grapple": _cue("beam",e,8,{"from":e.at})
@@ -308,6 +311,13 @@ func _draw() -> void:
 			var corner: Vector2 = frames[b.id].get("portrait",frames[b.id].at)-Vector2(15,24)
 			draw_rect(Rect2(corner,Vector2(30,5)),INK)
 			draw_rect(Rect2(corner+Vector2.ONE,Vector2(28.0*b.hp/b.def.vitality,3)),FRIEND)
+		if b.get("guard_hp",0.0)>0:
+			var selected := Dynamics.Utility.protected_helper(game,b)
+			if frames.has(selected.get("helper",0)):
+				var safe: Vector2 = frames[selected.helper].get("portrait",frames[selected.helper].at)
+				var ratio: float = b.guard_hp/b.def.utility.hp
+				draw_arc(safe,23,-PI/2,TAU*ratio-PI/2,32,Color(FRIEND,0.92),2.5)
+				_label(safe+Vector2(17,-20),str(ceili(b.guard_hp)),FRIEND)
 		if b.get("barrier",0.0)>0:
 			var ratio: float = b.barrier/b.def.utility.hp
 			draw_arc(game.world.caster,28,-PI/2,TAU*ratio-PI/2,38,Color(FRIEND,0.84),3)

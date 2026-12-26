@@ -25,7 +25,11 @@ const DIRECTIONS := {"push_along_aim":"along_aim","push_away_from_me":"away_from
 const CONTACTS := {"soak":"slow","shock":"damage","push_along_aim":"push","push_away_from_me":"push","fling_randomly":"push","hurt":"damage","knock_away":"push","pull_here":"pull","ignite":"burn","poison":"burn","slow":"slow",
 	"stun":"stun","scare_away":"fear","fear_this_object":"fear","panic":"panic","fight_for_me":"charm","shrink":"shrink",
 	"transform":"transfigure","carry_enemy":"capture","chase_this_actor":"lure","catch_shots":"intercept","steal_life_on_return":"drain"}
+const GUARDS := ["shield_nearest","shield_farthest"]
+const BARRIERS := ["protect","repair_shield_with_loot"]+GUARDS
+const SCALABLE := ["heal","heal_inside","heal_helper"]+BARRIERS
 const HERO := {"nothing":"","protect":"barrier","repair_shield_with_loot":"refill_barrier","heal":"restore","heal_inside":"sanctuary","heal_helper":"mend",
+	"shield_nearest":"guard_helper","shield_farthest":"guard_helper",
 	"hide":"veil","collect_loot":"retrieve","dash_toward":"dash","move_opposite":"recoil","glide_toward":"glide",
 	"move_to_safety":"evade","steer_with_input":"steer","pull_me_to_hit_enemy":"grapple","retrace_my_steps":"backtrack","swap_positions":"exchange"}
 const REPLACE := ["replace_after_pause","replace_on_touch"]
@@ -47,7 +51,7 @@ const AUTOMATIC := "natural"
 
 static func step_schema(avoid := []) -> Dictionary:
 	var contacts := CONTACTS.keys().filter(func(k):return ("damage" not in avoid or k not in ["hurt","shock","ignite","poison","fight_for_me","steal_life_on_return"]) and ("heal" not in avoid or k!="steal_life_on_return") and ("random" not in avoid or k!="fling_randomly"))
-	var hero := HERO.keys().filter(func(k):return ("movement" not in avoid or HERO[k] not in ["dash","recoil","glide","steer","grapple","evade","backtrack","exchange"]) and ("heal" not in avoid or k not in ["heal","heal_inside","heal_helper"]) and ("companion" not in avoid or k!="heal_helper"))
+	var hero := HERO.keys().filter(func(k):return ("movement" not in avoid or HERO[k] not in ["dash","recoil","glide","steer","grapple","evade","backtrack","exchange"]) and ("heal" not in avoid or k not in ["heal","heal_inside","heal_helper"]) and ("companion" not in avoid or (k!="heal_helper" and k not in GUARDS)))
 	return C._object({"actor":C._enum(FORMS.keys().filter(func(k):return k!="familiar" or "companion" not in avoid)),
 		"motion":C._enum([AUTOMATIC]+PATHS.keys()),"toward":C._enum([AUTOMATIC]+TARGETS.keys()),
 		"foes":C._list(C._enum(contacts),2,0),"hero":C._enum(hero),
@@ -197,6 +201,7 @@ static func _hero(which: String, shared := false) -> Dictionary:
 	var k: String = HERO[which]
 	match k:
 		"veil": return {"kind":k,"ticks":36,"limit":3}
+		"guard_helper": return {"kind":k,"hp":4 if shared else 8,"order":which.trim_prefix("shield_")}
 		"barrier": return {"kind":k,"hp":4 if shared else 8}
 		"refill_barrier": return {"kind":k,"hp":4 if shared else 8,"radius":160,"limit":1 if shared else 2}
 		"restore","sanctuary","mend": return {"kind":k,"hp":2 if shared else 4}
@@ -214,7 +219,7 @@ static func _contact(a: Dictionary, r: Dictionary, events: Array, i: int, impact
 	if a.foes.is_empty() or a.foes.all(func(k):return k=="chase_this_actor"):
 		if "pierce" in a.traits or "repeat_on_contact" in a.traits:
 			return _problem(i,"CONTACT_NEEDED","Specify the actual effect under foes to repeat it. A sensor can instead trigger first_touch once.")
-		if "grow_when_blocking" in a.traits and a.hero in ["protect","repair_shield_with_loot"]:
+		if "grow_when_blocking" in a.traits and a.hero in BARRIERS:
 			# A shield with no enemy payload needs a physical use for its
 			# expanded disk. The proposed reach is shown before acceptance.
 			return {"kind":"intercept","shots":2}
@@ -299,7 +304,7 @@ static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, elem
 		options.append({"kind":"art_extent","percent":70 if "smaller" in a.traits else 135})
 	if i==0 and plan.cast_parts!="together":
 		options.append({"kind":"choice","mode":MODES[plan.cast_parts]})
-	if "divide_power" in a.traits and a.hero not in ["protect","heal","heal_inside","heal_helper","repair_shield_with_loot"]:
+	if "divide_power" in a.traits and a.hero not in SCALABLE:
 		return _problem(i,"DIVIDE_POWER","Split barrier or healing only. For other actions reduce copies or repeats.")
 	if a.hero!="nothing":
 		var power := _hero(a.hero,"divide_power" in a.traits)
@@ -318,7 +323,10 @@ static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, elem
 	if "knock_away" in a.foes or "pull_here" in a.foes or not axes.is_empty():
 		options.append({"kind":"force","distance":30 if profile!="quick" or r.target=="two_enemies_together" else 20})
 	if "destructible" in a.traits or "on_destroyed" in events:
-		options.append({"kind":"vitality","hp":16})
+		# A ranked pair shares the ordinary 16 HP allocation. Each body
+		# still pays its full separate interception cost.
+		var ranked := steps(plan).any(func(part):return part.hero in GUARDS)
+		options.append({"kind":"vitality","hp":8 if ranked else 16})
 	if "delay_briefly" in a.traits: options.append({"kind":"delay","ticks":18})
 	if "delay_half_second" in a.traits: options.append({"kind":"delay","ticks":30})
 	if "delay_one_second" in a.traits: options.append({"kind":"delay","ticks":60})
@@ -331,7 +339,7 @@ static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, elem
 			options.append({"kind":"ramp","on":"hero_hurt","stat":"speed" if trait_id=="faster_on_hero_damage" else "slowdown","levels":3})
 		if trait_id in ["grow_as_it_flies","grow_after_hit","grow_when_blocking","grow_after_collecting","extend_until_miss","faster_after_return"]:
 			var growth := "absorb"
-			if contact.kind=="intercept": growth = "block" if a.hero in ["protect","repair_shield_with_loot"] else "catch"
+			if contact.kind=="intercept": growth = "block" if a.hero in BARRIERS else "catch"
 			var on: String = {"grow_as_it_flies":"distance","grow_after_hit":"hit","grow_when_blocking":growth,
 				"grow_after_collecting":"retrieve","extend_until_miss":"hit_streak","faster_after_return":"return"}[trait_id]
 			var stat := "reach" if on=="hit_streak" else ("speed" if on=="return" else "radius")
@@ -366,7 +374,7 @@ static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, elem
 # A visual accent is tied to an engine event, never an invented hit.
 static func _flourish(part: Dictionary, input: Dictionary, pattern: String) -> Dictionary:
 	var at := "spawn"
-	if input.hero in ["protect","repair_shield_with_loot"]: at = "absorb"
+	if input.hero in BARRIERS: at = "absorb"
 	elif input.hero=="collect_loot": at = "retrieve"
 	elif part.contact.kind=="intercept": at = "catch"
 	elif part.contact.kind!="passive": at = "hit"

@@ -48,7 +48,7 @@ static func check(body: Dictionary) -> Dictionary:
 			(body.kind!="zone" and ramp.on not in ["distance","hit"]):
 		return {"code":"RADIUS_RAMP","hint":"A projectile or companion gains radius on distance or hit. A disk field supports other events. Avoid wall motion."}
 	var utility: String = body.get("utility",{}).get("kind","")
-	if (ramp.on in ["absorb","block"] and utility not in ["barrier","refill_barrier"]) or (ramp.on=="retrieve" and utility not in ["retrieve","refill_barrier"]):
+	if (ramp.on in ["absorb","block"] and utility not in ["barrier","refill_barrier","guard_helper"]) or (ramp.on=="retrieve" and utility not in ["retrieve","refill_barrier"]):
 		return {"code":"RAMP_SOURCE","hint":"Absorb needs a barrier. Retrieve needs a collector on this same form."}
 	return {}
 
