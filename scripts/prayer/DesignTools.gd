@@ -71,12 +71,12 @@ static func _composition(handle: int, wire: bool, avoid := []) -> Dictionary:
 		"drain":{"hits":C._enum([1,2,3]),"element":C._enum(ELEMENTS)},"passive":{}}
 	if "damage" in avoid or "heal" in avoid: contacts.erase("drain")
 	if "companion" in avoid: contacts.erase("capture")
-	var motion := {"path":C._enum(["straight","homing","bounce","homing_bounce","orbit","reverse_orbit","spiral",
+	var motion := {"path":C._enum(["straight","homing","bounce","homing_bounce","relay","orbit","reverse_orbit","spiral",
 		"return","seek_return","fixed","follow_owner","follow_behind"]),"speed":C._enum(["slow","normal","fast"])}
 	var forms := {"projectile":motion,"companion":motion,"field":motion,"ring":motion,"trail":motion,
 		"sweep":{},"thrust":{},"pin":{},"retrace":{}}
 	if "companion" in avoid: forms.erase("companion")
-	var part := C._object({"form":C._kind(forms),"aim":C._enum(["nearest","strongest","away","cursor","movement","backward","forward","radial"]),
+	var part := C._object({"form":C._kind(forms),"aim":C._enum(["nearest","strongest","same_foe","another_foe","away","cursor","movement","backward","forward","radial"]),
 		"copies":C._enum([1,2,3]),"size":C._enum(["small","medium","large"]),
 		"duration":C._enum(["brief","medium","lasting"]),"contact":C._kind(contacts),"options":Options.schema(avoid)})
 	var reference := {"$ref":"#/$defs/part"} if wire else part
@@ -84,7 +84,7 @@ static func _composition(handle: int, wire: bool, avoid := []) -> Dictionary:
 		"accent":{"shape":C._enum(Layout.SHAPES),"palette":C._enum(["inherit"]+C.PALETTES)},
 		"figure":_motif().properties})
 	var events := ["on_spawn","on_cast","on_touch","on_hit","sometimes_on_hit","on_defeat","convert_defeat","on_expiry","on_return","on_release",
-		"on_first_block","on_wall","on_slam","on_blocked","on_destroyed","on_second_hit","on_third_hit","on_fourth_hit","after_half_second","drop_three","drop_five"]
+		"on_first_block","on_wall","on_slam","on_blocked","on_destroyed","on_second_hit","on_third_hit","on_fourth_hit","on_last_hit","after_half_second","drop_three","drop_five"]
 	if "random" in avoid: events.erase("sometimes_on_hit")
 	var reaction := C._object({"from":C._enum(["main","previous"]),
 		"when":C._enum(events),

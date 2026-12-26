@@ -53,6 +53,8 @@ static func install(engine, root: Dictionary, b: Dictionary) -> void:
 			"fraction": 0, "jump": false}], "sealed": false}
 	engine.record("spawn", {"id": b.id, "pos": b.pos, "type": b.type, "gen": b.gen,
 		"parent": b.parent, "ordinal": b.ordinal, "credit": b.credit, "dir": b.dir})
+	if b.has("trigger_foe"):
+		engine.record("bind_target",{"id":b.id,"parent":b.parent,"target":-b.trigger_foe,"pos":b.pos})
 	if b.def.has("utility"): Utility.start(engine,root,b)
 
 static func legal_frame(engine, b: Dictionary, frame: int) -> bool:
@@ -82,15 +84,24 @@ static func turn(engine, b: Dictionary, depart: bool, at: Vector2) -> void:
 	if not depart: engine.publish(engine.event(b, "turn", 0, at))
 
 static func _seek(engine, b: Dictionary, m: Dictionary, immediate := false) -> void:
+	var guidance: Dictionary = b.def.get("guidance",{})
+	var fixed: bool = guidance.get("contact")=="locked" and b.def.path.kind!="rebound"
 	if not engine.exists(b.lock) or b.pos.distance_to(engine.pos(b.lock)) > m.reach:
 		b.lock = 0
+		# A committed pursuer never adopts an unmarked bystander when the
+		# selected enemy dies or leaves range. Rebounds explicitly change legs.
+		if fixed and b.has("committed"): return
 		if b.retargets > 4: return
 		var skip: Dictionary = b.exclude.duplicate()
 		skip.merge(b.visited)
-		var guidance: Dictionary = b.def.get("guidance",{})
-		var picks: Array = engine.world.pick(b.pos,m.reach,1,guidance.get("order","nearest"),skip)
+		var picks: Array = []
+		if b.def.get("recipient")=="same_foe":
+			if engine.exists(b.trigger_foe) and b.pos.distance_to(engine.pos(b.trigger_foe))<=m.reach:
+				picks.append(b.trigger_foe)
+		else: picks = engine.world.pick(b.pos,m.reach,1,guidance.get("order","nearest"),skip)
 		if not picks.is_empty():
 			b.lock = picks[0]
+			if fixed: b.committed = b.lock
 			b.retargets += 1
 			if m.turn>0:
 				engine.observe(b.type,"homing")
@@ -110,6 +121,11 @@ static func bounce(engine, b: Dictionary, target: int, at: Vector2) -> void:
 	if b.visited.size() >= b.def.path.legs:
 		engine.retire(b.id)
 		return
+	if b.def.has("handoff"):
+		b.holder = target
+		b.depart_at = engine.tick+b.def.handoff
+		engine.record("attach",{"id":b.id,"target":-target,"duration":b.def.handoff,"pos":at})
+		return
 	_seek(engine, b, b.def.path, true)
 	if not b.lock:
 		engine.retire(b.id)
@@ -120,6 +136,16 @@ static func bounce(engine, b: Dictionary, target: int, at: Vector2) -> void:
 static func _path(engine, b: Dictionary, m: Dictionary, age: int) -> void:
 	var speed: float = b.get("earned_speed",m.get("speed",0)) / 60.0
 	if b.frozen: return
+	if b.has("holder"):
+		if engine.tick<b.depart_at:
+			if engine.exists(b.holder): b.pos = engine.pos(b.holder)
+			return
+		_seek(engine,b,m,true)
+		if not b.lock: return
+		b.pass_id += 1
+		b.previous_foe = b.holder
+		b.erase("holder")
+		engine.record("rebound",{"id":b.id,"pos":b.pos,"source":-b.previous_foe,"target":-b.lock,"dir":b.dir})
 	if b.def.has("walls"):
 		_advance_to_wall(b,wall_speed(b)/60.0)
 		return

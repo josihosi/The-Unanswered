@@ -263,7 +263,13 @@ static func _heading(engine, root: Dictionary, ctx: Dictionary, a: Dictionary, a
 		"move": aim = engine.world.heading
 		"radial": aim = Vector2.RIGHT
 		"nearest", "strongest":
-			var targets: Array = engine.world.pick(at, 480, 1, a.heading, ctx.e.exclude)
+			# Exclude the triggering enemy *before* ranking successors. Picking
+			# first and filtering at impact can send the entire flight astray.
+			var skip: Dictionary = ctx.e.exclude
+			if a.get("exclude",false) and ctx.e.subject:
+				skip = skip.duplicate()
+				skip[ctx.e.subject] = true
+			var targets: Array = engine.world.pick(at, 480, 1, a.heading, skip)
 			if targets.is_empty(): return Vector2.ZERO
 			aim = Motion.direction(engine.pos(targets[0])-at, aim)
 		"toward":
@@ -321,7 +327,10 @@ static func _prepare(engine, root: Dictionary, r: Dictionary, e: Dictionary, tar
 					if a.frame != "world":
 						frame = _ref(engine, root, ctx, a.frame)
 						if not engine.exists(frame): return {}
-					heading = _heading(engine, root, ctx, a, at)
+					if def.get("recipient")=="same_foe":
+						if e.subject>=0 or e.subject==engine.OWNER or not engine.exists(e.subject): return {}
+						heading = Motion.direction(engine.pos(e.subject)-at,e.dir)
+					else: heading = _heading(engine, root, ctx, a, at)
 					if heading.is_zero_approx(): return {}
 					if def.get("path", {}).get("kind") == "playback":
 						if not root.tracks.get(def.path.track, {}).get("sealed", false): return {}
@@ -349,6 +358,7 @@ static func _prepare(engine, root: Dictionary, r: Dictionary, e: Dictionary, tar
 						b.defeat = e.defeat
 						b.formation = root.formations+1
 					if a.get("exclude", false) and e.subject: b.exclude[e.subject] = true
+					if def.has("recipient"): b.trigger_foe = e.subject
 					if j == 0: ctx.refs[out] = b.id
 					ctx.new[b.id] = b
 					op.instances.append(b)

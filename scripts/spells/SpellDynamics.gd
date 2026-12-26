@@ -143,6 +143,7 @@ static func _occupancy(engine, b: Dictionary, id: int, spans: Array, events: Dic
 	else: b.inside.erase(id)
 
 static func _sense(engine, b: Dictionary, contacts: Array, groups: Dictionary) -> void:
+	if b.has("holder"): return
 	var listeners: Dictionary = engine.spell.children.get(b.type, {})
 	if not SENSE.any(func(key): return listeners.has(key)): return
 	if b.def.kind == "link":
@@ -157,6 +158,8 @@ static func _sense(engine, b: Dictionary, contacts: Array, groups: Dictionary) -
 			(age-1.0)/shape.active,age/float(shape.active))
 		for hit in impacts:
 			if b.def.get("only_victim",false) and b.frame!=-hit.id: continue
+			if b.def.get("recipient")=="same_foe" and b.trigger_foe!=-hit.id: continue
+			if b.exclude.has(-hit.id): continue
 			_item(contacts,b,-hit.id,"contact",hit.t,_at(b,hit.t),b.dir,engine.tick)
 		return
 	var low: Vector2 = b.pos
@@ -183,6 +186,7 @@ static func _sense(engine, b: Dictionary, contacts: Array, groups: Dictionary) -
 	var tested := {}
 	for id in candidates:
 		if b.def.get("only_victim",false) and b.frame!=-id: continue
+		if b.def.get("recipient")=="same_foe" and b.trigger_foe!=-id: continue
 		if b.def.get("guidance",{}).get("contact")=="locked" and b.lock!=-id: continue
 		if b.exclude.has(-id) or b.visited.has(-id) or not engine.world.targetable(id): continue
 		var f: Dictionary = engine.world.foes[id]

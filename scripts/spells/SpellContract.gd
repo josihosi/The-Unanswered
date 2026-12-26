@@ -3,7 +3,7 @@ extends RefCounted
 ## All times are 60 Hz ticks. All distances are arena pixels.
 
 const VERSION := "forge-4"
-const RULES := "ledger-5"
+const RULES := "ledger-6"
 const HZ := 60
 const RATE := 14
 const MAX_DECISIONS := 20

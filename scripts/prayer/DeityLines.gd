@@ -294,6 +294,9 @@ static func _feature(key: String) -> String:
 		"slam":["pushing a foe into a wall","удар врага о стену"],
 		"grow":["a growing field","растущее поле"],"accelerate":["gaining speed","ускорение"],
 		"wall_impact":["a wall impact","удар о стену"],"victim_only":["one locked target","одна закреплённая цель"],
+		"same_foe":["hitting the original foe again","удар по той же цели"],
+		"another_foe":["hitting a different foe","удар по другому врагу"],
+		"handoff":["passing between foes","передача от врага к врагу"],
 		"repeat_victim":["repeat hits on the same foe","повторные попадания по одной цели"],
 		"follow_source":["following its maker","движение за источником"],"follow_owner":["following you","следование за тобой"],
 		"follow_victim":["following a foe","следование за врагом"],"moving_field":["moving field","подвижное поле"],
@@ -579,6 +582,11 @@ static func _body(d: Dictionary, id: int) -> String:
 	var b: Dictionary = d.bodies[id-1]
 	var parts := PackedStringArray([_entity(d,id),Ui.seconds(b.life)])
 	if b.has("utility"): parts.append(_utility(b.utility))
+	if b.has("recipient"):
+		parts.append(say("only the triggering foe","только исходная цель") if b.recipient=="same_foe" else
+			say("excludes the triggering foe","исключает исходную цель"))
+	if b.has("handoff"):
+		parts.append(say("rests 0.2s then passes to a new foe","через 0,2 с передаётся новому врагу"))
 	if b.has("ramp"):
 		var change := say("+18 px radius","радиус +18 пкс") if b.ramp.stat=="radius" else say("+15% base speed","скорость +15% от базовой")
 		var cause: String = {"absorb":say("each absorbed hit","поглощения удара"),
@@ -594,7 +602,7 @@ static func _body(d: Dictionary, id: int) -> String:
 		var shape: Dictionary = b.shape
 		parts.append(term(_motion(d,id)))
 		if b.get("only_victim",false): parts.append(say("only the attached foe","только выбранный враг"))
-		if b.has("guidance"):
+		if b.has("guidance") and b.get("recipient")!="same_foe":
 			var order := {"nearest":term("nearest"),"strongest":say("highest HP","больше всего HP"),
 				"weakest":say("lowest HP","меньше всего HP"),"farthest":say("farthest","самый дальний")}
 			parts.append(say("when pursuit starts · ","при начале погони · ")+order[b.guidance.order])

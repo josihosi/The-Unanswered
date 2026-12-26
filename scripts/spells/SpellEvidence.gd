@@ -8,7 +8,7 @@ const MOTION := ["homing","enemy_bounce","wall_bounce","orbit","spiral","return"
 const EFFECT := ["damage","slow","burn","stun","push","pull","capture","fear","panic","charm",
 	"barrier","intercept","heal","retrieve","companion","destructible","split","pierce","chain",
 	"link","pulse","manual_modes","sequence","random","conditional","defeat","destroyed","wall_impact","slam","mark","share"]
-const SPECIAL := ["repeat_victim","victim_only","delay","hit_count","custom_audio",
+const SPECIAL := ["repeat_victim","victim_only","same_foe","another_foe","handoff","delay","hit_count","custom_audio",
 	"permanent","freehand","world_change","inventory_change","other_effect"]
 const AVOID := ["damage","heal","movement","companion","random","automatic"]
 const FEATURES := MOTION+EFFECT+SPECIAL
@@ -16,7 +16,7 @@ const MARKERS := ["catch","wall","return","rebound","destroyed","absorb","dash",
 
 static func category(key: String) -> String:
 	if key in MOTION or key=="movement": return "motion"
-	if key in ["victim_only","repeat_victim"]: return "target"
+	if key in ["victim_only","repeat_victim","same_foe","another_foe","handoff"]: return "target"
 	if key in ["delay","hit_count","automatic","permanent"]: return "timing"
 	if key=="freehand": return "shape"
 	return "effect"
@@ -48,12 +48,15 @@ static func features(d: Dictionary) -> Dictionary:
 		_has(tags,Options.seeks(b),"homing")
 		if b.has("ramp"): tags["grow" if b.ramp.stat=="radius" else "accelerate"] = true
 		_has(tags,m=="rebound","enemy_bounce")
+		if b.has("recipient"): tags[b.recipient] = true
+		_has(tags,b.has("handoff"),"handoff")
 		_has(tags,b.has("walls"),"wall_impact")
 		_has(tags,b.get("walls",{}).get("bounces",0)>0,"wall_bounce")
 		_has(tags,b.kind=="actor","companion")
 		_has(tags,b.has("vitality"),"destructible")
 		_has(tags,b.kind=="link","link")
-		_has(tags,b.get("only_victim",false) or b.get("guidance",{}).get("contact")=="locked","victim_only")
+		_has(tags,b.get("only_victim",false) or b.get("recipient")=="same_foe" or \
+			(m!="rebound" and b.get("guidance",{}).get("contact")=="locked"),"victim_only")
 		_has(tags,b.get("shape",{}).get("kind")=="strip","trail")
 		_has(tags,b.kind=="zone" and m!="fixed","moving_field")
 		_has(tags,m=="playback","retrace")
@@ -116,6 +119,8 @@ static func unobserved(d: Dictionary, proof: Dictionary) -> Array:
 			_check(out,seen,i+1,"reflection" if b.walls.bounces else "wall","wall_bounce" if b.walls.bounces else "wall_impact")
 		if Options.returns(b): _check(out,seen,i+1,"return","return")
 		if Options.seeks(b): _check(out,seen,i+1,"homing","homing")
+		if b.has("recipient"): _check(out,seen,i+1,b.recipient,b.recipient)
+		if b.has("handoff"): _check(out,seen,i+1,"handoff","handoff")
 		if b.has("ramp"):
 			var change := "grow" if b.ramp.stat=="radius" else "accelerate"
 			_check(out,seen,i+1,change,change)

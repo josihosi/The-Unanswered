@@ -176,6 +176,9 @@ static func _action(a: Dictionary, r: Dictionary, d: Dictionary, i: int, retired
 		var b: Dictionary = d.bodies[a.body - 1]
 		if (a.kind == "link") != (b.kind == "link"): return "LINK_BODY"
 		if a.kind == "link" and a.a == a.b: return "SELF_LINK"
+		if b.has("recipient"):
+			if a.kind!="create" or r.event not in ["contact","hit","slam"]: return "FOLLOWUP_TARGET"
+			if a.exclude!=(b.recipient=="another_foe") or (a.exclude and a.frame=="subject"): return "FOLLOWUP_FRAME"
 		if a.kind == "create":
 			if a.spread and (a.spread < 5 or a.count < 2): return "FAN"
 			if b.has("walls") and a.frame!="world": return "WALL_FRAME"

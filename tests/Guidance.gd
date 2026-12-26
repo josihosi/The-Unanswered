@@ -61,8 +61,79 @@ func _selection(t) -> void:
 			"only guided rebounds track after redirection "+path)
 		rt.stop()
 
+func _recipients(t) -> void:
+	var source := V.piece("projectile","straight",V.touch(1,["slow"]),{"aim":"radial"})
+	for aim in ["same_foe","another_foe"]:
+		var pursuit := V.piece("companion","homing",V.touch(2,["damage"]),{"aim":aim,
+			"options":[{"kind":"delay","ticks":6}]})
+		t.check(X.compose(pursuit).feedback.code=="FOLLOWUP_TARGET","a cast has no previous recipient")
+		var design := X.compose(source,[V.child("on_hit",pursuit)])
+		if not design.ok:
+			t.check(false,"compile bounded recipient "+str(design.feedback))
+			continue
+		var tampered: Dictionary = design.draft.duplicate(true)
+		tampered.rules[2].actions[0].exclude = aim=="same_foe"
+		t.check(Compiler.compile(tampered).get("code")=="FOLLOWUP_FRAME","forged recipient exclusions are refused")
+		for lost in [false,true]:
+			var w := World.new()
+			w.add(1,w.caster+Vector2(60,0),100)
+			var rt := Runtime.new(design.review,w)
+			var first := false
+			var hits := []
+			for n in 88:
+				rt.step(n==0)
+				for e in rt.events:
+					if e.kind=="hit" and e.payload==1 and not first:
+						first = true
+						w.add(2,e.pos,100) # a closer, unaffected decoy
+						w.foes[1].pos += Vector2(30,50)
+						w.foes[1].previous = w.foes[1].pos
+						if lost: w.foes[1].hp = 0
+					if e.kind=="follow_hit": hits.append([e.source,e.target])
+			var expected := [] if lost and aim=="same_foe" else [[1,1 if aim=="same_foe" else 2]]
+			t.check(first and hits==expected and rt.fault=="" and rt.evidence.has("2."+aim)==(not expected.is_empty()),
+				"original serial survives delay, target movement and loss "+str([aim,lost,hits,rt.fault]))
+			t.check(w.foes[2].hp==(100 if aim=="same_foe" else 93),"no borrowed payment")
+			rt.stop()
+	var w := World.new()
+	var lock := V.piece("projectile","homing",V.touch(2,["damage"]),{"options":[guide("nearest")]})
+	w.add(1,w.caster+Vector2(50,0),1)
+	w.add(2,w.caster+Vector2(120,0),40)
+	var rt := Runtime.new(X.compose(lock).review,w)
+	for tick in 64: rt.step(tick==0)
+	t.check(rt.stats.kills==1 and not w.targetable(1) and w.foes[2].hp==40,"locked pursuit cannot acquire a bystander after a kill")
+	rt.stop()
+
+func _relay(t) -> bool:
+	var relay := V.piece("projectile","relay",V.touch(3,["slow"]),{"duration":"lasting"})
+	var finish := V.piece("field","fixed",V.touch(1,["damage"]),{"aim":"radial"})
+	var burst := [V.child("on_last_hit",finish)]
+	var plan := X.compose(relay,burst)
+	if not plan.ok:
+		t.check(false,"relay chain "+str(plan.feedback))
+		return false
+	for count in [1,3]:
+		var a := A.new(t)
+		if not await a.begin("R01/transfer-"+str(count),X.request(relay,burst)): return false
+		for j in count: a.unit(j+1,Vector2(54+64*j,0))
+		for tick in 108: await a.step()
+		var links := a.events("handoff")
+		var chain := a.events("hit").filter(func(h): return h.payload==1)
+		t.check(chain.size()==count and links.size()==count-1 and a.rt.stats.damage==(12 if count==3 else 0),
+			"last hit depends on three real recipients "+str([chain,links]))
+		if count==3 and links.size()==2:
+			t.check(links[0].id==links[1].id and links[0].source==a.units[1].serial and
+				links[0].target==a.units[2].serial and links[1].source==a.units[2].serial and links[1].target==a.units[3].serial and
+				links[1].tick-links[0].tick>12 and a.rt.evidence.has("1.handoff"),"same object passes through three different foes")
+		if count==1: t.check(not a.rt.evidence.has("1.handoff"),"an attempted relay cannot prove transfer")
+		await a.finish()
+		await t.process_frame
+	return true
+
 func run(t):
 	_selection(t)
+	_recipients(t)
+	if not await _relay(t): return false
 	for order in ["nearest","strongest","weakest","farthest"]:
 		var a := A.new(t)
 		if not await a.begin("X17/select-"+order,X.request(staged(order))): return false

@@ -294,12 +294,14 @@ func resolve(item: Dictionary) -> void:
 	e.encounter = item.get("encounter", 0)
 	e.gate = item.kind == "gate"
 	e.required = item.get("rule", 0)
+	var before_hits: int = b.get("paid_hits",0)
 	dispatch(e)
 	if not exists(h): return
 	if item.event == "exit":
 		Effects.leave(self, b, item.subject)
 	if item.event == "contact" and not e.gate and item.subject < 0:
 		if b.def.get("path", {}).get("kind") == "rebound" and not b.visited.has(item.subject):
+			if b.def.has("handoff") and b.get("paid_hits",0)==before_hits: return
 			Dynamics.bounce(self, b, item.subject, item.pos)
 
 func finish() -> void:

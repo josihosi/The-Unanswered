@@ -42,8 +42,8 @@ static func _path(form: Dictionary, size: String, life: int, hits: int) -> Dicti
 		"follow_behind": return {"kind":"follow","speed":speed,"distance":RADII[size]}
 		"straight": return {"kind":"line","speed":speed}
 		"homing": return {"kind":"seek","speed":speed,"turn":540,"reach":480}
-		"bounce","homing_bounce":
-			return {"kind":"rebound","speed":speed,"turn":540 if form.path=="homing_bounce" else 0,
+		"bounce","homing_bounce","relay":
+			return {"kind":"rebound","speed":speed,"turn":0 if form.path=="bounce" else 540,
 				"reach":360,"legs":maxi(1,hits)}
 		"return": return {"kind":"return","speed":speed,"age":floori(life*0.36)}
 		"seek_return": return {"kind":"sortie","speed":speed,"turn":540,"reach":360,
@@ -229,6 +229,12 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 	if body.has("utility"): _used[id] = true
 	if body.has("vitality"): _used[id] = true
 	var path: String = form.get("path","")
+	if path=="relay":
+		if form.kind not in ["projectile","companion"] or part.contact.kind not in ["touch","repeat"] or part.contact.hits<2:
+			_fail("RELAY","contact","Relay between foes using a projectile or companion with touch and 2-4 hits. It pauses on each recipient.")
+			return
+		body.handoff = 12
+		body.guidance = {"order":body.get("guidance",{}).get("order","nearest"),"contact":"locked"}
 	var action := {"kind":"create","body":id,"at":"impact","frame":"world",
 		"heading":{"cursor":"aim","movement":"move","backward":"move","away":"nearest","forward":"tangent"}.get(part.aim,part.aim),
 		"angle":8 if part.aim in ["away","backward"] else 0,"offset":0,"count":part.copies,"spread":0,"exclude":false}
@@ -295,14 +301,14 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 				last += owner.life
 				if when=="sometimes_on_hit": opts.one_in = 2
 				if form.kind=="projectile": action.exclude = true
-			"on_second_hit","on_third_hit","on_fourth_hit":
-				var index: int = {"on_second_hit":2,"on_third_hit":3,"on_fourth_hit":4}[when]
+			"on_second_hit","on_third_hit","on_fourth_hit","on_last_hit":
+				var index: int = {"on_second_hit":2,"on_third_hit":3,"on_fourth_hit":4,"on_last_hit":maxi(parent.get("hits",0),1)}[when]
 				if parent.get("hits",0)<index or not parent.get("packet",0):
 					_fail("NEED_HITS","when","Allow at least %d paid hits on the parent. Repeat can hit the same foe."%index)
 					return
 				event = "hit"
 				source = -parent.packet
-				opts.hit_number = index
+				if index>1: opts.hit_number = index
 				last += owner.life
 			"on_defeat","convert_defeat":
 				if not parent.get("packet",0) or not parent.damaging:
@@ -405,6 +411,20 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 			action.frame = "world" if to=="ground" else to
 			action.at = "impact" if to=="ground" else to
 			if form.kind=="trail": action.exclude = false
+	if part.aim in ["same_foe","another_foe"]:
+		if event not in ["contact","hit","slam"] or action.kind!="create" or body.kind not in ["zone","actor","shot","blade"]:
+			_fail("FOLLOWUP_TARGET","aim","Use same_foe or another_foe on a hit or touch reaction. At cast choose nearest or strongest.")
+			return
+		if part.aim=="same_foe" and body.path.kind=="rebound":
+			_fail("FOLLOWUP_TARGET","aim","A rebound changes targets. Choose homing for the same foe.")
+			return
+		if part.aim=="another_foe" and action.frame=="subject":
+			_fail("FOLLOWUP_FRAME","options","Remove the victim attachment to leave the original foe.")
+			return
+		body.recipient = part.aim
+		action.heading = "tangent" if part.aim=="same_foe" else "nearest"
+		action.exclude = part.aim=="another_foe"
+		if Options.seeks(body): body.guidance = {"order":body.get("guidance",{}).get("order","nearest"),"contact":"locked"}
 	if body.has("walls") and action.get("frame")!="world":
 		_fail("WALL_FRAME","options","A wall collision requires free motion. Remove the moving attachment.")
 		return

@@ -103,7 +103,7 @@ static func validate(record: Variant, base: Dictionary, key: String) -> Dictiona
 		return C._check(C._object(spec),record,key)
 	if not record is Dictionary or key!="bodies": return C._check(base,record,key)
 	var plain: Dictionary = record.duplicate()
-	for field in ["steps","cue","only_victim","walls","utility","vitality","guidance","ramp"]: plain.erase(field)
+	for field in ["steps","cue","only_victim","walls","utility","vitality","guidance","ramp","handoff","recipient"]: plain.erase(field)
 	var error := C._check(base,plain,key)
 	if not error.is_empty(): return error
 	if record.has("only_victim"):
@@ -149,4 +149,14 @@ static func validate(record: Variant, base: Dictionary, key: String) -> Dictiona
 		if not error.is_empty(): return error
 		if record.ramp.on=="return" and not returns(record):
 			return {"code":"NO_RETURN","hint":"A return ramp needs a return, seek_return or final return step."}
+	if record.has("handoff"):
+		if not record.handoff is int or record.handoff!=12 or plain.kind not in ["shot","actor"] or \
+				plain.path.kind!="rebound" or plain.path.turn==0 or plain.path.legs<2 or \
+				record.get("guidance",{}).get("contact")!="locked":
+			return {"code":"RELAY"}
+	if record.has("recipient"):
+		if record.recipient not in ["same_foe","another_foe"] or plain.kind in ["point","link"] or \
+				(record.recipient=="same_foe" and plain.path.kind=="rebound") or \
+				(seeks(record) and record.get("guidance",{}).get("contact")!="locked"):
+			return {"code":"FOLLOWUP_TARGET"}
 	return {}

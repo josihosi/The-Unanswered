@@ -15,6 +15,7 @@ const QUESTION_LIMIT := 2
 const OBSERVED := ["acquire","arrival","rebound","transfer","turn","depart","copy","jump","swap","hold","release",
 	"catch","bank","return","recovery","burn","stun","slow","push","pull","mark","consume","threshold","overlap",
 	"stage","wall","slam","blocked","reset_speed","retrieve","absorb","dash","backtrack","exchange","grow","accelerate",
+	"bind_target","follow_hit","attach","handoff",
 	"wound","destroyed","fear","panic","charm","ally_hit","roll"]
 @export var record_run := false
 const WISH := "When I press the cast key, a little clockwork spider should circle me, pin a branching web that slows enemies crossing it, then disappear. Ignite the oldest thread first. I want to see small damaging blasts spread from thread to thread after the spider has gone."

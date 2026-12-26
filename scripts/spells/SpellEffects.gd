@@ -158,9 +158,17 @@ static func apply(engine, root: Dictionary, e: Dictionary, target: int, payload:
 			var first: int = body.get("pierced",target)
 			if first!=target: engine.observe(body.type,"pierce")
 			body.pierced = first
-		if not body.is_empty() and not engine.rules(-payload,"hit").is_empty():
+		if not body.is_empty():
 			body.paid_hits = body.get("paid_hits",0)+1
 			receipt.hit_number = body.paid_hits
+			if body.has("trigger_foe"):
+				var same: bool = target==body.trigger_foe
+				if same==(body.def.recipient=="same_foe"):
+					engine.observe(body.type,body.def.recipient)
+					engine.record("follow_hit",{"id":body.id,"parent":body.parent,"source":-body.trigger_foe,"target":-target,"pos":receipt.pos})
+			if body.has("previous_foe") and target!=body.previous_foe and not body.visited.has(target):
+				engine.observe(body.type,"handoff")
+				engine.record("handoff",{"id":body.id,"source":-body.previous_foe,"target":-target,"pos":receipt.pos})
 		if not body.is_empty() and engine.d.rules[rid-1].policy=="interval":
 			if not body.has("repeat_hits"): body.repeat_hits = {}
 			var repeat_key := Vector2i(payload,target)

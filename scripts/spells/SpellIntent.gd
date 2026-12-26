@@ -9,12 +9,16 @@ const TRIGGERS := ["any","cast","hurt","contact","hit","chance_hit","delay","per
 	"block","enemy_wall","body_wall","approaching","retreating","still","moving"]
 const ACTIONS := ["move_player","backtrack","exchange","barrier","heal","retrieve","intercept","damage",
 	"burn","slow","stun","capture","push","pull","panic","fear","charm","spawn_companion","create_field",
-	"leave_trail","fire_projectile","melee","orbit","home","return","grow","accelerate","link"]
+	"leave_trail","fire_projectile","melee","orbit","home","return","grow","accelerate","link",
+	"same_foe","another_foe","handoff"]
 const KINDS := {"actor":"companion","zone":"field","shot":"projectile","blade":"melee"}
 const CAUSES := {"contact":"contact","hit":"contact","timer":"delay","return":"return","expire":"expiry",
 	"death":"defeat","destroyed":"destroyed","phase":"block","absorb":"block","catch":"block",
 	"slam":"enemy_wall","wall":"body_wall","cast":"cast"}
 const TIPS := {
+	"same_foe":"For a follow-up that can hit only the original victim use a reaction on_hit, aim same_foe, homing or fixed, and a real contact effect. Lost targets are not replaced.",
+	"another_foe":"For a secondary form which must hit a different enemy use on_hit, aim another_foe and homing. Each transfer excludes previous recipients.",
+	"handoff":"To pass a single object between distinct enemies, choose projectile or companion path relay, touch with 2-4 hits. The same object pauses on each. on_last_hit can emit a finishing field.",
 	"move_player":"Utility on a body: dash (aim away, movement or cursor), exchange or backtrack. A moving body alone never transports its owner.",
 	"backtrack":"Use the backtrack utility for player movement. Retrace is for an object's path.",
 	"exchange":"Exchange utility swaps the player with an ordinary enemy.",
@@ -132,6 +136,10 @@ static func _supports(d: Dictionary, id: int, need: Dictionary, proof: Dictionar
 	var applies := false
 	var witness := ""
 	match verb:
+		"same_foe","another_foe","handoff":
+			applies = b.has("handoff") if verb=="handoff" else b.get("recipient")==verb
+			if applies: triggers.append("hit")
+			witness = verb
 		"spawn_companion": applies = b.kind=="actor"
 		"create_field": applies = b.kind=="zone" and b.shape.kind in ["disk","annulus"]
 		"leave_trail": applies = b.get("shape",{}).get("kind")=="strip"
