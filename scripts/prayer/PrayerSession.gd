@@ -7,6 +7,7 @@ signal focus_requested(place: String)
 # function arguments, correlation IDs or raw envelopes enter this signal.
 signal decision_complete(operation: String, outcome: String)
 signal constraints_checked(facts: Dictionary)
+signal action_preview(facts: Dictionary)
 
 const Waves := preload("res://scripts/WaveManager.gd")
 const Adapter := preload("res://scripts/prayer/ModelAdapter.gd")
@@ -402,8 +403,7 @@ func _next() -> void:
 		return
 	var available := _surface(turn_limit-decisions)
 	if _answered.size()>=C.schema("ask").properties.axis.enum.size() or \
-			("offer" in available.names and turn_limit-decisions<=2) or \
-			("compose_action" in available.names and (turn_limit-decisions<=3 or not _answered.is_empty())):
+			("offer" in available.names and turn_limit-decisions<=2):
 		available.names.erase("ask")
 	round_index += 1
 	decisions += 1
@@ -415,7 +415,7 @@ func _next() -> void:
 	var request := {"context":_context,"history":_transcript.duplicate(true),"sections":_sections,
 		"design":_page=="design","handle":_plan.get("handle",0),"avoid":_requirements.get("avoid",[]),
 		"parts":1+_plan.get("behavior",{}).get("reactions",[]).size()}
-	if "compose_action" in _legal or "retune_action" in _legal:
+	if "compose_action" in _legal or "retune_action" in _legal or "amend_action" in _legal:
 		request.parts = 1+_plan.actions.then.size()
 		request.profiles = _plan.profiles.duplicate()
 	if "accept_adjustment" in _legal: request.handle = _adjustment.number
@@ -521,7 +521,7 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 			if reply.name=="precision_cast": _context.previous_launch = _previous_launch(false)
 			if result.has("plan"):
 				_plan = result.plan
-				if reply.name in ["sketch","sketch_action","accept_adjustment"]: _lock_intent(_plan)
+				if reply.name in ["sketch","sketch_action","accept_adjustment","amend_action"]: _lock_intent(_plan)
 				_page = "design"
 			_record_evidence(reply,feedback)
 	else:
@@ -549,10 +549,18 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 			feedback.hint = C.HINTS[feedback.code]
 		if reply.name=="present" and feedback.get("code")!="INCOMPLETE": _page = "edit"
 	decision_complete.emit(reply.name,feedback.get("code","OK"))
+	if result.ok and reply.name in ["sketch_action","accept_adjustment","amend_action"]:
+		# Only the game's normalized, closed action facts. Never include
+		# raw model arguments, drawings, supplied identifiers or player text.
+		action_preview.emit({"revision":revision,"trigger":_plan.trigger,"choices":_plan.actions.cast_parts,
+			"steps":feedback.resolved.duplicate(true),"cannot_do":_plan.actions.cannot_do.duplicate(),
+			"excluded":_plan.avoid.duplicate(),"profiles":_plan.profiles.duplicate(),
+			"adjusted_by":_plan.actions.get("adjusted_by","")})
 	if result.ok and reply.name in ["compose","compose_action","retune_action"]:
 		# Expose only closed, game-generated operations. Keep the raw
 		# request, provider output, user text and credentials private.
 		constraints_checked.emit({"proposal":revision,"applied":feedback.get("bound",[]).duplicate(true),
+			"profile":_plan.get("profile",""),
 			"conflict":feedback.get("binding_conflict",{}).get("reason",""),
 			"missing":_checked_gaps.get("missing",[]).duplicate(),"unmatched":_checked_gaps.get("unmatched",[]).duplicate(true),
 			"actions":feedback.get("action_check",{}).duplicate(true)})
@@ -573,6 +581,10 @@ func _record_evidence(reply: Dictionary, feedback: Dictionary) -> void:
 	# Keep only accepted reference edges. A new sketch starts a fresh proof.
 	var item := {"id":reply.id,"name":reply.name,"model":reply.get("model",""),"args":{},"feedback":{"ok":true}}
 	match reply.name:
+		"amend_action":
+			item.args.drawing = reply.args.drawing
+			item.feedback.drawing = feedback.drawing
+			item.feedback.silhouette = feedback.silhouette
 		"sketch","sketch_action","accept_adjustment":
 			_evidence = []
 			item.feedback.drawing = feedback.drawing

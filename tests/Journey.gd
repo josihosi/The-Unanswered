@@ -105,6 +105,7 @@ func _run() -> void:
 	session = panel.session
 	session.decision_complete.connect(_decision)
 	session.constraints_checked.connect(_constraints)
+	session.action_preview.connect(_actions)
 	if live:
 		route = "live-prayer" if open_prayer else "live-smoke"
 		if not session.provider.capabilities().configured:
@@ -216,6 +217,9 @@ func _finish(ok: bool) -> void:
 
 func _constraints(facts: Dictionary) -> void:
 	if open_prayer: _note("CHECKED "+JSON.stringify(facts))
+
+func _actions(facts: Dictionary) -> void:
+	if open_prayer: _note("RESOLVED "+JSON.stringify(facts))
 
 func _decision(operation: String, outcome: String) -> void:
 	# Operation is validated against the sent tool list. Outcome comes only

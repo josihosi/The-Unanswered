@@ -63,6 +63,34 @@ static func schema(timing: Dictionary, motif: Dictionary, wire: bool, avoid := [
 	if wire: result["$defs"] = {"action":step}
 	return result
 
+static func change_schema(handle: int,count: int,wire: bool,avoid := []) -> Dictionary:
+	var next := step_schema(avoid)
+	var edge := {"when":C._enum(WHEN.keys().filter(func(k):return k!="chance_per_hit" or "random" not in avoid)),
+		"parent":C._enum(["first","previous"])}
+	var targets := {"first":{}}
+	if count>1: targets.then = edge.merged({"number":C._enum(range(2,count+1))})
+	if count<4: targets.append_after = edge
+	return C._object({"drawing":C._enum([handle]),"replace":C._kind(targets),"action":next})
+
+static func change(plan: Dictionary, edit: Dictionary) -> Dictionary:
+	# Replace exactly one actor and its incoming edge. The game retains
+	# every other actor, drawing, trigger, exclusion and declared limitation.
+	var next: Dictionary = {}
+	for key in ["first","then","cast_parts","cannot_do"]:
+		next[key] = plan.actions[key]
+	next = next.duplicate(true)
+	var edge: Dictionary = edit.replace
+	if edge.kind=="first":
+		next.first = edit.action.duplicate(true)
+	else:
+		var r := {"parent":edge.parent,"when":edge.when,"action":edit.action.duplicate(true)}
+		if edge.kind=="then": next.then[edge.number-2] = r
+		else: next.then.append(r)
+	if next.first==plan.actions.first and next.then==plan.actions.then:
+		return {"code":"UNCHANGED","hint":"The action is identical. Choose compose_action with the existing drawing."}
+	# The original plan supplies the cumulative exclusions separately.
+	return next.merged({"figure":plan.figure,"cadence":plan.cadence,"trigger":plan.trigger,"avoid":[]})
+
 static func compose_schema(handle: int, motif: Dictionary, profiles: Array, count: int, wire: bool) -> Dictionary:
 	var fields := {"drawing":C._enum([handle]),"profile":C._enum(TIMINGS if profiles.is_empty() else profiles),
 		"element":C._enum(["neutral","ember","frost","venom","storm"]),
@@ -337,6 +365,7 @@ static func preview(plan: Dictionary, drawing: Dictionary, trigger: String, cade
 	# Only parameters not named in the contract vary. A later action still
 	# needs a real drawing handle and an explicit execution choice.
 	var profiles := {}
+	var resolved := []
 	var problem := {}
 	var known := []
 	for profile in TIMINGS:
@@ -354,12 +383,21 @@ static func preview(plan: Dictionary, drawing: Dictionary, trigger: String, cade
 		if not conflicts.is_empty():
 			return {"code":"FORBIDDEN_EFFECT","conflicts":conflicts,"hint":"Respect every explicit exclusion. Damage includes burning, stealing life and charmed enemies. Movement means moving the hero."}
 		var bodies := []
-		for p in [parts.main]+parts.reactions.map(func(r):return r.part):
-			bodies.append([p.size,p.duration,p.form.get("speed","gesture"),p.contact.get("hits",0)])
+		var actors := steps(plan)
+		for i in actors.size():
+			var p: Dictionary = parts.main if not i else parts.reactions[i-1].part
+			var b: Dictionary = built.draft.bodies[i]
+			var geometry: Dictionary = b.shape
+			var reach: int = geometry.get("radius",geometry.get("reach",geometry.get("end",geometry.get("width",0))))
+			bodies.append([reach,b.life,b.path.get("speed",b.path.get("angular",0)),p.contact.get("hits",p.contact.get("shots",0))])
+			if profiles.is_empty():
+				var from := 0 if i==0 or plan.then[i-1].when=="also_on_cast" else parent(plan,i)+1
+				var start: String = "cast" if i==0 else plan.then[i-1].when
+				var action: Dictionary = actors[i]
+				var resolved_step := _resolve(action,WHEN[start] if i else "on_cast",_triggers(plan,i),i)
+				resolved.append({"part":i+1,"from":from,"when":start,"if":action.only_when,"actor":action.actor,
+					"motion":resolved_step.path if resolved_step.path!="" else action.actor,"toward":resolved_step.target,
+					"foes":action.foes,"hero":action.hero,"copies":p.copies,"traits":action.traits})
 		profiles[profile] = {"recharge_ticks":built.draft.cast.cooldown,"parts":bodies}
 	if profiles.is_empty(): return problem
-	var resolved := []
-	var example := translate(plan,profiles.keys().front(),"neutral")
-	for p in [example.main]+example.reactions.map(func(r):return r.part):
-		resolved.append([p.form.kind,p.form.get("path","gesture"),p.aim,p.contact.kind])
 	return {"profiles":profiles,"resolved":resolved}

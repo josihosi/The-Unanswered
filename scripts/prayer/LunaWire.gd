@@ -140,6 +140,10 @@ static func used_handles(history: Array, terminal: Dictionary) -> bool:
 				if not item.feedback.has("silhouette"): return false
 				sketch = item.feedback.get("drawing",0)
 				proposal = 0
+			"amend_action":
+				if not sketch or item.args.get("drawing")!=sketch or not item.feedback.has("silhouette"): return false
+				sketch = item.feedback.get("drawing",0)
+				proposal = 0
 			"compose","compose_action":
 				if not sketch or item.args.get("drawing")!=sketch or not item.feedback.get("rules",0): return false
 				proposal = item.feedback.get("proposal",0)

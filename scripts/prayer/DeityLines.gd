@@ -161,7 +161,9 @@ static func _actions(d: Dictionary, slot := 0, body := 0) -> PackedStringArray:
 				if body and body!=a.body: continue
 				var b: Dictionary = d.bodies[a.body-1]
 				if b.has("utility"): actions.append(_utility(b.utility))
-			elif a.kind=="apply" and (not body or body==r.source): packets[a.payload] = true
+			elif a.kind=="apply" and (not body or body==r.source):
+				var axis: String = d.bodies[r.source-1].get("push_direction","") if r.source>0 and r.source<=d.bodies.size() else ""
+				packets[[a.payload,axis]] = true
 	var verbs := {
 		"slow":say("slow foes","замедлять врагов"),"hold":say("capture foes","ловить врагов"),
 		"stun":say("stun foes","оглушать врагов"),"burn":say("set foes alight","поджигать врагов"),
@@ -172,10 +174,17 @@ static func _actions(d: Dictionary, slot := 0, body := 0) -> PackedStringArray:
 		"charm":say("briefly turn a foe into an ally","временно переманить врага"),
 		"mark":say("mark foes","метить врагов"),"heal":say("restore health on return","лечить при возврате"),
 		"damage":say("deal damage","наносить урон")}
-	for id in packets:
-		var p: Dictionary = d.payloads[id-1]
+	for key in packets:
+		var p: Dictionary = d.payloads[key[0]-1]
 		for e in p.effects:
-			if verbs.has(e.kind) and not actions.has(verbs[e.kind]): actions.append(verbs[e.kind])
+			if not verbs.has(e.kind): continue
+			var verb: String = verbs[e.kind]
+			if e.kind=="push":
+				match key[1]:
+					"along_aim": verb = say("push in the launch direction","толкать по направлению запуска")
+					"away_from_owner": verb = say("push foes away from you","отталкивать врагов от тебя")
+					"scatter": verb = say("fling foes in random directions","разбрасывать врагов в разные стороны")
+			if not actions.has(verb): actions.append(verb)
 		if p.leech and not actions.has(verbs.heal): actions.append(verbs.heal)
 		if p.share>0 and not actions.has(say("split damage","делить урон")):
 			actions.append(say("split damage","делить урон"))

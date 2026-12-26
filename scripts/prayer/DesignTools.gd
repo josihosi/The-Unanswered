@@ -19,6 +19,7 @@ const CADENCES := ["adaptive","1s","2s","3s","4s","5s","6s"]
 const EFFECTS := ["damage","slow","push","pull","stun","burn","fear","panic","charm","shrink","transfigure"]
 const ELEMENTS := ["neutral","ember","frost","venom","storm"]
 const DESCRIPTIONS := {
+	"amend_action":"Only if the resolved actions miss a defining relationship. Correct one actor, including its incoming trigger, or add a missing reaction. Keep all other parts and reprice. Leads back to compose_action.",
 	"accept_adjustment":"Accept precisely the listed changes to the last sketch. Keeps its art, actions, exclusions and adds the shown limitation. No behavior or offer yet. Choose sketch_action instead if the changes lose the main idea.",
 	"sketch_action":"Start here. State the distinctive action, who does it and what happens next. Include every defining condition. Use natural for unstated movement, adaptive for recharge. Draw the first actor. The engine prices compatible combinations.",
 	"compose_action":"Use the drawing handle. Choose actual reach, speed, hit count and lifetime together via one returned profile. Set affinity and any child artwork in order. Affinity only colors an effect. This builds and fights with the design.",
@@ -56,6 +57,8 @@ In interactions, specify 1-2 distinctive outcomes with their cause and acting fo
 	if "compose_action" in names:
 		result += """
 Choose from the priced profiles. Prefer reach and lasting contact for sustained actions, speed for travelling attacks, width for groups, quick for frequent casts. Flourishes are one entry per actor INCLUDING first. Use none unless the wish suggests a visible burst. It plays on hit, block, retrieval or otherwise birth. Each secondary appearance corresponds to one then action. Use a distinct figure or accent for a different object, reuse for the same object. Do not ask for preferences the player left open."""
+	if "amend_action" in names:
+		result += "\nCompare the resolved actions to the wish. Is it the right actor doing the right thing to the right recipient, in the right order and direction? Only for a material mismatch or requested change, use amend_action once. Otherwise proceed directly. Do not change a distinctive action to ordinary damage."
 	if "compose" in names:
 		result += """
 Honor binding_rules and interactions first. Part 1 is main. Parts 2–4 are reactions in list order. Each binding overrides that one setting, so include the right form and contact and leave redundant options out. Include every required part. Link the payoff to its real cause. Avoid unrelated extra forms. Affinity and art alone do nothing.
@@ -133,6 +136,7 @@ static func schema(name: String, handle: int, wire := false, count := 4, avoid :
 	var timing := {"trigger":C._enum(["invoke","hurt"] if "automatic" in avoid else ["auto","invoke","hurt"]),"cadence":C._enum(CADENCES)}
 	match name:
 		"accept_adjustment": return C._object({"adjustment":C._enum([handle])})
+		"amend_action": return Actions.change_schema(handle,count,wire,avoid)
 		"sketch_action": return Actions.schema(timing,_motif(),wire,avoid)
 		"compose_action": return Actions.compose_schema(handle,_motif(),profiles,count-1,wire)
 		"retune_action": return C._object({"proposal":C._enum([handle]),"profile":C._enum(Actions.TIMINGS if profiles.is_empty() else profiles)})
@@ -154,7 +158,7 @@ static func schema(name: String, handle: int, wire := false, count := 4, avoid :
 
 static func check(name: String, handle: int, args: Variant, plan := {}) -> Dictionary:
 	if not DESCRIPTIONS.has(name): return {"code":"UNKNOWN_TOOL"}
-	var count: int = 1+plan.get("actions",{}).get("then",[]).size() if name=="compose_action" else 4
+	var count: int = 1+plan.get("actions",{}).get("then",[]).size() if name in ["compose_action","amend_action"] else 4
 	var error := C._check(schema(name,handle,false,count,[],plan.get("profiles",[])),args,"")
 	if error.get("field") in ["drawing","proposal"]:
 		error.hint = "Use the current handle returned by the game."
@@ -179,11 +183,19 @@ static func surface(plan: Dictionary, changed: bool, left: int, error := "", rev
 	if plan.has("actions") and not plan.has("behavior"):
 		if left>=2 and not plan.profiles.is_empty(): names.append("compose_action")
 		if left>=3 and (error!="" or revising or plan.profiles.is_empty()): names.append("sketch_action")
-		return {"names":names+["ask","decline"],"sections":[]}
+		elif left>=3 and not plan.get("amended",false): names.append("amend_action")
+		# Ambiguity belongs before selecting the actions. Once we have
+		# legal prices, tune or correct the design without a preference poll.
+		if plan.profiles.is_empty(): names.append("ask")
+		return {"names":names+["decline"],"sections":[]}
 	if changed and plan.has("actions") and plan.has("behavior") and not revising:
 		if plan.get("retune",false) and not plan.get("profiles",[]).is_empty() and error=="" and left>=2:
 			names.append("retune_action")
 		return {"names":names+["offer","decline"],"sections":[]}
+	if plan.has("actions") and plan.has("behavior") and not changed and not plan.get("full",false):
+		if left>=2: names.append_array(["adjust_cast","refine"])
+		if left>=3: names.append_array(["amend_action","open_composer"])
+		return {"names":names+["ask","decline"],"sections":[]}
 	if plan.has("behavior") and changed:
 		if not revising and error=="UNCHANGED": return {"names":["offer","ask","decline"],"sections":[]}
 		if plan.get("repair_once",false) and not revising:
@@ -303,6 +315,15 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 		if fitted.has("code"): return _reject(fitted)
 		return Compiler.edit(draft,"draw_sprite",fitted.drawing,prior)
 	var handle := revision+1
+	if name=="amend_action":
+		if not plan.has("actions") or (plan.get("amended",false) and not plan.has("behavior")): return _reject({"code":"PHASE"})
+		var next := Actions.change(plan,args)
+		if next.has("code"): return _reject(next)
+		var changed := edit(draft,plan,revision,"sketch_action",next,prior)
+		if changed.ok:
+			changed.plan.amended = true
+			changed.feedback.previous_drawing = args.drawing
+		return changed
 	if name=="sketch_action":
 		var contract := Actions.request(args)
 		var outline := {"figure":args.figure,"trigger":args.trigger,"cadence":args.cadence,"avoid":args.avoid,
@@ -314,7 +335,7 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 		staged.plan.actions = contract
 		staged.plan.profiles = prices.profiles.keys()
 		staged.feedback = {"ok":true,"drawing":handle,"silhouette":staged.feedback.silhouette,
-			"profiles":prices.profiles,"resolved":prices.resolved,"units":"60 ticks/s. resolved [body,path,aim,contact]. profiles [size,lifetime,speed,maximum hits per copy]. Growing protective areas with no foe payload can intercept shots.",
+			"profiles":prices.profiles,"resolved":prices.resolved,"units":"60 ticks/s. from=0 means cast. Per part [reach or width px, life ticks, speed px/s or angular deg/s, hits per copy]. A growing protective disk without a foe effect can also intercept shots.",
 			"next":"Choose a profile in compose_action with this drawing. Preserve the actor roles."}
 		return staged
 	if name=="compose_action":

@@ -92,6 +92,69 @@ func _discard() -> bool:
 		not D.Evidence.features(card.spell.data.effective).has("damage"),"new sketch never inherits uncommitted parts")
 	return true
 
+func _amend() -> bool:
+	await _new_visit(4)
+	var human := V.act("familiar","follow_behind")
+	var first := V.sketch(human,[V.after("when_parent_appears",V.act("area","wear_on_hero",["slow"]))],
+		{"avoid":["damage"],"cannot_do":["terrain"]})
+	var change := {"drawing":1,"replace":{"kind":"then","number":2,"parent":"first","when":"when_parent_appears"},
+		"action":V.act("projectile","orbit_parent",["slow"],"nothing",{"copies":2})}
+	var sketch := D.edit(Compiler.blank(),{},0,"sketch_action",first,{})
+	t.check(sketch.ok and "ask" not in D.surface(sketch.plan,true,6).names,
+		"no incidental preference questions after pricing a valid plan")
+	t.check(sketch.ok and sketch.feedback.resolved[1].motion=="wear_on_hero" and
+		sketch.feedback.resolved[1].from==1,"feedback distinguishes attachment from origin")
+	if not sketch.ok: return false
+	var edited := D.edit(sketch.draft,sketch.plan,1,"amend_action",change,{})
+	t.check(edited.ok and edited.plan.actions.first==first.first and edited.plan.avoid==first.avoid and
+		edited.plan.actions.cannot_do==first.cannot_do and edited.draft.drawings==sketch.draft.drawings and
+		edited.feedback.resolved[1].motion=="orbit_parent" and edited.feedback.resolved[1].copies==2,
+		"one actor revision retains independent obligations")
+	if not edited.ok: return false
+	t.check("amend_action" not in D.surface(edited.plan,true,6).names and
+		not D.edit(edited.draft,edited.plan,2,"amend_action",change.merged({"drawing":2},true),{}).ok,
+		"one reconsideration without an edit loop")
+	var forbidden: Dictionary = change.duplicate(true)
+	forbidden.action.foes = ["hurt"]
+	t.check(D.edit(sketch.draft,sketch.plan,1,"amend_action",forbidden,{}).feedback.code=="FORBIDDEN_EFFECT",
+		"only the changed actor is replaced, exclusions stay active")
+	speaker.script_calls = [["sketch_action",first],["amend_action",change],
+		["compose_action",V.selection("lasting",1,2)],["offer",Samples.offer(3)]]
+	var events := []
+	var listener := func(f):events.append(f)
+	s.action_preview.connect(listener)
+	await _submit("Offline single action change")
+	if not await _await_offer("revision of an attachment"): return false
+	s.action_preview.disconnect(listener)
+	t.check(events.size()==2 and events[0].steps[1].motion=="wear_on_hero" and
+		events[1].steps[1].motion=="orbit_parent" and events[1].revision>events[0].revision and
+		events[1].excluded==["damage"] and not events[1].has("drawing") and "Offline single" not in str(events),
+		"closed action receipts distinguish the original and the correction without copying conversation text")
+	var offer: Dictionary = s.current_offer()
+	t.check(speaker.handled and speaker.requests==4 and s.repairs==0 and speaker.largest_echo<65536 and
+		offer.report.action_check.unverified.is_empty() and "terrain" in offer.report.missing and
+		offer.spell.data.effective.rules.any(func(r):return r.event=="spawn" and r.actions[0].get("frame")=="source"),
+		"accepted after a change of frame with unchanged unmet request disclosed")
+	return true
+
+func _retune() -> bool:
+	# Different lifetimes cannot make a stationary emitter move. Preserve
+	# the original, disclosing the missing spatial sequence in both cases.
+	await _new_visit(4)
+	var first := V.act("area","stay_here",[],"protect")
+	var other := V.act("area","stay_here",["slow"])
+	var idea := V.sketch(first,[V.after("three_times_along_path",other)])
+	speaker.script_calls = [["sketch_action",idea],["compose_action",V.selection("far",1)],
+		["retune_action",{"proposal":2,"profile":"lasting"}],["offer",Samples.offer()]]
+	await _submit("Offline measured decline of a worse revision")
+	if not await _await_offer("retained with disclosures"): return false
+	var offer: Dictionary = s.current_offer()
+	t.check(speaker.handled and speaker.rejected.size()==1 and speaker.rejected.front().code=="KEPT_PROPOSAL" and
+		offer.spell.data.effective.bodies[0].life==90 and offer.spell.data.style.fit=="approximate" and
+		[2,"sites_3"] in offer.report.action_check.unverified and [2,"sites_3"] in offer.report.not_confirmed,
+		"no upgrading an unrelated useful effect into a false moving sequence")
+	return true
+
 func run(runner):
 	t = runner
 	main = t.main
@@ -103,4 +166,6 @@ func run(runner):
 	Ui.language = "en"
 	_pricing()
 	if not await _accept(): return false
+	if not await _amend(): return false
+	if not await _retune(): return false
 	return await _discard()
