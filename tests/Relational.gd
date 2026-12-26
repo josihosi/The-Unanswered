@@ -6,6 +6,7 @@ func run(runner) -> bool:
 	_rank()
 	_edges()
 	_homes()
+	_budget_advice()
 	_doses()
 	_regions()
 	_swap_form()
@@ -206,6 +207,28 @@ func _regions() -> void:
 				t.check(hits==[expected] and w.foes[expected].slow>0 and w.foes[15-expected].slow==0,"paid only on intended side "+str(hits))
 				_take(side,p,rt,{"slowed":hits})
 	_compare()
+
+func _budget_advice() -> void:
+	var hp := {"traits":["smaller","destructible"]}
+	var patient := V.part("living_helper","follow_behind_hero",[],hp)
+	var provider := V.part("living_helper","on_hero",["heal_nearby_other_helper"],hp)
+	var pair := V.idea(patient,[V.after("parent_born",provider,"first")],{"start":"automatic"})
+	var original := W.C.fingerprint(pair)
+	var rejected := W.start(pair,"Test",V.Compiler.blank(),{},0,{})
+	t.check(not rejected.ok and rejected.feedback.code=="OVER_VITALITY" and
+		"option for part 2" in rejected.feedback.hint and "Keep part 1 destructible" in rejected.feedback.hint and
+		"heal_nearby_other_helper" in rejected.feedback.hint,"the checked reduction keeps its patient")
+	t.check(original==W.C.fingerprint(pair),"a price probe cannot edit the supplied actors")
+	var amended := pair.duplicate(true)
+	amended.then[0].actor_after.traits = ["smaller"]
+	var priced := W.start(amended,"Test",V.Compiler.blank(),{},0,{})
+	t.check(priced.ok and not priced.plan.has("alternative") and
+		"destructible" in priced.plan.actions.first.traits and priced.plan.actions.then[0].action.hero=="heal_helper",
+		"proposed price retains the ally-only dose and its recipient")
+	var many := V.part("shot","ricochet_on_foes",["slow","temporarily_recruit","absorb_hits"],{"traits":["three_contacts"]})
+	var power := W.start(V.idea(many),"Test",V.Compiler.blank(),{},0,{})
+	t.check(not power.ok and power.feedback.code=="OVER_POWER" and
+		"divide_power" in power.feedback.hint and "omit" not in power.feedback.hint,"price a smaller barrier before dropping a contact")
 
 func _doses() -> void:
 	var solitary := V.idea(V.part("living_helper","stay_here",["heal_nearby_other_helper"]))

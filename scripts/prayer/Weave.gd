@@ -423,6 +423,48 @@ static func _read(score: Dictionary, source: String, sketch: Dictionary) -> Dict
 	if not uncited.is_empty(): result.uncited = C.freeze(uncited)
 	return result
 
+# A rejected weave may explain a cheaper edit. Never commit the probe,
+# drop a part or change its target, event, route or prerequisites.
+static func _cost_hint(score: Dictionary, failure: Dictionary, draft: Dictionary, requirements: Dictionary,
+		revision: int, prior: Dictionary) -> String:
+	var parts := _part_list(score)
+	var metric: String = failure.code.trim_prefix("OVER_").to_lower()
+	var summary := "%s costs %d, limit %d. " % [metric,failure.used,failure.allowed]
+	var options := []
+	for i in parts.size():
+		var part: Dictionary = parts[i]
+		var scalable: bool = part.support in ["absorb_hits","heal_hero_at_birth","heal_hero_if_inside",
+			"heal_nearby_other_helper","refill_barrier_from_loot"]
+		if scalable and metric in ["heal10","barrier","power"] and part.traits.size()<3 and "divide_power" not in part.traits:
+			options.append([i,"traits",part.traits+["divide_power"],"halve "+part.support])
+		if metric in ["vitality","power"] and "destructible" in part.traits:
+			options.append([i,"traits",part.traits.filter(func(k):return k!="destructible"),"remove destructible (no HP pool)"])
+	for i in parts.size():
+		if "three_contacts" in parts[i].traits:
+			options.append([i,"traits",parts[i].traits.filter(func(k):return k!="three_contacts"),"remove three_contacts"])
+		if parts[i].copies>1: options.append([i,"copies",1,"reduce copies"])
+	var impacts: Array = score.first.enemy_effects
+	if parts.size()==1 and impacts.size()==2 and metric=="power":
+		options.append([0,"enemy_effects",[impacts[0]],"omit "+impacts[1]])
+	# Re-expand the complete score, including automatic HP for dependent
+	# actors and inherited attacks. A local price is never a combat verdict.
+	for edit in options.slice(0,4):
+		var attempt := score.duplicate(true)
+		_part_list(attempt)[edit[0]][edit[1]] = edit[2]
+		var candidate := _expand(attempt)
+		if not candidate.ok: continue
+		var tested := D.edit(draft,requirements,revision,"sketch_action",candidate.sketch,prior)
+		if not tested.ok or tested.plan.profiles.is_empty(): continue
+		var keep := []
+		for row in tested.feedback.resolved:
+			if "destructible" in row.traits: keep.append("part %d destructible"%row.part)
+			var support: String = parts[row.part-1].support
+			if support!="none": keep.append("part %d %s"%[row.part,support])
+		var reserve := " Keep "+", ".join(keep)+"." if not keep.is_empty() else ""
+		var detail := "Checked option for part %d. Set %s=%s to %s." % [edit[0]+1,edit[1],JSON.stringify(edit[2]),edit[3]]
+		return summary+detail+reserve+" If that preserves the request, resend all parts with only this edit. Disclose any tradeoff."
+	return summary+"No checked single edit found. Keep required actors, recipient and order. Scale optional extras first and disclose any loss."
+
 static func _representation(score: Dictionary, proposed: Dictionary, sketch: Dictionary, request: Dictionary,
 		draft: Dictionary, requirements: Dictionary, revision: int, prior: Dictionary, repairing: bool) -> Dictionary:
 	var assigned := []
@@ -440,7 +482,10 @@ static func _representation(score: Dictionary, proposed: Dictionary, sketch: Dic
 			result = alternative.staged
 			proposal = alternative.public_info
 	if not result.ok:
-		result.feedback.hint = hint(result.feedback)
+		if not repairing and result.feedback.code.begins_with("OVER_") and result.feedback.has_all(["used","allowed"]):
+			result.feedback.hint = _cost_hint(score,result.feedback,draft,requirements,revision,prior)
+		else:
+			result.feedback.hint = hint(result.feedback)
 		return result
 	var state: Dictionary = result.plan
 	state.assigned = state.get("assigned",assigned)
