@@ -280,7 +280,11 @@ static func brief(s: Dictionary) -> String:
 					", начиная с новых." if newest else ", начиная со старых.")
 				break
 	elif s.copy_id=="" and s.get("choice",{}).is_empty():
-		if guards.is_empty(): description += _distinctive(s.effective.bodies[0])
+		var crossing: bool = s.effective.rules.any(func(r):return r.event=="cross" and r.source>0 and r.source<=s.effective.bodies.size() and s.effective.bodies[r.source-1].kind=="link" and r.actions.any(func(a):return a.kind=="apply"))
+		if guards.is_empty() and not crossing: description += _distinctive(s.effective.bodies[0])
+		if crossing:
+			description += say(" Foes must cross the thread."," Враги должны пересечь нить.")
+			if s.effective.bodies[0].has("axis_site"): description += say(" It forms "," Она возникает ")+_axis_site(s.effective.bodies[0])+"."
 		description += _reaction(s.effective)
 	if s.copy_id!="": description += say(" Echoes your last cast."," Повторяет прошлое заклинание.")
 	if not guards.is_empty(): description += " "+" ".join(guards.slice(0,3))
@@ -509,7 +513,32 @@ static func change_note(reason: String) -> String:
 static func _tradeoff(item: Dictionary) -> String:
 	# Closed, game-authored language only. Do not echo submitted words or
 	# suggest that a measured side effect established an unrelated action.
-	if item.state=="visual": return say("Judge the shape in the preview.","Проверь форму в окне просмотра.")
+	if item.state=="visual":
+		return say("Judge the shape in the preview.","Проверь форму в окне просмотра.")
+	if item.get("acted",false):
+		# The actual missing measurement takes priority over a broader
+		# description of the actor. Avoid denying an effect that did work.
+		var missing: Array = item.get("missing",[])
+		if item.state=="seen" and item.get("judgment","")=="not_testable": return say("Try this version to see how closely it fits.","Попробуй этот вариант и оцени его.")
+		if item.state=="seen": return say("This part is a variation on your request.","Эта часть отличается от просьбы.")
+		if item.state=="unassigned": return say("One requested part is missing.","Одной из запрошенных частей нет.")
+		if "foreign_followup" in missing or "same_recipient_later" in missing or "same_foe" in missing:
+			return say("A follow-up on the original enemy is unproven.","Повтор по той же цели не подтверждён.")
+		if "previous_actor" in missing or missing.any(func(k):return k.ends_with("_source")):
+			return say("I couldn’t confirm what sets off the next part.","Не удалось подтвердить условие для следующего шага.")
+		if "opposite_trigger" in missing or missing.any(func(k):return k.ends_with("_cast")):
+			return say("I couldn’t confirm the requested trigger.","Не удалось подтвердить нужное условие.")
+		if "reversed_direction" in missing or "direction_reversed" in missing:
+			return say("It can move the wrong way.","Движение может пойти в обратную сторону.")
+		if "between_hero_and_nearest" in missing or "beyond_nearest" in missing:
+			return say("I couldn’t confirm the placement relative to the nearest foe.","Расположение относительно ближайшего врага не подтверждено.")
+		if missing.any(func(k):return k.begins_with("guard_")):
+			return say("I couldn’t confirm when it should stay idle.","Не удалось проверить, когда оно должно бездействовать.")
+		if "undersize" in missing or "oversize" in missing or missing.any(func(k):return k.begins_with("copies_")):
+			return say("The size or count may differ.","Размер или количество могут отличаться.")
+		if "clockwise" in missing or "counterclockwise" in missing:
+			return say("I couldn’t confirm the direction of rotation.","Не удалось подтвердить направление вращения.")
+		return say("One part didn’t show its full effect in practice.","На тренировке один из эффектов проявился не полностью.")
 	if item.action=="gain_energy": return say("There’s no energy pool to refill.","Запаса энергии для пополнения нет.")
 	if item.when=="after_drop": return say("Dropping an item cannot trigger magic.","Брошенный предмет не вызывает магию.")
 	if item.when=="every_few_kills": return say("This won’t count defeats across casts.","Между заклинаниями победы не считаются.")

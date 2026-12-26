@@ -772,7 +772,9 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 			"profile":_plan.get("profile",""),"trigger":_plan.get("trigger",""),
 			"conflict":feedback.get("binding_conflict",{}).get("reason",""),
 			"missing":_checked_gaps.get("missing",[]).duplicate(),"unmatched":_checked_gaps.get("unmatched",[]).duplicate(true),
-			"actions":feedback.get("action_check",{}).duplicate(true),"wish":feedback.get("wish_check",{}).duplicate(true)})
+			"actions":feedback.get("action_check",{}).duplicate(true),"wish":feedback.get("wish_check",{}).duplicate(true),
+			"cues":feedback.get("cues",[]).duplicate(true),"not_shown":feedback.get("not_shown",[]).duplicate(true),
+			"outline_fit":feedback.get("outline_fit","")})
 	feedback.revision = revision
 	feedback.decisions_left = turn_limit-decisions
 	feedback.next_tools = _surface(feedback.decisions_left).names
@@ -961,7 +963,7 @@ func _balanced(proof: Dictionary) -> void:
 			var item: Dictionary = reading_check.items[i]
 			if item.state=="seen" and judgment=="met": continue
 			var clause: Dictionary = _reading.facts.essential[i]
-			checked.tradeoffs.append({"subject":clause.subject,"action":clause.action,"when":clause.when,
+			checked.tradeoffs.append({"acted":clause.has("observations"),"subject":clause.subject,"action":clause.action,"when":clause.when,
 				"reference":clause.reference,"extent":clause.extent,"state":item.state,"judgment":judgment,
 				"via":clause.get("via","any"),"missing":item.missing})
 			caveats.append(Measure.category(clause))

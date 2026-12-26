@@ -91,6 +91,17 @@ static func suggest(original: Dictionary, problem: Dictionary) -> Dictionary:
 			if i<=0 or args.then[i-1].when!="also_on_cast": return {}
 			_amend(edits,i,args.then[i-1],"when","when_parent_appears")
 			_amend(edits,i,args.then[i-1],"parent","first")
+		"RELAY":
+			# Transfer among foes requires a carrier with a real contact
+			# effect. A non-damaging slowdown is priced and disclosed.
+			if i<0 or parts[i].motion!="pass_between_foes": return {}
+			if parts[i].actor not in ["projectile","familiar"]: _amend(edits,i,parts[i],"actor","projectile")
+			if parts[i].foes.is_empty(): _amend(edits,i,parts[i],"foes",["slow"])
+			cost = "unsupported_action"
+		"VITALITY_FORM":
+			if i<0 or "companion" in args.avoid: return {}
+			_amend(edits,i,parts[i],"actor","familiar")
+			cost = "unsupported_action"
 		"NO_FLIGHT":
 			if i<=0 or args.then[i-1].when!="on_landing": return {}
 			i = Plan.parent(args,i)
@@ -171,7 +182,7 @@ static func compact(original: Dictionary, problem: Dictionary, protected: Array)
 		# A decorative sketch can still have an expressive, moving form.
 		# Offer one of those forms with explicit, non-damaging contact.
 		# Do not silently drop a prohibition or substitute a plain attack.
-		if problem.code not in ["UNUSED_BODY","VITALITY_FORM","NO_PAYOFF","NO_STRIKE"]: return {}
+		if problem.code not in ["UNUSED_BODY","VITALITY_FORM","NO_PAYOFF","NO_STRIKE","RELAY","NEED_HITS","NO_FLIGHT"]: return {}
 		for i in parts.size():
 			var form: Dictionary = parts[i]
 			if not form.foes.is_empty() or form.hero!="nothing" or form.only_when!="always": continue

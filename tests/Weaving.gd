@@ -65,6 +65,8 @@ func run(runner):
 	_protocol()
 	if not await _checked(): return false
 	if not await _preserve(): return false
+	if not await _recover(): return false
+	if not await _expert(): return false
 	return await _fight()
 
 static func correction(index: int, replacement: Dictionary, drawing := 1, when := "parent_hits", parent := "previous") -> Array:
@@ -150,4 +152,55 @@ func _preserve() -> bool:
 	if not await _await_offer("unchanged amendment"): return false
 	t.check(speaker.handled and speaker.rejected.size()==1 and speaker.rejected[0].code=="UNCHANGED" and
 		speaker.rejected[0].next_tools==["illustrate","decline"],"a duplicate correction closes the correction path")
+	return true
+
+func _recover() -> bool:
+	var exp := [{"effect":"damage","first_word":1,"last_word":0}]
+	var chain := idea(part("shot","pause_on_each_foe_then_transfer"),[],{"avoid":exp})
+	var result := W.start(chain,"protect this",Compiler.blank(),{},0,{})
+	t.check(result.ok and result.plan.has("alternative") and result.reading.facts.exclusions[0].last_word==2 and
+		result.plan.actions.first.motion=="pass_between_foes" and result.plan.actions.first.foes==["slow"],"priced, disclosed non-damaging relay alternative "+str(result.feedback.get("code","")))
+	if not result.ok: return false
+	await _new_visit(W.C.MAX_DECISIONS)
+	speaker.script_calls = calls(chain,result.plan.profiles.front(),["reduced"])
+	await _submit("No damage, pass it between them")
+	if not await _await_offer("bounded substitute"): return false
+	var card: Dictionary = s.current_offer()
+	t.check(speaker.handled and s.repairs==0 and speaker.requests==3 and card.quote.damage==0 and
+		card.spell.data.style.fit=="approximate" and not card.spell.data.style.omissions.is_empty(),"a fully checked offer explicitly preserves the prohibition and names its substitution")
+	# A schema-valid mistaken first request may never erase an exclusion
+	# when the author revises its shape or tries to add a harmful effect.
+	await _new_visit(W.C.MAX_DECISIONS)
+	var mistaken := idea(part("shot","straight_at_enemy",["copy_parent_attack"]),[],{"avoid":exp})
+	var repaired := idea(part("shot","straight_at_enemy",["slow"]))
+	var instructions := calls(repaired)
+	instructions.push_front(["weave",idea(part("shot","straight_at_enemy",["damage"]))])
+	instructions.push_front(["weave",mistaken])
+	speaker.script_calls = instructions
+	await _submit("No damage, only slow the enemy down")
+	if not await _await_offer("immutable bans"): return false
+	t.check(speaker.handled and speaker.rejected.size()==2 and speaker.rejected[1].code=="FORBIDDEN_EFFECT" and s.current_offer().quote.damage==0,"rejected drafts retain exclusions without granting an effect")
+	# A second identical invalid plan must leave this page. The detailed
+	# editor still needs a real reading and complete graph before binding.
+	await _new_visit(W.C.MAX_DECISIONS)
+	var repeat := idea(part("shot","own_gesture",["carry_parent_attack"]))
+	var terms := R.packet_for(R.read([R.clause("foe","slow")]))
+	instructions = V.V.spinner()
+	instructions[-1][1] = instructions.back()[1].merged({"comparison":["met"]})
+	speaker.script_calls = [["weave",repeat],["weave",repeat],["read_wish",terms]]+instructions
+	await _submit("I want slow energy across several connections")
+	if not await _await_offer("repeated plan"): return false
+	t.check(speaker.handled and s.repairs==2 and speaker.rejected.back().next_tools==["read_wish","decline"] and speaker.requests==6,"duplicate rejection routes to a different editor")
+	return true
+
+func _expert() -> bool:
+	for grammar in ["graph","precision"]:
+		await _new_visit(W.C.MAX_DECISIONS)
+		var terms := R.packet_for(R.read([R.clause("foe","slow")]))
+		var path := V.V.spinner() if grammar=="graph" else Scripted.precision(Scripted.F.mesh())
+		path[-1][1] = path.back()[1].merged({"comparison":["met"]})
+		speaker.script_calls = [["expert",{"editor":grammar}],["read_wish",terms]]+path
+		await _submit("Slow enemies with a network of threads")
+		if not await _await_offer("advanced "+grammar): return false
+		t.check(speaker.handled and s.repairs==0 and speaker.largest_echo<65536 and speaker.valid_request,"advanced "+grammar+" survives direct entry")
 	return true
