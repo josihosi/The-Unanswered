@@ -390,6 +390,8 @@ static func _feature(key: String) -> String:
 		"direction_reversed":["consistent direction","постоянство направления"],
 		"converge":["two foes touching","столкновение двух врагов"],
 		"outward":["pushing outward","толчок наружу"],"inward":["pulling inward","притяжение к центру"],
+		"hero_absorb":["a shield payment for you","поглощение урона за тебя"],
+		"helper_absorb":["a shield payment for a companion","поглощение урона за спутника"],
 		"grow_on_absorb":["growth from an absorbed hit","рост при поглощении удара"],
 		"grow_on_catch":["growth from intercepting a shot","рост при перехвате"],
 		"grow_on_hit":["growth after a hit","рост при попадании"],"grow_on_retrieve":["growth from pickups","рост при сборе"],
@@ -611,7 +613,8 @@ static func _tradeoff(item: Dictionary) -> String:
 			"poison": phrase = say("poison over time","постепенное отравление")
 			"burn": phrase = say("burning over time","постепенное горение")
 			"take_damage": phrase = say("damage to the intended target","урон нужной цели")
-			"guard","catch": phrase = say("protection from the requested threat","защиту от указанной угрозы")
+			"guard": phrase = say("a hit absorbed for you","поглощение урона за тебя")
+			"catch": phrase = say("protection from the requested threat","защиту от указанной угрозы")
 			"heal": phrase = say("the healing you asked for","нужное лечение")
 			"stop","slow": phrase = say("stopping or slowing the foe as asked","остановку или замедление врага")
 			"be_pulled","be_pushed","move","return","circle","follow","pursue","pass_on","fly": phrase = say("the requested movement and direction","нужное движение и направление")
@@ -893,7 +896,7 @@ static func _utility(u: Dictionary) -> String:
 			if u.order=="nearest":
 				return say("absorb up to %d total damage for the companion nearest you in this cast","поглотить до %d урона за ближайшего к вам спутника этого призыва")%u.hp
 			return say("absorb up to %d total damage for the companion farthest from you in this cast","поглотить до %d урона за самого далёкого от вас спутника этого призыва")%u.hp
-		"barrier": return say("absorb up to %d damage","поглотить до %d урона")%u.hp
+		"barrier": return say("absorb up to %d damage for you","поглотить до %d урона за тебя")%u.hp
 		"refill_barrier":
 			return say("shield %d HP and refill up to 4 HP per crystal (%d within %d px)",
 				"сохранить щит на %d ед., до 4 ед. за кристалл (%d в радиусе %d пкс)")%[u.hp,u.limit,u.radius]

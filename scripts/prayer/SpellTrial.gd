@@ -244,6 +244,9 @@ func _status_line() -> void:
 	_values.text = Ui.lang("HP %d    ·    Damage %d    ·    Casts %d","HP %d    ·    Урон %d    ·    Запуски %d")%[ceili(world.hp),totals.damage,totals.casts]
 	_values.text += "\n"+Ui.lang("Blocked %d    ·    Healed %.1f    ·    Crystals %d","Блок %d    ·    Лечение %.1f    ·    Кристаллы %d")%[totals.blocked,totals.healing,world.wallet]
 
+	if runtime.spell.bounds.get("barrier",0)>0:
+		_values.text += "\n"+Ui.lang("Shielded   ·   You %.1f    ·    Companions %.1f","Щит   ·   Ты %.1f    ·    Спутники %.1f")%[runtime.hero_absorbed,runtime.helper_absorbed]
+
 func _redraw() -> void:
 	var center := size/2.0
 	# Preserve room to see the nearby wall and keep both HUD strips clear.

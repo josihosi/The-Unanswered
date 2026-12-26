@@ -990,7 +990,7 @@ func _balanced(proof: Dictionary) -> void:
 			if not uncertain.is_empty():
 				edit.feedback.simulation.not_confirmed = uncertain
 				edit.feedback.next = "These outcomes were not observed. Positive numbers identify forms, negative numbers identify effect groups. Check fit and disclose limitations."
-			for key in ["control","displacement","slow","blocked","travel","swaps","retrieved"]:
+			for key in ["control","displacement","slow","blocked","hero_absorbed","helper_absorbed","travel","swaps","retrieved"]:
 				if proof[key]>0: edit.feedback.simulation[key] = proof[key]
 			var graph := Evidence.coverage(edit.review.data.effective,proof.seen,proof.witness)
 			edit.feedback.coverage = graph

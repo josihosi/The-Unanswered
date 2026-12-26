@@ -70,9 +70,9 @@ static func _required(contract: Dictionary, a: Dictionary, i: int) -> Array:
 		required.append_array(["connected_pair","link_paid"])
 	if a.hero!="nothing":
 		var u: String = Plan.HERO[a.hero]
-		if u=="guard_helper": required.append_array(["absorb",a.hero])
-		elif u=="refill_barrier": required.append_array(["retrieve","refill","absorb"])
-		else: required.append({"veil":"divert","restore":"heal","barrier":"absorb"}.get(u,u))
+		if u=="guard_helper": required.append_array(["helper_absorb",a.hero])
+		elif u=="refill_barrier": required.append_array(["retrieve","refill","hero_absorb"])
+		else: required.append({"veil":"divert","restore":"heal","barrier":"hero_absorb"}.get(u,u))
 	match a.toward:
 		"closing_enemy","only_struck_enemy":
 			required.append("has_subject")

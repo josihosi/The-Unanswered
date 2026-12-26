@@ -123,6 +123,29 @@ func observe(handle: int, kind: String, instance := 0) -> void:
 	if monitor and instance: monitor.note(instance,kind)
 	evidence[str(handle)+"."+kind] = true
 
+# The generic absorb signal drives reactions. Only an actual, positive HP
+# payment can establish protection. Bind the evidence to its paying body,
+# and for a helper verify that both bodies belong to the current cast.
+var hero_absorbed := 0.0
+var helper_absorbed := 0.0
+var paid_guards := {}
+
+func paid_guard(source: Dictionary, amount: float, helper := 0) -> void:
+	if amount<=0.0 or not bodies.has(source.id) or source.gone or not roots.has(source.root): return
+	var kind: String = source.def.get("utility",{}).get("kind","")
+	var fact := "hero_absorb"
+	if helper:
+		if kind!="guard_helper" or helper==source.id or not bodies.has(helper): return
+		var patient: Dictionary = bodies[helper]
+		if patient.gone or patient.root!=source.root or patient.get("hp",0)<=0: return
+		fact = "helper_absorb"
+		helper_absorbed += amount
+	else:
+		if kind not in ["barrier","refill_barrier"]: return
+		hero_absorbed += amount
+	paid_guards[str(source.type)+"."+fact] = true
+	if monitor: monitor.note(source.id,fact)
+
 func record(type: String, data := {}) -> void:
 	if stopped: return
 	if type in ["return","hit","absorb","catch","retrieve"] and bodies.has(data.get("id",0)):

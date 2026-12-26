@@ -465,6 +465,21 @@ func _rank() -> void:
 		_compare()
 
 func _protection() -> void:
+	var request := V.R.read([V.R.clause("player","guard"),V.R.clause("creation","guard")])
+	var hero := _compile(V.part("disk","on_hero",["absorb_hits"]),[],"quick")
+	if not hero.is_empty():
+		var caster := Runtime.new(hero.review,World.new())
+		caster.monitor = Monitor.new()
+		caster.step(true)
+		t.check(caster.absorb(0)==0 and M.assess(request,caster.monitor.result()).unconfirmed==[1,2],
+			"a charged shield without a payment proves nothing")
+		t.check(caster.absorb(4)==0 and caster.hero_absorbed==4 and caster.helper_absorbed==0 and
+			M.assess(request,caster.monitor.result(),[1,2]).unconfirmed==[2],
+			"only the exact paying source counts for hero protection")
+		caster.stop()
+	for tag in ["absorb","catch","helper_absorb"]:
+		t.check(M.assess(request,{"episodes":[[[1,-1,[tag]]]]}).unconfirmed==[1,2],
+			"generic block, interception and helper shield cannot prove hero payment "+tag)
 	for order in ["nearest","farthest"]:
 		var effect := "guard_helper_nearest_hero" if order=="nearest" else "guard_helper_farthest_from_hero"
 		var source := V.part("living_helper","stay_here",[effect])
@@ -513,6 +528,8 @@ func _protection() -> void:
 		rt.step(false)
 		t.check(rt.stats.blocked==8 and last.hp==1 and not rt.fault and rt.events.all(func(e):return e.kind!="absorb"),
 			"same pool exhausted across changes "+str([rt.stats.blocked,last.hp]))
+		t.check(rt.helper_absorbed==8 and rt.hero_absorbed==0 and
+			M.assess(request,rt.monitor.result()).unconfirmed==[1,2],"real paid helper barrier cannot fulfill a hero guard")
 		_take(effect,p,rt,history)
 		_guard_tie(p,order)
 	_compare()

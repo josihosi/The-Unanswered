@@ -384,6 +384,7 @@ static func protect(engine, recipient: Dictionary, amount: float, bite: bool) ->
 		amount -= used
 		# An intercepted projectile has already been counted exactly once.
 		if bite: engine.stats.blocked += used
+		engine.paid_guard(source,used,recipient.id)
 		engine.record("absorb",selected.merged({"id":source.id,"pos":recipient.pos,
 			"actor_at":source.pos,"hero":engine.world.caster,"amount":used,"left":source.guard_hp}))
 		if not source.get("absorbed",false):
@@ -400,6 +401,7 @@ static func absorb(engine, amount: float) -> float:
 		b.barrier -= used
 		amount -= used
 		engine.stats.blocked += used
+		engine.paid_guard(b,used)
 		engine.record("absorb",{"id":b.id,"pos":engine.world.caster,"amount":used,"left":b.barrier})
 		if not b.get("absorbed",false):
 			b.absorbed = true

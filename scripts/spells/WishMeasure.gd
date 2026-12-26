@@ -7,13 +7,13 @@ const FOE := {
 	"be_pushed":"outward|along_aim|scatter","be_pulled":"inward|converge",
 	"shrink":"shrink","become_ally":"charm","change_form":"transfigure","move":"outward|inward|fled_object|fled_hero|panic|lure",
 	"follow":"lure","pursue":"lure","swap":"exchange","release":"release"}
-const PLAYER := {"heal":"heal","guard":"absorb|catch","collect":"retrieve|reclaim","swap":"exchange","hide":"divert",
+const PLAYER := {"heal":"heal","guard":"hero_absorb","collect":"retrieve|reclaim","swap":"exchange","hide":"divert",
 	"evade":"evade","move":"glide|dash|recoil|steer|grapple|backtrack|evade","be_pulled":"grapple","be_pushed":"recoil","return":"backtrack"}
 const OBJECT := {"appear":"present","wall":"link_stun|link_owner_push","bridge":"link_paid","fly":"travel","move":"travel","stay":"stationary","extend":"reach_on_hit|hit_streak","land":"land","rise":"rise","wave":"ring_expanded","visit":"visited",
 	"rebound":"rebound|reflection","vulnerable":"has_hp","helper":"form_familiar","circle":"orbit_arc",
 	"follow":"follow_motion","pursue":"pursue|homing","return":"return","pass_on":"handoff","carry":"hold",
 	"release":"release","emit":"emitted","burst":"paid","swing":"form_sweep|form_closing_pair","thrust":"form_thrust","shatter":"fragmented",
-	"guard":"absorb|catch","catch":"catch","collect":"retrieve","take_damage":"wound","become_ally":"ally",
+	"guard":"hero_absorb","catch":"catch","collect":"retrieve","take_damage":"wound","become_ally":"ally",
 	"grow":"grow|ring_expanded|widen_running|narrow_running","shrink":"widen_running|narrow_running",
 	"change_form":"replacement","vanish":"destroyed|expired","swap":"exchange","heal":"heal"}
 const CAUSES := {"automatic":"auto_cast","on_command":"invoke_cast","when_hurt":"hurt_cast","inside":"sanctuary","on_collect":"reclaim_source|grow_on_retrieve|refill",
@@ -259,7 +259,7 @@ static func _one(c: Dictionary, witness: Dictionary, previous: Dictionary, hits:
 # and to whom. Do not stitch together unrelated casts or serialize the
 # full balance trial, positions, unit IDs or the player's conversation.
 const EFFECTS := ["damage","wet","shock","same_recipient_later","foreign_followup","stun","slow","fire_tick","venom_tick","owner_push","object_push","along_aim","inward","toward_hero",
-	"fled_object","fled_hero","panic","lure","charm","ally_hit","transfigure","shrink","hold","carried_live","release","catch","absorb","heal","mend","sanctuary",
+	"fled_object","fled_hero","panic","lure","charm","ally_hit","transfigure","shrink","hold","carried_live","release","catch","hero_absorb","helper_absorb","heal","mend","sanctuary",
 	"evade","dash","glide","steer","grapple","recoil","exchange","backtrack","retrieve","fetched","refill","divert","link_paid"]
 const PHASES := ["travel","hit_turn","returned_launch","returned_hero","replaced_in_place","new_outline","inside_hit","outside_hit","smallest_hit","largest_hit","hit_streak","miss_reset","next_swing_reset","distance_gain","grow","trigger_foe","attach","handoff","many_handoffs","rebound",
 	"orbit_arc","clockwise","counterclockwise","between_hero_and_nearest","beyond_nearest","weapon_hit_cast","hurt_cast","approached_orbit","full_turn","land","rise","reclaim","reflection","replacement","destroyed","emitted","remember",

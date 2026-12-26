@@ -117,7 +117,7 @@ func _separation() -> void:
 	t.check([1,"direction_reversed"] in D.Proof.assess(push,record).unverified,"a single good contact cannot excuse reversed contacts")
 	var armor := act("area","natural",[],"protect")
 	var twin := D.Actions.request(sketch(a,[after("on_return",b),after("on_return",armor,"first")]))
-	var split_events := [[1,-1,correct[0][2],-1,0],[2,0,correct[1][2],-1,1],[3,0,["return_source","absorb","form_area"],-1,2]]
+	var split_events := [[1,-1,correct[0][2],-1,0],[2,0,correct[1][2],-1,1],[3,0,["return_source","absorb","hero_absorb","form_area"],-1,2]]
 	var missed := D.Proof.assess(twin,{"episodes":[split_events]})
 	t.check([2,"same_event"] in missed.unverified and 2 not in missed.verified_parts,
 		"causes from separate events cannot complete one promised response")

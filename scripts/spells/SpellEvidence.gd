@@ -169,11 +169,11 @@ static func unobserved(d: Dictionary, proof: Dictionary) -> Array:
 		if b.has("utility"):
 			var u: String = b.utility.kind
 			if u=="refill_barrier":
-				_check(out,seen,i+1,"absorb","barrier")
+				_check(out,seen,i+1,"hero_absorb","barrier")
 				_check(out,seen,i+1,"retrieve","retrieve")
 				_check(out,seen,i+1,"refill","refill")
-			elif u=="guard_helper": _check(out,seen,i+1,"absorb","barrier")
-			else: _check(out,seen,i+1,{"restore":"heal","sanctuary":"heal","barrier":"absorb"}.get(u,u),"heal" if u in ["restore","sanctuary","mend"] else u)
+			elif u=="guard_helper": _check(out,seen,i+1,"helper_absorb","barrier")
+			else: _check(out,seen,i+1,{"restore":"heal","sanctuary":"heal","barrier":"hero_absorb"}.get(u,u),"heal" if u in ["restore","sanctuary","mend"] else u)
 	for i in d.payloads.size():
 		var p: Dictionary = d.payloads[i]
 		for effect in p.effects:
