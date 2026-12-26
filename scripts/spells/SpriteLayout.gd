@@ -5,8 +5,11 @@ extends RefCounted
 const Raster := preload("res://scripts/spells/SpriteCompiler.gd")
 const SHAPES := ["ellipse","diamond","capsule","triangle","wedge","crescent","arc","rectangle","taper","line",
 	"ring","fork","star","trapezoid","chevron","drop","fringe","plume"]+preload("res://scripts/spells/ShapeInk.gd").PARTS
+# Relative placements continue the preceding joint. They rotate with
+# it, including its reflected copy. No name or absolute ID is needed.
+const LINKED := ["previous_tip","previous_center"]
 const PLACES := ["face","top","bottom","front","back","upper_pair","side_pair","lower_pair","feet_pair","horn_pair",
-	"front_top","back_top","front_bottom","back_bottom","eye_pair","center"]
+	"front_top","back_top","front_bottom","back_bottom","eye_pair","center"]+LINKED
 const SLOTS := [Vector2i(3,-1),Vector2i(0,-7),Vector2i(0,7),Vector2i(7,0),Vector2i(-7,0),
 	Vector2i(6,-3),Vector2i(7,0),Vector2i(6,3),Vector2i(4,6),Vector2i(4,-6),
 	Vector2i(5,-5),Vector2i(-5,-5),Vector2i(5,5),Vector2i(-5,5),Vector2i(3,0),Vector2i.ZERO]
@@ -35,6 +38,9 @@ static func _positions(details: Array) -> Array:
 	var used := {}
 	for paired in [true,false]:
 		for i in details.size():
+			if details[i].place in LINKED:
+				out[i] = PLACES.find("center")
+				continue
 			var desired := PLACES.find(details[i].place)
 			if (desired in PAIRS)!=paired: continue
 			var best := -1
@@ -168,6 +174,7 @@ static func _figure(sketch: Dictionary, slots: Array, fit: int) -> Dictionary:
 		if role in ["appendage","head","effect"]: emitter = i+2
 		if role in ["tail","wing"]: trail = i+2
 		if p.pose=="extend" and role not in ["grip","eye"]: action_part = i+2
+		elif detail.place=="previous_tip" and action_part==i+1: action_part = i+2
 	if action_part: emitter = action_part
 	art.sockets.append_array([{"name":"emit","part":emitter,"x":0,"y":0},
 		{"name":"gaze","part":gaze,"x":0,"y":0},{"name":"trail","part":trail,"x":0,"y":0}])
@@ -220,6 +227,9 @@ static func _articulate(art: Dictionary, sketch: Dictionary, key: String, step: 
 	head.w = size
 	head.h = size-1 if not high else mini(9,size-1)
 	head.travel = mini(1,head.travel)
+	# An arc only occupies its upper half. Seat its open base on the
+	# torso rather than leaving half a head's worth of blank rows.
+	if top and head.shape=="arc" and head.turn==0: head.y = -root.h/2+1
 	# A turn applied to the whole head would rotate its children as
 	# well. Use an upright facial plane for round symmetric shapes.
 	if head.shape in ["ellipse","capsule","rectangle","trapezoid","diamond"]: head.turn = 0
@@ -378,6 +388,31 @@ static func _spread(art: Dictionary,slots: Array) -> void:
 			reserved.append(best)
 			if mirrored: reserved.append(Vector2i(-best.x,best.y))
 
+# Center the new mark on its carrier or just inside its positive local
+# x edge. On the smaller fits pull in the carrier first so a moving tip
+# stays on canvas. The ordinary joint depth, clipping and visibility tests
+# remain authoritative for every frame.
+static func _join(art: Dictionary, sketch: Dictionary, fit: int) -> void:
+	for i in sketch.details.size():
+		var d: Dictionary = sketch.details[i]
+		if d.place not in LINKED: continue
+		var carrier: Dictionary = art.parts[i]
+		var tip: Dictionary = art.parts[i+1]
+		tip.parent = i+1
+		tip.mirror = "none"
+		if carrier.mirror=="part": carrier.mirror = "tree"
+		tip.z = mini(8,carrier.z+1)
+		tip.socket = 5 if d.place=="previous_tip" else 4
+		tip.x = -mini(2,carrier.w/4) if tip.socket==5 else 0
+		tip.y = 0
+		tip.turn = _turn(d,Vector2.RIGHT)
+		if tip.socket==4:
+			tip.w = mini(tip.w,maxi(3,carrier.w-2))
+			tip.h = mini(tip.h,maxi(3,carrier.h-2))
+		elif fit>0 and carrier.parent==1:
+			carrier.x = roundi(carrier.x*(1.0-0.14*fit))
+			carrier.y = roundi(carrier.y*(1.0-0.14*fit))
+
 static func layout(sketch: Dictionary, emphasis := "free") -> Dictionary:
 	# Input has passed DesignTools.check. Host-generated joints still pass
 	# the same per-pose visibility, world size and attachment validation.
@@ -385,9 +420,12 @@ static func layout(sketch: Dictionary, emphasis := "free") -> Dictionary:
 	# the head first in the physical hierarchy so the eye can follow it.
 	var eye: int = sketch.details.find_custom(func(d):return d.role=="eye" and d.place in ["face","eye_pair"])
 	var head: int = sketch.details.find_custom(func(d):return d.role=="head" and not d.place.ends_with("_pair"))
-	if eye>=0 and head>eye:
+	if eye>=0 and head>eye and sketch.details[head].place not in LINKED:
 		sketch = sketch.duplicate(true)
-		sketch.details.insert(eye,sketch.details.pop_at(head))
+		var end := head+1
+		while end<sketch.details.size() and sketch.details[end].place in LINKED: end+=1
+		# Carry attached details along when a head must precede the eyes.
+		for j in range(head,end): sketch.details.insert(eye+j-head,sketch.details.pop_at(j))
 	var slots := _positions(sketch.details)
 	if slots.size()!=sketch.details.size(): return {"code":"LAYOUT"}
 	var tries := 5 if emphasis=="free" else 8
@@ -399,8 +437,11 @@ static func layout(sketch: Dictionary, emphasis := "free") -> Dictionary:
 		if preferred and not preload("res://scripts/spells/SpriteEmphasis.gd").fit(art,sketch,emphasis,fit): continue
 		if not preferred and fit<2: _inlay(art,sketch)
 		if fit<2: _articulate(art,sketch,emphasis if preferred else "free",fit)
+		_join(art,sketch,fit)
 		if fit<2: _seat(art)
 		var image := Raster.raster(art)
+		if image.get("code")=="JOINT_DEPTH":
+			return {"code":"LAYOUT","hint":"Use at most four linked details in a row. Start the next piece on the body."}
 		if image.has("code"): continue
 		var positions := []
 		for i in slots.size():

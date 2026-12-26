@@ -100,11 +100,17 @@ func _transfer(arena) -> bool:
 		var child := W.part("shot","straight_at_enemy",["carry_parent_attack" if transfer else "copy_parent_attack"])
 		var offer := W.idea(first,[W.after("half_second_later",child)])
 		var request := measured(offer,[fx("emit","pulse"),fx("effect","shatter","recipient")])
+		var rig: Dictionary = request.compact[1][1].first_actor_art
+		rig.silhouette = "rectangle"
+		rig.details = [V.detail("limb","capsule","side_pair","extend","accent","normal","out"),
+			V.detail("appendage","fork","previous_tip","still","glow","small","right")]
 		if not await arena.begin("effect/dispatch-"+str(transfer),request): return false
 		var near = arena.unit(1,Vector2(15,0))
 		var far = arena.unit(2,Vector2(180,0))
 		arena.rt.monitor = Witness.new()
 		var effects := []
+		var origin := 0.0
+		var extension := 0.0
 		for tick in 57:
 			if tick==20: arena.place(1,Vector2(-315,0),false)
 			await arena.step()
@@ -118,6 +124,7 @@ func _transfer(arena) -> bool:
 					t.check(arrows.size()==1 and arrows[0].parent==launch.parent and arrows[0].pos==launch.pos and
 						arrows[0].direction==launch.dir and arrows[0].until-arrows[0].length==tick,
 						"one birth marker begins at the real muzzle with the child's actual heading")
+					origin = emitter.sockets.emit.distance_to(emitter.at)
 					t.check(launch.type==2 and launch.parent==item.source and launch.tick==tick and emitter.track=="action",
 						"source animation on the child's actual birth")
 					t.check(emitter.at==launch.pos and item.pos==launch.pos and launch.pos==arena.origin,
@@ -129,6 +136,11 @@ func _transfer(arena) -> bool:
 					var hit: Dictionary = arena.events("hit").back()
 					t.check(item.source==hit.id and item.target==far.serial and item.pos==hit.recipient_at and item.tick==hit.tick,
 						"child's receipt owns the target animation")
+			if tick in [34,35,36]:
+				var parent_id: int = arena.events("spawn").front().id
+				var frame: Dictionary = arena.wm.spell_view.frames.get(parent_id,{})
+				if frame.get("track")=="action": extension = maxf(extension,frame.sockets.emit.distance_to(frame.at))
+		t.check(extension>origin and origin>1.0,"actual action frames move the emitter while the projectile travels")
 		var ids: Array = arena.events("slow").map(func(e):return e.target)
 		t.check(ids==([far.serial] if transfer else [near.serial,far.serial]),"carrier identity, original and remote targets "+str(ids))
 		t.check(effects.size()==2 and effects[0]==[30,"pulse"] and effects[1][0]>30 and effects[1][1]=="shatter","deferred attack and recipient feedback "+str(effects))

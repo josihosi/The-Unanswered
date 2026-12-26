@@ -148,7 +148,39 @@ func _performance(t):
 		if decals[0][i]!=decals[1][i]: changed+=1
 	t.check(changed>=10,"a multicolor surface cannot wash out the emblem")
 
+func _linked_details(t):
+	var shared := V.detail("limb","capsule","side_pair","extend","accent","normal","out")
+	var claws := V.detail("appendage","fork","previous_tip","still","glow","small","right")
+	var icon: Dictionary = V.sketch("invoke","rectangle","walk","amber",[shared,claws]).figure
+	var source := icon.duplicate(true)
+	var assembled := Layout.layout(icon)
+	var p: Array = assembled.drawing.parts
+	var atlas := Raster.raster(assembled.drawing)
+	t.check(icon==source and p[1].mirror=="tree" and p[2].mirror=="none" and p[2].parent==2 and p[2].socket==5 and
+		atlas.metrics.parts==5,"a single authored tip follows both reflected limbs")
+	var open: Array = atlas.tracks.action[1].sockets.emit
+	var shut: Array = atlas.tracks.action[0].sockets.emit
+	t.check(open[0]>shut[0] and open[1]==shut[1] and assembled.drawing.sockets[1].part==3,
+		"the emitter and its attached detail travel together")
+	icon.details[1].place = "previous_center"
+	var center := Layout.layout(icon)
+	var badge := Raster.raster(center.drawing)
+	t.check(center.drawing.parts[2].socket==4 and badge.metrics.sockets.emit[0]<shut[0],
+		"a marking crosses the middle of its carrier, not the tip")
+	# Rotate the same mother joint upward. Its local x tip is now above it.
+	icon.details = [V.detail("shaft","rectangle","top","extend","dark","small","up"),claws.duplicate(true)]
+	icon.details[1].place = "previous_tip"
+	var raised := Layout.layout(icon)
+	var top := Raster.raster(raised.drawing)
+	t.check(top.metrics.sockets.emit[1]<16 and top.tracks.action[1].sockets.emit[1]<top.metrics.sockets.emit[1],
+		"a change of parent orientation carries the end around the joint")
+	var chain: Array = []
+	for i in 5: chain.append(V.detail("ornament","ellipse","previous_center","still","glow","small"))
+	var deep := Layout.layout(V.sketch("invoke","ellipse","still","amber",chain).figure)
+	t.check(deep.get("code")=="LAYOUT" and deep.get("hint","").contains("four"),"do not flatten or discard an illegal chain")
+
 func run(t):
+	_linked_details(t)
 	_performance(t)
 	_landmarks(t)
 	_assembly(t)

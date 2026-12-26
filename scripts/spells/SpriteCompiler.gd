@@ -67,7 +67,7 @@ static func _perform(p: Dictionary, track: String, frame: int, motion: String) -
 			# The socket may be above or behind the body. Move outward
 			# along that joint instead of translating every pose right.
 			var axis := Vector2(p.x,p.y).normalized()
-			if axis==Vector2.ZERO: axis = Vector2.RIGHT
+			if axis==Vector2.ZERO or p.socket==5: axis = Vector2.RIGHT
 			return Vector3i(roundi(axis.x*travel),roundi(axis.y*travel),0)
 		"stride": return Vector3i(travel,-travel,swing)
 		"flap": return Vector3i(0,-travel,-swing)

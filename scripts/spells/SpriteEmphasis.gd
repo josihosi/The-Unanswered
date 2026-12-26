@@ -274,7 +274,8 @@ static func _panel(art: Dictionary, sketch: Dictionary, key: String, step: int) 
 		elif input.place=="center" and input.role in ["ornament","shell","effect"]:
 			_box(p,0,0,mini(p.w,6),mini(p.h,6))
 		elif input.place in ["front","back","side_pair"]:
-			p.x = -10 if input.place=="back" else 10
+			var reach := mini(10,base.w/2-(2 if p.pose=="extend" else 0))
+			p.x = -reach if input.place=="back" else reach
 			p.w = mini(7,p.w)
 			p.h = mini(7,p.h)
 			p.z = 1
