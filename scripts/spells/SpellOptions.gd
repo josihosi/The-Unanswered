@@ -120,6 +120,8 @@ static func validate(record: Variant, base: Dictionary, key: String) -> Dictiona
 		error = C._check(C._kind(Utility.options()),record.utility,"utility")
 		if not error.is_empty(): return error
 		if plain.kind=="link": return {"code":"UTILITY_BODY"}
+		if record.utility.kind=="veil" and (plain.kind!="zone" or plain.shape.kind!="disk" or plain.path.kind!="fixed" or plain.life<record.utility.ticks):
+			return {"code":"VEIL_FORM","hint":"Use veil on one field, fixed at your feet or follow_owner. You must start inside it."}
 		if record.utility.kind=="glide" and plain.life<48:
 			return {"code":"GLIDE_LIFE","hint":"Glide needs a body lasting at least 48 ticks. Use a non-melee form."}
 	if record.has("vitality"):

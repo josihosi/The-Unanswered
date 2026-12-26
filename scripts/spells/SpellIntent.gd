@@ -7,7 +7,7 @@ const Options := preload("res://scripts/spells/SpellOptions.gd")
 const CARRIERS := ["any","player","companion","projectile","field","melee"]
 const TRIGGERS := ["any","cast","hurt","contact","hit","chance_hit","delay","periodic","return","expiry","defeat","destroyed",
 	"block","enemy_wall","body_wall","approaching","retreating","still","moving","distance","hit_streak","landing","pickup","source_near","source_clear"]
-const ACTIONS := ["move_player","backtrack","exchange","barrier","heal","retrieve","intercept","damage",
+const ACTIONS := ["move_player","backtrack","exchange","barrier","veil","heal","retrieve","intercept","damage",
 	"burn","slow","stun","capture","push","pull","panic","fear","charm","shrink","transfigure","spawn_companion","create_field",
 	"leave_trail","fire_projectile","melee","orbit","home","return","grow","accelerate","link",
 	"same_foe","another_foe","handoff","refill"]
@@ -16,6 +16,7 @@ const CAUSES := {"contact":"contact","hit":"contact","timer":"delay","return":"r
 	"death":"defeat","destroyed":"destroyed","phase":"block","absorb":"block","catch":"block",
 	"slam":"enemy_wall","wall":"body_wall","land":"landing","reclaim":"pickup","cast":"cast"}
 const TIPS := {
+	"veil":"Give a fixed disk at your feet or a follow_owner disk the veil utility. A few ordinary foes pursue your last visible position while you stay inside. Contact and shots still hurt.",
 	"shrink":"For a temporary size change use shrink on a paid hit. It halves an ordinary foe’s size and speed and suppresses attacks. Highest HP is not a boss restriction.",
 	"transfigure":"Choose transfigure on touch. The changed foe temporarily takes the hitting form's drawing, cannot move or attack and keeps its HP. Use a separate figure for the transforming part.",
 	"same_foe":"For a follow-up that can hit only the original victim use a reaction on_hit, aim same_foe, homing or fixed, and a real contact effect. Lost targets are not replaced.",
@@ -178,7 +179,7 @@ static func _supports(d: Dictionary, id: int, need: Dictionary, proof: Dictionar
 				if b.ramp.on=="distance": triggers.append("moving")
 				if b.ramp.on=="hit_streak": triggers.append("hit")
 				witness = verb
-		"barrier","move_player","exchange","backtrack","retrieve","heal","refill":
+		"barrier","veil","move_player","exchange","backtrack","retrieve","heal","refill":
 			applies = (u in ["dash","glide","recoil","exchange","backtrack"]) if verb=="move_player" else (u==("restore" if verb=="heal" else verb))
 			if u=="refill_barrier" and verb in ["barrier","refill","retrieve"]: applies = true
 			if applies:

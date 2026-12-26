@@ -17,6 +17,7 @@ var queries := 0
 var target_tests := 0
 var aim := Vector2.RIGHT
 var focus := Vector2.INF
+var concealed := false
 var hp := 100.0
 var max_hp := 100.0
 var active := true
@@ -27,6 +28,9 @@ var materials := {}
 var wallet := 0
 const OWNER_HALF := Vector2(18,18)
 const MATERIAL_SCAN := 128
+
+func hide_owner(value: bool) -> void:
+	concealed = value
 
 func valid() -> bool:
 	return active

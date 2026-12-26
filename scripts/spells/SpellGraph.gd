@@ -188,6 +188,8 @@ static func _action(a: Dictionary, r: Dictionary, d: Dictionary, i: int, retired
 					(a.count!=1 or r.source not in [0,100] or r.event!="cast" or r.repeat!=1 or r.quota!=1 or r.delay):
 				return "STREAK_SINGLE"
 			if a.spread and (a.spread < 5 or a.count < 2): return "FAN"
+			if b.get("utility",{}).get("kind")=="veil" and (a.frame not in ["world","owner"] or a.offset>b.shape.radius or a.count!=1):
+				return "VEIL_FORM"
 			if b.has("walls") and a.frame!="world": return "WALL_FRAME"
 			if b.get("only_victim",false) and a.frame not in ["subject","target"]: return "VICTIM_LOCK"
 			if a.frame in ["target", "subject"] and r.event in ["death", "arena_death"] and r.select.kind == "self":

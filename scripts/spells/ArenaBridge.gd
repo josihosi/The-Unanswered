@@ -1,6 +1,7 @@
 extends "res://scripts/spells/Battlefield.gd"
 ## Refresh once per tick, then recheck the living target at every mutation.
 var _generation := -1
+var _normal_alpha := 1.0
 var _player: CharacterBody2D
 
 func _init(player: CharacterBody2D, generation: int) -> void:
@@ -17,6 +18,13 @@ func _init(player: CharacterBody2D, generation: int) -> void:
 
 func valid() -> bool:
 	return active and GameManager.live(_generation) and is_instance_valid(_player) and not _player.is_dead
+
+func hide_owner(value: bool) -> void:
+	if value==concealed: return
+	super.hide_owner(value)
+	if not is_instance_valid(_player) or not is_instance_valid(_player.sprite): return
+	if value: _normal_alpha = _player.sprite.self_modulate.a
+	_player.sprite.self_modulate.a = _normal_alpha * (0.26 if value else 1.0)
 
 func prepare() -> void:
 	refresh()

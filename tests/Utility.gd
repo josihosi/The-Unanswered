@@ -124,7 +124,50 @@ func _drives(t) -> bool:
 		await a.finish()
 	return true
 
+func _veil(t) -> bool:
+	var utility := {"kind":"veil","ticks":36,"limit":2}
+	var layer := V.piece("field","fixed",V.PASSIVE,{"aim":"radial","options":[utility]})
+	var cost := X.compose(layer)
+	if not cost.ok:
+		t.check(false,"veil compile "+str(cost.feedback))
+		return false
+	t.check(cost.review.data.bounds.control==72 and cost.review.data.bounds.statuses==2 and
+		not X.compose(V.piece("projectile","straight",V.PASSIVE,{"options":[utility]})).ok,
+		"finite diversion paid at full hard-control cost")
+	for leave in [true,false]:
+		var a := A.new(t)
+		if not await a.begin("visibility/leave-"+str(leave),X.request(layer)): return false
+		var boss = a.unit(1,Vector2(55,0),200,true)
+		var near = a.unit(2,Vector2(114,0))
+		var next = a.unit(3,Vector2(162,0))
+		var extra = a.unit(4,Vector2(228,0))
+		for enemy in [near,next,extra]: enemy.speed = 60
+		await a.step()
+		t.check(a.events("hide").size()==2 and a.events("divert").is_empty() and boss.order=="" and
+			extra.order=="" and a.main.player.sprite.self_modulate.a<0.5,"no credit for field creation or hiding alone")
+		Input.action_press("move_up")
+		for i in 10: await a.step()
+		Input.action_release("move_up")
+		t.check(a.events("divert").size()==2 and near.global_position.y==a.origin.y and
+			extra.global_position.y<a.origin.y and a.rt.evidence.has("1.veil"),
+			"two foes pursue the old location, an unselected foe still tracks the player")
+		var hp: float = a.game.player_stats.hp
+		a.place(3,a.main.player.global_position-a.origin+Vector2(12,0),false)
+		next.damage = 3.0
+		next.damage_timer = 999
+		await a.step()
+		t.check(a.game.player_stats.hp<hp,"a misdirected foe can still deal contact damage")
+		if leave: Input.action_press("move_up")
+		for i in 27: await a.step()
+		if leave: Input.action_release("move_up")
+		t.check(not a.rt.world.concealed and a.main.player.sprite.self_modulate.a==1 and near.order=="" and
+			a.events("release").size()==2 and (a.ticks("release")[0]<37)==leave and a.rt.stats.control<=72,
+			"cover ends on leaving or timeout with original visibility and pursuit")
+		await a.finish()
+	return true
+
 func run(t):
+	if not await _veil(t): return false
 	if not await _drives(t): return false
 	if not await _refill(t): return false
 	_bounds(t)

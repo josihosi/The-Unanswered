@@ -8,7 +8,7 @@ const MOTION := ["homing","enemy_bounce","wall_bounce","orbit","spiral","return"
 	"moving_field","trail","follow_owner","follow_source","follow_victim","dash","recoil","glide","backtrack","exchange","accelerate","grow",
 	"distance_gain","hit_streak","moving_orbit"]
 const EFFECT := ["damage","slow","burn","stun","push","pull","capture","fear","panic","charm","shrink","transfigure",
-	"barrier","refill","intercept","heal","retrieve","companion","destructible","split","pierce","chain",
+	"barrier","veil","refill","intercept","heal","retrieve","companion","destructible","split","pierce","chain",
 	"link","pulse","manual_modes","sequence","random","conditional","defeat","destroyed","wall_impact","slam","mark","share"]
 const SPECIAL := ["repeat_victim","victim_only","same_foe","another_foe","handoff","delay","hit_count","custom_audio",
 	"permanent","freehand","world_change","inventory_change","other_effect"]

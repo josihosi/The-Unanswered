@@ -340,6 +340,7 @@ static func _feature(key: String) -> String:
 		"refill":["recharging the shield with pickups","восстановление щита кристаллами"],
 		"retrieve":["crystal collection","сбор кристаллов"],"exchange":["a position swap","обмен местами"],
 		"recoil":["recoil","отдача"],"glide":["gliding","полёт"],"dash":["a dash","рывок"],"backtrack":["retracing your steps","возврат по твоим следам"],
+		"veil":["hiding from enemies","укрытие от врагов"],
 		"shrink":["temporary shrinking","временное уменьшение"],
 		"transfigure":["a temporary transformation","временное превращение"],
 		"charm":["temporary allegiance","временный союз"],
@@ -630,6 +631,7 @@ static func _utility(u: Dictionary) -> String:
 		"restore": return say("restore up to %d HP","восстановить до %d HP")%u.hp
 		"recoil": return say("push you back up to %d px opposite the attack","оттолкнуть тебя назад до %d пкс")%u.distance
 		"glide": return say("carry you up to %d px over 0.8s","пронести тебя до %d пкс за 0,8 с")%u.distance
+		"veil": return say("hide you from up to %d ordinary foes for %s while inside, contact still hurts","скрыть тебя в поле от обычных врагов (до %d) на %s, касание опасно")%[u.limit,Ui.seconds(u.ticks)]
 		"dash": return say("dash up to %d px","сделать рывок до %d пкс")%u.distance
 		"backtrack": return say("retrace up to %d px of your last second of movement","пройти обратно до %d пкс своего пути за секунду")%u.distance
 		"exchange": return say("swap with a non-boss within %d px","поменяться местами с обычным врагом в %d пкс")%u.reach

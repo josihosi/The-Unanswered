@@ -388,6 +388,9 @@ func _state() -> void:
 			"slow":
 				for i in 2: draw_line(at+Vector2(-9,17+i*4),at+Vector2(9,17+i*4),FRIEND,2)
 	for state in game.holds.values():
+		if state.kind=="veil" and game.world.foes.has(state.target):
+			draw_arc(state.last,10,0,TAU,18,Color(FRIEND,0.55),1.5)
+			draw_dashed_line(game.world.foes[state.target].pos,state.last,Color(FRIEND,0.3),1.5,8.0)
 		if state.kind in ["shrink","transfigure"] and game.world.foes.has(state.target):
 			var point: Vector2 = game.world.foes[state.target].pos
 			var time: float = (state.end-game.tick)/float(state.end-state.start)

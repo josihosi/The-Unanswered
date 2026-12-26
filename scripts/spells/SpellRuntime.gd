@@ -185,8 +185,12 @@ func hurt() -> void:
 func absorb(amount: float) -> float:
 	return Utility.absorb(self,amount) if spell.bounds.get("barrier",0)>0 else amount
 
+func conceal(root: Dictionary, b: Dictionary) -> void:
+	Effects.conceal(self,root,b)
+
 func move_player() -> void:
 	if not stopped and spell.bounds.get("travel",0)>0: Utility.move(self)
+	if not stopped and world.concealed: Effects.update_cover(self)
 
 func exchange(id: int) -> bool:
 	var here := world.caster

@@ -178,7 +178,7 @@ func _foes() -> void:
 		var step: Vector2 = heading*(0.50 if f.boss else 0.85)*(1.0-f.slow/100.0)
 		var pad := Vector2.ONE*float(f.radius)
 		f.pos = (f.pos+step).clamp(Arena.ARENA.position+pad,Arena.ARENA.end-pad).snapped(Vector2.ONE/256)
-		if f.order=="" and world.caster.distance_to(f.pos)<f.radius+12 and _contacts.get(id,-1)<=_clock:
+		if f.order in ["","veil"] and world.caster.distance_to(f.pos)<f.radius+12 and _contacts.get(id,-1)<=_clock:
 			_contacts[id] = _clock+60
 			world.hp -= runtime.absorb(4.0)
 
@@ -278,6 +278,6 @@ func _paint() -> void:
 		field.draw_rect(bar,Color("110d1a"))
 		bar.size.x *= f.hp/f.max_hp
 		field.draw_rect(bar,Ui.MINT if f.order=="charm" else Ui.WARN)
-	_sprite(PLAYER,world.caster,46)
+	_sprite(PLAYER,world.caster,46,Color(1,1,1,0.26) if world.concealed else Color.WHITE)
 	field.draw_arc(world.caster,29,world.aim.angle()-0.26,world.aim.angle()+0.26,10,Ui.GOLD,3)
 	for ball in _balls: _sprite(BALL,ball.after,16)

@@ -326,12 +326,56 @@ static func periodic(engine) -> void:
 		e.loss = loss.applied
 		engine.publish(e)
 
+# Enemies pursue the last visible position. A veil never cancels damage,
+# projectiles or body contact. Charge the full order and share its immunity
+# with all other control even when the player leaves cover early.
+static func conceal(engine, root: Dictionary, b: Dictionary) -> void:
+	var w = engine.world
+	var u: Dictionary = b.def.utility
+	if w.caster.distance_to(b.pos)>b.def.shape.radius: return
+	var picks: Array = w.pick(w.caster,360,u.limit,"nearest",{},true,func(h):return _can_control(engine,-h,u.ticks))
+	for h in picks:
+		if not engine.reserve(root,"statuses"): return
+		var id: int = -h
+		var state := {"kind":"veil","id":b.id,"root":root.id,"target":id,"last":w.caster,
+			"start":engine.tick,"end":engine.tick+u.ticks+1,"pos":b.pos}
+		engine.holds[id] = state
+		w.direct(id,"veil",(w.caster-w.foes[id].pos).normalized())
+		w.hide_owner(true)
+		engine.record("hide",{"target":id,"pos":b.pos,"id":b.id,"duration":u.ticks})
+
+static func update_cover(engine) -> void:
+	var w = engine.world
+	for id in engine.holds.keys():
+		var state: Dictionary = engine.holds[id]
+		if state.kind!="veil": continue
+		if not engine.exists(state.id) or not w.targetable(id):
+			release(engine,id,false)
+			continue
+		var body: Dictionary = engine.bodies[state.id]
+		var center: Vector2 = w.caster+body.local if body.frame==engine.OWNER else body.pos
+		if w.caster.distance_to(center)>body.def.shape.radius:
+			release(engine,id,true)
+			continue
+		var from: Vector2 = w.foes[id].pos
+		var travel: Vector2 = state.last-from
+		var bearing: Vector2 = travel.normalized() if travel.length()>2 else Vector2.ZERO
+		w.direct(id,"veil",bearing)
+		if not bearing.is_equal_approx(from.direction_to(w.caster)) and from.distance_to(w.caster)>2:
+			engine.stats.control += 1
+			if not state.has("witness"):
+				state.witness = true
+				engine.observe(body.type,"veil")
+				engine.record("divert",{"target":id,"pos":from,"id":body.id,"to":state.last,"from":w.caster,"dir":bearing})
+
 static func release(engine, id: int, normal: bool) -> void:
 	if not engine.holds.has(id): return
 	var state: Dictionary = engine.holds[id]
 	engine.holds.erase(id)
 	engine.immunity[id] = engine.tick + 90
-	if state.kind in Options.INFLUENCE:
+	if state.kind=="veil" and not engine.holds.values().any(func(order):return order.kind=="veil"):
+		engine.world.hide_owner(false)
+	if state.kind in Options.INFLUENCE or state.kind=="veil":
 		engine.world.direct(id,"",Vector2.ZERO)
 		if engine.world.foes.has(id): state.pos = engine.world.foes[id].pos
 	if state.kind == "hold":
@@ -392,7 +436,7 @@ static func advance(engine) -> void:
 		elif engine.world.foes.has(id):
 			if engine.holds[id].kind in Options.INFLUENCE: _steer(engine,engine.holds[id])
 			if engine.stopped: return
-			engine.stats.control += 1
+			if engine.holds[id].kind!="veil": engine.stats.control += 1
 			if not engine.intervals.has(id): engine.intervals[id] = []
 			engine.intervals[id].append(engine.tick)
 		else: release(engine, id, false)
@@ -439,6 +483,9 @@ static func leave(engine, b: Dictionary, target: int) -> void:
 
 static func lost(engine, b: Dictionary) -> void:
 	_remove(engine, b, 0, true)
+	if b.def.get("utility",{}).get("kind")=="veil":
+		for id in engine.holds.keys():
+			if engine.holds[id].kind=="veil" and engine.holds[id].id==b.id: release(engine,id,false)
 
 static func clear_root(engine, id: int) -> void:
 	for key in engine.statuses.keys():
