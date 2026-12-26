@@ -163,7 +163,7 @@ static func hints(wish: Dictionary) -> Array:
 		"stop":"stun immobilizes an ordinary foe. slow still permits motion.",
 		"bridge":"Use one linked_pair, natural motion, two copies. A single line between them applies the chosen foes effect. No need for two_parts_meet.",
 		"wall":"Use linked_pair toward facing, in_front, with stun and push_away_from_me. This stops a few ordinary foes. Terrain remains open.",
-		"blocked":"A linked_pair can repel and stun at a solid-looking line. No permanent terrain.",
+		"blocked":"Stun on the requested moving actor stops ordinary enemies on contact. Keep its travel. A linked_pair is a stationary line only.",
 		"collect":"collect_loot retrieves existing material drops. A portable collector can follow or orbit you. Do not use on_pickup to gather materials.",
 		"extend":"A single thrust or sweep extends reach on hit. Bind the length event to that melee part. Projectiles only widen.",
 		"land":"arc_to_target or drop_from_above finishes with on_landing even when no enemy is touched. Use a new child for a consequence.",

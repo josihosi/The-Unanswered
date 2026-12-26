@@ -3,7 +3,7 @@ extends RefCounted
 ## choices enter this check. Only the earlier locked reading and observations
 ## from the actual combat resolver. Never use total damage as a proxy.
 const FOE := {
-	"take_damage":"damage","burn":"fire_tick","poison":"venom_tick","panic":"panic","mark":"mark","captured":"hold","blocked":"link_stun|link_owner_push","slow":"slow","stop":"stun","flee":"fled_object|fled_hero",
+	"take_damage":"damage","burn":"fire_tick","poison":"venom_tick","panic":"panic","mark":"mark","captured":"hold","blocked":"stun|link_stun|link_owner_push","slow":"slow","stop":"stun","flee":"fled_object|fled_hero",
 	"be_pushed":"outward|along_aim|scatter","be_pulled":"inward|converge",
 	"shrink":"shrink","become_ally":"charm","change_form":"transfigure","move":"outward|inward|fled_object|fled_hero|panic|lure",
 	"follow":"lure","pursue":"lure","swap":"exchange","release":"release"}
@@ -71,7 +71,7 @@ static func _tests(c: Dictionary,action: String) -> Array:
 		if check not in tests: tests.append(check)
 	if c.get("via")=="mobile_helper" and c.action=="collect": tests.append("fetched")
 	if c.subject=="offspring": tests.append("child")
-	if c.action in ["wall","bridge","blocked"]: tests.append("connected_pair")
+	if c.action in ["wall","bridge"] or c.get("via")=="connecting_line": tests.append("connected_pair")
 	if c.action=="pass_on": tests.append("attach")
 	if c.action in ["captured","carry"]: tests.append("carried_live")
 	if c.action=="visit": tests.append("traveled_to_site")
@@ -100,6 +100,7 @@ static func _tests(c: Dictionary,action: String) -> Array:
 		tests.append(axis)
 	if c.when=="inside" and c.subject=="foe": tests.append("disk_contact")
 	elif c.action=="collect" and c.when=="on_collect": tests.append("retrieve")
+	elif c.when=="on_hit" and c.subject=="foe" and c.reference!="original_victim": tests.append("hit_source|paid")
 	elif CAUSES.has(c.when): tests.append(CAUSES[c.when])
 	if c.when=="in_danger": tests.append("alarm_source|surrounded_source|guard_injured|guard_half_hp|guard_crowded|guard_foe_near|hurt_cast")
 	if c.when in PERIODS: tests.append("guard_"+c.when)

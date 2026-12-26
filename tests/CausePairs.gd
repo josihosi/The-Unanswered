@@ -54,7 +54,55 @@ func _spin() -> void:
 				t.check(measured.unconfirmed.is_empty() if expected==actual else "reversed_direction" in measured.items[0].missing,
 					anchor+" "+expected+" versus "+actual+" "+str(measured))
 
+func _obstruction() -> void:
+	# Same contact action, three carriers. Move the enemy and the hero
+	# independently. Only a real collision immobilizes the enemy.
+	for role in ["escort","pursue","throw"]:
+		var escort: bool = role=="escort"
+		var shot: bool = role=="throw"
+		var via := "flying_shot" if shot else "mobile_helper"
+		var target := "hero" if escort else "nearest_foe"
+		var clauses := [R.clause("creation","follow" if escort else "fly" if shot else "pursue",target).merged({"via":via}),
+			R.clause("foe","blocked","any","on_hit").merged({"via":via})]
+		var act := V.act("projectile" if shot else "familiar","fly" if shot else "natural",["stun"])
+		var s := preload("res://tests/EventFlow.gd").setup(clauses,V.sketch(act),[1,1],"lasting")
+		t.check(s.ok,"blocking "+role+" "+str(s.feedback.get("code","")))
+		if not s.ok: continue
+		var w := World.new()
+		w.add(1,w.caster+Vector2(-115 if escort else 165,0),100)
+		w.add(2,w.caster+Vector2(0,245),300,true)
+		var rt := Runtime.new(s.review,w)
+		rt.monitor = Witness.new()
+		var held := 0
+		var body := ""
+		var path := ""
+		var contact := Vector2.ZERO
+		var stop := Vector2.ZERO
+		for step in 88:
+			w.caster.x += -0.2 if escort else -0.5
+			var foe: Dictionary = w.foes[1]
+			if not foe.stagger:
+				foe.pos += Vector2(1 if escort else -1,0 if shot or escort else 0.8)
+			else:
+				held += 1
+				if held==1: stop = foe.pos
+				t.check(foe.pos==stop,"actual stopped motion "+role)
+			rt.step(step==0)
+			for obj in rt.bodies.values():
+				body = obj.def.kind
+				path = obj.def.get("path",{}).get("kind","")
+			for e in rt.events:
+				if e.kind=="stun": contact=e.pos
+		var result := M.assess(R.read(clauses),rt.monitor.result(),[1,1])
+		t.check(body==("shot" if shot else "actor") and path==("line" if shot else "follow" if escort else "seek")
+			and held>0 and not w.foes[1].stagger and not w.foes[2].stagger and rt.stats.damage==0,
+			"actual carrier, temporary stop and no unrelated payments "+role+" "+str([body,path,held]))
+		t.check(result.unconfirmed.is_empty(),role+" observed on the moving carrier "+str(result))
+		print("STOP ",role," at=",contact," ticks=",held)
+		rt.stop()
+
 func run(runner) -> bool:
 	t = runner
 	_spin()
+	_obstruction()
 	return true

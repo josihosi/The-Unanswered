@@ -102,7 +102,9 @@ func _lower_event(i: int, c: Dictionary) -> void:
 		_assign(i,a,"motion","fly")
 		_assign(i,a,"toward","all_sides")
 		_trait(i,"",["pierce","parallel_row","single_file","destructible","in_front"])
-	if c.action in ["bridge","wall","blocked"] or c.get("via")=="connecting_line":
+	# The recipient's movement being stopped is not a statement about
+	# topology. Only an explicit line or wall needs a pair of anchors.
+	if c.action in ["bridge","wall"] or c.get("via")=="connecting_line":
 		_assign(i,a,"actor","linked_pair")
 		_assign(i,a,"copies",2)
 		_assign(i,a,"motion","natural")
@@ -148,7 +150,11 @@ func _lower_event(i: int, c: Dictionary) -> void:
 					if a.motion=="natural": _assign(i,a,"motion","stay_here")
 					_apply_foe(i,"chase_this_actor",BEHAVIOURS+IMPULSES)
 					if a.foes==["chase_this_actor"]: _trait(i,"",["pierce","repeat_on_contact"])
-			"stop": _apply_foe(i,"stun",["slow","shrink","transform"]+BEHAVIOURS)
+			"stop","blocked":
+				if c.get("via")!="connecting_line" and a.actor!="linked_pair":
+					_apply_foe(i,"stun",["slow","shrink","transform"]+BEHAVIOURS)
+					if c.extent in ["two","three","several"] and a.actor=="projectile" and a.motion in ["natural","fly","seek"] and "repeat_on_contact" not in a.traits:
+						_trait(i,"pierce")
 			"poison","burn":
 				if "damage" not in forbidden:
 					_apply_foe(i,"poison" if c.action=="poison" else "ignite",["poison","ignite"]+([] if _requires(i,"foe","take_damage") else ["hurt"]))
@@ -171,6 +177,12 @@ func _lower_event(i: int, c: Dictionary) -> void:
 			if c.action=="extend" or c.when=="hit_streak_until_miss":
 				_assign(i,a,"copies",1)
 				_trait(i,"extend_until_miss" if c.when=="hit_streak_until_miss" else "grow_after_hit",RAMPS)
+		if c.action=="pursue" and c.reference=="nearest_foe" and a.actor in MOVERS and a.motion in AXIAL:
+			_assign(i,a,"motion","seek")
+			_assign(i,a,"toward","nearest")
+		if c.action=="follow" and c.reference=="hero" and a.actor=="familiar" and a.motion in AXIAL:
+			_assign(i,a,"motion","follow_behind")
+			_assign(i,a,"toward","all_sides")
 		if c.action=="visit" and a.actor in MOVERS:
 			_assign(i,a,"motion","visit_defeat_sites")
 			_assign(i,a,"toward","natural")
