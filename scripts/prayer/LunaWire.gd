@@ -24,6 +24,10 @@ static func request(snapshot: Dictionary, names: Array) -> Dictionary:
 	for tool in tools:
 		if tool.name=="read_wish":
 			tool.parameters = Design.Reading.schema(snapshot.get("word_count",Design.Reading.MAX_WORDS))
+		if tool.name in ["sketch_action","amend_action"] and snapshot.get("term_count",0)>0:
+			tool.parameters.properties.bind_parts = Design.Relations.indices(snapshot.term_count)
+			tool.parameters.required = tool.parameters.properties.keys()
+			tool.description += " In bind_parts give the acting part number for each locked phrase, in order. Main 1, reactions 2–4, 0 only for unavailable. Use the same part for several related requests."
 		if tool.name in ["offer","present"] and snapshot.get("term_count",0)>0:
 			# Keep the final self-comparison on the normal offer call. The
 			# game verifies and can only downgrade it, never grant credit.

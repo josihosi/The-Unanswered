@@ -45,7 +45,10 @@ var references := {}
 var token := Cancellation.new()
 
 static func key(spell: Compiler.Compiled) -> String:
-	return C.fingerprint([VERSION, C.RULES, SEEDS, spell.data.mechanics, spell.data.upgrades])
+	# The visual scale is excluded from combat RNG, but is itself an
+	# observed property. A cosmetic revision may not reuse its old proof.
+	var sizes: Array = spell.data.effective.bodies.map(func(b):return b.get("art_extent",100))
+	return C.fingerprint([VERSION, C.RULES, SEEDS, spell.data.mechanics, spell.data.upgrades, sizes])
 
 func _position(layout: String, index: int, rng: RandomNumberGenerator) -> Vector2:
 	var offset := Vector2.RIGHT
@@ -255,6 +258,10 @@ func evaluate(spell: Compiler.Compiled) -> Dictionary:
 		var warnings := 0
 		var setting: String = {"lone":"healthy","line":"still","pack":"near_wall"}.get(layout,"")
 		if not spell.data.effective.rules.any(func(r):return r.get("condition","")==setting): setting = ""
+		# Start one long traversal at full health. The player can leave a
+		# sanctuary before a dose is needed. The other trials start wounded.
+		if layout=="returns" and spell.data.effective.bodies.any(func(b):return b.get("utility",{}).get("kind")=="sanctuary"):
+			setting = "healthy"
 		if layout=="returns" and spell.data.effective.bodies.any(func(b):return b.has("orbit_shift")):
 			setting = "stop_start"
 		if layout=="pack" and spell.data.effective.rules.any(func(r):return r.event=="slam"): setting = "slam"

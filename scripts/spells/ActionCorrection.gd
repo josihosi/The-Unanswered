@@ -6,7 +6,7 @@ extends RefCounted
 const Plan := preload("res://scripts/spells/ActionPlan.gd")
 
 static func _where(problem: Dictionary, count: int) -> int:
-	var field: String = problem.get("field","")
+	var field: String = problem.get("field",problem.get("stage",""))
 	if field.begins_with("first") or field.begins_with("main"): return 0
 	for i in count:
 		if field.begins_with("then[%d]"%i) or field.begins_with("reactions[%d]"%i): return i+1
@@ -28,11 +28,50 @@ static func suggest(original: Dictionary, problem: Dictionary) -> Dictionary:
 		"UNUSED_BODY":
 			# Make an independent object originate from its intended emitter.
 			# Never convert alternatives into simultaneous attacks.
-			if i<0 or i>=args.then.size() or args.cast_parts!="together": return {}
-			var next: Dictionary = args.then[i]
-			if next.when!="also_on_cast": return {}
-			_amend(edits,i+1,next,"when","when_parent_appears")
-			_amend(edits,i+1,next,"parent","previous")
+			if i<0: return {}
+			if i<args.then.size() and args.cast_parts=="together" and args.then[i].when=="also_on_cast":
+				var next: Dictionary = args.then[i]
+				_amend(edits,i+1,next,"when","when_parent_appears")
+				_amend(edits,i+1,next,"parent","previous")
+			else:
+				# Give an inert last part a non-damaging physical role.
+				# It is only proposed. The author must explicitly adopt it.
+				for k in parts.size():
+					var a: Dictionary = parts[k]
+					if not a.foes.is_empty() or a.hero!="nothing" or "destructible" in a.traits: continue
+					if not Plan._triggers(args,k).filter(func(e):return e!="on_cast").is_empty(): continue
+					if a.actor in ["familiar","area"] and a.motion in ["follow_behind","orbit_hero","wear_on_hero","stay_here"]:
+						_amend(edits,k,a,"hero","protect")
+						if a.traits.size()<3: _amend(edits,k,a,"traits",a.traits+["divide_power"])
+					else: _amend(edits,k,a,"foes",["slow"])
+				cost = "unsupported_action"
+				reason = "ACTIVE_ROLE"
+		"OVER_HEAL10","OVER_BARRIER","OVER_COLLECTORS","OVER_RETRIEVALS":
+			var targets := ["heal","heal_inside"] if reason=="OVER_HEAL10" else ["protect","repair_shield_with_loot"] if reason=="OVER_BARRIER" else ["collect_loot","repair_shield_with_loot"]
+			var collectors: bool = reason in ["OVER_COLLECTORS","OVER_RETRIEVALS"]
+			for k in parts.size():
+				var a: Dictionary = parts[k]
+				if a.hero not in targets: continue
+				if a.hero!="collect_loot" and "divide_power" not in a.traits and a.traits.size()<3:
+					_amend(edits,k,a,"traits",a.traits+["divide_power"])
+				if collectors and a.copies>1: _amend(edits,k,a,"copies",1)
+				var ancestor: int = k
+				while ancestor>0:
+					var edge: Dictionary = args.then[ancestor-1]
+					if edge.when=="also_on_cast": break
+					if edge.when=="five_times_along_path" and not collectors:
+						_amend(edits,ancestor,edge,"when","three_times_along_path")
+					elif edge.when in ["three_times_along_path","five_times_along_path"] and collectors:
+						_amend(edits,ancestor,edge,"when","after_half_second")
+					ancestor = Plan.parent(args,ancestor)
+					if parts[ancestor].copies>1: _amend(edits,ancestor,parts[ancestor],"copies",1)
+			cost = "reduced_count"
+		"CAST_INTERVAL":
+			# A root gated on its own third cast could never reach cast
+			# one. Preserve the periodic gate on a real independent child.
+			if i<=0 or args.then[i-1].when!="also_on_cast": return {}
+			_amend(edits,i,args.then[i-1],"when","when_parent_appears")
+			_amend(edits,i,args.then[i-1],"parent","first")
 		"NO_FLIGHT":
 			if i<=0 or args.then[i-1].when!="on_landing": return {}
 			i = Plan.parent(args,i)
@@ -86,3 +125,42 @@ static func suggest(original: Dictionary, problem: Dictionary) -> Dictionary:
 	if edits.is_empty(): return {}
 	if not cost in args.cannot_do: args.cannot_do.append(cost)
 	return {"args":args,"changes":edits,"limitation":cost,"reason":reason}
+
+static func compact(original: Dictionary, problem: Dictionary, protected: Array) -> Dictionary:
+	# Repeatedly unpriceable compositions get one small counterproposal.
+	# Preserve a usable requested action and its direction, not the invalid
+	# dependency graph. The loss is explicit and checked against all terms.
+	if problem.code in ["FORBIDDEN_EFFECT","NO_DAMAGE","TYPE","UNKNOWN_FIELD","SKETCH"]: return {}
+	var args: Dictionary = original.duplicate(true)
+	var parts := Plan.steps(args)
+	var choice := -1
+	var best := -1
+	for i in parts.size():
+		var item: Dictionary = parts[i]
+		if item.actor=="familiar" and "companion" in protected: continue
+		if item.only_when in Plan.Choices.PERIOD: continue
+		if item.hero=="pull_me_to_hit_enemy" or item.toward in ["only_struck_enemy","different_enemy","closing_enemy"]: continue
+		if item.foes.is_empty() and item.hero=="nothing": continue
+		if "damage" in protected and item.foes.any(func(k):return k in ["ignite","hurt","fight_for_me","steal_life_on_return"]): continue
+		var score: int = 3*problem.get("assigned",[]).count(i+1)+int(i==0)+int(item.hero!="nothing" or item.foes!=["hurt"])
+		if score>best:
+			best = score
+			choice = i
+	if choice<0: return {}
+	var survivor: Dictionary = parts[choice]
+	var edits := []
+	if survivor.actor!="closing_pair": _amend(edits,choice,survivor,"copies",1)
+	if survivor.motion in ["orbit_parent","ride_parent"]: _amend(edits,choice,survivor,"motion","natural")
+	if survivor.motion in ["seek","seek_and_return"] and survivor.toward in ["up","down","left","right","cursor","movement","against_movement"]:
+		_amend(edits,choice,survivor,"motion","fly")
+	var keep: Array = survivor.traits.filter(func(k):return k not in ["single_file","parallel_row","repeat_on_contact","pierce"])
+	_amend(edits,choice,survivor,"traits",keep)
+	args.first = survivor
+	args.then = []
+	args.cadence = "adaptive"
+	args.cast_parts = "together"
+	if args.trigger=="auto" and "automatic" in protected: args.trigger = "invoke"
+	if "unsupported_action" not in args.cannot_do: args.cannot_do.append("unsupported_action")
+	edits.append({"kept_only":choice+1,"resolved_single_action":survivor})
+	var mapping: Array = problem.get("assigned",[]).map(func(id):return 1 if id==choice+1 else 0)
+	return {"args":args,"changes":edits,"limitation":"unsupported_action","reason":"SINGLE_ACTION","assigned":mapping}

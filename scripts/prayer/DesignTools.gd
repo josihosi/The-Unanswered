@@ -19,6 +19,7 @@ const CADENCES := ["adaptive","1s","2s","3s","4s","5s","6s"]
 const EFFECTS := ["damage","slow","push","pull","stun","burn","fear","panic","charm","shrink","transfigure"]
 const ELEMENTS := ["neutral","ember","frost","venom","storm"]
 const Reading := preload("res://scripts/spells/WishTerms.gd")
+const Relations := preload("res://scripts/spells/WishBinding.gd")
 const DESCRIPTIONS := {
 	"read_wish":Reading.DESCRIPTION,
 	"amend_action":"Only if the resolved actions miss a defining relationship. Correct one actor, including its incoming trigger, or add a missing reaction. Keep all other parts and reprice. Leads back to compose_action.",
@@ -238,6 +239,16 @@ static func _reject(error: Dictionary) -> Dictionary:
 			reason.hint = "Reduce copies or hits. No part of this group was saved."
 			if reason.get("min_cooldown",0)>0:
 				reason.hint += " If slower recharge is acceptable, restart with adaptive and disclose timing."
+		"OVER_HEAL10":
+			reason.hint = "Each heal pays 4 HP, or 2 with divide_power. All repeated children share 8 HP per cast. Try up to three doses from a single emitter."
+		"OVER_BARRIER":
+			reason.hint = "Use up to two 8 HP barriers, or three 4 HP barriers with divide_power. Refills also cost protection."
+		"OVER_COLLECTORS","OVER_RETRIEVALS":
+			reason.hint = "At most two collector instances including triggered children. Leave objects to reclaim with leave_until_recovered instead of collecting loot."
+		"UNUSED_BODY":
+			reason.hint = "This actor has no purpose. Give it a contact effect, a real hero benefit or a child triggered from it. Also_on_cast is a separate action. A periodic actor needs an ordinary cast to count."
+		"CAST_INTERVAL":
+			reason.hint = "Use an ordinary independent first cast, then a child with every_second_cast, every_third_cast or every_fourth_cast."
 		"OVER_HORIZON":
 			reason.hint = "Use briefer durations or earlier reactions. All effects must end by 8 seconds."
 		"HARD_CONTROL_CONFLICT":
@@ -292,19 +303,59 @@ static func facts(d: Dictionary) -> Dictionary:
 		rules.append(summary)
 	return {"forms":forms,"triggers":rules}
 
+static func interpreted(draft: Dictionary,plan: Dictionary,revision: int,name: String,args: Variant,prior: Dictionary,wish: Dictionary) -> Dictionary:
+	var count: int = wish.essential.size()
+	if not args is Dictionary or not C._check(Relations.indices(count),args.get("bind_parts"),"bind_parts").is_empty():
+		return _reject({"code":"BIND_COUNT","hint":"Use one number for each reading entry, in order. Main 1, reactions 2–4. Mark an unsupported clause 0."})
+	var raw: Dictionary = args.duplicate(true)
+	var parts: Array = raw.bind_parts
+	raw.erase("bind_parts")
+	var error := check(name,plan.get("handle",0),raw,plan)
+	if not error.is_empty(): return _reject(error)
+	if name=="amend_action":
+		if not plan.has("actions") or (plan.get("amended",false) and not plan.has("behavior")): return _reject({"code":"PHASE"})
+		raw = Actions.change(plan,raw)
+		if raw.has("code"): return _reject(raw)
+	var tx := Relations.new().propose(raw,wish,parts)
+	var result := edit(draft,plan,revision,"sketch_action",tx.args,prior)
+	if not result.ok and not tx.bound.is_empty():
+		# Never discard an affordable original in favor of an incompatible
+		# binding. Expose the conflict and test those same obligations.
+		var previous := edit(draft,plan,revision,"sketch_action",raw,prior)
+		if previous.ok:
+			previous.feedback.not_applied = {"reason":result.feedback.code,"changes":tx.bound}
+			tx.bound = []
+			result = previous
+	result.feedback.assigned = tx.parts
+	result.feedback.relationships = tx.bound
+	if result.ok:
+		result.plan.assigned = tx.parts
+		if name=="amend_action":
+			result.plan.amended = true
+			result.feedback.previous_drawing = args.drawing
+	else: result.costed = tx.args
+	return result
+
 static func adjustment(draft: Dictionary, requirements: Dictionary, revision: int, number: int,
-		args: Dictionary, problem: Dictionary, prior: Dictionary) -> Dictionary:
+		args: Dictionary, problem: Dictionary, prior: Dictionary, smaller := false) -> Dictionary:
 	# Suggestions have no authority to issue an offer or erase an exclusion.
 	# Only priced and fully validated changes reach the next decision.
 	if not check("sketch_action",0,args).is_empty(): return {}
 	var alternative := Correction.suggest(args,problem)
-	if alternative.is_empty(): return {}
-	var result := edit(draft,requirements,revision,"sketch_action",alternative.args,prior)
+	var result := {"ok":false}
+	if not alternative.is_empty(): result = edit(draft,requirements,revision,"sketch_action",alternative.args,prior)
+	if smaller and not result.ok:
+		alternative = Correction.compact(args,problem,requirements.get("avoid",[]))
+		if not alternative.is_empty(): result = edit(draft,requirements,revision,"sketch_action",alternative.args,prior)
 	if not result.ok: return {}
+	if problem.has("assigned"):
+		result.plan.assigned = alternative.get("assigned",problem.assigned).duplicate()
+		result.feedback.assigned = result.plan.assigned
+		result.feedback.relationships = problem.get("relationships",[]).duplicate(true)
 	result.plan.actions.adjusted_by = alternative.reason
 	result.feedback.adjustment = number
 	return {"number":number,"staged":result,"public_info":{"adjustment":number,"changes":alternative.changes,
-		"limitation":alternative.limitation,"available_profiles":result.plan.profiles.duplicate()}}
+		"limitation":alternative.limitation,"reason":alternative.reason,"available_profiles":result.plan.profiles.duplicate()}}
 
 static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: String, args: Variant, prior: Dictionary) -> Dictionary:
 	var error := check(name,plan.get("handle",0),args,plan)

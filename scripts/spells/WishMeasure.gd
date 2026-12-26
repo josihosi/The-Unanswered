@@ -132,11 +132,12 @@ static func _rejects(c: Dictionary,witness: Dictionary) -> Dictionary:
 					wrong[row[0]] = "premature_contact"
 	return wrong
 
-static func _one(c: Dictionary, witness: Dictionary, previous: Dictionary, hits: Dictionary) -> Dictionary:
+static func _one(c: Dictionary, witness: Dictionary, previous: Dictionary, hits: Dictionary, part: int) -> Dictionary:
 	var verb := _action(c)
 	if c.action=="appearance_only": return {"state":"visual","observed":[],"missing":["recognition"]}
 	if verb=="" or c.action in UNSUPPORTED or c.when in UNSUPPORTED or c.extent in UNSUPPORTED:
 		return {"state":"unavailable","observed":[],"missing":[c.when if c.when in UNSUPPORTED else c.extent if c.extent in UNSUPPORTED else c.action]}
+	if part==0: return {"state":"unassigned","observed":[],"missing":["unassigned"]}
 	var needs := _tests(c,verb)
 	var best := {"state":"unseen","observed":[],"missing":["present"]+needs}
 	var wrong := _rejects(c,witness)
@@ -146,13 +147,14 @@ static func _one(c: Dictionary, witness: Dictionary, previous: Dictionary, hits:
 		var episode: Array = episodes[n]
 		for i in episode.size():
 			var row: Array = episode[i]
+			if part>0 and row[0]!=part: continue
 			var missing := []
 			var observed := []
 			var fact := _find(verb,row,witness)
 			for test in needs:
 				var got := _find(test,row,witness)
 				if got=="": missing.append(test)
-				else: observed.append(got)
+				elif got not in observed: observed.append(got)
 			if c.when=="after_previous" and not _order(row,i,episode,previous.get(n,{}),fact): missing.append("later_in_same_lineage")
 			if c.when in ["after_full_turn","after_handoffs"]:
 				var cause := "full_turn" if c.when=="after_full_turn" else "handoff"
@@ -176,13 +178,14 @@ static func category(c: Dictionary) -> String:
 	if c.action in MOTION: return "movement"
 	return "effect"
 
-static func assess(wish: Dictionary,witness: Dictionary) -> Dictionary:
+static func assess(wish: Dictionary,witness: Dictionary, assigned := []) -> Dictionary:
 	if wish.is_empty(): return {}
 	var previous := {}
 	var result := {"items":[],"unconfirmed":[]}
 	for c in wish.essential:
 		var hits := {}
-		var item := _one(c,witness,previous,hits)
+		var i: int = result.items.size()
+		var item := _one(c,witness,previous,hits,assigned[i] if i<assigned.size() else -1)
 		result.items.append(item)
 		if item.state!="seen": result.unconfirmed.append(result.items.size())
 		previous = hits

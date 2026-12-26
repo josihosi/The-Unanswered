@@ -517,6 +517,7 @@ static func advance(engine) -> void:
 		if not engine.holds.has(id): continue
 		if engine.tick >= engine.holds[id].end: release(engine, id, true)
 		elif engine.world.foes.has(id):
+			if engine.monitor and engine.tick-engine.holds[id].start>=60: engine.monitor.note(engine.holds[id].id,"effect_second")
 			if engine.holds[id].kind in Options.INFLUENCE: _steer(engine,engine.holds[id])
 			if engine.stopped: return
 			if engine.holds[id].kind not in ["veil","lure"]: engine.stats.control += 1

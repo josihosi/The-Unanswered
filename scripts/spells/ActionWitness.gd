@@ -30,7 +30,12 @@ func context(b: Dictionary,a: Dictionary,e: Dictionary,root: Dictionary,arena,se
 	b.lag = b.born-e.get("event_tick",b.born)
 	b.cause_number = e.get("hit_number",0)
 	if e.get("roll_source",false): b.roll_source = true
-	if e.get("last_paid",false) and e.subject<0: b.last_holder = -e.subject
+	# The relay can be retired before its hit rules run. The witness
+	# retains its visit count and final paid recipient without the body.
+	if e.name=="hit" and e.subject<0 and _objects.has(e.source):
+		var parent: Dictionary = _objects[e.source]
+		if parent.has("legs") and parent.legs==b.cause_number and _seen.get(e.source,0)==-e.subject and parent.facts.has("handoff"):
+			b.last_holder = -e.subject
 	if b.def.has("at_site") and selection.is_empty() and a.get("heading","")=="aim": b.aimed = true
 	# Compare against the live world without making another selection,
 	# moving the spatial cursor, or consuming a draw.
@@ -106,6 +111,7 @@ func birth(b: Dictionary, root: Dictionary) -> void:
 	var row := {"index":cluster.size(),"actor":b.type,"parent":owner,"facts":{},"origin":root.born,"at":{}}
 	if b.has("nearest_seen"): row.nearest = -b.nearest_seen
 	if b.has("last_holder"): row.holder = b.last_holder
+	if b.def.has("handoff"): row.legs = b.def.path.legs
 	if not _events.has(b.root): _events[b.root] = {}
 	var group: Dictionary = _events[b.root]
 	var key: int = b.get("emission",0)
@@ -157,6 +163,7 @@ func birth(b: Dictionary, root: Dictionary) -> void:
 func note(id: int, key: String) -> void:
 	if _objects.has(id):
 		var row: Dictionary = _objects[id]
+		if key=="burn" and row.facts.has(key) and row.at.get(key,-1)<now-row.origin: row.facts.several_ticks = true
 		row.facts[key] = true
 		if not row.at.has(key): row.at[key] = now-row.origin
 

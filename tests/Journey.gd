@@ -126,6 +126,7 @@ func _run() -> void:
 		if early: session.provider.request_limit = request_cap
 		if open_prayer:
 			route = "offline-open-control"
+			session.provider.request_limit = SINGLE_LIMIT*2
 			custom_wish = "Launch a small frost bolt and slow what it hits."
 			custom_change = "Launch it automatically."
 		main.front.refresh()
@@ -360,7 +361,7 @@ func _wave() -> void:
 			JSON.stringify(slots),JSON.stringify(runtime.evidence.keys()),JSON.stringify(unobserved)])
 		var plan: Dictionary = game.book.design
 		if plan.has("reading") and runtime.monitor:
-			var checked := preload("res://scripts/spells/WishMeasure.gd").assess(plan.reading,runtime.monitor.result())
+			var checked := preload("res://scripts/spells/WishMeasure.gd").assess(plan.reading,runtime.monitor.result(),plan.get("assigned",[]))
 			_note("EVIDENCE wish_payoffs="+JSON.stringify(checked))
 		if plan.has("actions") and runtime.monitor:
 			var observed: Dictionary = runtime.monitor.result()

@@ -363,6 +363,8 @@ func submit(raw: String) -> bool:
 	_start_draft = base.duplicate(true)
 	if mode=="counter" and selected>=0: _plan = _offer_plans[selected].duplicate(true)
 	elif mode=="reshape": _plan = book.design.duplicate(true)
+	if mode in ["counter","reshape"]:
+		for key in ["assigned","observations","reading"]: _plan.erase(key)
 	_page = "design" if not _plan.is_empty() or draft.cast.is_empty() else "edit"
 	if mode=="counter": _pending_change = text
 	if mode in ["reply","continue"] and not _resume.is_empty():
@@ -403,6 +405,8 @@ func _surface(left: int) -> Dictionary:
 	if _page=="design":
 		if not _adjustment.is_empty() and left>=3 and _plan.is_empty():
 			# Only the very next decision can adopt an uncommitted suggestion.
+			if not _reading.is_empty() and (repairs>=3 or left==3):
+				return {"names":["accept_adjustment","decline"],"sections":[]}
 			return {"names":["accept_adjustment","sketch_action","decline"],"sections":[]}
 		var revising := mode in ["reply","continue"] and accepted==0
 		# A no-op repair cannot invalidate a previously tested composition
@@ -524,8 +528,11 @@ func _complete(ticket: Dictionary, reply: Dictionary) -> void:
 	var prior_plan := _plan.merged(_requirements,true) if reply.name in ["sketch","sketch_action"] else _plan
 	var correcting: bool = reply.name=="amend_action" and _plan.has("behavior") and not _reading.is_empty() and _start_draft!=draft
 	if correcting: _attempted_fix = true
-	var result := Design.edit(draft,prior_plan,revision,reply.name,args,book.history) if Design.DESCRIPTIONS.has(reply.name) \
-		else Compiler.edit(draft,reply.name,args,book.history)
+	var result: Dictionary
+	if reply.name in ["sketch_action","amend_action"] and not _reading.is_empty():
+		result = Design.interpreted(draft,prior_plan,revision,reply.name,args,book.history,_reading.facts)
+	elif Design.DESCRIPTIONS.has(reply.name): result = Design.edit(draft,prior_plan,revision,reply.name,args,book.history)
+	else: result = Compiler.edit(draft,reply.name,args,book.history)
 	if result.ok and correcting:
 		_retained = {"draft":draft,"plan":_plan,"requirements":_requirements.duplicate(true),"gaps":_checked_gaps,"evidence":_evidence.duplicate(true)}
 	if not comparison.is_empty(): result.comparison = comparison
@@ -603,17 +610,18 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 	else:
 		repairs += 1
 		_limitation = feedback.get("code","")
-		if reply.name=="sketch_action" and _plan.is_empty() and Design.check(reply.name,0,reply.args).is_empty():
+		var priced: Variant = result.get("costed",reply.args)
+		if reply.name=="sketch_action" and _plan.is_empty() and Design.check(reply.name,0,priced).is_empty():
 			# A rejected sketch cannot grant mechanics, change the drawing
 			# or lift a ban. Explicit exclusions survive corrections.
 			var protected: Array = _requirements.get("avoid",[]).duplicate()
-			for key in reply.args.avoid:
+			for key in priced.avoid:
 				if key not in protected: protected.append(key)
 			if not protected.is_empty():
 				_requirements.avoid = protected
 				feedback.keep_excluded = protected.duplicate()
 			if turn_limit-decisions>=3:
-				_adjustment = Design.adjustment(draft,_requirements,revision,_wish_calls,reply.args,feedback,book.history)
+				_adjustment = Design.adjustment(draft,_requirements,revision,_wish_calls,priced,feedback,book.history,not _reading.is_empty() and repairs>=2)
 				if not _adjustment.is_empty():
 					feedback.proposed = _adjustment.public_info
 					feedback.hint = "Use accept_adjustment if these changes preserve the main action. Otherwise revise sketch_action."
@@ -631,6 +639,7 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 		action_preview.emit({"revision":revision,"trigger":_plan.trigger,"choices":_plan.actions.cast_parts,
 			"steps":feedback.resolved.duplicate(true),"cannot_do":_plan.actions.cannot_do.duplicate(),
 			"excluded":_plan.avoid.duplicate(),"profiles":_plan.profiles.duplicate(),
+			"assigned":_plan.get("assigned",[]).duplicate(),"relations":feedback.get("relationships",[]).duplicate(true),
 			"adjusted_by":_plan.actions.get("adjusted_by","")})
 	if result.ok and reply.name in Design.REVIEW:
 		# Expose only closed, game-generated operations. Keep the raw
@@ -775,7 +784,7 @@ func _balanced(proof: Dictionary) -> void:
 				else:
 					edit.feedback.next = "Offer the measured action chain. Compare with the original wish and disclose differences."
 			if not _reading.is_empty():
-				var measured := Measure.assess(_reading.facts,proof.get("witness",{}))
+				var measured := Measure.assess(_reading.facts,proof.get("witness",{}),edit.plan.get("assigned",[]))
 				var prior: Dictionary = (_retained.get("plan",_plan) as Dictionary).get("observations",{})
 				if not prior.is_empty() and (not _retained.is_empty() or call.name=="retune_action"):
 					for id in measured.unconfirmed:
@@ -803,7 +812,7 @@ func _balanced(proof: Dictionary) -> void:
 	var unverified: Array = checked.not_confirmed.filter(func(m):return m[1] in _requirements.get("essentials",[]))
 	var caveats: Array = checked.missing + unverified.map(func(m):return m[1])
 	if not _reading.is_empty():
-		var reading_check := Measure.assess(_reading.facts,proof.get("witness",{}))
+		var reading_check := Measure.assess(_reading.facts,proof.get("witness",{}),_plan.get("assigned",[]))
 		checked.wish_check = reading_check
 		checked.comparison = edit.get("comparison",[])
 		checked.tradeoffs = []

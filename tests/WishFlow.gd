@@ -17,8 +17,9 @@ static func read(terms: Array, avoid := [], outline := "free") -> Dictionary:
 static func offer(comparison: Array, id := 2) -> Array:
 	return ["offer",V.V.offer(id).merged({"comparison":comparison})]
 
-static func flow(terms: Dictionary, idea: Dictionary, judgments: Array, profile := "lasting") -> Array:
-	return [["read_wish",terms],["sketch_action",idea],["compose_action",V.selection(profile,idea.then.size())],offer(judgments)]
+static func flow(terms: Dictionary, idea: Dictionary, judgments: Array, profile := "lasting",assigned := []) -> Array:
+	var indexes: Array = assigned if not assigned.is_empty() else terms.essential.map(func(_c):return 1)
+	return [["read_wish",terms],["sketch_action",idea.merged({"bind_parts":indexes})],["compose_action",V.selection(profile,idea.then.size())],offer(judgments)]
 
 func _language() -> void:
 	var source := "Rise\tup,  then свет becomes quiet!"
@@ -77,7 +78,7 @@ func _repair() -> bool:
 	var requests := read([clause("foe","slow","any","any","any",1,3),clause("player","gain_energy","any","after_previous","any",4)])
 	var concept := V.sketch(V.act("projectile","seek",["slow"]))
 	var steps := flow(requests,concept,["met","met"])
-	var wrong := {"drawing":2,"replace":{"kind":"first"},"action":V.act("projectile","seek",["ignite"])}
+	var wrong := {"bind_parts":[1,0],"drawing":2,"replace":{"kind":"first"},"action":V.act("projectile","seek",["ignite"])}
 	steps.insert(3,["amend_action",wrong])
 	steps.insert(4,["compose_action",V.selection("lasting",0,3)])
 	speaker.script_calls = steps

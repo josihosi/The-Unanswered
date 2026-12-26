@@ -37,7 +37,7 @@ const WHEN := {"also_on_cast":"on_cast","when_parent_appears":"on_spawn","first_
 const MODES := {"together":"","cycle_between_casts":"sequence","switch_A_B":"manual","random_per_cast":"seeded"}
 const TRAITS := ["pierce","repeat_on_contact","destructible","grow_as_it_flies","grow_after_hit","grow_when_blocking",
 	"grow_after_collecting","extend_until_miss","faster_after_return","gain_speed_on_wall","in_front","parallel_row",
-	"single_file","smaller","larger","delay_half_second","delay_one_second"]
+	"single_file","smaller","larger","divide_power","delay_half_second","delay_one_second"]
 const LIMITS := ["appearance_only","custom_audio","terrain","world_time","new_controls","persistent_inventory",
 	"unlimited_duration","outside_actor","unsupported_condition","unsupported_action","reduced_count","approximate_motion","slower_recharge"]
 const TIMINGS := ["quick","far","lasting","wide"]
@@ -183,13 +183,13 @@ static func _resolve(a: Dictionary, timing: String, events: Array, i: int) -> Di
 		return _problem(i,"NO_PARENT","Use when_parent_appears with the parent actor as emitter. A separate cast has no parent.")
 	return {"path":path,"target":target}
 
-static func _hero(which: String) -> Dictionary:
+static func _hero(which: String, shared := false) -> Dictionary:
 	var k: String = HERO[which]
 	match k:
 		"veil": return {"kind":k,"ticks":36,"limit":3}
-		"barrier": return {"kind":k,"hp":8}
-		"refill_barrier": return {"kind":k,"hp":8,"radius":160,"limit":2}
-		"restore","sanctuary": return {"kind":k,"hp":4}
+		"barrier": return {"kind":k,"hp":4 if shared else 8}
+		"refill_barrier": return {"kind":k,"hp":4 if shared else 8,"radius":160,"limit":1 if shared else 2}
+		"restore","sanctuary": return {"kind":k,"hp":2 if shared else 4}
 		"retrieve": return {"kind":k,"radius":160,"limit":2}
 		"exchange": return {"kind":k,"reach":240}
 	return {"kind":k,"distance":120}
@@ -252,7 +252,9 @@ static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, elem
 		options.append({"kind":"art_extent","percent":70 if "smaller" in a.traits else 135})
 	if i==0 and plan.cast_parts!="together":
 		options.append({"kind":"choice","mode":MODES[plan.cast_parts]})
-	if a.hero!="nothing": options.append(_hero(a.hero))
+	if "divide_power" in a.traits and a.hero not in ["protect","heal","heal_inside","repair_shield_with_loot"]:
+		return _problem(i,"DIVIDE_POWER","Split barrier or healing only. For other actions reduce copies or repeats.")
+	if a.hero!="nothing": options.append(_hero(a.hero,"divide_power" in a.traits))
 	if "fear_this_object" in a.foes:
 		if "scare_away" in a.foes: return _problem(i,"FEAR_ORIGIN","Use one fear source, the actor or the hero.")
 		options.append({"kind":"fear_center","reference":"object"})
