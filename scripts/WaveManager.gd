@@ -161,7 +161,9 @@ func _physics_process(delta: float) -> void:
 	for item in contacts:
 		if not GameManager.live(_wave_id): return
 		match item.kind:
-			"gun": item.shot.commit(item.target)
+			"gun":
+				var paid: Dictionary = item.shot.commit(item.target)
+				if magic!=null: magic.weapon_hit(paid)
 			"hostile":
 				if item.shot.claim(): player.take_damage(item.shot.damage)
 			_:

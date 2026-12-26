@@ -92,12 +92,12 @@ func _on_body_entered(body: Node) -> void:
 	if _active() and body.is_in_group("enemies") and body.targetable() and not hit_enemies.has(body.serial):
 		pending[body.serial] = 65536
 
-func commit(id: int) -> void:
+func commit(id: int) -> Dictionary:
 	var enemy = GameManager.enemies.get(id)
 	if not _active() or not is_instance_valid(enemy) or not enemy.targetable() or hit_enemies.has(id):
-		return
+		return {}
 	var receipt: Dictionary = enemy.take_hit(damage, false, serial, serial)
-	if not receipt.accepted or not GameManager.live(generation): return
+	if not receipt.accepted or not GameManager.live(generation): return {}
 	hit_enemies[id] = true
 	hits += 1
 	var particle := HIT_PARTICLE_SCENE.instantiate()
@@ -105,3 +105,4 @@ func commit(id: int) -> void:
 	particle.global_position = receipt.position
 	AudioBus.play("enemy_hit")
 	if hits >= pierce: queue_free()
+	return receipt

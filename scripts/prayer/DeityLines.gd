@@ -462,6 +462,7 @@ static func _interaction(need: Dictionary) -> String:
 		"home":say("pursuit","наведение"),"link":say("linking","связь")}
 	phrases.append(outcomes[need.outcome] if outcomes.has(need.outcome) else _feature(need.outcome))
 	var conditions := {"pickup":term("reclaim"),"landing":term("land"),"cast":term("cast"),"hurt":say("after you take damage","после ранения"),
+		"weapon_hit":Ui.trigger("weapon_hit"),
 		"hit":say("after a hit","после попадания"),"chance_hit":say("a chance on hit","шанс при попадании"),
 		"contact":term("contact"),"delay":say("after a delay","с задержкой"),
 		"periodic":say("at intervals","периодически"),"return":say("on return","при возврате"),
@@ -522,6 +523,8 @@ static func _tradeoff(item: Dictionary) -> String:
 		"on_block": phrase = say("the response to blocking a hit","реакцию на блок удара")
 		"hit_streak_until_miss": phrase = say("growth that resets on a miss","сброс роста при промахе")
 		"after_full_turn": phrase = say("waiting for a full turn","ожидание полного оборота")
+		"when_my_weapon_hits": phrase = say("waiting for your weapon to hit an enemy","ожидание попадания оружием по врагу")
+		"when_hurt": phrase = say("waiting until you lose health","ожидание потери здоровья")
 		"if_survives": phrase = say("a change only if the creature survives","изменение только при выживании существа")
 		"after_arrival": phrase = say("waiting until the destination is reached","ожидание прибытия к цели")
 		"after_landing": phrase = say("waiting for a ground impact","ожидание удара о землю")

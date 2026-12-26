@@ -203,6 +203,7 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 			if not targets.is_empty():
 				var rc := w.hit(-targets[0],14,0,0,"gun")
 				if rc.accepted: gun += rc.applied
+				if runtime: runtime.weapon_hit(rc)
 		if runtime:
 			runtime.finish()
 			if runtime.stopped: return {"code":runtime.fault}

@@ -5,7 +5,7 @@ extends RefCounted
 const C := preload("res://scripts/spells/SpellContract.gd")
 const Options := preload("res://scripts/spells/SpellOptions.gd")
 const CARRIERS := ["any","player","companion","projectile","field","melee"]
-const TRIGGERS := ["any","cast","hurt","contact","hit","chance_hit","delay","periodic","return","expiry","defeat","destroyed",
+const TRIGGERS := ["any","cast","hurt","weapon_hit","contact","hit","chance_hit","delay","periodic","return","expiry","defeat","destroyed",
 	"block","enemy_wall","body_wall","approaching","retreating","still","moving","distance","hit_streak","landing","pickup","source_near","source_clear"]
 const ACTIONS := ["move_player","backtrack","exchange","barrier","veil","heal","retrieve","intercept","damage",
 	"burn","slow","stun","capture","push","pull","panic","fear","charm","shrink","transfigure","spawn_companion","create_field",
@@ -149,7 +149,7 @@ static func _supports(d: Dictionary, id: int, need: Dictionary, proof: Dictionar
 			# field or familiar is launched by that form, not by the hero.
 			if current==id and creation.source==0 and creation.event=="cast":
 				carriers.append("player")
-			if creation.event=="cast" and d.cast.trigger=="hurt": triggers.append("hurt")
+			if creation.event=="cast" and d.cast.trigger in ["hurt","weapon_hit"]: triggers.append(d.cast.trigger)
 			immediate = creation.event=="spawn" and creation.delay==0
 		current = lineage.effects.get(creation.source,creation.source)
 		if current>0 and current<=d.bodies.size(): carriers.append(KINDS.get(d.bodies[current-1].kind,""))

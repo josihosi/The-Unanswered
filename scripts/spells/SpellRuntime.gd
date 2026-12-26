@@ -53,6 +53,8 @@ var _order := 0
 var _invoked := false
 var _hurt := -1
 var _hurt_due := false
+var _weapon_target := 0
+var _weapon_due := 0
 var _todo := []
 var _fact := 0
 var _retiring := {}
@@ -149,6 +151,8 @@ func stop() -> void:
 	clear_input()
 	_hurt = -1
 	_hurt_due = false
+	_weapon_target = 0
+	_weapon_due = 0
 	for id in holds.keys(): Effects.release(self, id, false)
 	for id in world.foes:
 		if world.foes[id].slow or world.foes[id].stagger: world.control(id, 0.0, false)
@@ -196,6 +200,15 @@ func _ready(root: Dictionary) -> bool:
 func hurt() -> void:
 	_hurt = tick + 1
 
+func weapon_hit(receipt: Dictionary) -> void:
+	# A committed hit by the ordinary weapon can cause one reaction on
+	# the next tick. Never observe a spell, pet, hostile shot or dry contact.
+	if stopped or spell.trigger!="weapon_hit" or _weapon_target: return
+	if receipt.get("credit")!="gun" or not receipt.get("accepted",false) or receipt.get("applied",0)<=0: return
+	if receipt.get("serial",0)<=0: return
+	_weapon_target = -receipt.serial
+	record("weapon_hit",{"target":_weapon_target,"amount":receipt.applied,"source":receipt.source})
+
 func absorb(amount: float) -> float:
 	return Utility.absorb(self,amount) if spell.bounds.get("barrier",0)>0 else amount
 
@@ -237,6 +250,8 @@ func before_movement() -> void:
 	# receipt already due and leave a separate slot for the next tick.
 	_hurt_due = _hurt == tick
 	_hurt = -1
+	_weapon_due = _weapon_target
+	_weapon_target = 0
 	events.clear()
 	_seen_packets.clear()
 	forced.clear()
@@ -272,7 +287,7 @@ func stage(previous: Vector2, contacts: Array) -> void:
 	Dynamics.stage(self, contacts)
 	if stopped: return
 	var intent: bool = spell.trigger == "auto" or (spell.trigger == "invoke" and _invoked) \
-			or (spell.trigger == "hurt" and _hurt_due)
+			or (spell.trigger == "hurt" and _hurt_due) or (spell.trigger == "weapon_hit" and _weapon_due<0)
 	_hurt_due = false
 	_invoked = false
 	if intent and tick >= ready_at:
@@ -486,6 +501,7 @@ func _launch(root: Dictionary) -> void:
 	ready_at = tick + spell.cooldown
 	stats.casts += 1
 	last_launch = {"cast": id, "aim": root.aim, "tick": tick, "origin": root.origin}
+	if _weapon_due: last_launch.target = _weapon_due
 	if slot: last_launch.slot = slot
 	if root.has("stride"): last_launch.stride = strides
 	record("cast", last_launch.duplicate())

@@ -3,7 +3,7 @@ extends RefCounted
 ## All times are 60 Hz ticks. All distances are arena pixels.
 
 const VERSION := "forge-4"
-const RULES := "ledger-9"
+const RULES := "ledger-10"
 # The version above expires old combat approvals. Keep random streams for
 # unchanged graphs stable across balance, logging and renderer revisions.
 const DRAW_DOMAIN := "ledger-5"
@@ -13,6 +13,7 @@ const TARGET_RADIUS := 480
 const SHOT_RADII := {"small":5,"medium":9,"large":15}
 const RATE := 14
 const MAX_DECISIONS := 20
+const TRIGGERS := ["auto","invoke","hurt","weapon_hit"]
 const MAX_ART := 4
 const PALETTES := ["ice","amber","violet","jade","rose","gold","ash","scarlet","prism","linen","copper"]
 const MAX_HORIZON := 480
@@ -255,7 +256,7 @@ static func _build_schemas() -> Dictionary:
 	for item in [["body", body, 12], ["payload", payload, 12], ["rule", rule, 24]]:
 		replacements[item[0]] = {"id": _integer(1, item[2]), "record": item[1]}
 	return {
-		"set_cast": _object({"trigger": _enum(["auto", "invoke", "hurt"]), "cooldown": _integer(60, 360),
+		"set_cast": _object({"trigger": _enum(TRIGGERS), "cooldown": _integer(60, 360),
 			"requires_target": {"type": "boolean"}}),
 		"draw_sprite": rig, "revise_sprite": _object({"id": _integer(1, 4), "drawing": rig}),
 		"define_bodies": _object({"bodies": _list(body, 4)}),

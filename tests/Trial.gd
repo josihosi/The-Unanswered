@@ -70,7 +70,7 @@ func _practice() -> bool:
 	return true
 
 func _controls() -> void:
-	for trigger in ["hurt","auto"]:
+	for trigger in ["hurt","auto","weapon_hit"]:
 		var pickup := V.piece("field","follow_owner",V.PASSIVE,{"aim":"radial",
 			"options":[{"kind":"retrieve","limit":2,"radius":160}]})
 		var plan := X.compose(pickup,[],[],trigger)
@@ -79,7 +79,11 @@ func _controls() -> void:
 		room.start(plan.review,40,150,true)
 		room.set_physics_process(false)
 		room.advance()
-		for i in 85: room.advance_tick(Vector2.ZERO,Vector2.RIGHT)
+		for i in 85:
+			room.advance_tick(Vector2.ZERO,Vector2.RIGHT)
+			if trigger=="weapon_hit" and i==11:
+				t.check(room.runtime.last_launch.get("tick")==11 and room.runtime.last_launch.target==-1
+					and not room.world.foes.has(1),"practice shot actually defeated the first target before reacting")
 		t.check(room.runtime.stats.casts==1 and room.world.wallet==2 and room.world.hp==64,
 			trigger+" actual health loss and test-only collection")
 		room.restart()

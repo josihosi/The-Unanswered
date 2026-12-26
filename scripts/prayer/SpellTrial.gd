@@ -116,6 +116,7 @@ func restart() -> void:
 	view.setup(runtime,_quiet)
 	var setups := [Ui.lang("Swarm","Рой"),Ui.lang("Column","Колонна"),Ui.lang("Boss","Босс"),Ui.lang("At the wall","У стены")]
 	_title.text = Ui.lang("Spell trial","Испытание")+"    /    "+setups[layout]
+	if runtime.spell.trigger=="weapon_hit": _title.text += Ui.lang(" + test shots"," + выстрелы")
 	var amount: int = [9,6,4,6][layout]
 	for i in amount:
 		var offset := Vector2.from_angle(i*2.4)*(72.0+18.0*i)
@@ -215,6 +216,11 @@ func advance_tick(direction: Vector2, aim: Vector2) -> void:
 	_volleys()
 	var contact := before>world.hp
 	var shot_loss := runtime.resolve_practice(_balls)
+	# The isolated practice room has no player bullets. Use the same
+	# ordinary attack as the test arena only for a weapon-triggered spell.
+	if runtime.spell.trigger=="weapon_hit" and _clock%50==10 and not runtime.stopped:
+		var targets := world.pick(world.caster,240,1)
+		if not targets.is_empty(): runtime.weapon_hit(world.hit(-targets[0],14,0,0,"gun"))
 	_balls = _balls.filter(func(ball):return not ball.done and ball.remaining>0)
 	_hurt = contact or shot_loss>0
 	for event in runtime.events:

@@ -67,6 +67,37 @@ func _hurt(t) -> bool:
 		await t.process_frame
 	return true
 
+func _hit_direction(t) -> bool:
+	# Both fights take the same incoming damage and hit the same enemy.
+	# The spell itself also hurts that enemy. Only the ordinary shot counts.
+	for trigger in ["weapon_hit","hurt"]:
+		var a := A.new(t)
+		var pulse := Branch.pulse(["damage"])
+		if not await a.begin("paid/"+trigger,{"compact":V.steps(V.sketch(trigger),V.behavior(pulse))}): return false
+		a.game.player_stats.dodge = 0
+		var victim = a.unit(1,Vector2(42,0),180)
+		var target: int = victim.serial
+		for clock in 25:
+			if clock==3: a.main.player.take_damage(2)
+			if clock in [0,10,11]:
+				var bullet = a.main.player.BULLET_SCENE.instantiate()
+				a.main.get_node("GameObjects").add_child(bullet)
+				bullet.global_position = victim.global_position
+				bullet.setup(Vector2.RIGHT,0 if clock==0 else 3,1)
+			await a.step()
+		var outgoing: bool = trigger=="weapon_hit"
+		t.check(a.ticks("cast")==[11 if outgoing else 3] and a.rt.stats.damage>0 and
+			victim.hp==174-a.rt.stats.damage,"only the selected paid cause launches "+trigger+" "+str(a.log))
+		t.check(not a.events("cast").is_empty() and a.ticks("weapon_hit")==([10,11] if outgoing else []) and
+			a.events("cast").front().get("target",0)==(-target if outgoing else 0),
+			"both ordinary impacts paid, only first ready, with the right actor "+trigger)
+		a.rt.weapon_hit({"accepted":true,"credit":"spell","applied":50,"serial":target,"source":12})
+		t.check(a.rt._weapon_target==0,"spell payments cannot recurse")
+		a.span += a.rt.last_launch.get("tick",0)
+		await a.finish()
+		await t.process_frame
+	return true
+
 func _boss(t) -> bool:
 	var a := A.new(t)
 	if not await a.begin("boss/settlement",X.request(Branch.pulse(["damage"]))): return false
@@ -146,6 +177,7 @@ func _practice(t) -> void:
 func run(t):
 	if not await _eligible(t): return false
 	if not await _hurt(t): return false
+	if not await _hit_direction(t): return false
 	if not await _boss(t): return false
 	if not await _exchange(t): return false
 	await _practice(t)
