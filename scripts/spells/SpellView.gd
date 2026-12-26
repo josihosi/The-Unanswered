@@ -46,7 +46,7 @@ func consume() -> void:
 		queue_redraw()
 		return
 	var start := Time.get_ticks_usec()
-	cues = cues.filter(func(f): return f.until > game.tick)
+	cues = cues.filter(_still_visible)
 	for h in poses.keys():
 		if not game.bodies.has(h): poses.erase(h)
 	for id in highlights.keys():
@@ -153,6 +153,15 @@ func consume() -> void:
 			if cue.path.size()>9: cue.path.pop_front()
 	queue_redraw()
 	last_usec = Time.get_ticks_usec()-start
+
+func _still_visible(cue: Dictionary) -> bool:
+	if cue.until<=game.tick: return false
+	if cue.kind!="glow": return true
+	if not game.world.targetable(cue.target): return false
+	var foe: Dictionary = game.world.foes[cue.target]
+	if cue.guard!="" and foe.get("moving_this_tick",false)!=(cue.guard=="foe_moving"): return false
+	cue.pos = foe.pos
+	return true
 
 func _animate(h: int, track: String, length: int) -> void:
 	if h <= 0 or not game.exists(h): return
@@ -458,6 +467,12 @@ func _draw_cue(cue: Dictionary) -> void:
 		var image: Texture2D = sheets[cue.ghost-1].impact[1].texture
 		draw_texture_rect(image,Rect2(at-Vector2.ONE*size*0.5,Vector2.ONE*size),false,Color(1.45,1.38,1.24,(life-0.55)*1.7))
 	match cue.kind:
+		"glow":
+			var radius: float = game.world.foes.get(cue.target,{}).get("radius",12.0)+4.0
+			var strength := minf(1.0,life*5.0)
+			draw_circle(at,radius+3,Color(WARM,0.18*strength))
+			draw_arc(at,radius,0,TAU,28,Color(WARM,strength),2.5)
+			draw_arc(at,radius+3,0,TAU,28,Color(FRIEND,0.75*strength),1.5)
 		"pulse","recolor","swell":
 			var t := 0.5 if reduced else 1.0-life
 			var color := Color(FRIEND if cue.kind=="recolor" else WARM,0.95*life)
@@ -656,6 +671,12 @@ func _react(owner_id: int,e: Dictionary,config: Dictionary) -> void:
 		if attach==owner_id and config.pattern in ["flash","recolor","swell","pulse"]: info.ghost = config.art
 		if game.exists(attach) and config.pattern in ["flash","recolor","swell","pulse"]:
 			highlights[attach] = {"pattern":config.pattern,"until":game.tick+12}
+	if config.pattern=="glow":
+		if not game.world.targetable(info.target): return
+		info.guard = e.get("motion_guard","")
+		at = game.world.foes[info.target].pos
+		length = 60
+		cues = cues.filter(func(c):return c.kind!="glow" or c.target!=info.target or c.source!=owner_id)
 	if config.pattern=="trail": info.path = [at]
 	_animate(owner_id,config.pose,15)
 	_cue(config.pattern,{"pos":at},length,info)

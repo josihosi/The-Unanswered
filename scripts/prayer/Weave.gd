@@ -76,7 +76,7 @@ const GATES := {"always":"always","hero_moving":"moving","hero_still":"still",
 	"hero_injured":"injured","hero_at_most_half_hp":"half_hp","hero_full_hp":"healthy",
 	"three_foes_near_hero":"crowded","foe_near_hero":"foe_near","hero_approaching_foe":"approaching",
 	"hero_retreating":"retreating","at_most_one_near_hero":"isolated","hero_near_wall":"near_wall",
-	"ordinary_foe":"ordinary","boss":"boss","wounded_foe":"wounded",
+	"ordinary_foe":"ordinary","boss":"boss","wounded_foe":"wounded","foe_moving":"foe_moving","foe_still":"foe_still",
 	"foe_ahead_of_hero":"ahead","foe_behind_hero":"behind","foe_close_to_hero":"close","foe_far_from_hero":"distant",
 	"foe_near_source":"source_near","no_foe_near_source":"source_clear",
 	"every_second_cast":"every_second_cast","every_third_cast":"every_third_cast","every_fourth_cast":"every_fourth_cast",
@@ -125,7 +125,7 @@ static func _part(end: int, cited: bool, avoid: Array, child: bool) -> Dictionar
 	fields.support = _about(C._enum(["none"]+benefits),"Hero unless named otherwise. Steer adds speed along walking input. Glide adds motion along aim. Nearby healing requires 0.2s inside a disk or helper halo. Supply a second living_helper with destructible to receive allied healing. Absorb_hits protects against ordinary hits.")
 	if child:
 		fields.parent_attack = _about(C._enum(["none"]+INHERIT),"Copy leaves the ordinary enemy attack on both. Carry moves that attack onto this child. Its parent can still emit on birth or touch, but loses its hit.")
-	fields.only_when = _about(C._enum(gates),"Check hero state or source proximity at creation, foe properties at contact. Moving/still are ongoing states. Front/back use hero facing. Near hero = 128 px, near source = 96 px.")
+	fields.only_when = _about(C._enum(gates),"Hero state and source proximity gate creation. Foe_moving and foe_still check the enemy’s own motion at contact. Use recipient glow to mark the affected foe. Moving/still are ongoing states. Front/back use hero facing. Near hero = 128 px, near source = 96 px.")
 	fields.copies = _about(C._integer(1,3),"Copies on approach_then_circle_foe spread out before striking in orbit.")
 	fields.traits = _about(C._list(C._enum(MODS),3,0),"Repeat_on_contact can hit one foe again. Pierce is for straight or seeking shots, never landing. Divide_power halves a heal or barrier only. Faster/slower_on_hero_damage changes active followers, seekers or straight shots per surviving wound (15%, max 3). Use automatic so they exist before injury. Turn_on_hit makes an out-and-back trip depend on a hit. Delay holds back creation. Destructible gives a living_helper HP.")
 	return C._object(fields)
@@ -215,7 +215,7 @@ static func schema(name: String, s: Dictionary, wire := false) -> Dictionary:
 			if count>1:
 				fields.later_actors_art = _about(style.properties.appearances,"Part 2 onwards in order. Choose figure for a new animated form. Reuse and tint keep actor 1’s outline.")
 			var cue := C._object({"when":_about(C._enum(SIGNALS),"Effect waits for a successful action. Emit waits for child creation."),
-				"pattern":C._enum(["none"]+FX.PATTERNS),"anchor":_about(C._enum(FX.ANCHORS),"Actor follows the source. Impact stays at the event. Recipient uses the actual target.")})
+				"pattern":_about(C._enum(["none","glow"]+FX.PATTERNS),"Glow follows an affected enemy for up to 1 s, ending if its movement condition changes. Use effect + recipient. This requires a successful hit."),"anchor":_about(C._enum(FX.ANCHORS),"Actor follows the source. Impact stays at the event. Recipient uses the actual target.")})
 			fields.signals = _about(C._list(cue,count,count),"One per actor starting at 1. Choose none when unnecessary.")
 			var result := C._object(fields)
 			if style.has("$defs"): result["$defs"] = style["$defs"]
@@ -1023,6 +1023,7 @@ static func _signal(plan: Dictionary,body: Dictionary,actor: Dictionary,i: int,f
 		"return":
 			if actor.motion not in ["boomerang","fly_pause_return","seek_and_return"] and body.form.get("path") not in ["seek_return","return"]: return {}
 	if anchor=="recipient" and marker not in ["touch","hit","crossing","recovery"]: return {}
+	if fx.pattern=="glow" and (anchor!="recipient" or marker not in ["hit","crossing"]): return {}
 	return {"kind":"cue_at","when":marker,"pattern":fx.pattern,"anchor":anchor,"requires":payment,
 		"pose":"impact" if marker in ["touch","hit","catch","absorb","wound","crossing","destroyed"] else "action"}
 

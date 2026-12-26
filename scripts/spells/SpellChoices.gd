@@ -4,7 +4,7 @@ extends RefCounted
 const C := preload("res://scripts/spells/SpellContract.gd")
 const Arena := preload("res://scripts/spells/Battlefield.gd")
 const MODES := ["seeded","sequence","manual"]
-const FOE := ["ordinary","boss","wounded","ahead","behind","close","distant"]
+const FOE := ["ordinary","boss","wounded","ahead","behind","close","distant","foe_moving","foe_still"]
 const PERIOD := {"every_second_cast":2,"every_third_cast":3,"every_fourth_cast":4}
 const STEPS := {"every_third_step":3,"every_fifth_step":5}
 const STRIDE := 48.0
@@ -93,6 +93,7 @@ static func permits(engine, test: String, h: int, origin := Vector2.INF) -> bool
 	var f: Dictionary = w.foes[-h]
 	var relative: Vector2 = f.pos-w.caster
 	match test:
+		"foe_moving","foe_still": return f.get("moving_this_tick",false)==(test=="foe_moving")
 		"ordinary": return not f.boss
 		"boss": return f.boss
 		"wounded": return f.hp<f.max_hp

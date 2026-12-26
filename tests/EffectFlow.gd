@@ -180,6 +180,7 @@ func run(runner):
 	t = runner
 	_limits()
 	var arena := A.new(t)
+	if not await _glow(arena): return false
 	if not await _distinct(arena): return false
 	if not await _hit(arena): return false
 	if not await _transfer(arena): return false
@@ -187,6 +188,41 @@ func run(runner):
 	if not await _center(arena): return false
 	if not await _lifecycle(arena): return false
 	return await _travel(arena)
+
+func _glow(arena) -> bool:
+	# Two foes inside the same disk. One is moving laterally, the other
+	# is stationary while the hero walks. Both changes occur in range.
+	for gate in ["foe_moving","foe_still"]:
+		var plan := W.idea(W.part("disk","on_hero",["slow"],{"only_when":gate}))
+		var request := measured(plan,[fx("effect","glow","recipient")],"quick")
+		if not await arena.begin("effect/"+gate,request): return false
+		var first = arena.unit(1,Vector2(25,0))
+		var other = arena.unit(2,Vector2(-25,0))
+		var moving: bool = gate=="foe_moving"
+		var recipient = first if moving else other
+		var wrong = other if moving else first
+		var trail := []
+		var view = arena.wm.spell_view
+		for tick in 32:
+			if tick>5 and tick<18: arena.main.player.global_position.x += 0.45
+			for k in [1,2]:
+				var changing: bool = (k==1)==(tick<26)
+				var pos := Vector2(25 if k==1 else -25,tick*0.5 if k==1 else 0.0)
+				arena.place(k,pos-Vector2(0,0.5 if changing else 0.0),false)
+				arena.place(k,pos)
+			await arena.step()
+			var lit: Array = view.cues.filter(func(c):return c.kind=="glow")
+			if tick>0 and tick<26:
+				t.check(lit.size()==1 and lit[0].target==recipient.serial and lit[0].pos.distance_to(recipient.global_position)<0.01,
+					"glow follows one affected foe regardless of hero motion "+str([gate,tick,lit]))
+				if not lit.is_empty(): trail.append(lit[0].pos)
+			if tick>=26: t.check(lit.is_empty(),"recipient changed motion, stop without a stale flash")
+		t.check(arena.events("hit").size()==1 and arena.events("hit")[0].target==recipient.serial and wrong.hp==100 and
+			trail.size()==25 and (trail.front().distance_to(trail.back())>8)==moving,"real paid recipient and measured motion "+gate)
+		print("MOTION MARK ",gate," target=",recipient.serial," marked_ticks=",trail.size()," changes_at=26")
+		await arena.finish()
+		t.check(view.cues.is_empty(),"clear target-bound glows on teardown")
+	return true
 
 func _distinct(arena) -> bool:
 	# Two different functions can share a world path. Keep their original

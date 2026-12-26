@@ -847,6 +847,7 @@ static func _action(d: Dictionary, a: Dictionary) -> String:
 static func _guard(test: String) -> String:
 	var words := {
 		"ordinary":["a non-boss foe","обычный враг"],"boss":["a boss","босс"],
+		"foe_moving":["a moving foe","движущийся враг"],"foe_still":["a stationary foe","неподвижный враг"],
 		"wounded":["a wounded foe","раненый враг"],"ahead":["a foe ahead","враг впереди"],
 		"behind":["a foe behind","враг позади"],"close":["a foe within 128 px","враг в радиусе 128 пкс"],
 		"distant":["a foe beyond 128 px","враг дальше 128 пкс"],"injured":["missing health","потеря здоровья"],

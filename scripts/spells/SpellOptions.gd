@@ -41,7 +41,7 @@ static func signal_shape(avoid := []) -> Dictionary:
 		for key in Utility.DRIVES+["backtrack","exchange"]: moments.erase(key)
 	if "heal" in avoid: moments.erase("recovery")
 	var allowed := PAYMENTS.filter(func(k):return ("damage" not in avoid or k not in ["damage","burn","charm"]) and ("companion" not in avoid or k!="hold"))
-	return {"when":C._enum(moments),"pattern":C._enum(PATTERNS),"pose":C._enum(["action","impact"]),
+	return {"when":C._enum(moments),"pattern":C._enum(PATTERNS+["glow"]),"pose":C._enum(["action","impact"]),
 		"anchor":C._enum(ANCHORS),"requires":C._enum(["any"]+allowed)}
 
 # The exterior is a finite belt around the same visible boundary.
@@ -172,6 +172,7 @@ static func validate(record: Variant, base: Dictionary, key: String) -> Dictiona
 		error = C._check(C._object(signal_shape() if located else cue()),record.cue,"cue")
 		if not error.is_empty(): return error
 		if located:
+			if record.cue.pattern=="glow" and (record.cue.anchor!="recipient" or record.cue.when not in ["hit","crossing"]): return {"code":"CUE_RECIPIENT"}
 			if record.cue.requires!="any" and record.cue.when not in ["hit","crossing"]: return {"code":"CUE_PAYMENT"}
 			if record.cue.when=="crossing" and record.kind!="link": return {"code":"CUE_LINK"}
 			if record.cue.anchor=="recipient" and record.cue.when not in ["hit","crossing","touch","recovery"]: return {"code":"CUE_RECIPIENT"}

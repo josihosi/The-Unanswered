@@ -219,6 +219,8 @@ static func apply(engine, root: Dictionary, e: Dictionary, target: int, payload:
 		if body.get("def",{}).has("region") and e.name=="contact":
 			contact.boundary = Options.boundary(body.def)
 			contact.reach = body.def.shape.radius
+		if engine.tracks_movers and engine.d.rules[rid-1].get("condition","") in ["foe_moving","foe_still"]:
+			contact.motion_guard = engine.d.rules[rid-1].condition
 		engine.record("hit",contact)
 		engine.publish(receipt)
 		if threshold:

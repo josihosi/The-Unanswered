@@ -76,6 +76,7 @@ var owner_path := PackedVector2Array()
 var has_route := false
 var gains := {}
 var tracks_injury := false
+var tracks_movers := false
 var accepts_pickups := false
 var follows_sites := false
 var counts_steps := false
@@ -87,6 +88,7 @@ func _init(compiled: Compiler.Compiled, field: World) -> void:
 	spell = compiled.data
 	d = spell.effective
 	world = field
+	tracks_movers = d.rules.any(func(r):return r.get("condition","") in ["foe_moving","foe_still"])
 	tracks_injury = d.bodies.any(func(b):return b.get("ramp",{}).get("on")=="hero_hurt")
 	follows_sites = d.bodies.any(func(b):return b.has("visits"))
 	counts_steps = d.rules.any(func(r):return Choices.STEPS.has(r.get("condition","")))
@@ -296,6 +298,10 @@ func stage(previous: Vector2, contacts: Array) -> void:
 		monitor.trigger = spell.trigger
 		monitor.mode = spell.choice.get("mode","")
 	world.prepare()
+	# Measure the recipient before any effect can push, swap or freeze it.
+	# Both the live bridge and practice retain this through contact and draw.
+	if tracks_movers:
+		for foe in world.foes.values(): foe.moving_this_tick = foe.pos.distance_squared_to(foe.previous)>0.0001
 	if tracks_owner: Utility.remember(self,previous)
 	still_ticks = mini(480,still_ticks+1) if world.caster.distance_squared_to(previous)<=0.0001 else 0
 	close_count = -1
