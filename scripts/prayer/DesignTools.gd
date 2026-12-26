@@ -41,6 +41,7 @@ In interactions, specify 1-2 distinctive outcomes with their cause and acting fo
 		result += """
 Use the sketch's binding_rules first. Part 1 is main. Parts 2–4 are reactions in list order. Each binding overrides that one setting, so include the right form and contact and leave redundant options out. Include every required part. Link the payoff to its real cause. Avoid unrelated extra forms. Affinity and art alone do nothing.
 Parent timing: on_cast is independent. on_spawn fires from each parent at birth. on_touch is first contact, even for a passive sensor. on_hit fires per successful paid hit, sometimes_on_hit rolls 50% per such hit. on_defeat follows a kill. drop_three or drop_five emits at intervals along the parent's path. Use fixed pools for persistent ground effects. Pins are passive. A passive form needs a utility, children or connections. Pulses spread once nodes are placed or after their maker expires.
+Closing_sweep is exactly two blades closing inward to a common point. Use between_foes with one fixed field to affect exactly two nearby ordinary foes. Touch 2 with pull and force to draw them together.
 Aim nearest for attacks or cursor without a foe. Away opposes nearest threat, backward opposes movement. follow_owner sticks to hero, follow_behind pursues behind. For a follow-up aim same_foe or another_foe. Homing follows, strongest ranks by HP, locked never switches. Bounce redirects on impact, relay pauses then hands off to unvisited foes. Both need 2–4 hits. on_last_hit means the declared hit count. For stages start straight or homing, then change up to twice before expiry, return last.
 Use lob to fly up and descend, fall to drop from above. Both land after 24–42 ticks at cursor or chosen foe, up to 480 px. Contact begins on landing. on_land is independent of hitting anyone. Use only disk forms, no attachment. For 2–3 parallel copies use placement row across aim or column along it. For a group ahead choose row, offset 60, follow_owner.
 Ticks 60/s. Brief, medium, lasting are 48,90,150 ticks except blades. delay precedes creation. attach source rides parent, victim follows a foe on cast or contact. For sustained damage to one foe choose fixed, victim_only and repeat. Retrace on_expiry of one brief or medium form. Reaction art can reuse, recolor, draw an accent or use a distinct figure.
@@ -79,9 +80,9 @@ static func _composition(handle: int, wire: bool, avoid := []) -> Dictionary:
 	var motion := {"path":C._enum(["straight","homing","bounce","homing_bounce","relay","orbit","reverse_orbit","widen_on_move","tighten_on_move","spiral",
 		"return","seek_return","fixed","follow_owner","follow_behind","lob","fall"]),"speed":C._enum(["slow","normal","fast"])}
 	var forms := {"projectile":motion,"companion":motion,"field":motion,"ring":motion,"trail":motion,
-		"sweep":{},"thrust":{},"pin":{},"retrace":{}}
+		"sweep":{},"closing_sweep":{},"thrust":{},"pin":{},"retrace":{}}
 	if "companion" in avoid: forms.erase("companion")
-	var part := C._object({"form":C._kind(forms),"aim":C._enum(["nearest","strongest","same_foe","another_foe","away","cursor","movement","backward","forward","radial"]),
+	var part := C._object({"form":C._kind(forms),"aim":C._enum(["nearest","strongest","between_foes","same_foe","another_foe","away","cursor","movement","backward","forward","radial"]),
 		"copies":C._enum([1,2,3]),"size":C._enum(["small","medium","large"]),
 		"duration":C._enum(["brief","medium","lasting"]),"contact":C._kind(contacts),"options":Options.schema(avoid)})
 	var reference := {"$ref":"#/$defs/part"} if wire else part
@@ -224,7 +225,9 @@ static func facts(d: Dictionary) -> Dictionary:
 				if a.angle: summary.rotate_degrees = a.angle*22.5
 				if a.offset: summary.start_offset = a.offset
 				var def: Dictionary = d.bodies[a.body-1]
-				if def.has("layout"): summary.spacing = def.layout+" 44px"
+				if def.has("hinge"): summary.closing_blades = 2
+				elif def.has("pair_center"): summary.aim = "midpoint of two ordinary foes"
+				elif def.has("layout"): summary.spacing = def.layout+" 44px"
 				elif def.has("flight"): summary.landing = "at aim within 480px, contact starts on landing"
 				elif a.count>1: summary.arc_degrees = a.spread if a.spread else 360
 				if a.exclude: summary.skip_trigger = true

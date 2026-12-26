@@ -37,7 +37,8 @@ static func melee(world: Arena, old: Vector2, center: Vector2, body: Dictionary,
 	var result := []
 	var angle0: float = body.base - deg_to_rad(c.angle) * 0.5
 	var span := TAU if motion == "spin" else deg_to_rad(c.angle)
-	var start: float = angle0 + span * first
+	var sign := -1.0 if body.get("reverse",false) else 1.0
+	var start: float = angle0 + span * (first if sign>0 else 1.0-first)
 	var arc := span * (last - first)
 	var tip := pose(center, body.base, motion, c, last)
 	for id in world.foes:
@@ -57,11 +58,11 @@ static func melee(world: Arena, old: Vector2, center: Vector2, body: Dictionary,
 				t = 0.0
 			elif distance <= c.reach + radius + old.distance_to(center):
 				var extra := asin(minf(1.0, radius / distance))
-				var angle := fposmod(to.angle() - start, TAU)
+				var angle := fposmod(sign*(to.angle() - start), TAU)
 				if angle > TAU - extra: angle -= TAU
 				var sample := clampf((angle - extra) / arc, 0.0, 1.0)
 				var pivot := old.lerp(center, sample)
-				var end: Vector2 = pivot + Vector2.from_angle(start + arc * sample) * c.reach
+				var end: Vector2 = pivot + Vector2.from_angle(start + sign * arc * sample) * c.reach
 				if Geometry2D.get_closest_point_to_segment(f.pos, pivot, end).distance_to(f.pos) <= radius + 0.01:
 					t = sample
 				elif angle <= arc + extra:
@@ -69,7 +70,7 @@ static func melee(world: Arena, old: Vector2, center: Vector2, body: Dictionary,
 					# infinite-ray tangent, especially near max reach.
 					var closest := clampf(angle / arc, 0.0, 1.0)
 					var axis := old.lerp(center, closest)
-					var edge: Vector2 = axis + Vector2.from_angle(start + arc * closest) * c.reach
+					var edge: Vector2 = axis + Vector2.from_angle(start + sign * arc * closest) * c.reach
 					if Geometry2D.get_closest_point_to_segment(f.pos, axis, edge).distance_to(f.pos) <= radius:
 						t = closest
 		if t < INF: result.append({"t": t, "id": id})

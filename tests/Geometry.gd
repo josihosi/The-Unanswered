@@ -109,7 +109,58 @@ func _formation(a: A, mode: String) -> bool:
 	await a.finish()
 	return true
 
+func _closing(a: A) -> bool:
+	var t = a.t
+	var hit := V.touch(2,["damage"])
+	var p := V.piece("closing_sweep","",hit,{"aim":"cursor","size":"large"})
+	var request := X.request(p)
+	request.compact[0][1].signature = [{"part":1,"rule":"close_inward"}]
+	if not await a.begin("geometry/counter-rotation",request): return false
+	var left = a.unit(1,Vector2(78,-80))
+	var right = a.unit(2,Vector2(78,80))
+	var tip = a.unit(3,Vector2(120,0))
+	var outside = a.unit(4,Vector2(-60,0))
+	var gaps := []
+	for i in 20:
+		await a.step()
+		var blades: Array = a.rt.bodies.values()
+		if blades.size()==2: gaps.append(blades[0].pos.distance_to(blades[1].pos))
+		if i==10:
+			t.check(left.hp<100 and right.hp<100 and tip.hp==100,"opposite outer arcs hit before center")
+	t.check(gaps.size()==20 and gaps[0]>220 and gaps[9]<gaps[0] and gaps[18]<0.5 and
+		a.events("close").size()==2 and tip.hp<100 and outside.hp==100,"colliders converge with the two moving tips")
+	t.check(a.rt.stats.damage<=a.rt.spell.bounds.damage,"both blades paid separately")
+	await a.finish()
+	return true
+
+func _pair(a: A) -> bool:
+	var p := V.piece("field","fixed",V.touch(2,["pull"]),{"aim":"between_foes",
+		"options":[{"kind":"force","distance":30}]})
+	var request := X.request(p)
+	request.compact[0][1].signature = [{"part":1,"rule":"pull_pair"}]
+	if not await a.begin("geometry/midpoint",request): return false
+	var first = a.unit(1,Vector2(165,-38))
+	var boss = a.unit(2,Vector2(165,0),300,true)
+	await a.step()
+	a.t.check(a.rt.stats.casts==0 and a.events("pair").is_empty(),"boss cannot fill a missing pair or cost recharge")
+	var other = a.unit(3,Vector2(165,38))
+	a.press()
+	await a.step()
+	var bystander = a.unit(4,Vector2(165,12))
+	for j in 3: await a.step()
+	var pair := a.events("pair")
+	a.t.check(pair.size()==1 and pair[0].first==first.serial and pair[0].second==other.serial and
+		pair[0].pos==a.origin+Vector2(165,0),"exact two serials and midpoint")
+	a.t.check(first.global_position.distance_to(other.global_position)<17 and a.rt.stats.displacement>59 and
+		a.events("converge").size()==1 and a.rt.evidence.has("1.converged") and
+		boss.global_position==a.origin+Vector2(165,0) and bystander.global_position==a.origin+Vector2(165,12),
+		"only the original pair moves toward their midpoint")
+	await a.finish()
+	return true
+
 func run(t):
+	if not await _closing(A.new(t)): return false
+	if not await _pair(A.new(t)): return false
 	_reject(t)
 	if not await _lob(A.new(t)): return false
 	for crowded in [true,false]:

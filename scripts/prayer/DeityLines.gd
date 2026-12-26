@@ -301,6 +301,8 @@ static func _feature(key: String) -> String:
 		"moving_orbit":["orbit changes with movement","смена орбиты при движении"],
 		"expand_moving":["a wider orbit while moving","расширение орбиты при движении"],
 		"contract_moving":["a tighter orbit while moving","сужение орбиты при движении"],
+		"pull_pair":["drawing two foes together","стягивание двух врагов"],
+		"close_inward":["closing blades","смыкание клинков"],
 		"row_ahead":["a row in front","шеренга впереди"],
 		"column":["single file","одна колонна"],
 		"fall_from_above":["a drop from above","падение сверху"],
@@ -557,7 +559,9 @@ static func _action(d: Dictionary, a: Dictionary) -> String:
 			elif a.angle: heading += " +%s°"%str(a.angle*22.5)
 			if a.offset: heading += say(" · start %d px out"," · отступ %d пкс")%a.offset
 			var form: Dictionary = d.bodies[a.body-1]
-			if form.has("layout"):
+			if form.has("hinge"): heading += say(" · closing towards the middle"," · смыкаются к центру")
+			elif form.has("pair_center"): heading = say("midpoint of two nearby ordinary foes","между двумя ближайшими обычными врагами")
+			elif form.has("layout"):
 				heading += say(" · row, 44 px apart"," · шеренга, шаг 44 пкс") if form.layout=="row" else say(" · column, 44 px apart"," · колонна, шаг 44 пкс")
 			elif form.has("flight"):
 				if a.count>1: heading += say(" · spread 16 px"," · шаг 16 пкс")
@@ -618,6 +622,8 @@ static func _utility(u: Dictionary) -> String:
 static func _body(d: Dictionary, id: int) -> String:
 	var b: Dictionary = d.bodies[id-1]
 	var parts := PackedStringArray([_entity(d,id),Ui.seconds(b.life)])
+	if b.has("hinge"): parts.append(say("blades close together","клинки смыкаются"))
+	if b.has("pair_center"): parts.append(say("only the chosen pair","только выбранная пара"))
 	if b.has("utility"): parts.append(_utility(b.utility))
 	if b.has("recipient"):
 		parts.append(say("only the triggering foe","только исходная цель") if b.recipient=="same_foe" else

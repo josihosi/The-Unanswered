@@ -10,7 +10,7 @@ const LIMIT := 200000
 const MAX_SAMPLE := 256
 const KINDS := ["offline-open-control","offline-scripted","live-prayer","live-smoke"]
 const KEYS := ["id","type","target","source","parent","slot","amount","value","count","serial","ally",
-	"payload","duration","speed","radius","level","stage","hp","bank","gen","ordinal","reach","travel","left"]
+	"first","second","gap","other","selected_hp","runner_up","other_hp","index","payload","duration","speed","radius","level","stage","hp","bank","gen","ordinal","reach","travel","left"]
 signal stepped(tick: int)
 var destination := ""
 var last := -1
@@ -47,7 +47,8 @@ func sample(fight) -> void:
 	last = fight.tick
 	var hero: Vector2 = fight.world.caster
 	var aim: Vector2 = fight.world.aim
-	directions.append(Contract.fingerprint([last,aim.x,aim.y]))
+	var focus: Vector2 = fight.world.focus
+	directions.append(Contract.fingerprint([last,aim.x,aim.y,focus if focus.is_finite() else null]))
 	var points := [last,roundi(hero.x*1000),roundi(hero.y*1000)]
 	for b in fight.bodies.values():
 		points.append([b.id,b.type,roundi(b.pos.x*1000),roundi(b.pos.y*1000)])
@@ -60,7 +61,7 @@ func sample(fight) -> void:
 		var facts := {"tick":last,"kind":k}
 		for key in KEYS:
 			if e.get(key) is int or e.get(key) is float: facts[key] = e[key]
-		for key in ["pos","dir","from","to"]:
+		for key in ["pos","dir","from","to","at","origin"]:
 			if e.get(key) is Vector2:
 				var p: Vector2 = e[key]
 				facts[key] = [roundi(p.x*1000),roundi(p.y*1000)]

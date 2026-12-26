@@ -19,6 +19,12 @@ static func safe(p: Vector2) -> Vector2:
 	return Motion.quantize(p.clamp(room.position,room.end))
 
 static func validate(b: Dictionary) -> Dictionary:
+	if b.has("hinge"):
+		if not b.hinge is bool or not b.hinge or b.kind!="blade" or b.path.kind!="swing" or b.shape.angle!=60 or b.has("ramp"):
+			return {"code":"HINGE","hint":"Closing sweep uses two blades without a length ramp."}
+	if b.has("pair_center"):
+		if not b.pair_center is bool or not b.pair_center or b.kind!="zone" or b.shape.kind!="disk" or b.path.kind!="fixed" or b.has("layout"):
+			return {"code":"PAIR_CENTER","hint":"Aim between two foes using a single fixed disk field."}
 	if b.has("flight"):
 		if b.flight not in FLIGHTS or b.kind not in ["shot","actor","zone"] or b.path.kind!="line" or \
 			b.shape.kind!="disk" or b.life<48 or b.has("steps") or b.has("walls") or b.has("layout") or \
@@ -31,6 +37,9 @@ static func validate(b: Dictionary) -> Dictionary:
 	return {}
 
 static func action(b: Dictionary, a: Dictionary) -> String:
+	if b.has("hinge") and (a.kind!="create" or a.count!=2 or a.spread!=0 or a.offset!=0): return "HINGE"
+	if b.has("pair_center") and (a.kind!="create" or a.count!=1 or a.frame!="world" or a.heading!="nearest" or a.offset!=0):
+		return "PAIR_CENTER"
 	if b.has("flight"):
 		if a.kind!="create" or a.frame!="world" or a.offset!=0 or a.angle!=0 or \
 				(a.heading not in ["strongest","nearest","aim"] and b.get("recipient")!="same_foe"):
@@ -38,6 +47,23 @@ static func action(b: Dictionary, a: Dictionary) -> String:
 	if b.has("layout") and (a.kind!="create" or a.count<2 or a.count>3 or a.spread!=0):
 		return "FORMATION"
 	return ""
+
+# One bounded local query. Nearest pair with both disks inside this
+# field. A third foe crossing the same point is never substituted for one.
+static func pair(engine, at: Vector2, radius: int, skip: Dictionary) -> Array:
+	var nearby: Array = engine.world.pick(at,REACH,8,"nearest",skip,true)
+	for i in nearby.size():
+		for j in range(i+1,nearby.size()):
+			var gap: float = engine.pos(nearby[i]).distance_squared_to(engine.pos(nearby[j]))
+			if gap>1 and gap<=4*radius*radius: return [nearby[i],nearby[j]]
+	return []
+
+static func close_blade(b: Dictionary, i: int) -> void:
+	b.reverse = i==1
+	b.base += deg_to_rad(b.def.shape.angle)*(0.5 if b.reverse else -0.5)
+	b.pos = Motion.quantize(Motion.pose(b.center,b.base,"swing",b.def.shape,float(i)))
+	b.before = b.pos
+	b.trail = [b.pos]
 
 static func place(center: Vector2, heading: Vector2, index: int, count: int, axis: String) -> Vector2:
 	var bearing := heading.orthogonal() if axis=="row" else heading

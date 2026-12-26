@@ -159,6 +159,12 @@ static func eligible_cast(engine, root: Dictionary, rid: int, e: Dictionary) -> 
 	if engine.tracks_owner and not engine.has_route and not r.delay:
 		if r.actions.all(func(a):return a.kind=="create" and engine.d.bodies[a.body-1].get("utility",{}).get("kind","")=="backtrack"):
 			return false
+	if r.actions.size()==1 and r.actions[0].kind=="create":
+		var def: Dictionary = engine.d.bodies[r.actions[0].body-1]
+		if def.has("pair_center"):
+			var pair := Dynamics.Geometry.pair(engine,e.pos,def.shape.radius,{})
+			if pair.is_empty(): return false
+			if not r.delay: root.active_pair = pair
 	if r.delay:
 		return not r.has("condition") or r.condition in Choices.FOE or Choices.permits(engine,r.condition,0)
 	if r.select.kind=="self" and r.tests.is_empty() and not r.has("condition"): return true
@@ -329,7 +335,13 @@ static func _prepare(engine, root: Dictionary, r: Dictionary, e: Dictionary, tar
 					if a.frame != "world":
 						frame = _ref(engine, root, ctx, a.frame)
 						if not engine.exists(frame): return {}
-					if def.get("recipient")=="same_foe":
+					if def.has("pair_center"):
+						var pair: Array = root.get("active_pair",[]) if e.name=="cast" and not r.delay else []
+						if pair.is_empty(): pair = Dynamics.Geometry.pair(engine,at,def.shape.radius,e.exclude)
+						if pair.is_empty() or not engine.exists(pair[0]) or not engine.exists(pair[1]): return {}
+						ctx.pair = pair
+						at = engine.pos(pair[0]).lerp(engine.pos(pair[1]),0.5)
+					elif def.get("recipient")=="same_foe":
 						if e.subject>=0 or e.subject==engine.OWNER or not engine.exists(e.subject): return {}
 						ctx.selection = [e.subject]
 						heading = Motion.direction(engine.pos(e.subject)-at,e.dir)
@@ -341,13 +353,15 @@ static func _prepare(engine, root: Dictionary, r: Dictionary, e: Dictionary, tar
 				var n: int = a.get("count", 1)
 				for j in n:
 					var angle := 0.0
-					if n > 1 and not def.has("layout") and not def.has("flight"):
+					if n > 1 and not def.has("layout") and not def.has("flight") and not def.has("hinge"):
 						angle = (TAU*j/n if not a.spread else deg_to_rad(a.spread)*(j/float(n-1)-0.5))
 					var dir := heading.rotated(angle)
 					var center: Vector2 = at + dir * a.get("offset", 0)
 					if def.has("layout"): center = Dynamics.Geometry.place(center,heading,j,n,def.layout)
 					var b := Dynamics.build(engine, root, a.body, e, center, dir, frame, gen,
 						engine.planned_id(ctx.new.size()))
+					if def.has("hinge"): Dynamics.Geometry.close_blade(b,j)
+					if def.has("pair_center"): b.pair = ctx.pair
 					if def.has("layout"):
 						b.index = j
 						b.total = n

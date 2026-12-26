@@ -54,6 +54,9 @@ static func install(engine, root: Dictionary, b: Dictionary) -> void:
 			"fraction": 0, "jump": false}], "sealed": false}
 	engine.record("spawn", {"id": b.id, "pos": b.pos, "type": b.type, "gen": b.gen,
 		"parent": b.parent, "ordinal": b.ordinal, "credit": b.credit, "dir": b.dir})
+	if b.has("pair"):
+		b.pulled = {}
+		engine.record("pair",{"id":b.id,"pos":b.pos,"first":-b.pair[0],"second":-b.pair[1]})
 	if b.def.has("layout"):
 		engine.record("formation",{"id":b.id,"index":b.index,"count":b.total,"pos":b.pos,"dir":b.dir})
 		engine.observe(b.type,b.def.layout)
@@ -238,7 +241,10 @@ static func _path(engine, b: Dictionary, m: Dictionary, age: int) -> void:
 		"swing", "thrust":
 			var c: Dictionary = b.get("blade",b.def.shape)
 			var progress := clampf((age - c.windup)/float(c.active), 0.0, 1.0)
-			b.pos = Motion.pose(b.center, b.base, m.kind, c, progress)
+			b.pos = Motion.pose(b.center, b.base, m.kind, c, 1.0-progress if b.get("reverse",false) else progress)
+			if b.def.has("hinge") and age==c.windup+c.active:
+				engine.record("close",{"id":b.id,"pos":b.pos,"reverse":b.reverse})
+				engine.observe(b.type,"hinge")
 		"playback":
 			var samples: Array = engine.roots[b.root].tracks[m.track].points
 			var step: int = b.def.life - age + 1

@@ -16,7 +16,7 @@ const RADII := {"small":48,"medium":76,"large":108}
 const SPEED := {"slow":210,"normal":390,"fast":600}
 const ROTATION := {"slow":120,"normal":210,"fast":330}
 const TYPES := {"projectile":"shot","companion":"actor","field":"zone","ring":"zone",
-	"trail":"zone","sweep":"blade","thrust":"blade","pin":"point","retrace":"shot"}
+	"trail":"zone","sweep":"blade","closing_sweep":"blade","thrust":"blade","pin":"point","retrace":"shot"}
 var _d := Compiler.blank()
 var _nodes := []
 var _problem := {}
@@ -186,6 +186,9 @@ func _drawing(look: Dictionary) -> int:
 
 func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String) -> void:
 	var form: Dictionary = part.form
+	if form.kind=="closing_sweep":
+		part = part.duplicate(true)
+		part.copies = 2
 	var extra := Options.group(part.options)
 	if extra.has("code"):
 		_fail(extra.code,"options",extra.hint)
@@ -261,6 +264,17 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 			action.spread = 0
 		elif part.copies>1:
 			action.spread = {"circle":0,"wide":120,"normal":action.spread}[extra.placement.spacing]
+	if form.kind=="closing_sweep":
+		body.hinge = true
+		body.path.kind = "swing"
+		body.shape.angle = 60
+		action.spread = 0
+	if part.aim=="between_foes":
+		if form.kind!="field" or path!="fixed" or part.copies!=1 or extra.has("attach") or action.offset:
+			_fail("PAIR_CENTER","aim","Use one fixed field with no offset or attachment. Touch 2 foes for a joint effect.")
+			return
+		body.pair_center = true
+		action.heading = "nearest"
 	if path in ["follow_owner","follow_behind","orbit","reverse_orbit","widen_on_move","tighten_on_move","spiral"] or body.kind=="blade":
 		action.frame = "owner"
 	if path in ["follow_owner","follow_behind"]: action.at = "owner"

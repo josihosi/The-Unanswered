@@ -15,7 +15,7 @@ static func touch(hits: int, effects: Array, element := "neutral", mode := "touc
 
 static func piece(kind: String, path: String, contact: Dictionary, opts := {}) -> Dictionary:
 	var form := {"kind":kind}
-	if kind not in ["pin","sweep","thrust","retrace"]:
+	if kind not in ["pin","sweep","closing_sweep","thrust","retrace"]:
 		form.path = path
 		form.speed = "normal"
 	return {"form":form,"aim":"nearest","copies":1,"duration":"medium",

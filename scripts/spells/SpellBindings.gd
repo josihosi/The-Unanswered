@@ -20,8 +20,10 @@ const AFTER := {
 	"after_kill":"on_defeat","after_block":"on_first_block","after_break":"on_destroyed",
 	"emitted_along_path":"drop_three","after_return":"on_return"
 }
-const EXTRA := ["same_foe","another_foe","highest_hp","refill","switch_with_movement","row_ahead","column","fall_from_above","arc_to_aim"]
+const EXTRA := ["same_foe","another_foe","highest_hp","refill","switch_with_movement","row_ahead","column","fall_from_above","arc_to_aim","close_inward","pull_pair"]
 const HINTS := {
+	"close_inward":"Two blades sweep inward to meet at the end. Use closing_sweep, touch, and no placement offset.",
+	"pull_pair":"Use one fixed field, aim between_foes, with pull. It draws two nearby ordinary foes toward their shared midpoint.",
 	"after_landing":"Reaction. Give the parent lob or fall. Child appears once at the landing point, even on empty ground.",
 	"row_ahead":"2–3 copies shoulder to shoulder 60 px along aim. Try follow_owner, fixed or straight.",
 	"column":"2–3 copies 44 px apart along aim. Choose follow_owner with backward aim to trail behind you.",
@@ -124,6 +126,15 @@ static func bind(behavior: Dictionary, locks: Array) -> Array:
 			if trigger not in ["on_hit","on_last_hit","on_touch","on_second_hit","on_third_hit","on_fourth_hit","on_slam","sometimes_on_hit"]:
 				r.when = "on_hit"
 			p.aim = k
+		elif k=="close_inward" and p.form.kind in ["sweep","thrust","closing_sweep"]:
+			p.form.kind = "closing_sweep"
+			p.copies = 2
+		elif k=="pull_pair" and p.form.kind=="field" and p.contact.kind in ["touch","repeat"] and "pull" in p.contact.effects:
+			p.aim = "between_foes"
+			p.copies = 1
+			p.form.path = "fixed"
+			p.contact.kind = "touch"
+			p.contact.hits = 2
 		elif k in ["row_ahead","column"]:
 			if p.form.get("path","fixed") not in ["straight","fixed","follow_owner","homing"]: continue
 			if _option(p,{"kind":"placement","offset":60,"spacing":"row" if k=="row_ahead" else "column"}):
@@ -193,6 +204,18 @@ static func _matches(d: Dictionary, lock: Dictionary, proof: Dictionary) -> bool
 			"same_foe","another_foe":
 				if b.get("recipient")!=k: return false
 				witness = k
+			"close_inward":
+				if not b.has("hinge"): return false
+				witness = "hinge"
+			"pull_pair":
+				if not b.has("pair_center"): return false
+				var paired := false
+				for rule in d.rules:
+					if rule.source!=id or rule.event!="contact" or rule.each<2: continue
+					for a in rule.actions:
+						if a.kind=="apply" and d.payloads[a.payload-1].effects.any(func(f):return f.kind=="pull"): paired = true
+				if not paired: return false
+				witness = "converged"
 			"row_ahead","column":
 				witness = "row" if k=="row_ahead" else "column"
 				if b.get("layout")!=witness or (k=="row_ahead" and r.actions[0].get("offset",0)<36): return false

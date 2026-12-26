@@ -91,6 +91,14 @@ func run(t):
 		first.result(fake).events!=second.result(fake).events,"a late change outside the review samples is detected")
 	t.check(first.result(fake).positions!=second.result(fake).positions,"position hash covers every simulation tick")
 	t.check(first.result(fake).aims!=second.result(fake).aims,"world aim fingerprints include the last tick")
+	var close := Log.new()
+	var far := Log.new()
+	w.aim = Vector2.RIGHT
+	w.focus = w.caster+Vector2.RIGHT*85
+	close.sample(fake)
+	w.focus = w.caster+Vector2.RIGHT*210
+	far.sample(fake)
+	t.check(close.result(fake).aims!=far.result(fake).aims,"equal bearings at different cursor distances are distinct inputs")
 	fake.stopped = true
 	fake.tick += 1
 	fake.events = [{"kind":"recovery","amount":7.000001096038151}]

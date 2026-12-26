@@ -210,6 +210,15 @@ static func _apply_status(engine, root: Dictionary, e: Dictionary, target: int, 
 		if amount <= 0: return 0
 		engine.forced[id] = engine.forced.get(id, 0.0)+amount
 		engine.stats.displacement += amount
+		var source: Dictionary = engine.bodies.get(e.source,{})
+		if kind=="pull" and source.has("pair") and target in source.pair and engine.pos(target).distance_squared_to(origin)<before.distance_squared_to(origin):
+			source.pulled[target] = true
+			if source.pulled.size()==2 and not source.has("joined"):
+				source.joined = true
+				engine.observe(source.type,"converged")
+				var other: int = source.pair[1] if target==source.pair[0] else source.pair[0]
+				var gap: float = engine.pos(target).distance_to(engine.pos(other)) if engine.exists(other) else INF
+				engine.record("converge",{"id":e.source,"target":id,"other":-other,"pos":origin,"gap":gap if is_finite(gap) else -1.0})
 		engine.record(kind, {"target": id, "pos": engine.pos(target), "from": origin, "amount": amount})
 		if engine.world.struck_boundary(id,before,requested):
 			var impact: Dictionary = engine.receipt(e,"slam",-payload,target)

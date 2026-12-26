@@ -186,6 +186,7 @@ static func _sense(engine, b: Dictionary, contacts: Array, groups: Dictionary) -
 	var disk: bool = shape.kind=="disk" and b.pieces.size()==1 and b.pieces[0].t0==0 and b.pieces[0].t1==1
 	var tested := {}
 	for id in candidates:
+		if b.has("pair") and -id not in b.pair: continue
 		if b.def.get("only_victim",false) and b.frame!=-id: continue
 		if b.def.get("recipient")=="same_foe" and b.trigger_foe!=-id: continue
 		if b.def.get("guidance",{}).get("contact")=="locked" and b.lock!=-id: continue
