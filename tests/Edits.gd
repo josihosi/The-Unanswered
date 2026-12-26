@@ -33,6 +33,19 @@ func _strict() -> void:
 	var narrow: Array = D.surface(base.plan,false,3).names
 	t.check("refine" in narrow and "open_composer" in narrow and "compose" not in narrow,"small edit surface")
 	t.check("open_composer" not in D.surface(base.plan,false,2).names,"no dead-end expansion on last pair of calls")
+	var pages := {}
+	for plan in [{}, sk.plan, sk.plan.merged({"cadence":"1s"},true), base.plan, base.plan.merged({"full":true})]:
+		for changed in [false,true]:
+			for err in ["","OVER_POWER","FORBIDDEN_EFFECT"]:
+				for revising in [false,true]:
+					var names: Array = D.surface(plan,changed,8,err,revising).names
+					if pages.has(str(names)): continue
+					var packet := {"tools":D.tools(names,[],12),"instructions":D.instructions(names),"padding":"x".repeat(6000)}
+					var size := JSON.stringify(packet,"  ",false).to_utf8_buffer().size()
+					t.check(size<59000 and not ("sketch" in names and "compose" in names),
+						"room for indented schema echo with overhead "+str(names)+" "+str(size))
+					pages[str(names)] = size
+	print("COMPACT padded full echo max=",pages.values().max()," pages=",pages.size())
 	var limited := D.schema("refine",2,true,2)
 	t.check(limited.properties.changes.items.properties.part.enum==[1,2],"only real part IDs are sent")
 	for args in [adjust(1,[set_field(1,"size","large")]),adjust(2,[set_field(1,"size","huge")]),

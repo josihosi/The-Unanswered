@@ -164,9 +164,15 @@ static func surface(plan: Dictionary, changed: bool, left: int, error := "", rev
 			names.append("refine")
 			if left>=3: names.append("open_composer")
 		else: names.append("compose")
-	# A change of cadence must be explicit. Allow a restart for an
-	# unaffordable sketch while keeping this decision off the happy path.
-	if left>=3 and (plan.is_empty() or plan.has("behavior") or revising or error.begins_with("OVER_")): names.append("sketch")
+	# The API may echo every tool, indented. Keep the full drawing and
+	# composition grammars on separate pages, even during corrections.
+	if left>=3:
+		var restart: bool = not plan.has("behavior") and (
+			(error in ["OVER_POWER","OVER_OVERLAP"] and plan.get("cadence","adaptive")!="adaptive") or
+			(revising and error=="FORBIDDEN_EFFECT"))
+		if restart: names.erase("compose")
+		if "compose" not in names and (restart or plan.is_empty() or plan.has("behavior")):
+			names.append("sketch")
 	if left>=6 and plan.is_empty(): names.append("precision_cast")
 	names.append_array(["ask","decline"])
 	return {"names":names,"sections":[]}
@@ -319,6 +325,20 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 			var inferred: Array = Evidence.difference(draft,plan).missing.map(Evidence.category)
 			state.carry = draft.style.get("omissions",[]).filter(func(k):return k not in inferred)
 	var result := Composer.new().build(state.behavior,drawing,state.trigger,state.cadence)
+	var conflict := {}
+	if result.has("code") and not applied.is_empty():
+		# A legal composition may conflict with a sketch commitment. Only
+		# the unchanged, independently checked composition is eligible as
+		# an alternative. No subset search, extra budget or silent edits.
+		var original: Dictionary = args.duplicate(true)
+		original.erase("drawing")
+		var alternative := Composer.new().build(original,drawing,state.trigger,state.cadence)
+		if not alternative.has("code"):
+			conflict = {"rules":applied,"reason":result.code,
+				"hint":result.get("hint","Correct the incompatible form or timing.")}
+			applied = []
+			state.behavior = original
+			result = alternative
 	if result.has("code"):
 		if not applied.is_empty(): result.bound = applied
 		return _reject(result)
@@ -348,6 +368,7 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 		verified.branch_power = bounds.branch_power
 		verified.requires_foe = result.spell.data.choice.needs
 	if not applied.is_empty(): verified.bound = applied
+	if not conflict.is_empty(): verified.binding_conflict = conflict
 	var gaps := Bindings.missing(result.draft,state)
 	if not gaps.is_empty(): verified.signature_gaps = Bindings.instructions(gaps)
 	if not difference.missing.is_empty():

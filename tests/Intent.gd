@@ -181,6 +181,20 @@ func _bindings() -> bool:
 	var bad := Tools.edit(first.draft,first.plan,1,"compose",stationary,{})
 	t.check(bad.ok and bad.feedback.get("missing_essentials")==["grow_in_flight"] and bad.plan.repair_once and
 		not bad.feedback.signature_gaps.is_empty(),"a stationary ring remains a visible mismatch")
+	var returning := V.sketch()
+	returning.signature = [{"part":1,"rule":"return"}]
+	var locked := Tools.edit(X.Compiler.blank(),{},0,"sketch",returning,{})
+	var conflict := raw.duplicate(true)
+	conflict.main.options = [{"kind":"then","motion":"dwell","age":30}]
+	var saved := Tools.edit(locked.draft,locked.plan,1,"compose",conflict,{})
+	t.check(saved.ok and saved.feedback.has("binding_conflict") and saved.plan.repair_once and
+		saved.feedback.missing_essentials==["return"] and saved.draft.bodies[0].path.kind=="line" and
+		saved.plan.behavior.main==conflict.main and not saved.feedback.has("bound"),
+		"unbound proposal is checked separately, kept exactly and flagged for correction "+str(saved.feedback.get("code")))
+	locked.plan.avoid = ["damage"]
+	conflict.main.contact = V.touch(1,["damage"])
+	var blocked := Tools.edit(locked.draft,locked.plan,1,"compose",conflict,{})
+	t.check(not blocked.ok and blocked.feedback.code=="FORBIDDEN_EFFECT","conflicting binding cannot bypass prohibitions")
 	await _new_visit(9)
 	sk.interactions = [need("projectile","distance","grow")]
 	speaker.script_calls = V.steps(sk,raw)
