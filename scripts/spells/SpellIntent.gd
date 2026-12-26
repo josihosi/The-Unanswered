@@ -118,6 +118,10 @@ static func _supports(d: Dictionary, id: int, need: Dictionary, proof: Dictionar
 		var creation: Dictionary = lineage.made[current]
 		if immediate:
 			_triggers(creation,triggers)
+			# A primary form can be launched by the player. A child of a
+			# field or familiar is launched by that form, not by the hero.
+			if current==id and creation.source==0 and creation.event=="cast":
+				carriers.append("player")
 			if creation.event=="cast" and d.cast.trigger=="hurt": triggers.append("hurt")
 			immediate = creation.event=="spawn" and creation.delay==0
 		current = lineage.effects.get(creation.source,creation.source)
@@ -157,6 +161,10 @@ static func _supports(d: Dictionary, id: int, need: Dictionary, proof: Dictionar
 		if rule.source!=id: continue
 		var active := triggers.duplicate()
 		_triggers(rule,active)
+		# The contact's own paid payload constitutes a hit. A sensor which
+		# merely creates another form still only witnesses contact.
+		if rule.event=="contact" and rule.actions.any(func(a):return a.kind=="apply"):
+			active.append("hit")
 		if need.when not in active: continue
 		if verb=="intercept" and rule.event=="catch" and need.via in carriers:
 			if proof.is_empty() or observed.has(str(id)+".catch"): return true

@@ -9,11 +9,21 @@ const U := preload("res://tests/Utility.gd")
 const B := preload("res://tests/Choices.gd")
 const Tools := preload("res://scripts/prayer/DesignTools.gd")
 const A := preload("res://tests/ArenaCase.gd")
+const Card := preload("res://scripts/prayer/DeityLines.gd")
 
 static func need(carrier: String, kind: String, result: String) -> Dictionary:
 	return {"via":carrier,"when":kind,"outcome":result}
 
 func _targets() -> void:
+	var shot := V.piece("projectile","straight",V.touch(1,["slow"]))
+	var direct := X.compose(shot)
+	var paired := {"interactions":[need("player","cast","fire_projectile"),need("projectile","hit","slow")]}
+	var witness := {"seen":{1:true},"evidence":{"-1.slow":true}}
+	t.check(Analysis.missing(direct.draft,paired,witness).is_empty(),"paid contact is a hit from a player-launched form")
+	t.check(Analysis.missing(direct.draft,paired,{"seen":{1:true},"evidence":{"-1.damage":true}})==[paired.interactions[1]],
+		"an unrelated effect never proves the hit")
+	var secondary := X.compose(B.pulse(["push"]),[V.child("on_spawn",shot)])
+	t.check(secondary.ok and Analysis.missing(secondary.draft,paired)==[paired.interactions[0]],"the parent launches a secondary form")
 	var move := {"interactions":[need("player","any","move_player")]}
 	for option in [{"kind":"dash","distance":90},{"kind":"exchange","reach":120},{"kind":"backtrack","distance":90}]:
 		var yes := X.compose(U.part(option))
@@ -29,6 +39,11 @@ func _targets() -> void:
 	var dual := X.compose(B.pulse(["damage"],[B.guard("approaching")]),
 		[V.child("on_cast",B.pulse(["slow"],[B.guard("retreating")]))])
 	t.check(Analysis.missing(dual.draft,expected).is_empty(),"specific creation guard per effect")
+	var card := Card.brief(dual.review.data)
+	t.check("at once" not in card and "deal damage requires moving toward" in card and
+		"slow foes requires moving away" in card,"both independent guards are visible without summing them "+card)
+	var same := X.compose(B.pulse(["damage"]),[V.child("on_cast",B.pulse(["slow"]))])
+	t.check("2 at once" in Card.brief(same.review.data),"simultaneous unguarded roots retain their actual counts")
 	var swapped := {"interactions":[need("field","approaching","slow"),need("field","retreating","damage")]}
 	t.check(Analysis.missing(dual.draft,swapped)==swapped.interactions,"same effects on opposite guards are mismatches")
 	var design := V.sketch()

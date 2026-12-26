@@ -144,17 +144,18 @@ static func spell_name(s: Dictionary) -> String:
 	var main: String = s.effective.payloads[0].element if not s.effective.payloads.is_empty() else s.art[0].palette
 	return "%s  ·  %s  ·  %s" % [term(first.kind),term(path),term(main)]
 
-static func _actions(d: Dictionary, slot := 0) -> PackedStringArray:
+static func _actions(d: Dictionary, slot := 0, body := 0) -> PackedStringArray:
 	var actions := PackedStringArray()
 	var packets := {}
 	for r in d.rules:
 		if r.get("branch",{}).get("slot",0)!=slot: continue
-		if r.event=="catch": actions.append(say("intercept shots","перехватывать снаряды"))
+		if r.event=="catch" and (not body or body==r.source): actions.append(say("intercept shots","перехватывать снаряды"))
 		for a in r.actions:
 			if a.kind in ["create","convert"]:
+				if body and body!=a.body: continue
 				var b: Dictionary = d.bodies[a.body-1]
 				if b.has("utility"): actions.append(_utility(b.utility))
-			elif a.kind=="apply": packets[a.payload] = true
+			elif a.kind=="apply" and (not body or body==r.source): packets[a.payload] = true
 	var verbs := {
 		"slow":say("slow foes","замедлять врагов"),"hold":say("capture foes","ловить врагов"),
 		"stun":say("stun foes","оглушать врагов"),"burn":say("set foes alight","поджигать врагов"),
@@ -189,9 +190,23 @@ static func _modes(s: Dictionary) -> String:
 static func brief(s: Dictionary) -> String:
 	# Describe verified components, never the user's wish or a suggested name.
 	var actions := _actions(s.effective)
+	var guards := PackedStringArray()
+	var divided := false
+	for r in s.effective.rules:
+		if not r.has("condition"): continue
+		var prefix := "ABCD"[r.branch.slot-1]+" · " if r.has("branch") else ""
+		var label := _entity(s.effective,r.source)+" · "+term(r.event)
+		if r.actions[0].kind=="create":
+			var a: Dictionary = r.actions[0]
+			label = (str(a.count)+" × " if a.count>1 else "")+_entity(s.effective,a.body)
+			if r.source==0 and r.event=="cast" and not r.has("branch"):
+				var direct := _actions(s.effective,0,a.body)
+				if not direct.is_empty(): label += " · "+", ".join(direct.slice(0,2))
+				divided = true
+		guards.append(prefix+label+say(" requires "," требует ")+_guard(r.condition)+".")
 	var description := ""
 	if not s.get("choice",{}).is_empty(): description = _modes(s)
-	elif not actions.is_empty():
+	elif not actions.is_empty() and not divided:
 		var last := actions[mini(2,actions.size()-1)]
 		description = say("Can ","Может ")
 		if actions.size()>1:
@@ -207,13 +222,8 @@ static func brief(s: Dictionary) -> String:
 				break
 	elif s.copy_id=="" and s.get("choice",{}).is_empty(): description += _reaction(s.effective)
 	if s.copy_id!="": description += say(" Echoes your last cast."," Повторяет прошлое заклинание.")
-	for r in s.effective.rules:
-		if r.has("condition"):
-			var prefix := "ABCD"[r.branch.slot-1]+" · " if r.has("branch") else ""
-			var label := _entity(s.effective,r.source)+" · "+term(r.event)
-			if r.actions[0].kind=="create": label = _entity(s.effective,r.actions[0].body)
-			description += " "+prefix+label+say(" requires "," требует ")+_guard(r.condition)+"."
-			break
+	if not guards.is_empty(): description += " "+" ".join(guards.slice(0,3))
+	if guards.size()>3: description += say(" More conditions in Details."," Другие условия см. в подробностях.")
 	return description.strip_edges()
 
 # One memorable consequence from the admitted graph. The full ordered
@@ -255,6 +265,7 @@ static func _reaction(d: Dictionary) -> String:
 			return " "+event+" · "+str(a.count)+" × "+object.to_lower()+"."
 	var first_cast := 0
 	for r in d.rules:
+		if r.has("condition") or r.has("branch") or r.has("one_in"): continue
 		if r.source==0 and r.event=="cast" and not r.delay and r.tests.is_empty() and r.select.kind=="self":
 			for a in r.actions:
 				if a.kind=="create": first_cast += a.count
