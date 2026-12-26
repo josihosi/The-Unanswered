@@ -61,7 +61,50 @@ func _bounds(t) -> void:
 	t.check(rt.absorb(6.0)==6.0 and rt.stats.blocked==0,"unspent barrier expires")
 	rt.stop()
 
+func _refill(t) -> bool:
+	var action := {"kind":"refill_barrier","hp":8,"radius":240,"limit":2}
+	var form := part(action)
+	form.duration = "medium"
+	var plan := X.compose(form)
+	if not plan.ok:
+		t.check(false,"recharge plan "+str(plan.feedback))
+		return false
+	t.check(plan.review.data.bounds.barrier==16 and plan.review.data.bounds.retrievals==2 and
+		not X.compose(form.merged({"copies":2},true)).ok,"pay for every possible refill before casting")
+	for supply in [true,false]:
+		var a := A.new(t)
+		if not await a.begin("R03/ward-"+str(supply),X.request(form)): return false
+		a.game.player_stats.dodge = 0
+		var wallet: int = a.game.player_stats.materials
+		var spare = drop(a,176) if supply else null
+		await a.step()
+		var ward: Dictionary = a.targets(1)[0]
+		t.check(ward.barrier==8 and a.rt.stats.retrieved==0,"no collection while full")
+		shoot(a,6)
+		await a.step()
+		t.check(ward.barrier==2 and a.rt.stats.blocked==6,"finite shield loses exactly what it absorbed")
+		if supply: drop(a,4)
+		await a.step()
+		t.check(ward.barrier==(6 if supply else 2) and a.rt.stats.retrieved==0,"ordinary pickup can restore charge without another payment")
+		for n in 12: await a.step()
+		var records := a.events("refill")
+		t.check(ward.barrier==(8 if supply else 2) and a.game.player_stats.materials==wallet+(2 if supply else 0) and
+			a.rt.stats.retrieved==(1 if supply else 0) and a.rt.evidence.has("1.refill")==supply,"only actual pickups restore protection")
+		if supply:
+			t.check(records.size()==2 and records[0].serial!=records[1].serial and records[1].amount==2 and not spare.claim(),
+				"two distinct receipts, no overfill or duplicate currency")
+		shoot(a,8)
+		await a.step()
+		drop(a,182)
+		for n in 12: await a.step()
+		t.check(a.rt.stats.blocked==(14 if supply else 8) and (not supply or ward.barrier==0) and
+			a.rt.stats.blocked<=a.rt.spell.bounds.barrier,"restored charge changes later incoming damage and expires at cap")
+		await a.finish()
+		await t.process_frame
+	return true
+
 func run(t):
+	if not await _refill(t): return false
 	_bounds(t)
 	var a := A.new(t)
 	var ward := part({"kind":"barrier","hp":8},[X.cue("absorb","rays")])

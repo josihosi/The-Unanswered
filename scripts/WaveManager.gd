@@ -138,7 +138,8 @@ func _physics_process(delta: float) -> void:
 	if magic!=null:
 		magic.world.caster = player.global_position
 		magic.move_player()
-	for drop in get_tree().get_nodes_in_group("drops"): drop.advance(delta,player)
+	for drop in get_tree().get_nodes_in_group("drops"):
+		if drop.advance(delta,player) and magic!=null: magic.collected(drop.serial)
 	GameManager.grid.clear()
 	for enemy in GameManager.enemies.values():
 		if not GameManager.live(_wave_id): return

@@ -3,7 +3,8 @@ extends RefCounted
 ## aftermath is revoked by body loss or the generation boundary.
 const C := preload("res://scripts/spells/SpellContract.gd")
 const World := preload("res://scripts/spells/Battlefield.gd")
-const ACTIONS := ["barrier","restore","dash","backtrack","exchange","retrieve"]
+const ACTIONS := ["barrier","refill_barrier","restore","dash","backtrack","exchange","retrieve"]
+const REFILL := 4
 const LIMITS := {"barrier":16,"travel":180,"swaps":1,"retrievals":6,"collectors":2,"vitality":24}
 const STEPS := 6
 const TRAIL_TICKS := 60
@@ -11,6 +12,7 @@ const MAX_RETURN_STEP := 15.0
 
 static func options() -> Dictionary:
 	return {"barrier":{"hp":C._enum([4,8,12])},"restore":{"hp":C._enum([2,4,6,8])},
+		"refill_barrier":{"hp":C._enum([4,8]),"radius":C._enum([96,160,240]),"limit":C._enum([1,2])},
 		"dash":{"distance":C._enum([60,90,120,150])},"backtrack":{"distance":C._enum([60,90,120,150])},
 		"exchange":{"reach":C._enum([120,180,240])},
 		"retrieve":{"radius":C._enum([96,160,240]),"limit":C._enum([1,2,3])}}
@@ -25,9 +27,14 @@ static func assign(b: Dictionary, extra: Dictionary) -> Dictionary:
 
 static func price(total: Dictionary, u: Dictionary, count: int) -> void:
 	match u.kind:
-		"barrier":
-			total.barrier += u.hp*count
-			total.power += u.hp*count*2
+		"barrier","refill_barrier":
+			var pool: int = u.hp+u.get("limit",0)*REFILL
+			total.barrier += pool*count
+			total.power += pool*count*2
+			if u.kind=="refill_barrier":
+				total.collectors += count
+				total.retrievals += count*u.limit
+				total.power += count*u.limit*(3+C.ceil_div(u.radius,80))
 		"restore":
 			total.heal10 += 10*u.hp*count
 			total.power += C.WEIGHTS.heal*u.hp*count
@@ -48,9 +55,10 @@ static func price(total: Dictionary, u: Dictionary, count: int) -> void:
 static func start(engine, root: Dictionary, b: Dictionary) -> void:
 	var u: Dictionary = b.def.utility
 	match u.kind:
-		"barrier":
-			if not engine.reserve(root,"barrier",u.hp): return
+		"barrier","refill_barrier":
+			if not engine.reserve(root,"barrier",u.hp+u.get("limit",0)*REFILL): return
 			b.barrier = float(u.hp)
+			if u.kind=="refill_barrier": b.capacity = u.limit
 			engine.record("barrier",{"id":b.id,"pos":engine.world.caster,"hp":u.hp})
 		"restore":
 			if not engine.reserve(root,"heal10",10*u.hp): return
@@ -78,19 +86,40 @@ static func start(engine, root: Dictionary, b: Dictionary) -> void:
 			b.capacity = u.limit
 			collect(engine,root,b)
 
+static func _depleted(b: Dictionary) -> bool:
+	return b.get("capacity",0)>0 and b.has("barrier") and b.barrier<b.def.utility.hp and not b.gone
+
+static func _refill(engine, b: Dictionary, serial: int) -> void:
+	var amount: float = minf(REFILL,b.def.utility.hp-b.barrier)
+	b.capacity -= 1
+	b.barrier += amount
+	engine.observe(b.type,"refill")
+	engine.record("refill",{"id":b.id,"pos":engine.world.caster,"serial":serial,"amount":amount,"left":b.barrier})
+
+# Called only after the ordinary pickup path claimed the serial. No second
+# currency payment. Oldest eligible ward wins when active lifetimes overlap.
+static func collected(engine, serial: int) -> void:
+	for b in engine.bodies.values():
+		if _depleted(b) and b.end>=engine.tick:
+			_refill(engine,b,serial)
+			return
+
 static func collect(engine, root: Dictionary, b: Dictionary) -> void:
 	if b.capacity<=0: return
 	var u: Dictionary = b.def.utility
+	if b.has("barrier") and not _depleted(b): return
 	var picks: Array = engine.world.materials_in(b.pos,u.radius,b.capacity)
 	for serial in picks:
 		if b.capacity<=0 or not engine.world.valid(): return
+		if b.has("barrier") and not _depleted(b): return
 		if root.used.get("retrievals",0)>=engine.spell.bounds.retrievals: return
 		var payment: Dictionary = engine.world.claim_material(serial,b.pos,u.radius)
 		if payment.is_empty(): continue
 		if not engine.reserve(root,"retrievals"): return
 		engine.stats.retrieved += 1
-		b.capacity -= 1
 		engine.record("retrieve",{"id":b.id,"serial":serial,"from":payment.pos,"pos":engine.world.caster})
+		if b.has("barrier"): _refill(engine,b,serial)
+		else: b.capacity -= 1
 
 static func remember(engine, previous: Vector2) -> void:
 	if engine.owner_path.size()==TRAIL_TICKS: engine.owner_path.remove_at(0)

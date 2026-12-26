@@ -65,6 +65,7 @@ var tracks_owner := false
 var owner_path := PackedVector2Array()
 var has_route := false
 var gains := {}
+var accepts_pickups := false
 
 func _init(compiled: Compiler.Compiled, field: World) -> void:
 	spell = compiled.data
@@ -73,6 +74,10 @@ func _init(compiled: Compiler.Compiled, field: World) -> void:
 	if d.bodies.any(func(b):return b.has("utility")):
 		stats.merge({"travel":0.0,"swaps":0,"retrieved":0})
 		tracks_owner = d.bodies.any(func(b):return b.get("utility",{}).get("kind","")=="backtrack")
+		accepts_pickups = d.bodies.any(func(b):return b.get("utility",{}).get("kind")=="refill_barrier")
+
+func collected(serial: int) -> void:
+	if accepts_pickups and not stopped and world.valid(): Utility.collected(self,serial)
 
 func next_id() -> int:
 	_id += 1

@@ -7,7 +7,7 @@ const MOTION := ["homing","enemy_bounce","wall_bounce","orbit","spiral","return"
 	"moving_field","trail","follow_owner","follow_source","follow_victim","dash","backtrack","exchange","accelerate","grow",
 	"distance_gain","hit_streak","moving_orbit"]
 const EFFECT := ["damage","slow","burn","stun","push","pull","capture","fear","panic","charm",
-	"barrier","intercept","heal","retrieve","companion","destructible","split","pierce","chain",
+	"barrier","refill","intercept","heal","retrieve","companion","destructible","split","pierce","chain",
 	"link","pulse","manual_modes","sequence","random","conditional","defeat","destroyed","wall_impact","slam","mark","share"]
 const SPECIAL := ["repeat_victim","victim_only","same_foe","another_foe","handoff","delay","hit_count","custom_audio",
 	"permanent","freehand","world_change","inventory_change","other_effect"]
@@ -44,7 +44,8 @@ static func features(d: Dictionary) -> Dictionary:
 		var m: String = b.get("path",{}).get("kind","fixed")
 		var u: String = b.get("utility",{}).get("kind","")
 		if u!="":
-			tags["heal" if u=="restore" else u] = true
+			if u=="refill_barrier": tags.merge({"barrier":true,"retrieve":true,"refill":true})
+			else: tags["heal" if u=="restore" else u] = true
 			_has(tags,u in ["dash","backtrack","exchange"],"movement")
 		_has(tags,Options.seeks(b),"homing")
 		if b.has("ramp"):
@@ -135,7 +136,11 @@ static func unobserved(d: Dictionary, proof: Dictionary) -> Array:
 		if b.get("path",{}).get("kind")=="rebound": _check(out,seen,i+1,"rebound","enemy_bounce")
 		if b.has("utility"):
 			var u: String = b.utility.kind
-			_check(out,seen,i+1,{"restore":"heal","barrier":"absorb"}.get(u,u),"heal" if u=="restore" else u)
+			if u=="refill_barrier":
+				_check(out,seen,i+1,"absorb","barrier")
+				_check(out,seen,i+1,"retrieve","retrieve")
+				_check(out,seen,i+1,"refill","refill")
+			else: _check(out,seen,i+1,{"restore":"heal","barrier":"absorb"}.get(u,u),"heal" if u=="restore" else u)
 	for i in d.payloads.size():
 		var p: Dictionary = d.payloads[i]
 		for effect in p.effects:

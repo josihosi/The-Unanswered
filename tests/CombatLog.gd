@@ -10,7 +10,7 @@ const LIMIT := 200000
 const MAX_SAMPLE := 256
 const KINDS := ["offline-open-control","offline-scripted","live-prayer","live-smoke"]
 const KEYS := ["id","type","target","source","parent","slot","amount","value","count","serial","ally",
-	"payload","duration","speed","radius","level","stage","hp","bank","gen","ordinal","reach","travel"]
+	"payload","duration","speed","radius","level","stage","hp","bank","gen","ordinal","reach","travel","left"]
 signal stepped(tick: int)
 var destination := ""
 var last := -1

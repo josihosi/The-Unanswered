@@ -129,6 +129,8 @@ func frame_for(b: Dictionary) -> Dictionary:
 		angle = b.dir.angle() if b.def.kind != "blade" else (b.pos-b.center).angle()
 	elif b.dir.x < -0.01: flip = -1.0
 	var scale_factor: float = art.scale/100.0
+	if b.has("barrier") and b.def.utility.kind=="refill_barrier":
+		scale_factor *= 0.6+0.4*(b.barrier/b.def.utility.hp)
 	if b.has("earned_radius") and b.def.kind in ["actor","shot"]:
 		scale_factor *= clampf(b.earned_radius/float(b.def.shape.radius),1,3)
 	var at: Vector2 = b.pos

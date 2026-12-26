@@ -306,6 +306,7 @@ static func _feature(key: String) -> String:
 		"trail":["a trail","след"],"destructible":["losing HP","получение урона"],"companion":["a familiar","спутник"],
 		"pulse":["a travelling pulse","бегущий импульс"],"pierce":["piercing","пробивание"],
 		"intercept":["shot interception","перехват снарядов"],"barrier":["shield absorption","поглощение щитом"],
+		"refill":["recharging the shield with pickups","восстановление щита кристаллами"],
 		"retrieve":["crystal collection","сбор кристаллов"],"exchange":["a position swap","обмен местами"],
 		"dash":["a dash","рывок"],"backtrack":["retracing your steps","возврат по твоим следам"],
 		"charm":["temporary allegiance","временный союз"],
@@ -574,6 +575,9 @@ static func _condition(f: Dictionary) -> String:
 static func _utility(u: Dictionary) -> String:
 	match u.kind:
 		"barrier": return say("absorb up to %d damage","поглотить до %d урона")%u.hp
+		"refill_barrier":
+			return say("shield %d HP and refill up to 4 HP per crystal (%d within %d px)",
+				"сохранить щит на %d ед., до 4 ед. за кристалл (%d в радиусе %d пкс)")%[u.hp,u.limit,u.radius]
 		"restore": return say("restore up to %d HP","восстановить до %d HP")%u.hp
 		"dash": return say("dash up to %d px","сделать рывок до %d пкс")%u.distance
 		"backtrack": return say("retrace up to %d px of your last second of movement","пройти обратно до %d пкс своего пути за секунду")%u.distance

@@ -27,14 +27,14 @@ func claim() -> bool:
 	queue_free()
 	return true
 
-func advance(delta: float, player: Node2D) -> void:
+func advance(delta: float, player: Node2D) -> bool:
 	if not GameManager.live(generation) or is_queued_for_deletion():
-		return
+		return false
 	remaining -= 1
 	if remaining <= 0:
 		GameManager.forget_material(serial,self)
 		queue_free()
-		return
+		return false
 
 	var dist: float = global_position.distance_to(player.global_position)
 
@@ -45,7 +45,7 @@ func advance(delta: float, player: Node2D) -> void:
 	global_position += velocity*delta
 	GameManager.material_positions[serial] = global_position
 
-	if dist < 22.0: claim()
+	return dist < 22.0 and claim()
 
 func _draw() -> void:
 	draw_rect(Rect2(-5,6,10,3),Color("0d1223a0"))

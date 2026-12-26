@@ -10,7 +10,7 @@ const TRIGGERS := ["any","cast","hurt","contact","hit","chance_hit","delay","per
 const ACTIONS := ["move_player","backtrack","exchange","barrier","heal","retrieve","intercept","damage",
 	"burn","slow","stun","capture","push","pull","panic","fear","charm","spawn_companion","create_field",
 	"leave_trail","fire_projectile","melee","orbit","home","return","grow","accelerate","link",
-	"same_foe","another_foe","handoff"]
+	"same_foe","another_foe","handoff","refill"]
 const KINDS := {"actor":"companion","zone":"field","shot":"projectile","blade":"melee"}
 const CAUSES := {"contact":"contact","hit":"contact","timer":"delay","return":"return","expire":"expiry",
 	"death":"defeat","destroyed":"destroyed","phase":"block","absorb":"block","catch":"block",
@@ -23,6 +23,7 @@ const TIPS := {
 	"backtrack":"Use the backtrack utility for player movement. Retrace is for an object's path.",
 	"exchange":"Exchange utility swaps the player with an ordinary enemy.",
 	"barrier":"Barrier is finite protection for the player, even on a passive body.",
+	"refill":"Use refill_barrier alone. Each real pickup replenishes a depleted shield by up to 4 HP while it lasts. No separate retrieval needed.",
 	"heal":"Restore heals the owner. Drain must physically return after a paid hit.",
 	"retrieve":"Retrieve collects materials. Pull moves enemies only.",
 	"intercept":"Intercept catches shots with a disk field or companion.",
@@ -167,11 +168,15 @@ static func _supports(d: Dictionary, id: int, need: Dictionary, proof: Dictionar
 				if b.ramp.on=="distance": triggers.append("moving")
 				if b.ramp.on=="hit_streak": triggers.append("hit")
 				witness = verb
-		"barrier","move_player","exchange","backtrack","retrieve","heal":
+		"barrier","move_player","exchange","backtrack","retrieve","heal","refill":
 			applies = (u in ["dash","exchange","backtrack"]) if verb=="move_player" else (u==("restore" if verb=="heal" else verb))
+			if u=="refill_barrier" and verb in ["barrier","refill","retrieve"]: applies = true
 			if applies:
 				carriers.append("player")
 				witness = {"barrier":"absorb","restore":"heal"}.get(u,u)
+				if u=="refill_barrier":
+					witness = "absorb" if verb=="barrier" else verb
+					if verb=="refill": triggers.append("block")
 	if applies and need.via in carriers and need.when in triggers:
 		if witness=="" or proof.is_empty() or observed.has(str(id)+"."+witness): return true
 	for rule in d.rules:

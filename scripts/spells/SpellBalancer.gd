@@ -5,7 +5,7 @@ const Runtime := preload("res://scripts/spells/SpellRuntime.gd")
 const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
 const Arena := preload("res://scripts/spells/Battlefield.gd")
 const C := preload("res://scripts/spells/SpellContract.gd")
-const VERSION := "walk-6.0"
+const VERSION := "walk-7.0"
 const SEEDS := [19, 73]
 const LAYOUTS := ["lone", "pack", "line", "boss", "returns", "wounded"]
 const LENGTH := 720
@@ -113,12 +113,12 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 			w.foes[next_id].index = ordinal
 			w.facts.append({"kind":"birth","enemy":next_id,"pos":at,"boss":boss})
 		var age := clock/60.0
+		if setting=="stop_start": age = (floori(clock/90.0)*45+mini(clock%90,44))/60.0
 		w.before = w.caster
 		var last_path := path
 		var reach := 128.0 if layout=="returns" else 26.0
 		w.caster = ORIGIN + Vector2(reach*sin(age*2.25),24*sin(age*1.3))
 		if setting=="still": w.caster = ORIGIN
-		if setting=="stop_start" and clock%90>=45: w.caster = w.before
 		if setting in ["near_wall","slam"]: w.caster = Vector2(Arena.ARENA.end.x-64,w.caster.y)
 		path = w.caster
 		if runtime and (spell.data.bounds.travel or spell.data.bounds.swaps):
