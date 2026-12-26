@@ -102,7 +102,7 @@ static func _composition(handle: int, wire: bool, avoid := []) -> Dictionary:
 	if "damage" in avoid or "heal" in avoid: contacts.erase("drain")
 	if "companion" in avoid: contacts.erase("capture")
 	var motion := {"path":C._enum(["straight","homing","bounce","homing_bounce","relay","orbit","reverse_orbit","figure_eight","ellipse","widen_on_move","tighten_on_move","spiral",
-		"return","seek_return","fixed","follow_owner","follow_behind","lob","fall","rise","target_site"]),"speed":C._enum(["slow","normal","fast"])}
+		"return","seek_return","fixed","follow_owner","follow_behind","lob","fall","rise","target_site","midpoint"]),"speed":C._enum(["slow","normal","fast"])}
 	var forms := {"projectile":motion,"companion":motion,"field":motion,"ring":motion,"band":motion,"trail":motion,
 		"sweep":{},"closing_sweep":{},"thrust":{},"pin":{},"retrace":{}}
 	if "companion" in avoid: forms.erase("companion")
@@ -114,7 +114,7 @@ static func _composition(handle: int, wire: bool, avoid := []) -> Dictionary:
 		"accent":{"shape":C._enum(Layout.SHAPES),"palette":C._enum(["inherit"]+C.PALETTES)},
 		"figure":_motif().properties})
 	var events := ["on_spawn","on_cast","on_touch","on_hit","on_meeting","on_miss","enemy_closing","group_closing","sometimes_on_hit","on_defeat","convert_defeat","nearby_birth","nearby_defeat","on_expiry","on_return","on_release",
-		"on_first_block","on_land","on_reclaim","on_wall","on_slam","on_blocked","on_destroyed","on_second_hit","on_third_hit","on_fourth_hit","on_last_hit","after_half_second","drop_three","drop_five"]
+		"on_first_block","on_land","on_reclaim","on_lap","on_wall","on_slam","on_blocked","on_destroyed","on_second_hit","on_third_hit","on_fourth_hit","on_last_hit","after_half_second","drop_three","drop_five"]
 	if "random" in avoid: events.erase("sometimes_on_hit")
 	var reaction := C._object({"from":C._enum(["main","previous"]),
 		"when":C._enum(events),

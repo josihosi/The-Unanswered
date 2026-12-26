@@ -1,6 +1,7 @@
 extends RefCounted
 ## Resolve bindings, then plan and commit each small tuple. A failed spatial
 ## query, lost endpoint or unavailable spend leaves the whole tuple untouched.
+const Arena := preload("res://scripts/spells/Battlefield.gd")
 const Graph := preload("res://scripts/spells/SpellGraph.gd")
 const Links := preload("res://scripts/spells/InstanceLinks.gd")
 const Motion := preload("res://scripts/spells/SpellMotion.gd")
@@ -363,6 +364,7 @@ static func _prepare(engine, root: Dictionary, r: Dictionary, e: Dictionary, tar
 						angle = (TAU*j/n if not a.spread else deg_to_rad(a.spread)*(j/float(n-1)-0.5))
 					var dir := heading.rotated(angle)
 					var center: Vector2 = at + dir * a.get("offset", 0)
+					if def.has("at_center"): center = Arena.ARENA.get_center()
 					if def.has("at_site"):
 						var site: Vector2 = root.focus if ctx.selection.is_empty() else engine.pos(ctx.selection.front())
 						center = Dynamics.Geometry.safe(at+(site-at).limit_length(Dynamics.Geometry.REACH))
@@ -375,6 +377,9 @@ static func _prepare(engine, root: Dictionary, r: Dictionary, e: Dictionary, tar
 						engine.monitor.context(b,a,e,root,engine.world,ctx.get("selection",[]),at)
 					if def.has("hinge"): Dynamics.Geometry.close_blade(b,j)
 					if def.has("pair_center"): b.pair = ctx.pair
+					if def.has("at_center"):
+						b.selected = 0
+						b.site_from = at
 					if def.has("at_site"):
 						b.selected = ctx.selection.front() if not ctx.selection.is_empty() else 0
 						b.site_from = at

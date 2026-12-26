@@ -126,6 +126,7 @@ static func apply(engine, root: Dictionary, e: Dictionary, target: int, payload:
 	receipt.rule = rid
 	if e.name not in ["contact", "cross", "enter", "stay", "exit", "coverage"]:
 		receipt.pos = engine.pos(target)
+	var impact_site: Vector2 = engine.pos(target)
 	var accepted := false
 	for i in allocations.size():
 		if engine.stopped or not engine.world.valid(): return
@@ -156,6 +157,11 @@ static func apply(engine, root: Dictionary, e: Dictionary, target: int, payload:
 			accepted = accepted or result > 0
 			threshold = threshold or result == 2
 	if accepted:
+		# Record the recipient's side at the instant of selection, before any
+		# knockback. Delayed burns cannot establish another leading contact.
+		if engine.monitor:
+			var plane: float = (impact_site-engine.world.caster).dot(engine.world.heading)
+			engine.monitor.note(e.source,"rear_contact" if plane<0 else "front_contact")
 		receipt.loss = total
 		var body: Dictionary = engine.bodies.get(e.source,{})
 		if not body.is_empty() and Evidence.piercing(body.def,engine.d.rules[rid-1]):
@@ -272,6 +278,10 @@ static func _apply_status(engine, root: Dictionary, e: Dictionary, target: int, 
 			engine.bodies[e.source].carried = target
 		engine.holds[id] = {"kind": kind, "id": e.source, "root": root.id, "target": id,
 			"start": engine.tick, "end": engine.tick+effect.duration+1, "pos": e.pos}
+		if kind=="fear":
+			var origin_body: Dictionary = engine.bodies.get(e.source,{})
+			if origin_body.get("def",{}).get("fear_center")=="object":
+				engine.holds[id].scare_source = origin_body.pos
 		if kind=="transfigure":
 			var source: Dictionary = engine.bodies.get(e.source,{})
 			engine.holds[id].art = source.get("def",{}).get("art",1)
@@ -450,6 +460,26 @@ static func _steer(engine, state: Dictionary) -> void:
 	var age: int = engine.tick-state.start-1
 	var dir := Motion.direction(from-w.caster,state.dir)
 	match state.kind:
+		"fear":
+			# Steering and measurement share the chosen reference but never
+			# credit a direction request without real victim displacement.
+			var center: Vector2 = w.caster
+			var attached := state.has("scare_source")
+			if attached:
+				if engine.exists(state.id): state.scare_source = engine.bodies[state.id].pos
+				center = state.scare_source
+			dir = Motion.direction(from-center,state.dir)
+			if state.has("last_foe"):
+				var before: Vector2 = state.last_foe
+				var anchor: Vector2 = state.last_center
+				var delta := from.distance_to(anchor)-before.distance_to(anchor)
+				if delta>0.05 and not state.has("seen_escape"):
+					state.seen_escape = true
+					engine.record("fled",{"id":state.id,"target":id,"origin":before,"pos":from,"at":anchor,"object":attached})
+				elif delta< -0.05 and engine.monitor:
+					engine.monitor.flaw(state.id,"fear_reversed")
+			state.last_foe = from
+			state.last_center = center
 		"shrink": dir = (w.caster-from).normalized()*0.5
 		"transfigure": dir = Vector2.ZERO
 		"panic":

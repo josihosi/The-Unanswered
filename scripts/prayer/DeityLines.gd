@@ -70,6 +70,7 @@ static func system_error(code: String) -> String:
 	return say("Luna unavailable. Your spell is unchanged. You can play the next wave.","Луна недоступна. Заклинание не изменилось. Можно идти в следующую волну.")
 
 const WORDS := {
+	"lap":["after one full turn","после полного оборота"],
 	"reclaim":["when picked up","при подборе"],
 	"rise":["rises from below","поднимается снизу"],"placed":["placed at aim","у цели"],"stationary":["holding its position","сохранение позиции"],
 	"figure_eight":["figure eight","восьмёрка"],"ellipse":["oval loop","овал"],"alarm":["one approaching foe","приближение врага"],"surrounded":["three approaching foes","приближение трёх врагов"],"meet":["when two forms touch","при встрече двух форм"],"miss":["when a strike misses","при промахе"],"lob":["arcs to a landing","летит по дуге"],"fall":["drops from above","падает сверху"],
@@ -213,6 +214,8 @@ static func _distinctive(b: Dictionary) -> String:
 		return say(" Side by side."," В шеренгу.") if b.layout=="row" else say(" In single file."," В колонну.")
 	if b.has("orbit_shift"):
 		return say(" Widens as you run."," Расширяется на ходу.") if b.orbit_shift=="out" else say(" Tightens as you run."," Сужается на ходу.")
+	if b.has("at_center"): return say(" It stays in the arena center."," Оно остаётся в центре арены.")
+	if b.has("fear_center"): return say(" Foes flee this object."," Враги убегают от этого предмета.")
 	if b.has("at_site"): return say(" It stays where you aimed."," Оно остаётся в точке прицеливания.")
 	if b.has("flight"): return say(" Contact starts on landing."," Касания после приземления.")
 	if b.has("recoverable"): return say(" Walk back to pick it up."," Вернись и подбери.")
@@ -277,7 +280,7 @@ static func _reaction(d: Dictionary) -> String:
 			var body: Dictionary = d.bodies[a.body-1]
 			if body.get("path",{}).get("kind")=="playback":
 				return say(" An echo retraces the path in reverse."," Эхо повторяет путь в обратном порядке.")
-			var causes := {"alarm":say("When a foe approaches","Когда враг приближается"),"surrounded":say("When three foes approach","Когда три врага приближаются"),"meet":say("When two forms touch","При встрече двух форм"),"miss":say("On a miss","При промахе"),"reclaim":say("When you pick it up","При подборе"),"land":say("On landing","При приземлении"),"contact":say("On contact","При касании"),"death":say("After a kill","После убийства"),
+			var causes := {"lap":say("After a full circle","После полного круга"),"alarm":say("When a foe approaches","Когда враг приближается"),"surrounded":say("When three foes approach","Когда три врага приближаются"),"meet":say("When two forms touch","При встрече двух форм"),"miss":say("On a miss","При промахе"),"reclaim":say("When you pick it up","При подборе"),"land":say("On landing","При приземлении"),"contact":say("On contact","При касании"),"death":say("After a kill","После убийства"),
 				"expire":say("On expiry","При исчезновении"),"return":say("On return","При возврате"),
 				"wall":say("At a wall","У стены"),"blocked":say("On blocked movement","При прерванном движении"),
 				"slam":say("When a foe is forced into a wall","При ударе врага о стену"),
@@ -553,7 +556,7 @@ static func limits(s: Dictionary) -> String:
 	if b.control:
 		text += say(" Bosses resist capture, stun, fear, panic and charm."," Боссы неуязвимы для захвата, оглушения, страха, паники и чар.")
 	if b.heal10:
-		if s.effective.bodies.any(func(item):return item.get("utility",{}).get("kind")=="restore"):
+		if s.effective.bodies.any(func(item):return item.get("utility",{}).get("kind") in ["restore","sanctuary"]):
 			text += say(" Spell healing shares an 8 HP limit every 3 seconds."," От заклинаний можно получить до 8 HP за 3 секунды.")
 		else: text += say(" Healing needs a successful return."," Для лечения нужен успешный возврат.")
 	if b.get("barrier",0)>0: text += say(" Unused protection fades with its source."," Защита исчезает вместе с источником.")
@@ -731,6 +734,7 @@ static func _utility(u: Dictionary) -> String:
 		"refill_barrier":
 			return say("shield %d HP and refill up to 4 HP per crystal (%d within %d px)",
 				"сохранить щит на %d ед., до 4 ед. за кристалл (%d в радиусе %d пкс)")%[u.hp,u.limit,u.radius]
+		"sanctuary": return say("restore up to %d HP once after standing inside for 0.2 s","один раз восстановить до %d ОЗ после 0,2 с внутри")%u.hp
 		"restore": return say("restore up to %d HP","восстановить до %d HP")%u.hp
 		"recoil": return say("push you back up to %d px opposite the attack","оттолкнуть тебя назад до %d пкс")%u.distance
 		"glide": return say("carry you up to %d px over 0.8s","пронести тебя до %d пкс за 0,8 с")%u.distance
@@ -752,6 +756,8 @@ static func _body(d: Dictionary, id: int) -> String:
 			"away_from_owner":say("push away from you","толчок от тебя"),"scatter":say("fling in a random direction","бросок в случайном направлении")}[b.push_direction])
 	if b.has("recoverable"): parts.append(say("walk over 44 px away, then within 24 px to recover","отойди дальше 44 пкс и вернись в радиус 24 пкс для подбора"))
 	if b.has("hinge"): parts.append(say("blades close together","клинки смыкаются"))
+	if b.has("at_center"): parts.append(say("fixed at the middle of the arena","в центре арены"))
+	if b.has("fear_center"): parts.append(say("fear follows this source, then its last position","враги бегут от источника или места его исчезновения"))
 	if b.has("at_site"): parts.append(say("fixed at the sampled aim point","остаётся в исходной точке прицела"))
 	if b.has("pair_center"): parts.append(say("only the chosen pair","только выбранная пара"))
 	if b.has("utility"): parts.append(_utility(b.utility))

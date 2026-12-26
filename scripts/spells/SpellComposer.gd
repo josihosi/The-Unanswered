@@ -38,7 +38,7 @@ static func _path(form: Dictionary, size: String, life: int, hits: int) -> Dicti
 	var speed: int = SPEED[form.speed]
 	var angular: int = ROTATION[form.speed]
 	match form.path:
-		"fixed","follow_owner","target_site": return {"kind":"fixed"}
+		"fixed","follow_owner","target_site","midpoint": return {"kind":"fixed"}
 		"follow_behind": return {"kind":"follow","speed":speed,"distance":RADII[size]}
 		"straight","lob","fall","rise": return {"kind":"line","speed":speed}
 		"homing": return {"kind":"seek","speed":speed,"turn":540,"reach":480}
@@ -229,6 +229,11 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 			return
 	if extra.has("vitality"): body.vitality = extra.vitality.hp
 	if extra.has("cue"): body.cue = extra.cue
+	if extra.has("fear_center"):
+		if "fear" not in part.contact.get("effects",[]):
+			_fail("FEAR_ORIGIN","contact","Object-centered fear requires a fear contact effect on this part.")
+			return
+		body.fear_center = extra.fear_center.reference
 	if extra.has("art_extent"): body.art_extent = extra.art_extent.percent
 	_d.bodies.append(body)
 	var id: int = _d.bodies.size()
@@ -241,6 +246,7 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 	var path: String = form.get("path","")
 	if path in Options.Geometry.FLIGHTS: body.flight = path
 	if path=="target_site": body.at_site = true
+	if path=="midpoint": body.at_center = true
 	if path in ["ellipse","figure_eight"]: body.curve = path
 	if form.kind=="band": body.band = true
 	if path in ["widen_on_move","tighten_on_move"]:
@@ -412,6 +418,12 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 					return
 				event = "blocked"
 				last += Utility.duration(owner.utility)
+			"on_lap":
+				if owner.path.kind!="orbit" or owner.has("curve") or owner.life*absi(owner.path.angular)<360*60:
+					_fail("NO_LAP","when","Use orbit_hero, orbit_foe or orbit_parent for a full turn. Choose lasting, no contact to spend it prematurely.")
+					return
+				event = "lap"
+				last += owner.life
 			"on_reclaim":
 				if extra.has("delay") or extra.get("attach",{}).get("to")=="source":
 					_fail("RECLAIM_TIME","options","A recovered form is removed. React immediately and do not attach to that parent.")
@@ -487,7 +499,7 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 				select = {"kind":"near","body":0,"order":part.aim if part.aim in ["strongest","largest"] else "nearest","radius":480,"limit":1}
 				action.frame = "target"
 				_d.cast.requires_target = true
-			elif event in ["contact","hit","slam","release","alarm","surrounded"]:
+			elif event in ["contact","hit","slam","release","alarm","surrounded","lap"]:
 				action.frame = "subject"
 			else:
 				_fail("ATTACH_VICTIM","options","Attach to a victim on_cast or on_touch, while the target is alive.")
@@ -500,7 +512,7 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 			action.at = "impact" if to=="ground" else to
 			if form.kind=="trail": action.exclude = false
 	if part.aim in ["same_foe","another_foe"]:
-		if event not in ["contact","hit","slam","release","alarm","surrounded"] or action.kind!="create" or body.kind not in ["zone","actor","shot","blade"]:
+		if event not in ["contact","hit","slam","release","alarm","surrounded","lap"] or action.kind!="create" or body.kind not in ["zone","actor","shot","blade"]:
 			_fail("FOLLOWUP_TARGET","aim","Use same_foe or another_foe on a hit or touch reaction. At cast choose nearest or strongest.")
 			return
 		if part.aim=="same_foe" and body.path.kind=="rebound":

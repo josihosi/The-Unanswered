@@ -11,7 +11,7 @@ const AGES := [6,12,18,24,30,36,45,60,75,90,120]
 const PHASES := ["straight","homing","dwell","return"]
 const ORDERS := ["nearest","strongest","weakest","farthest","largest"]
 const MARKERS := ["spawn","hit","catch","turn","return","retire","wall","absorb","blocked","retrieve","destroyed","acquire"]
-const EXTRA_EVENTS := ["alarm","surrounded","meet","miss","wall","blocked","destroyed","absorb","slam","land","reclaim"]
+const EXTRA_EVENTS := ["alarm","surrounded","meet","miss","wall","blocked","destroyed","absorb","slam","land","reclaim","lap"]
 const LIFE := [8,16,24]
 # Durations in ticks for up to two, three, or four or more applications.
 # The shortest panic still includes at least two changes of direction.
@@ -38,6 +38,7 @@ static func schema(avoid := []) -> Dictionary:
 		"placement":{"offset":C._enum([0,36,60,96,144,180]),"spacing":C._enum(["normal","wide","circle","row","column"])},
 		"push_direction":{"basis":C._enum(AXES.filter(func(k):return k!="scatter" or "random" not in avoid))},
 		"art_extent":{"percent":C._enum([70,135])},
+		"fear_center":{"reference":C._enum(["object"])},
 		"force":{"distance":C._enum([10,15,20,25,30])},
 		"attach":{"to":C._enum(["ground","owner","source","victim","victim_only","launch_from_owner","until_pickup"])},
 		"then":phase(),
@@ -53,7 +54,9 @@ static func schema(avoid := []) -> Dictionary:
 		for kind in Utility.DRIVES: variants.erase(kind)
 		variants.erase("backtrack")
 		variants.erase("exchange")
-	if "heal" in avoid: variants.erase("restore")
+	if "heal" in avoid:
+		variants.erase("restore")
+		variants.erase("sanctuary")
 	if "companion" in avoid: variants.erase("vitality")
 	return C._list(C._kind(variants),6,0)
 
@@ -109,12 +112,14 @@ static func validate(record: Variant, base: Dictionary, key: String) -> Dictiona
 		return C._check(C._object(spec),record,key)
 	if not record is Dictionary or key!="bodies": return C._check(base,record,key)
 	var plain: Dictionary = record.duplicate()
-	for field in ["steps","cue","only_victim","walls","utility","vitality","guidance","ramp","handoff","recipient","orbit_shift","flight","layout","hinge","pair_center","recoverable","band","curve","push_direction","art_extent","at_site"]: plain.erase(field)
+	for field in ["steps","cue","only_victim","walls","utility","vitality","guidance","ramp","handoff","recipient","orbit_shift","flight","layout","hinge","pair_center","recoverable","band","curve","push_direction","art_extent","at_site","at_center","fear_center"]: plain.erase(field)
 	var error := C._check(base,plain,key)
 	if not error.is_empty(): return error
 	error = Geometry.validate(record)
 	if not error.is_empty(): return error
 	if record.has("art_extent") and (not record.art_extent is int or record.art_extent not in [70,135]): return {"code":"ART_EXTENT"}
+	if record.has("fear_center") and (record.fear_center!="object" or plain.kind in ["link","point"]):
+		return {"code":"FEAR_ORIGIN"}
 	if record.has("push_direction") and (record.push_direction not in AXES or plain.kind in ["point","link"]):
 		return {"code":"FORCE_AXIS"}
 	if record.has("only_victim"):
@@ -127,6 +132,8 @@ static func validate(record: Variant, base: Dictionary, key: String) -> Dictiona
 		error = C._check(C._kind(Utility.options()),record.utility,"utility")
 		if not error.is_empty(): return error
 		if plain.kind=="link": return {"code":"UTILITY_BODY"}
+		if record.utility.kind=="sanctuary" and (plain.kind!="zone" or plain.shape.kind!="disk" or record.has("flight")):
+			return {"code":"SANCTUARY","hint":"Healing inside requires a grounded disk area. Use heal for restoration on appearance."}
 		if record.utility.kind=="lure" and (plain.kind not in ["actor","zone"] or plain.shape.kind!="disk" or plain.life<record.utility.ticks or record.has("flight")):
 			return {"code":"LURE_FORM","hint":"A decoy needs one grounded familiar or disk area. It may move. Use stay_here to leave it behind."}
 		if record.utility.kind=="veil" and (plain.kind!="zone" or plain.shape.kind!="disk" or plain.path.kind!="fixed" or plain.life<record.utility.ticks):

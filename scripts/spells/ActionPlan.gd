@@ -11,7 +11,7 @@ const FORMS := {"projectile":"projectile","familiar":"companion","area":"field",
 	"trail":"trail","sweep":"sweep","thrust":"thrust","closing_pair":"closing_sweep","retrace":"retrace"}
 const STATIONARY := ["sweep","thrust","closing_pair","retrace"]
 const PATHS := {"fly":"straight","place_ahead":"fixed","seek":"homing","seek_and_return":"seek_return","boomerang":"return",
-	"arc_to_target":"lob","drop_from_above":"fall","rise_from_below":"rise","place_at_target":"target_site","bounce_between_foes":"homing_bounce","pass_between_foes":"relay",
+	"arc_to_target":"lob","drop_from_above":"fall","rise_from_below":"rise","place_at_target":"target_site","arena_center":"midpoint","bounce_between_foes":"homing_bounce","pass_between_foes":"relay",
 	"orbit_hero":"orbit","figure_eight":"figure_eight","ellipse":"ellipse","widen_when_running":"widen_on_move","tighten_when_running":"tighten_on_move",
 	"spiral_out":"spiral","stay_here":"fixed","wear_on_hero":"follow_owner","follow_behind":"follow_behind",
 	"ride_parent":"fixed","orbit_parent":"orbit","stick_to_foe":"fixed","orbit_foe":"orbit",
@@ -22,9 +22,9 @@ const TARGETS := {"nearest":"nearest","largest_in_size":"largest","most_hp":"str
 	"closing_enemy":"same_foe","only_struck_enemy":"same_foe","different_enemy":"another_foe"}
 const DIRECTIONS := {"push_along_aim":"along_aim","push_away_from_me":"away_from_owner","fling_randomly":"scatter"}
 const CONTACTS := {"push_along_aim":"push","push_away_from_me":"push","fling_randomly":"push","hurt":"damage","knock_away":"push","pull_here":"pull","ignite":"burn","slow":"slow",
-	"stun":"stun","scare_away":"fear","panic":"panic","fight_for_me":"charm","shrink":"shrink",
+	"stun":"stun","scare_away":"fear","fear_this_object":"fear","panic":"panic","fight_for_me":"charm","shrink":"shrink",
 	"transform":"transfigure","carry_enemy":"capture","chase_this_actor":"lure","catch_shots":"intercept","steal_life_on_return":"drain"}
-const HERO := {"nothing":"","protect":"barrier","repair_shield_with_loot":"refill_barrier","heal":"restore",
+const HERO := {"nothing":"","protect":"barrier","repair_shield_with_loot":"refill_barrier","heal":"restore","heal_inside":"sanctuary",
 	"hide":"veil","collect_loot":"retrieve","dash_toward":"dash","move_opposite":"recoil","glide_toward":"glide",
 	"steer_with_input":"steer","pull_me_to_hit_enemy":"grapple","retrace_my_steps":"backtrack","swap_positions":"exchange"}
 const WHEN := {"also_on_cast":"on_cast","when_parent_appears":"on_spawn","first_touch":"on_touch","each_paid_hit":"on_hit",
@@ -32,7 +32,7 @@ const WHEN := {"also_on_cast":"on_cast","when_parent_appears":"on_spawn","first_
 	"last_hit":"on_last_hit","on_kill":"on_defeat","raise_kill_as_ally":"convert_defeat","nearby_death":"nearby_defeat",
 	"when_enemy_closes":"enemy_closing","when_three_close":"group_closing","nearby_spawn":"nearby_birth","after_half_second":"after_half_second","three_times_along_path":"drop_three",
 	"five_times_along_path":"drop_five","on_timeout":"on_expiry","on_destroyed":"on_destroyed","on_return":"on_return",
-	"on_release":"on_release","on_miss":"on_miss","two_parts_meet":"on_meeting","on_block":"on_first_block","on_landing":"on_land","on_pickup":"on_reclaim",
+	"on_release":"on_release","on_miss":"on_miss","two_parts_meet":"on_meeting","on_block":"on_first_block","on_landing":"on_land","on_pickup":"on_reclaim","after_full_turn":"on_lap",
 	"on_wall":"on_wall","on_enemy_slam":"on_slam","on_blocked_dash":"on_blocked"}
 const MODES := {"together":"","cycle_between_casts":"sequence","switch_A_B":"manual","random_per_cast":"seeded"}
 const TRAITS := ["pierce","repeat_on_contact","destructible","grow_as_it_flies","grow_after_hit","grow_when_blocking",
@@ -45,7 +45,7 @@ const AUTOMATIC := "natural"
 
 static func step_schema(avoid := []) -> Dictionary:
 	var contacts := CONTACTS.keys().filter(func(k):return ("damage" not in avoid or k not in ["hurt","ignite","fight_for_me","steal_life_on_return"]) and ("heal" not in avoid or k!="steal_life_on_return") and ("random" not in avoid or k!="fling_randomly"))
-	var hero := HERO.keys().filter(func(k):return ("movement" not in avoid or HERO[k] not in ["dash","recoil","glide","steer","grapple","backtrack","exchange"]) and ("heal" not in avoid or k!="heal"))
+	var hero := HERO.keys().filter(func(k):return ("movement" not in avoid or HERO[k] not in ["dash","recoil","glide","steer","grapple","backtrack","exchange"]) and ("heal" not in avoid or k not in ["heal","heal_inside"]))
 	return C._object({"actor":C._enum(FORMS.keys().filter(func(k):return k!="familiar" or "companion" not in avoid)),
 		"motion":C._enum([AUTOMATIC]+PATHS.keys()),"toward":C._enum([AUTOMATIC]+TARGETS.keys()),
 		"foes":C._list(C._enum(contacts),2,0),"hero":C._enum(hero),
@@ -141,6 +141,7 @@ static func _resolve(a: Dictionary, timing: String, events: Array, i: int) -> Di
 			return _problem(i,"NO_ALARM","Use closing_enemy with when_enemy_closes or when_three_close. For ordinary aim use nearest.")
 		target = "only_struck_enemy"
 	var motions := []
+	if "on_lap" in events: motions.append("orbit_hero")
 	if "on_land" in events: motions.append("arc_to_target")
 	if "on_return" in events or "steal_life_on_return" in a.foes or "faster_after_return" in a.traits: motions.append("seek_and_return")
 	if "gain_speed_on_wall" in a.traits or "on_wall" in events: motions.append("bounce_off_walls")
@@ -161,11 +162,12 @@ static func _resolve(a: Dictionary, timing: String, events: Array, i: int) -> Di
 		return _problem(i,"FIXED_GESTURE","The gesture already defines its path. Use motion natural for sweeps, thrusts, closing pairs and retrace. For sustained flight use a projectile.")
 	if target==AUTOMATIC:
 		if a.hero=="pull_me_to_hit_enemy": target = "only_struck_enemy"
+		elif path=="arena_center": target = "all_sides"
 		elif path in ["seek","boomerang","seek_and_return","fly","fly_pause_return","arc_to_target","drop_from_above","rise_from_below","place_at_target","stick_to_foe","orbit_foe","bounce_off_walls","place_ahead","pass_between_foes","bounce_between_foes"] or a.actor in ["sweep","thrust","closing_pair"] or "in_front" in a.traits:
 			target = "nearest"
 		elif a.hero in ["dash_toward","glide_toward","move_opposite"]: target = "cursor"
 		else: target = "all_sides"
-	if target in ["only_struck_enemy","different_enemy"] and timing not in ["enemy_closing","group_closing","on_touch","on_hit","on_last_hit","on_second_hit","on_third_hit","sometimes_on_hit","on_slam","on_release"]:
+	if target in ["only_struck_enemy","different_enemy"] and timing not in ["enemy_closing","group_closing","on_touch","on_hit","on_last_hit","on_second_hit","on_third_hit","sometimes_on_hit","on_slam","on_release","on_lap"]:
 		return _problem(i,"NO_TRIGGER_FOE","Use first_touch or each_paid_hit FROM the striking part to identify an enemy. For a target at cast use nearest.")
 	if a.hero=="pull_me_to_hit_enemy" and target!="only_struck_enemy":
 		return _problem(i,"NO_LATCH","Use a reaction on first_touch, toward only_struck_enemy to pull the hero to the foe.")
@@ -173,6 +175,8 @@ static func _resolve(a: Dictionary, timing: String, events: Array, i: int) -> Di
 		return _problem(i,"TURN_CONFLICT","Homing turns toward a foe. For a fixed bearing choose fly, for pursuit choose nearest.")
 	if path in ["arc_to_target","drop_from_above","rise_from_below","place_at_target"] and target not in ["cursor","nearest","largest_in_size","most_hp","only_struck_enemy","different_enemy"]:
 		return _problem(i,"SITE_AIM","Choose cursor or a foe as the destination. For a fixed heading choose fly or place_ahead.")
+	if path=="arena_center" and (a.actor not in ["area","expanding_ring","familiar","projectile","surrounding_ring"] or a.copies!=1 or target!="all_sides" or "in_front" in a.traits):
+		return _problem(i,"MIDPOINT","Use one disk or ring at arena_center with natural aim. The arena center never follows the player.")
 	if path=="place_at_target" and (a.copies!=1 or "in_front" in a.traits):
 		return _problem(i,"SITE_LAYOUT","One stationary object goes at the actual aim point. To spread several use an arc or another action.")
 	if path in ["ride_parent","orbit_parent"] and timing=="on_cast":
@@ -185,7 +189,7 @@ static func _hero(which: String) -> Dictionary:
 		"veil": return {"kind":k,"ticks":36,"limit":3}
 		"barrier": return {"kind":k,"hp":8}
 		"refill_barrier": return {"kind":k,"hp":8,"radius":160,"limit":2}
-		"restore": return {"kind":k,"hp":4}
+		"restore","sanctuary": return {"kind":k,"hp":4}
 		"retrieve": return {"kind":k,"radius":160,"limit":2}
 		"exchange": return {"kind":k,"reach":240}
 	return {"kind":k,"distance":120}
@@ -242,13 +246,16 @@ static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, elem
 	if "smaller" in a.traits: size = "small"
 	if "larger" in a.traits and "smaller" in a.traits: return _problem(i,"SIZE","Choose one relative scale.")
 	var duration: String = {"quick":"brief","wide":"medium","far":"medium","lasting":"lasting"}[profile]
-	if r.path in ["fly_pause_return","figure_eight","ellipse"] or "on_reclaim" in events or "leave_until_recovered"==r.path: duration = "lasting"
+	if r.path in ["fly_pause_return","figure_eight","ellipse"] or "on_lap" in events or "on_reclaim" in events or "leave_until_recovered"==r.path: duration = "lasting"
 	var options := []
 	if "smaller" in a.traits or "larger" in a.traits:
 		options.append({"kind":"art_extent","percent":70 if "smaller" in a.traits else 135})
 	if i==0 and plan.cast_parts!="together":
 		options.append({"kind":"choice","mode":MODES[plan.cast_parts]})
 	if a.hero!="nothing": options.append(_hero(a.hero))
+	if "fear_this_object" in a.foes:
+		if "scare_away" in a.foes: return _problem(i,"FEAR_ORIGIN","Use one fear source, the actor or the hero.")
+		options.append({"kind":"fear_center","reference":"object"})
 	if "chase_this_actor" in a.foes: options.append({"kind":"lure","limit":3,"ticks":48})
 	if a.only_when!="always":
 		options.append({"kind":"only_if","test":a.only_when,"on":"hit" if a.only_when in Choices.FOE and contact.kind not in ["passive","intercept"] else "create"})

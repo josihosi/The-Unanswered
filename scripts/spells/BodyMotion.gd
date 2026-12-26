@@ -364,6 +364,34 @@ static func move(engine, b: Dictionary) -> void:
 	engine.pieces += b.pieces.size()
 	b.outside = b.def.kind == "shot" and not World.ARENA.has_point(b.pos)
 
+# Accumulate signed angle around the actual moving anchor. Cancellation,
+# a lost reference and an early touch cannot produce a completed circuit.
+static func _lap(engine, b: Dictionary) -> void:
+	if b.get("ended_lap",false) or b.def.has("curve") or b.def.path.approach: return
+	if b.cutoff or b.detached or b.discontinuous or (b.frame and b.frame!=engine.OWNER and not engine.exists(b.frame)):
+		b.ended_lap = true
+		return
+	var ray: Vector2 = b.pos-b.center
+	if absf(ray.length()-b.def.path.radius)>0.1:
+		b.ended_lap = true
+		return
+	var bearing := ray.angle()
+	var swept: float = angle_difference(b.get("last_ray",b.base),bearing)
+	b.last_ray = bearing
+	var projected := swept*signf(float(b.def.path.angular))
+	if projected< -0.0001 or projected>deg_to_rad(absf(float(b.def.path.angular))/60.0)+0.001:
+		b.ended_lap = true
+		return
+	b.wound_angle = b.get("wound_angle",0.0)+projected
+	if b.wound_angle<TAU-0.0001: return
+	b.ended_lap = true
+	var who: int = b.frame if b.frame<0 and b.frame!=engine.OWNER else 0
+	if engine.rules(b.type,"lap").is_empty():
+		if engine.monitor: engine.monitor.note(b.id,"full_turn")
+		return
+	engine.record("lap",{"id":b.id,"target":-who,"pos":b.pos,"at":b.center,"degrees":rad_to_deg(b.wound_angle),"duration":engine.tick-b.born})
+	engine.publish(engine.event(b,"lap",who,b.center))
+
 static func sample(engine, b: Dictionary) -> void:
 	if b.def.kind in ["point", "link"]: return
 	var delta := 0.0
@@ -373,6 +401,7 @@ static func sample(engine, b: Dictionary) -> void:
 	var mode: String = b.def.path.kind
 	if engine.monitor: engine.monitor.movement(b,mode,engine.tick-b.born)
 	if mode=="orbit" and b.travelled>=24: engine.observe(b.type,"orbit_arc")
+	if mode=="orbit" and (engine.monitor or not engine.rules(b.type,"lap").is_empty()): _lap(engine,b)
 	if (mode=="follow" or (mode=="fixed" and b.frame==engine.OWNER)) and b.travelled>=12:
 		engine.observe(b.type,"follow_motion")
 	if b.discontinuous: b.trail.clear()

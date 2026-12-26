@@ -47,7 +47,7 @@ static func features(d: Dictionary) -> Dictionary:
 		var u: String = b.get("utility",{}).get("kind","")
 		if u!="":
 			if u=="refill_barrier": tags.merge({"barrier":true,"retrieve":true,"refill":true})
-			else: tags["heal" if u=="restore" else u] = true
+			else: tags["heal" if u in ["restore","sanctuary"] else u] = true
 			_has(tags,u in Options.Utility.DRIVES or u in ["backtrack","exchange"],"movement")
 		_has(tags,Options.seeks(b),"homing")
 		_has(tags,b.get("push_direction")=="scatter","random")
@@ -149,7 +149,7 @@ static func unobserved(d: Dictionary, proof: Dictionary) -> Array:
 				_check(out,seen,i+1,"absorb","barrier")
 				_check(out,seen,i+1,"retrieve","retrieve")
 				_check(out,seen,i+1,"refill","refill")
-			else: _check(out,seen,i+1,{"restore":"heal","barrier":"absorb"}.get(u,u),"heal" if u=="restore" else u)
+			else: _check(out,seen,i+1,{"restore":"heal","sanctuary":"heal","barrier":"absorb"}.get(u,u),"heal" if u in ["restore","sanctuary"] else u)
 	for i in d.payloads.size():
 		var p: Dictionary = d.payloads[i]
 		for effect in p.effects:

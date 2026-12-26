@@ -4,7 +4,7 @@ extends RefCounted
 const C := preload("res://scripts/spells/SpellContract.gd")
 const World := preload("res://scripts/spells/Battlefield.gd")
 const DRIVES := ["dash","recoil","glide","steer","grapple"]
-const ACTIONS := ["barrier","refill_barrier","veil","lure","restore","backtrack","exchange","retrieve"]+DRIVES
+const ACTIONS := ["barrier","refill_barrier","veil","lure","restore","sanctuary","backtrack","exchange","retrieve"]+DRIVES
 const REFILL := 4
 const LIMITS := {"barrier":16,"travel":180,"swaps":1,"retrievals":6,"collectors":2,"vitality":24,"veils":1}
 const STEPS := 6
@@ -17,7 +17,7 @@ static func duration(u: Dictionary) -> int:
 static func options() -> Dictionary:
 	return {"lure":{"ticks":C._enum([24,36,48]),"limit":C._enum([1,2,3])},
 		"veil":{"ticks":C._enum([24,36,48]),"limit":C._enum([1,2,3])},
-		"barrier":{"hp":C._enum([4,8,12])},"restore":{"hp":C._enum([2,4,6,8])},
+		"barrier":{"hp":C._enum([4,8,12])},"restore":{"hp":C._enum([2,4,6,8])},"sanctuary":{"hp":C._enum([2,4,6])},
 		"refill_barrier":{"hp":C._enum([4,8]),"radius":C._enum([96,160,240]),"limit":C._enum([1,2])},
 		"dash":{"distance":C._enum([60,90,120,150])},"recoil":{"distance":C._enum([60,90,120,150])},
 		"steer":{"distance":C._enum([60,90,120,150])},"grapple":{"distance":C._enum([60,90,120,150])},
@@ -49,7 +49,7 @@ static func price(total: Dictionary, u: Dictionary, count: int) -> void:
 				total.collectors += count
 				total.retrievals += count*u.limit
 				total.power += count*u.limit*(3+C.ceil_div(u.radius,80))
-		"restore":
+		"restore","sanctuary":
 			total.heal10 += 10*u.hp*count
 			total.power += C.WEIGHTS.heal*u.hp*count
 		"dash","recoil","glide","steer","grapple","backtrack":
@@ -65,6 +65,23 @@ static func price(total: Dictionary, u: Dictionary, count: int) -> void:
 			total.collectors += count
 			total.retrievals += count*u.limit
 			total.power += count*u.limit*(3+C.ceil_div(u.radius,80))
+
+# A grounded field grants one prepaid dose after a continuous stay. A
+# fly-through, a cast on the hero or time spent outside earns no credit.
+static func occupy(engine, root: Dictionary, b: Dictionary) -> void:
+	if b.has("dose_used") or b.born>=engine.tick: return
+	var radius: float = b.get("earned_radius",b.def.shape.radius)
+	var at: Vector2 = engine.world.caster
+	var inside: bool = at.distance_to(b.pos)<=radius
+	if engine.monitor: engine.monitor.condition(b.type,"inside",inside)
+	b.stay_ticks = b.get("stay_ticks",0)+1 if inside else 0
+	if b.stay_ticks<12 or engine.world.hp>=engine.world.max_hp: return
+	var amount: int = 10*b.def.utility.hp
+	if not engine.reserve(root,"heal10",amount): return
+	b.dose_used = true
+	var actual: float = engine.world.rolling_heal(amount)
+	engine.stats.healing += actual
+	engine.record("recovery",{"id":b.id,"pos":at,"amount":actual,"bank":0,"at":b.pos,"radius":radius,"inside":true,"duration":b.stay_ticks})
 
 static func start(engine, root: Dictionary, b: Dictionary) -> void:
 	var u: Dictionary = b.def.utility

@@ -2,6 +2,7 @@ extends RefCounted
 ## Optional observer for paired trials and combat verification. A fact is
 ## attached to one spawned object, even when a delayed burn outlives it.
 ## The witness has no reference to the world after any callback returns.
+const Planar := preload("res://scripts/spells/Battlefield.gd")
 var _casts := {}
 var _objects := {}
 var _bearings := {}
@@ -130,6 +131,7 @@ func movement(b: Dictionary, mode: String, age: int) -> void:
 	if age<3: return
 	var facts: Dictionary = _objects[b.id].facts
 	if b.has("site_from") and b.pos.distance_to(b.origin)<0.1: note(b.id,"stationary")
+	if b.def.has("at_center") and mode=="fixed" and b.frame==0 and b.pos.distance_to(Planar.ARENA.get_center())<0.01: note(b.id,"midpoint")
 	if mode=="orbit":
 		if b.def.has("curve"):
 			var q: Vector2 = (b.pos-b.center)/float(b.def.path.radius)
@@ -159,8 +161,15 @@ func event(kind: String, data: Dictionary) -> void:
 	var id: int = data.get("id",0)
 	if not _objects.has(id): return
 	match kind:
+		"fled":
+			if data.pos.distance_to(data.at)>data.origin.distance_to(data.at):
+				note(id,"fled_object" if data.object else "fled_hero")
+		"lap":
+			if data.degrees>=359.95: note(id,"full_turn")
 		"recovery":
-			if data.amount>0: note(id,"heal")
+			if data.amount>0:
+				note(id,"heal")
+				if data.get("inside",false) and data.pos.distance_to(data.at)<=data.radius: note(id,"sanctuary")
 		"hit":
 			if data.amount>0: note(id,"damage")
 			note(id,"paid")

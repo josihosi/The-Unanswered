@@ -8,7 +8,7 @@ const BODY_EVENTS := ["spawn", "timer", "distance", "contact", "enter", "stay", 
 	"phase", "turn", "return", "release", "transfer", "arrival", "expire", "arena_death",
 	"arena_birth", "coverage", "catch", "threshold"] + Options.EXTRA_EVENTS
 const VICTIM_EVENTS := ["hit", "tick", "death", "slam", "contact", "enter", "stay", "exit", "cross",
-	"alarm", "surrounded", "arena_death", "arena_birth", "coverage", "release", "threshold"]
+	"alarm", "surrounded", "lap", "arena_death", "arena_birth", "coverage", "release", "threshold"]
 
 static func named(items: Array, kind: String) -> Dictionary:
 	for item in items:
@@ -100,6 +100,7 @@ static func _producer(r: Dictionary, d: Dictionary) -> String:
 					return "MEETING_DISK"
 			if b.path.kind=="fixed" and other.path.kind=="fixed": return "MEETING_MOTION"
 		if r.event=="reclaim" and (not b.has("recoverable") or r.delay or r.repeat!=1): return "RECLAIM_TIME"
+		if r.event=="lap" and (mode!="orbit" or b.has("curve") or b.path.approach or b.life*absi(b.path.angular)<21600 or r.repeat!=1 or r.each!=1): return "NO_LAP"
 		if r.event=="land" and not b.has("flight"): return "NO_FLIGHT"
 		if r.event=="wall" and not b.has("walls"): return "NO_WALL"
 		if r.event=="slam": return "RECEIPT_EVENT"
@@ -199,7 +200,7 @@ static func _action(a: Dictionary, r: Dictionary, d: Dictionary, i: int, retired
 		var placement := Options.Geometry.action(b,a)
 		if placement!="": return placement
 		if b.has("recipient"):
-			if a.kind!="create" or r.event not in ["contact","hit","slam","release","alarm","surrounded"]: return "FOLLOWUP_TARGET"
+			if a.kind!="create" or r.event not in ["contact","hit","slam","release","alarm","surrounded","lap"]: return "FOLLOWUP_TARGET"
 			if a.exclude!=(b.recipient=="another_foe") or (a.exclude and a.frame=="subject"): return "FOLLOWUP_FRAME"
 		if a.kind == "create":
 			if b.get("ramp",{}).get("stat")=="reach" and \

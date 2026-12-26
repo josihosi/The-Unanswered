@@ -8,10 +8,10 @@ const SOURCES := {"also_on_cast":"cast","when_parent_appears":"spawn","first_tou
 	"chance_per_hit":"hit","second_hit":"hit","third_hit":"hit","last_hit":"hit","on_kill":"death","raise_kill_as_ally":"death",
 	"nearby_death":"arena_death","when_enemy_closes":"alarm","when_three_close":"surrounded","nearby_spawn":"arena_birth","after_half_second":"timer","three_times_along_path":"timer",
 	"five_times_along_path":"timer","on_timeout":"expire","on_destroyed":"destroyed","on_return":"return","on_release":"release","two_parts_meet":"meet","on_miss":"miss",
-	"on_landing":"land","on_pickup":"reclaim","on_wall":"wall","on_enemy_slam":"slam","on_blocked_dash":"blocked"}
+	"on_landing":"land","on_pickup":"reclaim","after_full_turn":"lap","on_wall":"wall","on_enemy_slam":"slam","on_blocked_dash":"blocked"}
 const PATH_PROOF := {"fly":["forward"],"place_ahead":["world_frame","ahead"],"seek":["homing","travel"],"seek_and_return":["homing","turn","return"],
 	"boomerang":["turn","return"],"fly_pause_return":["still_phase","return"],"arc_to_target":["lob","land"],
-	"drop_from_above":["fall","land"],"rise_from_below":["rise","land"],"place_at_target":["world_frame","placed","stationary"],"bounce_between_foes":["rebound","distinct"],
+	"drop_from_above":["fall","land"],"rise_from_below":["rise","land"],"arena_center":["world_frame","stationary","midpoint"],"place_at_target":["world_frame","placed","stationary"],"bounce_between_foes":["rebound","distinct"],
 	"pass_between_foes":["attach","handoff"],"bounce_off_walls":["reflection"],"spiral_out":["spiral"],
 	"figure_eight":["left_lobe","right_lobe","cross_center"],"ellipse":["long_axis","short_axis"],"orbit_hero":["hero_frame","orbit_arc"],"orbit_parent":["parent_frame","orbit_arc"],"orbit_foe":["foe_frame","orbit_arc"],
 	"ride_parent":["parent_frame","follow_motion"],"wear_on_hero":["hero_frame","follow_motion"],
@@ -48,6 +48,7 @@ static func _required(contract: Dictionary, a: Dictionary, i: int) -> Array:
 		match name:
 			"steal_life_on_return": required.append_array(["damage","return","heal"])
 			"carry_enemy": required.append("hold")
+			"fear_this_object": required.append_array(["fear","fled_object"])
 			"catch_shots": required.append("catch")
 			"knock_away": required.append("outward")
 			"push_along_aim": required.append("along_aim")

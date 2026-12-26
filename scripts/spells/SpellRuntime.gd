@@ -355,6 +355,7 @@ func finish() -> void:
 	for b in bodies.values():
 		if b.gone or b.born >= tick or b.get("reclaimed",false): continue
 		Dynamics.sample(self, b)
+		if b.def.get("utility",{}).get("kind")=="sanctuary": Utility.occupy(self,roots[b.root],b)
 		if b.get("capacity",0)>0 and (tick-b.born)%12==0: Utility.collect(self,roots[b.root],b)
 		_timers(b)
 	for root in roots.values():

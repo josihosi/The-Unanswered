@@ -23,6 +23,9 @@ static func validate(b: Dictionary) -> Dictionary:
 		return {"code":"PERIMETER","hint":"A steady perimeter needs matching radii on a ring field."}
 	if b.has("curve") and (b.curve not in ["ellipse","figure_eight"] or b.get("path",{}).get("kind")!="orbit" or b.path.approach or b.path.radius>120 or absi(b.path.angular)>360):
 		return {"code":"CURVE_LIMIT","hint":"Closed loops have up to 120 px radius and 360 degrees per second."}
+	if b.has("at_center") and (not b.at_center is bool or not b.at_center or b.kind not in ["shot","actor","zone"] or
+			b.get("path",{}).get("kind")!="fixed" or b.has("at_site") or b.has("pair_center") or b.has("flight") or b.has("layout") or b.shape.kind=="strip"):
+		return {"code":"MIDPOINT"}
 	if b.has("at_site") and (not b.at_site is bool or not b.at_site or b.kind not in ["shot","actor","zone"] or
 			b.get("path",{}).get("kind")!="fixed" or b.has("layout") or b.has("pair_center") or b.get("shape",{}).get("kind")=="strip"):
 		return {"code":"FIXED_SITE","hint":"One stationary area, ring, familiar or projectile can be placed at an aim point."}
@@ -48,6 +51,7 @@ static func validate(b: Dictionary) -> Dictionary:
 	return {}
 
 static func action(b: Dictionary, a: Dictionary) -> String:
+	if b.has("at_center") and (a.kind!="create" or a.count!=1 or a.frame!="world" or a.offset!=0 or a.angle!=0 or a.heading!="radial"): return "MIDPOINT"
 	if b.has("at_site") and (a.kind!="create" or a.count!=1 or a.frame!="world" or a.offset!=0 or a.angle!=0 or
 			(a.heading not in ["strongest","largest","nearest","aim"] and b.get("recipient")!="same_foe")):
 		return "SITE_AIM"
