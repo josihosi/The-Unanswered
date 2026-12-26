@@ -523,7 +523,14 @@ static func _representation(score: Dictionary, proposed: Dictionary, sketch: Dic
 		var alternative := D.adjustment(draft,requirements,revision,revision+1,sketch,cost,prior,true)
 		if not alternative.is_empty():
 			result = alternative.staged
-			proposal = alternative.public_info
+			proposal = alternative.public_info.duplicate(true)
+			# The cheaper graph may renumber or drop a part. Keep the
+			# failed original field and the host's actionable explanation.
+			var rejected := {}
+			for key in ["code","part","field","stage","used","allowed","rule"]:
+				if cost.has(key): rejected[key] = cost[key]
+			rejected.hint = hint(cost)
+			proposal.original_failure = rejected
 	if not result.ok:
 		if not repairing and result.feedback.code.begins_with("OVER_") and result.feedback.has_all(["used","allowed"]):
 			result.feedback.hint = _cost_hint(score,result.feedback,draft,requirements,revision,prior)
@@ -556,6 +563,11 @@ static func _representation(score: Dictionary, proposed: Dictionary, sketch: Dic
 	if not state.transfers.is_empty(): feedback.transfers = state.transfers
 	feedback.missing = state.actions.cannot_do
 	feedback.actors = timeline(feedback.resolved)
+	var periods := []
+	for row in feedback.resolved:
+		if row["if"] in A.Choices.PERIOD: periods.append(row.part)
+	if not periods.is_empty():
+		feedback.periodic = {"parts":periods,"note":"Intervals stack on matching casts. The ordinary launch still runs. For one different effect each cast, use independent_cast alternatives and alternate_on_successive_casts."}
 	# A timer and a completed orbit are not interchangeable. Report the
 	# maximum allowed by the priced angular speeds, including a possible
 	# approach. This is a bound, never an observation or a rewritten event.
@@ -838,9 +850,9 @@ static func timeline(resolved: Array) -> Array:
 # as a substitute for actual motion, recipients and event timing.
 static func compact(name: String,feedback: Dictionary) -> Dictionary:
 	var result := {}
-	var keys := ["ok","next_tools","decisions_left","drawing","activation","group","assigned","missing","transfers","counteroffer","link"]
+	var keys := ["ok","next_tools","decisions_left","drawing","activation","group","assigned","missing","transfers","counteroffer","link","periodic"]
 	if name=="illustrate":
-		keys += ["proposal","example_cast","cannot_do","coverage","unmatched","binding_conflict","cues","not_shown","outline_fit","inactive_next_wave","advice"]
+		keys += ["proposal","example_cast","one_trial","cannot_do","coverage","unmatched","binding_conflict","cues","not_shown","outline_fit","inactive_next_wave","advice"]
 		if feedback.has("simulation"):
 			# Preserve proof the simulations ran and any negative evidence.
 			# Aggregate damage or one successful status is not a fidelity test.
@@ -860,10 +872,14 @@ static func compact(name: String,feedback: Dictionary) -> Dictionary:
 					# Keep the original 1-based in_order index when no actor was observed.
 					result.absent_in_trials.append({"requirement":i+1,"state":item.state,"missing":item.missing})
 		result.next = "Compare one real trial to the original prayer. Ticks are relative to cast. Check order, who acts and who is affected, even when no checks failed."
+		if feedback.has("one_trial"):
+			result.next = "One_trial shows up to four launches in order from one fight. Heal and switch name their own cast. Example_cast is sampled separately. Ticks from launch. Check actors, timing, overlap and recipients. Disclose differences."
 	else:
 		keys += ["actors","profiles"]
 		result.units = "Per actor [reach px, life ticks, speed px/s or degrees/s, maximum contacts per copy]."
 		result.next = "Illustrate actors in this order."
+		if feedback.has("counteroffer"):
+			result.next = "This is a substitute. Check original_failure against the requested interaction before drawing. Repair available roles or disclose each difference."
 	for key in keys:
 		if feedback.has(key): result[key] = feedback[key]
 	return result

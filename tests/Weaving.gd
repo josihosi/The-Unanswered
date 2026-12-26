@@ -265,6 +265,9 @@ func _links() -> bool:
 		"one invalid edit may be repaired inside the original allowance")
 	t.check(checked.get("revised_link",[])==[1,2] and checked.wish_check.unconfirmed.is_empty() and
 		not checked.original_check.unconfirmed.is_empty(),"verify the revised sequence and retain the original comparison")
+	var handoff: Dictionary = speaker.last_feedback.get("one_trial",{}).get("switch",{})
+	t.check(handoff.get("born")==48 and handoff.get("retired")==48 and handoff.get("source_displacement_px")==0
+		and handoff.get("source_first_hit")=="none","show a real swap without a premature hit "+str(handoff))
 	await _new_visit(5)
 	var reverse := arg.merged({"when":"replace_parent_on_foe_contact","source_travel":"keep","child_travel":"stay_here"},true)
 	speaker.script_calls = [["weave",plan],["change_link",reverse],["illustrate",art(2,"far",2)],R.offer(["met","met"],3)]
@@ -335,6 +338,10 @@ func _groups() -> bool:
 		not Measure.regrouped(change.plan.regroup,check,verified,same) and
 		not Measure.regrouped(change.plan.regroup,check,{"unverified":[[2,"slow"]]},observed),
 		"every alternative must be witnessed separately with its own effects")
+	var extra := part("shot","straight_at_enemy",["slow"],{"only_when":"every_second_cast"})
+	var periodic := W.start(idea(part("shot","straight_at_enemy",["damage"]),[after("parent_born",extra)]),"test",Compiler.blank(),{},0,{})
+	t.check(periodic.ok and W.compact("weave",periodic.feedback).get("periodic",{}).get("parts")==[2]
+		and W.group_options(periodic.plan).is_empty(),"explain stacking without silently deleting a periodic condition")
 	for late in [false,true]:
 		await _new_visit(6)
 		var sequence := [["weave",bundle]]
@@ -349,6 +356,8 @@ func _groups() -> bool:
 		t.check(speaker.handled and speaker.valid_request and speaker.rejected.is_empty() and
 			report.get("revised_group",{}).get("mode")==arg.group and report.wish_check.unconfirmed.is_empty()
 			and not report.original_check.unconfirmed.is_empty(),"honest comparison before and after regrouping")
+		var first: Array = speaker.last_feedback.get("one_trial",{}).get("spawned_parts_by_cast",[])
+		t.check(first==[[1],[2],[3],[1]],"four real launches in order, including the wrap "+str(first))
 	return true
 
 func _checked() -> bool:
@@ -419,6 +428,10 @@ func _addition() -> bool:
 			fact not in report.original_check.items[0].observed and fact in report.wish_check.items[0].observed,
 			"old contract plus a new paid observation on its original actor "+str(speaker.rejected))
 		if not report.has("added_effect"): return false
+		if support:
+			var paid: Dictionary = speaker.last_feedback.get("one_trial",{}).get("paid_heal",{})
+			t.check(paid.get("source_part")==1 and paid.get("recipient_part")=="hero" and paid.get("hp",0)>0 and
+				paid.get("dwell_ticks",0)>=12 and paid.distance_px<=paid.radius_px,"name the patient and the measured dose")
 		var changed: Dictionary = report.wish_check.duplicate(true)
 		changed.items[0].part=2
 		t.check(not Measure.added(report.added_effect,changed,report.action_check) and
@@ -428,6 +441,9 @@ func _addition() -> bool:
 	return true
 
 func _recover() -> bool:
+	var passive := W.start(idea(part("living_helper","follow_behind_hero")),"test",Compiler.blank(),{},0,{})
+	var error: Dictionary = W.compact("weave",passive.feedback).get("counteroffer",{}).get("original_failure",{})
+	t.check(passive.ok and error.get("code")=="UNUSED_BODY" and error.has_all(["field","hint"]),"carry the original failure through substitution "+str(error))
 	var exp := [{"effect":"damage","first_word":1,"last_word":0}]
 	var chain := idea(part("shot","pause_on_each_foe_then_transfer"),[],{"avoid":exp})
 	var result := W.start(chain,"protect this",Compiler.blank(),{},0,{})

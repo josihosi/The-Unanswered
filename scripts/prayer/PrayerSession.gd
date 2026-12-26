@@ -994,6 +994,9 @@ func _balanced(proof: Dictionary) -> void:
 				edit.plan.observations = measured
 				edit.feedback.wish_check = measured
 				edit.feedback.example_cast = Measure.sample(proof.get("witness",{}))
+				var preview: Dictionary = proof.get("witness",{}).get("preview",{})
+				if edit.plan.get("direct",false) and not preview.is_empty() and (measured.items.size()>1 or preview.has("paid_heal")):
+					edit.feedback.one_trial = preview
 				if not measured.unconfirmed.is_empty():
 					var advice := Reading.correction(_reading.facts,measured,1+edit.plan.actions.then.size() if edit.plan.has("actions") else 4)
 					if edit.plan.get("direct",false) and not _attempted_fix and turn_limit-decisions>=3:

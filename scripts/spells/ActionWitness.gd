@@ -7,6 +7,8 @@ const C := preload("res://scripts/spells/SpellContract.gd")
 var _radii := {}
 var _no_target := {}
 var _casts := {}
+var _first_casts := {}
+var _first_dose := {}
 var _objects := {}
 var _bearings := {}
 var _seen := {}
@@ -124,7 +126,12 @@ func birth(b: Dictionary, root: Dictionary, outlines := []) -> void:
 	if not _casts.has(b.root): _casts[b.root] = []
 	var cluster: Array = _casts[b.root]
 	var owner: int = _objects.get(b.parent,{}).get("index",-1)
-	var row := {"index":cluster.size(),"actor":b.type,"parent":owner,"facts":{},"origin":root.born,"at":{}}
+	var row := {"index":cluster.size(),"actor":b.type,"parent":owner,"facts":{},"origin":root.born,"at":{},
+		"cast_number":root.get("cast_ordinal",0)+1}
+	if _first_casts.has(b.root) and b.type<=4:
+		var arrivals: Dictionary = _first_casts[b.root]
+		if not arrivals.has(b.type):
+			arrivals[b.type] = {"tick":b.born,"at":b.pos,"dir":b.dir,"index":cluster.size()}
 	if owner>=0 and b.get("cause") in ["expire","destroyed","wall","contact","hit","land","lap"]:
 		row.start = b.pos
 		row.emitter = b.parent
@@ -344,6 +351,7 @@ func _recipient(id: int, who: String, delta: Vector2) -> void:
 		if absf(projected)>0.7: note(id,who+("_movement" if projected>0 else "_against_movement"))
 
 func event(kind: String, data: Dictionary) -> void:
+	if kind=="cast" and _first_casts.size()<4 and data.has("cast"): _first_casts[data.cast] = {}
 	var id: int = data.get("id",0)
 	if not _objects.has(id): return
 	if kind in ["fled","push","pull"]: _recipient(id,"foe",data.pos-data.origin)
@@ -382,6 +390,13 @@ func event(kind: String, data: Dictionary) -> void:
 			if data.degrees>=359.95: note(id,"full_turn")
 		"recovery":
 			if data.amount>0:
+				if _first_dose.is_empty() and (not data.has("helper") or _objects.has(data.helper)):
+					_first_dose = {"cast_number":_objects[id].cast_number,"source_part":_objects[id].actor,"hp":data.amount,
+						"recipient_part":_objects[data.helper].actor if data.has("helper") else "hero"}
+					if data.has("radius") and data.has_all(["pos","at"]):
+						_first_dose.distance_px = roundi(data.pos.distance_to(data.at))
+						_first_dose.radius_px = data.radius
+						_first_dose.dwell_ticks = data.get("duration",0)
 				if data.has("helper"):
 					if data.helper!=id and _objects.has(data.helper) and data.before>0 and data.after>data.before and data.duration>=12 and data.pos.distance_to(data.at)<=data.radius:
 						note(id,"mend")
@@ -457,6 +472,35 @@ func event(kind: String, data: Dictionary) -> void:
 			"turn","retrieve","exchange","backtrack","divert","steer","reclaim","pursue","reset_speed","grow","accelerate","miss_reset":
 			note(id,kind)
 
+# Keep cast order before deduplication. This describes one trial only.
+# A launch coincidence is not a claim about later movement or damage.
+func _preview() -> Dictionary:
+	var first := []
+	var pairs := []
+	var info := {}
+	for key in _first_casts:
+		var parts: Dictionary = _first_casts[key]
+		first.append(parts.keys())
+		for n in parts:
+			var start: Dictionary = parts[n]
+			for m in parts:
+				if m>=n or [m,n] in pairs: continue
+				var other: Dictionary = parts[m]
+				if start.tick==other.tick and start.at.is_equal_approx(other.at) and start.dir.is_equal_approx(other.dir):
+					pairs.append([m,n])
+			var rows: Array = _casts[key]
+			var row: Dictionary = rows[start.index]
+			if info.has("switch") or row.parent<0 or not row.facts.has("replaced_in_place"): continue
+			var source: Dictionary = rows[row.parent]
+			if not parts.has(source.actor) or parts[source.actor].index!=row.parent: continue
+			info["switch"] = {"cast_number":row.cast_number,"from":source.actor,"to":n,"retired":source.departed-source.origin,
+				"born":row.at.present,"source_displacement_px":roundi(source.ended_at.distance_to(parts[source.actor].at)),
+				"source_first_hit":source.at.get("paid","none"),"next_first_hit":row.at.get("paid","none")}
+	if not first.is_empty(): info.spawned_parts_by_cast = first
+	if not pairs.is_empty(): info.same_start_tick_point_and_heading = pairs
+	if not _first_dose.is_empty(): info.paid_heal = _first_dose.duplicate()
+	return info
+
 func result() -> Dictionary:
 	# Renumber the parent inside each cast. Discard coordinates, serials
 	# and global time. Deduplicate equivalent observations, never union two casts.
@@ -506,10 +550,16 @@ func result() -> Dictionary:
 			var record := [row.actor,row.parent,keys,row.get("peer",-1),row.emission,row.at.duplicate()]
 			episode.append(record)
 		if episode not in casts: casts.append(episode)
-	return {"episodes":casts,"reversed":_flaws.keys(),"gates":_gates.duplicate(),
+	return {"episodes":casts,"preview":_preview(),"reversed":_flaws.keys(),"gates":_gates.duplicate(),
 		"shot_radii":_radii.duplicate(true),"no_target":_no_target.keys()}
 
 static func merge(target: Dictionary, sample: Dictionary) -> void:
+	var view: Dictionary = sample.get("preview",{})
+	if not view.is_empty():
+		# Choose one actual encounter. Never splice casts from different
+		# trials to suggest a working sequence. Keep the first on ties.
+		var best: Dictionary = target.get("preview",{})
+		if _detail(view)>_detail(best): target.preview = view
 	for id in sample.get("shot_radii",{}):
 		if not target.has("shot_radii"): target.shot_radii = {}
 		for moment in sample.shot_radii[id]:
@@ -523,3 +573,6 @@ static func merge(target: Dictionary, sample: Dictionary) -> void:
 		if k not in target.reversed: target.reversed.append(k)
 	for key in sample.gates:
 		target.gates[key] = target.gates.get(key,0) | sample.gates[key]
+
+static func _detail(scene: Dictionary) -> int:
+	return scene.get("spawned_parts_by_cast",[]).size()+5*int(scene.has("paid_heal"))+5*int(scene.has("switch"))
