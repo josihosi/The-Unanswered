@@ -118,6 +118,19 @@ func _subjects() -> void:
 	pair[2][1] = 1
 	t.check(Measure.assess(ask,{"episodes":[pair]},[1,2]).unconfirmed==[2],"another actor completing its turn is insufficient")
 
+func _advanced() -> bool:
+	for grammar in ["graph","precision"]:
+		await _new_visit(C.MAX_DECISIONS)
+		var terms := packet_for(read([clause("foe","slow")]))
+		var calls := V.V.spinner() if grammar=="graph" else Scripted.precision(Scripted.F.mesh())
+		calls[-1][1] = calls.back()[1].merged({"comparison":["met"]})
+		speaker.script_calls = [["read_wish",terms],["advanced_tools",{"editor":grammar}]]+calls
+		await _submit("Slow pursuers with connected threads")
+		if not await _await_offer(grammar): return false
+		t.check(speaker.handled and speaker.valid_request and speaker.largest_echo<65536,"navigation preserves closed schemas and accepted handle chain "+grammar)
+		print("EDITOR ",grammar," max=",speaker.largest_echo," navigation=",speaker.shapes[1][3]," bytes=",speaker.transmitted)
+	return true
+
 func _interrupted() -> bool:
 	await _new_visit(C.MAX_DECISIONS)
 	var clauses := read([clause("foe","slow")])
@@ -214,6 +227,7 @@ func run(runner):
 	_language()
 	_measure()
 	_subjects()
+	if not await _advanced(): return false
 	if not await _interrupted(): return false
 	if not await _retained_offer(): return false
 	if not await _repair(): return false

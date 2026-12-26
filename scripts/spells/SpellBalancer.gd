@@ -6,7 +6,7 @@ const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
 const Arena := preload("res://scripts/spells/Battlefield.gd")
 const C := preload("res://scripts/spells/SpellContract.gd")
 const Witness := preload("res://scripts/spells/ActionWitness.gd")
-const VERSION := "walk-9.0"
+const VERSION := "walk-10.0"
 const SEEDS := [19, 73]
 const LAYOUTS := ["lone", "pack", "line", "boss", "returns", "wounded"]
 const LENGTH := 720
@@ -126,7 +126,7 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 		if setting=="still": w.caster = ORIGIN
 		if setting in ["near_wall","slam"]: w.caster = Vector2(Arena.ARENA.end.x-64,w.caster.y)
 		path = w.caster
-		if runtime and (spell.data.bounds.travel or spell.data.bounds.swaps or spell.data.bounds.veils):
+		if runtime and (runtime.counts_steps or spell.data.bounds.travel or spell.data.bounds.swaps or spell.data.bounds.veils):
 			w.move_owner(w.before+(path-last_path))
 			runtime.move_player()
 		w.heading = w.before.direction_to(w.caster)
@@ -205,7 +205,7 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 					boss_hits += 1
 				if e.kind in ["arrival","spawn","hit","threshold","recovery","catch","slow","stun","push","pull","stage","turn","return","release","rebound","wall","slam","reset_speed","grow","accelerate","absorb","dash","backtrack","blocked","exchange","retrieve","ally_hit","fear","panic","charm","wound","destroyed",
 						"handoff","follow_hit","miss_reset","orbit_shift","refill","shrink","transfigure",
-						"land","divert","reclaim","close","converge","formation","recoil","glide","steer","grapple","pursue","pursuit","alarm","surrounded","meet","miss"]:
+						"land","divert","reclaim","close","converge","formation","recoil","glide","steer","grapple","evade","pursue","pursuit","alarm","surrounded","meet","miss"]:
 					cues[e.kind] = cues.get(e.kind,0)+1
 				if e.kind == "spawn":
 					appearance[e.type] = appearance.get(e.type,0)+1
@@ -260,7 +260,7 @@ func evaluate(spell: Compiler.Compiled) -> Dictionary:
 		# Also test the negative side of injury and movement guards. A
 		# trial that always starts with HP missing or always walks cannot
 		# establish the promise that the effect waits for that condition.
-		var gates: Array = {"healthy":["healthy","injured"],"still":["still","moving"],"near_wall":["near_wall"]}.get(setting,[])
+		var gates: Array = {"healthy":["healthy","injured"],"still":["still","moving","every_third_step","every_fifth_step"],"near_wall":["near_wall"]}.get(setting,[])
 		if not spell.data.effective.rules.any(func(r):return r.get("condition","") in gates): setting = ""
 		# Start one long traversal at full health. The player can leave a
 		# sanctuary before a dose is needed. The other trials start wounded.

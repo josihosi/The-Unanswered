@@ -94,6 +94,8 @@ func _lower_event(i: int, c: Dictionary) -> void:
 					_assign(i,a,"foes",["carry_enemy"])
 					_trait(i,"",["pierce","repeat_on_contact"])
 	elif c.subject=="player":
+		if c.action=="evade" and "movement" not in forbidden:
+			_assign(i,a,"hero","move_to_safety")
 		if c.action=="heal" and c.when=="inside" and "heal" not in forbidden:
 			_assign(i,a,"actor","area")
 			_assign(i,a,"hero","heal_inside")
@@ -178,6 +180,14 @@ func _pose(i: int, c: Dictionary) -> void:
 			_trait(i,"grow_when_blocking",["grow_after_hit"])
 		if c.action=="grow" and c.when=="in_flight" and a.actor in ["projectile","familiar"] and a.motion in RELAY:
 			_trait(i,"grow_as_it_flies",["grow_after_hit"])
+	if Actions.Choices.STEPS.has(c.when):
+		var j := i
+		while j>0 and sketch.then[j-1].when!="also_on_cast": j = Actions.parent(sketch,j)
+		var origin: Dictionary = parts[j]
+		if origin.only_when in ["always","moving","still"]+PERIODS:
+			_assign(j,origin,"only_when",c.when)
+			if i!=j and a.only_when==c.when: _assign(i,a,"only_when","always")
+			if "automatic" not in forbidden: _assign(0,sketch,"trigger","auto")
 	if c.when in PERIODS and i>0 and sketch.then[i-1].when!="also_on_cast" and a.only_when=="always":
 		_assign(i,a,"only_when",c.when)
 	# Prefer a nearby live threat when no danger signal was chosen.
@@ -197,6 +207,7 @@ func _edge(i: int, n: int, c: Dictionary) -> void:
 	var trigger: String = c.when
 	if trigger=="after_previous" and n>0 and assignment[n-1]==p+1:
 		var previous: Dictionary = facts[n-1]
+		if previous.action in ["land","rise"]: trigger = "after_landing"
 		if previous.action=="circle": trigger = "after_full_turn"
 		if previous.action=="pass_on": trigger = "after_handoffs"
 	if trigger=="if_survives" and "companion" not in forbidden:

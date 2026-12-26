@@ -111,9 +111,59 @@ func _life() -> bool:
 		t.check(outcome.unconfirmed==([2] if lethal else []),"HP and expiry linked to the same actor "+str(outcome))
 	return true
 
+func _escape() -> bool:
+	var source := V.act("projectile","seek",[], "nothing",{"toward":"nearest"})
+	var child := V.act("area","wear_on_hero",[],"move_opposite",{"toward":"left"})
+	var plan := V.sketch(source,[V.after("when_parent_appears",child)])
+	var wish := R.read([R.clause("creation","rise"),R.clause("player","evade","any","after_previous")])
+	var a := A.new(t)
+	if not await a.begin("events/escape",{"compact":R.flow(wish,plan,["met","met"],"far",[1,2])}): return false
+	a.rt.monitor = Observer.new()
+	a.unit(1,Vector2(90,0))
+	a.unit(2,Vector2(-45,0))
+	await a.finish()
+	var checks := M.assess(wish,a.rt.monitor.result(),[1,2])
+	var motions := a.events("evade")
+	t.check(checks.unconfirmed.is_empty() and not a.events("land").is_empty() and motions.size()==6 and motions.front().tick>a.ticks("land").front(),"propulsion begins after a visible landing "+str(checks))
+	t.check(motions.all(func(item):return item.gap>item.previous_gap and (item.pos-item.from).length()<=20.001) and a.rt.stats.travel<=120.001,"every step increases actual nearest clearance and pays full travel")
+	var bare := World.new()
+	t.check(D.Options.Utility.escape(bare,20).is_empty(),"no invented threat")
+	bare.move_owner(World.ARENA.position+World.OWNER_HALF)
+	bare.add(1,bare.caster+Vector2(40,40),100,true)
+	t.check(D.Options.Utility.escape(bare,20).is_empty(),"a corner without a safer route grants no displacement")
+	var locked := D.schema("sketch_action",0,true,1,["movement"])
+	t.check("move_to_safety" not in locked["$defs"].action.properties.hero.enum,"an explicit movement ban still applies")
+	return true
+
+func _walking() -> bool:
+	for interval in [3,5]:
+		var clauses := R.read([R.clause("creation","wave","any","every_third_step" if interval==3 else "every_fifth_step")])
+		var actor := V.act("area","wear_on_hero",["slow"],"nothing",{"only_when":"moving"})
+		var a := A.new(t)
+		if not await a.begin("events/stride-"+str(interval),{"compact":R.flow(clauses,V.sketch(actor),["met"],"quick")}): return false
+		a.rt.monitor = Observer.new()
+		for i in 90: await a.step()
+		t.check(a.rt.stats.casts==0 and a.rt.strides==0 and a.events("spawn").is_empty(),"standing still never emits a step")
+		var target = a.unit(1,Vector2.RIGHT*(48.0*interval+42))
+		Input.action_press("move_right")
+		for i in 180:
+			await a.step()
+			if a.rt.strides>=interval: break
+		Input.action_release("move_right")
+		t.check(a.rt.strides==interval and a.events("cast").size()==1 and a.ticks("cast")==[a.ticks("stride").back()] and a.events("cast").front().stride==interval,"launch on precisely the counted stride "+str(a.ticks("cast")))
+		var walk: float = a.origin.distance_to(a.main.player.global_position)
+		t.check(walk>=48*interval and walk<48*interval+12,"measured walking only "+str(walk))
+		for i in 220: await a.step()
+		t.check(a.rt.strides==interval and a.events("slow").size()==1 and target.hp==100,"one expanding, non-damaging wave and no repeated trigger after stopping")
+		t.check(M.assess(clauses,a.rt.monitor.result()).unconfirmed.is_empty(),"actor born on the counted stride")
+		await a.finish()
+	return true
+
 func run(runner) -> bool:
 	t = runner
 	_reach()
+	if not await _walking(): return false
+	if not await _escape(): return false
 	if not await _impulse(): return false
 	if not await _dose(): return false
 	return await _life()

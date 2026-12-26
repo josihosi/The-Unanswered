@@ -3,7 +3,7 @@ extends RefCounted
 ## aftermath is revoked by body loss or the generation boundary.
 const C := preload("res://scripts/spells/SpellContract.gd")
 const World := preload("res://scripts/spells/Battlefield.gd")
-const DRIVES := ["dash","recoil","glide","steer","grapple"]
+const DRIVES := ["dash","recoil","glide","steer","grapple","evade"]
 const ACTIONS := ["barrier","refill_barrier","veil","lure","restore","sanctuary","backtrack","exchange","retrieve"]+DRIVES
 const REFILL := 4
 const LIMITS := {"barrier":16,"travel":180,"swaps":1,"retrievals":6,"collectors":2,"vitality":24,"veils":1}
@@ -19,6 +19,7 @@ static func options() -> Dictionary:
 		"veil":{"ticks":C._enum([24,36,48]),"limit":C._enum([1,2,3])},
 		"barrier":{"hp":C._enum([4,8,12])},"restore":{"hp":C._enum([2,4,6,8])},"sanctuary":{"hp":C._enum([2,4,6])},
 		"refill_barrier":{"hp":C._enum([4,8]),"radius":C._enum([96,160,240]),"limit":C._enum([1,2])},
+		"evade":{"distance":C._enum([60,90,120,150])},
 		"dash":{"distance":C._enum([60,90,120,150])},"recoil":{"distance":C._enum([60,90,120,150])},
 		"steer":{"distance":C._enum([60,90,120,150])},"grapple":{"distance":C._enum([60,90,120,150])},
 		"glide":{"distance":C._enum([60,90,120,150])},"backtrack":{"distance":C._enum([60,90,120,150])},
@@ -52,7 +53,8 @@ static func price(total: Dictionary, u: Dictionary, count: int) -> void:
 		"restore","sanctuary":
 			total.heal10 += 10*u.hp*count
 			total.power += C.WEIGHTS.heal*u.hp*count
-		"dash","recoil","glide","steer","grapple","backtrack":
+		"dash","recoil","glide","steer","grapple","backtrack","evade":
+			if u.kind=="evade": total.requests += count*STEPS
 			total.travel += u.distance*count
 			# At the base rate a dash adds at most 35 px/s on average.
 			# Repeated travel can otherwise outrun an entire pack unaided.
@@ -97,7 +99,7 @@ static func start(engine, root: Dictionary, b: Dictionary) -> void:
 			var actual: float = engine.world.rolling_heal(10*u.hp)
 			engine.stats.healing += actual
 			engine.record("recovery",{"id":b.id,"pos":engine.world.caster,"amount":actual,"bank":0})
-		"dash","recoil","glide","grapple","steer":
+		"dash","recoil","glide","grapple","steer","evade":
 			if not engine.reserve(root,"travel",u.distance): return
 			var ticks := duration(u)
 			var direction: Vector2 = -b.dir if u.kind=="recoil" else b.dir
@@ -190,6 +192,45 @@ static func _return_step(engine, b: Dictionary) -> void:
 	engine.stats.travel += progress
 	engine.record("backtrack",{"id":b.id,"pos":engine.world.caster,"from":origin,"left":trip.left})
 
+# Tactical movement examines at most 128 living positions and eight
+# headings for each of six paid steps. No background tracking, teleport
+# or immunity. Never infer safety from aim. Compare the nearest surface,
+# including bosses, at both ends and along the swept segment.
+const THREATS := 128
+
+static func _clearance(foes: Array, at: Vector2) -> float:
+	var gap := INF
+	for foe in foes:
+		gap = minf(gap,at.distance_to(foe.pos)-foe.radius)
+	return gap
+
+static func escape(world: World, distance: float) -> Dictionary:
+	if world.foes.is_empty() or world.foes.size()>THREATS: return {}
+	var foes := []
+	for id in world.foes:
+		if world.targetable(id): foes.append(world.foes[id])
+	if foes.is_empty(): return {}
+	var start := world.caster
+	var margin := _clearance(foes,start)
+	var best := margin
+	var direction := Vector2.ZERO
+	for k in 8:
+		var next := start+Vector2.from_angle(k*TAU/8.0)*distance
+		var end := next.clamp(World.ARENA.position+World.OWNER_HALF,World.ARENA.end-World.OWNER_HALF)
+		var gap := _clearance(foes,end)
+		if gap<=best+0.001: continue
+		var path_clear := true
+		for foe in foes:
+			var closest := Geometry2D.get_closest_point_to_segment(foe.pos,start,end)
+			if closest.distance_to(foe.pos)-foe.radius<margin-0.001:
+				path_clear = false
+				break
+		if path_clear:
+			direction = end-start
+			best = gap
+	if direction.is_zero_approx(): return {}
+	return {"offset":direction,"previous_gap":margin,"gap":best}
+
 static func move(engine) -> void:
 	# Sample normal walking once. Another spell's contribution cannot steer
 	# the player or turn an idle character into a moving one here.
@@ -204,6 +245,13 @@ static func move(engine) -> void:
 		var offset: Vector2 = b.dash.step
 		var key: String = b.def.utility.kind
 		var info := {}
+		if key=="evade":
+			info = escape(engine.world,offset.length())
+			if info.is_empty():
+				b.dash.left = 0
+				continue
+			offset = info.offset
+			info.erase("offset")
 		if key=="steer":
 			offset = walk.normalized()*offset.length()
 		if key=="grapple":

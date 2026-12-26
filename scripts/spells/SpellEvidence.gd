@@ -14,7 +14,7 @@ const SPECIAL := ["repeat_victim","victim_only","same_foe","another_foe","handof
 	"permanent","freehand","world_change","inventory_change","other_effect"]
 const AVOID := ["damage","heal","movement","companion","random","automatic"]
 const FEATURES := MOTION+EFFECT+SPECIAL
-const MARKERS := ["catch","wall","return","rebound","destroyed","absorb","dash","recoil","glide","steer","grapple","backtrack","exchange","retrieve","ally_hit","arrival","grow","accelerate"]
+const MARKERS := ["catch","wall","return","rebound","destroyed","absorb","dash","recoil","glide","steer","grapple","evade","backtrack","exchange","retrieve","ally_hit","arrival","grow","accelerate"]
 
 static func category(key: String) -> String:
 	if key in MOTION or key in ["movement","row_ahead","column","fall_from_above","arc_to_aim","expand_moving","contract_moving","grow_in_flight","reach_until_miss","faster_on_return"]: return "motion"

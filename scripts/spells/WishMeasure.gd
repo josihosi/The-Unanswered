@@ -8,7 +8,7 @@ const FOE := {
 	"shrink":"shrink","become_ally":"charm","change_form":"transfigure","move":"outward|inward|fled_object|fled_hero|panic|lure",
 	"follow":"lure","pursue":"lure","swap":"exchange","release":"release"}
 const PLAYER := {"heal":"heal","guard":"absorb|catch","collect":"retrieve|reclaim","swap":"exchange","hide":"divert",
-	"move":"glide|dash|recoil|steer|grapple|backtrack","be_pulled":"grapple","be_pushed":"recoil","return":"backtrack"}
+	"evade":"evade","move":"glide|dash|recoil|steer|grapple|backtrack|evade","be_pulled":"grapple","be_pushed":"recoil","return":"backtrack"}
 const OBJECT := {"appear":"present","fly":"travel","move":"travel","stay":"stationary","extend":"reach_on_hit|hit_streak","land":"land","rise":"rise","wave":"ring_expanded",
 	"rebound":"rebound|reflection","vulnerable":"has_hp","helper":"form_familiar","circle":"orbit_arc",
 	"follow":"follow_motion","pursue":"pursue|homing","return":"return","pass_on":"handoff","carry":"hold",
@@ -22,7 +22,7 @@ const CAUSES := {"automatic":"auto_cast","on_command":"invoke_cast","when_hurt":
 	"in_flight":"travel","after_landing":"land_source|landing_hit","after_full_turn":"lap_source",
 	"after_handoffs":"hit_source","after_delay":"timer_source|delay_30|delay_60","on_release":"release_source",
 	"on_expiry":"expire_source","if_survives":"survived_source","nearby_death":"arena_death_source","on_return":"return_source|return_heal","when_destroyed":"destroyed_source",
-	"on_wall":"wall_source|wall_gain|reflection","on_miss":"miss_source|miss_reset"}
+	"on_wall":"wall_source|wall_gain|reflection","on_miss":"miss_source|miss_reset","every_third_step":"stride_3","every_fifth_step":"stride_5"}
 const UNSUPPORTED := ["other","gain_energy","warn","after_drop","every_few_kills","permanent"]
 const PATH := {"arena_middle":"midpoint","cast_site":"cast_site","aim_point":"cursor|aim_site","along_motion":"movement",
 	"against_motion":"against_movement","up":"up","down":"down","left":"left","right":"right",
@@ -202,6 +202,7 @@ static func _one(c: Dictionary, witness: Dictionary, previous: Dictionary, hits:
 				if alternatives.keys().any(func(k):return k in row[2] and alternatives[k].size()>=2): observed.append("distinct_periodic_branches")
 				else: missing.append("distinct_periodic_branches")
 			if c.when=="after_previous" and not _order(row,i,episode,previous.get(n,{}),fact): missing.append("later_in_same_lineage")
+			if c.when=="after_landing" and linked and not previous.get(n,{}).has(row[1]): missing.append("previous_actor")
 			if c.when in ["after_full_turn","after_handoffs"]:
 				var cause := "full_turn" if c.when=="after_full_turn" else "handoff"
 				if linked and not previous.get(n,{}).has(row[1]): missing.append("previous_actor")
@@ -237,7 +238,8 @@ static func assess(wish: Dictionary,witness: Dictionary, assigned := []) -> Dict
 		# predecessor finished. Seeing it start is insufficient.
 		if i>0 and c.when=="after_previous":
 			var earlier: Dictionary = wish.essential[i-1]
-			if earlier.action=="circle": requirement = c.merged({"when":"after_full_turn"},true)
+			if earlier.action in ["land","rise"]: requirement = c.merged({"when":"after_landing"},true)
+			elif earlier.action=="circle": requirement = c.merged({"when":"after_full_turn"},true)
 			elif earlier.action=="pass_on": requirement = c.merged({"when":"after_handoffs"},true)
 		var item := _one(requirement,witness,previous,hits,assigned[i] if i<assigned.size() else -1,requirement.when!=c.when)
 		result.items.append(item)

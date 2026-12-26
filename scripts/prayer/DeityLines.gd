@@ -425,7 +425,7 @@ static func _feature(key: String) -> String:
 		"intercept":["shot interception","перехват снарядов"],"barrier":["shield absorption","поглощение щитом"],
 		"refill":["recharging the shield with pickups","восстановление щита кристаллами"],
 		"retrieve":["crystal collection","сбор кристаллов"],"exchange":["a position swap","обмен местами"],
-		"steer":["a speed boost","ускорение героя"],"grapple":["pulling you toward a foe","рывок к врагу"],
+		"evade":["escaping danger","уход от опасности"],"steer":["a speed boost","ускорение героя"],"grapple":["pulling you toward a foe","рывок к врагу"],
 		"recoil":["recoil","отдача"],"glide":["gliding","полёт"],"dash":["a dash","рывок"],"backtrack":["retracing your steps","возврат по твоим следам"],
 		"lure":["a real change of pursuit","погоня за приманкой"],
 		"veil":["hiding from enemies","укрытие от врагов"],
@@ -512,6 +512,7 @@ static func _tradeoff(item: Dictionary) -> String:
 		"after_handoffs": phrase = say("the effect on the last holder","действие на последнего носителя")
 		"after_previous": phrase = say("that exact sequence","точную последовательность")
 		"while_running","while_still": phrase = say("the change when you start or stop","смену при начале или остановке движения")
+		"every_third_step","every_fifth_step": phrase = say("the exact walking cadence","нужный ритм шагов")
 		"every_second_cast","every_third_cast","every_fourth_cast": phrase = say("the requested cast interval","нужный интервал заклинаний")
 	if item.extent=="full_circle": phrase = say("a complete orbit","полный оборот")
 	if item.extent=="one_second": phrase = say("a full second","полную секунду")
@@ -763,6 +764,8 @@ static func _guard(test: String) -> String:
 		"half_hp":["half health or less","половина здоровья или меньше"],"healthy":["full health","полное здоровье"],
 		"still":["standing still for 0.3s","стоять 0,3 с"],"moving":["movement","движение"],
 		"approaching":["moving toward the nearest foe","движение к ближайшему врагу"],
+		"every_third_step":["every third 48 px stride when ready","каждый третий шаг по 48 пкс, когда готово"],
+		"every_fifth_step":["every fifth 48 px stride when ready","каждый пятый шаг по 48 пкс, когда готово"],
 		"every_second_cast":["every second cast","каждое второе применение"],
 		"every_third_cast":["every third cast","каждое третье применение"],
 		"every_fourth_cast":["every fourth cast","каждое четвёртое применение"],
@@ -798,6 +801,7 @@ static func _utility(u: Dictionary) -> String:
 		"recoil": return say("push you back up to %d px opposite the attack","оттолкнуть тебя назад до %d пкс")%u.distance
 		"glide": return say("carry you up to %d px over 0.8s","пронести тебя до %d пкс за 0,8 с")%u.distance
 		"steer": return say("boost your movement by up to %d px over 0.8s while you steer","ускорить тебя в выбранном направлении, до %d пкс за 0,8 с")%u.distance
+		"evade": return say("move you up to %d px when there is more space away from enemies","увести тебя от врагов на расстояние до %d пкс, если есть место")%u.distance
 		"grapple": return say("pull you toward the struck foe by up to %d px","подтянуть тебя к задетому врагу на расстояние до %d пкс")%u.distance
 		"lure": return say("lure up to %d ordinary foes for %s while the decoy lasts, contact still hurts","отвлечь до %d обычных врагов на %s, пока есть приманка, контакт опасен")%[u.limit,Ui.seconds(u.ticks)]
 		"veil": return say("hide you from up to %d ordinary foes for %s while inside, contact still hurts","скрыть тебя в поле от обычных врагов (до %d) на %s, касание опасно")%[u.limit,Ui.seconds(u.ticks)]

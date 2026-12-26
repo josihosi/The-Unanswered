@@ -124,6 +124,9 @@ func birth(b: Dictionary, root: Dictionary) -> void:
 	cluster.append(row)
 	_bearings[b.id] = b.dir
 	note(b.id,"present")
+	if root.get("stride",0)>0:
+		if root.stride%3==0: note(b.id,"stride_3")
+		if root.stride%5==0: note(b.id,"stride_5")
 	if b.get("roll_source",false): note(b.id,"roll_source")
 	if b.get("aimed",false): note(b.id,"aim_site")
 	if b.frame<0 and b.frame==b.get("trigger_foe",0): note(b.id,"original_frame")
@@ -231,7 +234,7 @@ func event(kind: String, data: Dictionary) -> void:
 	var id: int = data.get("id",0)
 	if not _objects.has(id): return
 	if kind in ["fled","push","pull"]: _recipient(id,"foe",data.pos-data.origin)
-	elif kind in ["dash","recoil","glide","grapple","backtrack","steer","exchange"]: _recipient(id,"player",data.pos-data.from)
+	elif kind in ["dash","recoil","glide","grapple","backtrack","steer","exchange","evade"]: _recipient(id,"player",data.pos-data.from)
 	if kind=="handoff" and _objects[id].facts.has("handoff"): note(id,"many_handoffs")
 	if kind=="grow" and data.has("reach") and data.level>1: note(id,"stacked_reach")
 	if kind=="retrieve":
@@ -262,6 +265,9 @@ func event(kind: String, data: Dictionary) -> void:
 			_seen[id] = data.target
 		"recoil","dash","glide":
 			if (data.pos-data.from).dot(_bearings[id])*(-1 if kind=="recoil" else 1)>0.01: note(id,kind)
+			else: flaw(id,"travel_reversed")
+		"evade":
+			if data.gap>data.previous_gap+0.001 and data.pos.distance_to(data.from)>0: note(id,"evade")
 			else: flaw(id,"travel_reversed")
 		"grapple":
 			if data.pos.distance_to(data.at)<data.from.distance_to(data.at): note(id,"grapple")

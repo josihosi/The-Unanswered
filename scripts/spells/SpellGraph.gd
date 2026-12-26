@@ -76,6 +76,8 @@ static func _unconditional_cast(r: Dictionary) -> bool:
 
 static func _producer(r: Dictionary, d: Dictionary) -> String:
 	if (r.event=="meet")!=r.has("peer"): return "MEETING_PAIR"
+	if Choices.STEPS.has(r.get("condition","")) and (r.source!=0 or r.event!="cast" or r.delay>0 or r.repeat!=1):
+		return "STEP_TRIGGER"
 	if r.event=="cast" and Choices.PERIOD.has(r.get("condition","")):
 		# An additional launch can share the original cast ordinal. A
 		# periodic branch alone would never consume its first cooldown.

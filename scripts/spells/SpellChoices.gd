@@ -6,8 +6,10 @@ const Arena := preload("res://scripts/spells/Battlefield.gd")
 const MODES := ["seeded","sequence","manual"]
 const FOE := ["ordinary","boss","wounded","ahead","behind","close","distant"]
 const PERIOD := {"every_second_cast":2,"every_third_cast":3,"every_fourth_cast":4}
+const STEPS := {"every_third_step":3,"every_fifth_step":5}
+const STRIDE := 48.0
 const GENERAL := ["injured","half_hp","healthy","still","moving","approaching","retreating","near_wall","crowded","isolated","foe_near","source_clear","source_near",
-	"every_second_cast","every_third_cast","every_fourth_cast"]
+	"every_second_cast","every_third_cast","every_fourth_cast","every_third_step","every_fifth_step"]
 
 static func inspect(d: Dictionary) -> Dictionary:
 	var mode := ""
@@ -56,6 +58,7 @@ static func draw(seed_value: int, key: String, ordinal: int, rule: int, source: 
 
 static func permits(engine, test: String, h: int, origin := Vector2.INF) -> bool:
 	var w: Arena = engine.world
+	if STEPS.has(test): return engine.crossed_step and engine.strides%STEPS[test]==0
 	match test:
 		"injured": return w.hp<w.max_hp
 		"half_hp": return w.hp*2<=w.max_hp

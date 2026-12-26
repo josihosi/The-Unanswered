@@ -16,7 +16,7 @@ const OBSERVED := ["acquire","arrival","rebound","transfer","turn","depart","cop
 	"catch","bank","return","recovery","burn","stun","slow","push","pull","mark","consume","threshold","overlap",
 	"stage","wall","slam","blocked","reset_speed","retrieve","absorb","dash","backtrack","exchange","grow","accelerate",
 	"bind_target","follow_hit","attach","handoff","orbit_shift","miss_reset","refill",
-	"wound","destroyed","fear","panic","charm","ally_hit","roll","grapple","steer","pursue","bait","pursuit","placed","alarm","surrounded","meet","miss","converge","attract","land","reclaim","fled","lap"]
+	"wound","destroyed","fear","panic","charm","ally_hit","roll","grapple","steer","evade","stride","pursue","bait","pursuit","placed","alarm","surrounded","meet","miss","converge","attract","land","reclaim","fled","lap"]
 @export var record_run := false
 const WISH := "When I press the cast key, a little clockwork spider should circle me, pin a branching web that slows enemies crossing it, then disappear. Ignite the oldest thread first. I want to see small damaging blasts spread from thread to thread after the spider has gone."
 const COUNTER := "Keep the same web, but start the chain from the newest thread, so the last part to be built bursts first."

@@ -109,6 +109,23 @@ static func accept(raw: Variant, source: String) -> Dictionary:
 static func hints(wish: Dictionary) -> Array:
 	var tips := []
 	var guide := {
+		"poison":"Use foes [poison] to deliver actual timed doses. Venom color is not an action.",
+		"burn":"Use ignite for damage over time. Ember color alone does nothing.",
+		"stop":"stun immobilizes an ordinary foe. slow still permits motion.",
+		"collect":"collect_loot retrieves existing material drops. A portable collector can follow or orbit you. Do not use on_pickup to gather materials.",
+		"extend":"A single thrust or sweep extends reach on hit. Bind the length event to that melee part. Projectiles only widen.",
+		"land":"arc_to_target or drop_from_above finishes with on_landing even when no enemy is touched. Use a new child for a consequence.",
+		"rise":"rise_from_below ends with on_landing. Trigger the consequence then, not at birth.",
+		"wave":"An expanding_ring at stay_here contacts outward from its own center. knock_away pushes away from this center.",
+		"vulnerable":"Use a destructible familiar. Give it time to survive.",
+		"if_survives":"Use on_timeout from a destructible familiar. Killing it prevents that result. Change both actor motion and child figure for a transformation.",
+		"captured":"carry_enemy needs one familiar. It catches an ordinary living foe and releases it after a short trip. Nothing else shares that contact.",
+		"nearby_death":"nearby_death responds to the arena defeat of an ordinary foe, even if someone else killed it.",
+		"placed_in_front":"place_ahead toward movement fixes a site in the facing direction without restricting victims.",
+		"placed_behind":"For a stationary drop behind the caster use stay_here, toward against_movement and trait in_front. For a moving trail use follow_behind.",
+		"sound":"Custom sounds are unavailable. Disclose custom_audio. Keep the visible action and use a timed flourish.",
+		"appearance_only":"An open theme invites a playful distinctive behavior. No unstated permanence, player transformation or outside features.",
+		"shatter":"Use a moving child projectile with copies 2 or 3 and a real contact. The parent emits it on contact, landing or expiry.",
 		"flee":"fear_this_object sends foes away from this actor. scare_away sends them away from the hero.",
 		"guard":"Use protect on a visible actor. Split a shared budget among multiple guards with divide_power.",
 		"be_pulled":"For pulling YOU use pull_me_to_hit_enemy on a child toward only_struck_enemy. pull_here moves enemies instead.",
@@ -128,16 +145,24 @@ static func hints(wish: Dictionary) -> Array:
 		"on_block":"grow_when_blocking requires protect on a disk area. An interception alone will miss ordinary hits.",
 		"after_previous":"Each result must come from the previous part and happen later. also_on_cast runs independently.",
 		"on_collect":"leave_until_recovered arms on departure. on_pickup pays on return. For several pickups divide_power shares the allowance.",
+		"evade":"hero move_to_safety looks for a path away from all nearby enemies. Bind it to an on_landing or first_touch child if the hero moves AFTER impact. Recoil alone ignores hazards.",
 		"gain_energy":"No mana pool. Offer a specific resource substitute, such as modest HP, and disclose the missing resource.",
 		"every_few_kills":"Kills can cause a child via on_kill. There is no permanent inventory. Keep the nearest supported trigger.",
 		"after_drop":"No inventory drop event. Use a specific physical transition on return, arrival, delay or expiry and disclose the substitution.",
 		"random":"Use random_per_cast with different live alternatives, or a seeded chance_per_hit reaction. Each actor needs a real purpose.",
-		"bigger":"larger enlarges both visible size and collision reach. Size alone is not growth.",
+		"bigger":"Use larger for constant size on the actual object, including a child. Only add growth when the size must change over time.",
 		"three":"Use copies 3 on one part, choose a shared affordable effect.",
 		"emit":"Each visible child can come from a different emitter. Choose the actual parent's trigger.",
 		"change_form":"Use a distinct follow-up figure and a real change of behaviour. A palette change alone is insufficient."}
 	for c in wish.essential:
-		for key in [c.when,c.reference,c.action,c.extent]:
+		if c.when in ["every_third_step","every_fifth_step"]:
+			tips.append("Use auto and "+c.when+" as only_when on the first actor. One stride is 48px walked. Recharging can skip a pulse. No kill or cast condition.")
+		if c.action=="pursue" and c.subject=="foe":
+			tips.append("The foes pursue. Use chase_this_actor on a grounded familiar or area to lure ordinary foes toward it. Empty hero, one copy. Avoid charm, fear and pushes.")
+		if c.action=="be_pushed" and c.subject=="foe" and c.reference in ["hero","any"]:
+			tips.append("For physical outward force from the player use push_away_from_me. Fear makes foes run and need not push them out.")
+		for key in [c.action,c.when,c.reference,c.extent]:
+			if key=="on_collect" and c.action=="collect": continue
 			if guide.has(key) and guide[key] not in tips: tips.append(guide[key])
 		if c.when.begins_with("every_") and c.when.ends_with("_cast"):
 			if c.extent=="random":

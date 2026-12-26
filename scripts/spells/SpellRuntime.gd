@@ -71,11 +71,16 @@ var owner_path := PackedVector2Array()
 var has_route := false
 var gains := {}
 var accepts_pickups := false
+var counts_steps := false
+var strides := 0
+var step_fraction := 0.0
+var crossed_step := false
 
 func _init(compiled: Compiler.Compiled, field: World) -> void:
 	spell = compiled.data
 	d = spell.effective
 	world = field
+	counts_steps = d.rules.any(func(r):return Choices.STEPS.has(r.get("condition","")))
 	if d.bodies.any(func(b):return b.has("utility")):
 		stats.merge({"travel":0.0,"swaps":0,"retrieved":0})
 		tracks_owner = d.bodies.any(func(b):return b.get("utility",{}).get("kind","")=="backtrack")
@@ -196,6 +201,18 @@ func conceal(root: Dictionary, b: Dictionary) -> void:
 	Effects.conceal(self,root,b)
 
 func move_player() -> void:
+	# Sample walking after the player's own collisions but before any
+	# evasive action, teleport, recoil or path playback. A stationary
+	# wall press and a discontinuous relocation do not add distance.
+	if counts_steps and not stopped:
+		crossed_step = false
+		var travel := world.caster.distance_to(world.before)
+		if travel<=Choices.STRIDE: step_fraction += travel
+		if step_fraction>=Choices.STRIDE:
+			step_fraction -= Choices.STRIDE
+			strides += 1
+			crossed_step = true
+			record("stride",{"step":strides,"pos":world.caster})
 	if not stopped and spell.bounds.get("travel",0)>0: Utility.move(self)
 	if not stopped and spell.bounds.get("veils",0)>0: Effects.update_cover(self)
 
@@ -259,14 +276,14 @@ func stage(previous: Vector2, contacts: Array) -> void:
 	if intent and tick >= ready_at:
 		var root := _candidate(next_slot())
 		if not _ready(root):
-			if spell.trigger == "auto": ready_at = tick + 6
+			if spell.trigger == "auto": ready_at = tick+(1 if counts_steps else 6)
 			var conditions := []
 			for rid in rules(0,"cast"):
 				var rule: Dictionary = d.rules[rid-1]
 				if not root.slot or rule.branch.slot==root.slot: conditions.append(rule.get("condition","target"))
 			var waiting: String = conditions[0] if conditions.size()==1 else "target"
 			if tracks_owner and not has_route and waiting=="target": waiting = "walked"
-			record("waiting",{"condition":waiting})
+			if not counts_steps or crossed_step: record("waiting",{"condition":waiting})
 		elif not world.dense:
 			_launch(root)
 	if world.dense: _density()
@@ -463,10 +480,12 @@ func _launch(root: Dictionary) -> void:
 	var id := next_id()
 	var slot: int = root.slot
 	roots[id] = root
+	if counts_steps and crossed_step: root.stride = strides
 	ready_at = tick + spell.cooldown
 	stats.casts += 1
 	last_launch = {"cast": id, "aim": root.aim, "tick": tick, "origin": root.origin}
 	if slot: last_launch.slot = slot
+	if root.has("stride"): last_launch.stride = strides
 	record("cast", last_launch.duplicate())
 	publish(_cast_event(root, 0, "cast"))
 

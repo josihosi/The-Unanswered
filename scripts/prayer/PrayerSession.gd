@@ -82,6 +82,7 @@ var _answers := {}
 var _requirements := {}
 var _checked_gaps := {}
 var _read_before_design := false
+var _advanced := ""
 var _reading := {}
 var _source := ""
 var _attempted_fix := false
@@ -193,6 +194,7 @@ func _protect() -> void:
 func _clear_turn() -> void:
 	_retained = {}
 	_attempted_fix = false
+	_advanced = ""
 	_plan = {}
 	_adjustment = {}
 	_checked_gaps = {}
@@ -415,6 +417,14 @@ func _surface(left: int) -> Dictionary:
 		var tested_actions := _plan.has("actions") and _plan.has("behavior") and _plan.has("trial")
 		var edited: bool = _start_draft!=draft and (tested_actions or _limitation!="UNCHANGED" or _plan.get("repair_once",false) or _plan.get("retry_fit",false))
 		var surface := Design.surface(_plan,edited,left,_limitation,revising)
+		# Keep unrelated, high-detail grammars off the familiar action path.
+		# One explicit navigation choice opens either advanced editor.
+		if not _reading.is_empty() and _plan.is_empty() and "sketch_action" in surface.names:
+			if _advanced=="graph": return {"names":["sketch","ask","decline"],"sections":[]}
+			if _advanced=="precision": return {"names":["precision_cast","ask","decline"],"sections":[]}
+			surface.names.erase("precision_cast")
+			surface.names.erase("sketch")
+			if left>=4: surface.names.insert(1,"advanced_tools")
 		if not _reading.is_empty() and not _attempted_fix and left>=3 and "offer" in surface.names and _plan.has("actions"):
 			surface.names.push_front("amend_action")
 		return surface
@@ -529,6 +539,14 @@ func _complete(ticket: Dictionary, reply: Dictionary) -> void:
 			return
 		_feedback(reply,pending.staged)
 		return
+	if reply.name=="advanced_tools":
+		var error := Design.check(reply.name,0,reply.args)
+		if not error.is_empty():
+			_feedback(reply,{"ok":false,"feedback":error.merged({"ok":false})})
+			return
+		_advanced = reply.args.editor
+		_feedback(reply,{"ok":true,"draft":draft,"feedback":{"ok":true,"editor":_advanced}})
+		return
 	if reply.name=="browse":
 		var err := C.validate("browse",reply.args)
 		if err.is_empty() and reply.args.section not in _sections: err = {"code":"SECTION","allowed":_sections}
@@ -608,7 +626,7 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 		_limitation = ""
 		last_edit = reply.name
 		if reply.name=="open_composer": _plan = result.plan
-		elif reply.name not in ["quote","browse","read_wish"]:
+		elif reply.name not in ["quote","browse","read_wish","advanced_tools"]:
 			revision += 1
 			accepted += 1
 			_page = "logic" if not draft.bodies.is_empty() else "parts"
