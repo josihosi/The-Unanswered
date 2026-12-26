@@ -246,6 +246,7 @@ func _frame(name_id: String) -> void:
 
 func _wave() -> void:
 	var wave: int = game.wave
+	pilot.mixed = open_prayer and wave==2
 	var runtime = wm.magic
 	if runtime!=null and runtime.spell.id!=promise:
 		abort = "wrong binding"

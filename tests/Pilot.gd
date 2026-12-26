@@ -5,6 +5,20 @@ var purchases := 0
 var closest_dist := INF
 var guard_until := 0
 var sturdy := INF
+var mixed := false
+
+# All open prayers use this same route. A fixed loop mixes holding ground,
+# closing the distance, passing a threat and backing away. It never reads
+# the wish, offered behavior, cooldown, HP or defensive state.
+func _maneuver(tick: int, dir: Vector2, distance: float) -> Vector2:
+	var phase := tick%320
+	if distance>180.0: return dir
+	if phase<65: return dir.orthogonal()*0.7+dir*clampf((distance-70.0)/70.0,-1,1)
+	if phase<140: return Vector2.ZERO
+	if phase<205: return dir
+	if phase<250: return -dir+dir.orthogonal()*0.18
+	if phase<285: return dir+dir.orthogonal()*0.22
+	return Vector2.ZERO
 
 func release() -> void:
 	for action in MOTION: Input.action_release(action)
@@ -32,11 +46,16 @@ func move(main, state) -> void:
 	var steer := dir*clampf((closest-desired)/35.0,-1.0,1.0)+dir.orthogonal()*0.82
 	if state.wave==2 and closest<165: steer = Vector2.ZERO
 	if closest==10000: steer = at.direction_to(midpoint) if at.distance_to(midpoint)>55 else Vector2.ZERO
-	if not repulsion.is_zero_approx(): steer += repulsion/18.0
+	# Open at the same range and posture as the standard route. From seven
+	# seconds onward, exercise both mobile and stationary play.
+	var varying: bool = mixed and state.wave==2 and main.wave_manager.age>=420
+	if varying and closest<10000:
+		steer = _maneuver(main.wave_manager.age,dir,closest)
+	elif not repulsion.is_zero_approx(): steer += repulsion/18.0
 	var offset := at-midpoint
 	if absf(offset.x)>515: steer.x -= signf(offset.x)*(absf(offset.x)-515)/35.0
 	if absf(offset.y)>515: steer.y -= signf(offset.y)*(absf(offset.y)-515)/35.0
-	if main.wave_manager.age<guard_until and state.wave==2: steer = Vector2.ZERO
+	if not varying and main.wave_manager.age<guard_until and state.wave==2: steer = Vector2.ZERO
 	steer_toward(main,steer,target)
 
 func steer_toward(main, heading: Vector2, target: Vector2) -> void:
