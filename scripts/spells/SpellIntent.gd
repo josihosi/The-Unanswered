@@ -8,7 +8,7 @@ const CARRIERS := ["any","player","companion","projectile","field","melee"]
 const TRIGGERS := ["any","cast","hurt","contact","hit","chance_hit","delay","periodic","return","expiry","defeat","destroyed",
 	"block","enemy_wall","body_wall","approaching","retreating","still","moving","distance","hit_streak","landing"]
 const ACTIONS := ["move_player","backtrack","exchange","barrier","heal","retrieve","intercept","damage",
-	"burn","slow","stun","capture","push","pull","panic","fear","charm","spawn_companion","create_field",
+	"burn","slow","stun","capture","push","pull","panic","fear","charm","shrink","transfigure","spawn_companion","create_field",
 	"leave_trail","fire_projectile","melee","orbit","home","return","grow","accelerate","link",
 	"same_foe","another_foe","handoff","refill"]
 const KINDS := {"actor":"companion","zone":"field","shot":"projectile","blade":"melee"}
@@ -16,6 +16,8 @@ const CAUSES := {"contact":"contact","hit":"contact","timer":"delay","return":"r
 	"death":"defeat","destroyed":"destroyed","phase":"block","absorb":"block","catch":"block",
 	"slam":"enemy_wall","wall":"body_wall","land":"landing","cast":"cast"}
 const TIPS := {
+	"shrink":"For a temporary size change use shrink on a paid hit. It halves an ordinary foe’s size and speed and suppresses attacks. Highest HP is not a boss restriction.",
+	"transfigure":"Choose transfigure on touch. The changed foe temporarily takes the hitting form's drawing, cannot move or attack and keeps its HP. Use a separate figure for the transforming part.",
 	"same_foe":"For a follow-up that can hit only the original victim use a reaction on_hit, aim same_foe, homing or fixed, and a real contact effect. Lost targets are not replaced.",
 	"another_foe":"For a secondary form which must hit a different enemy use on_hit, aim another_foe and homing. Each transfer excludes previous recipients.",
 	"handoff":"To pass a single object between distinct enemies, choose projectile or companion path relay, touch with 2-4 hits. The same object pauses on each. on_last_hit can emit a finishing field.",
@@ -113,7 +115,7 @@ static func _origins(d: Dictionary) -> Dictionary:
 	return {"made":created,"effects":sources}
 
 static func _contact_result(verb: String) -> bool:
-	return verb in ["burn","stun","push","pull","damage","slow","charm","fear","panic","capture"]
+	return verb in ["burn","stun","push","pull","damage","slow","charm","fear","panic","capture","shrink","transfigure"]
 
 static func _supports(d: Dictionary, id: int, need: Dictionary, proof: Dictionary, lineage: Dictionary) -> bool:
 	var b: Dictionary = d.bodies[id-1]

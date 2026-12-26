@@ -12,6 +12,8 @@ var slow_factor := 1.0
 var immobilized := false
 var held := false
 var order := ""
+var _former_scale := Vector2.ONE
+var _former_visibility := true
 var directed := Vector2.ZERO
 var _flash := 0.0
 var _numbers := {}
@@ -91,6 +93,23 @@ func setup_boss(p_hp: float, p_speed: float, p_damage: float, p_xp: int, p_mat: 
 	if health_bar:
 		health_bar.offset_left = -40; health_bar.offset_right = 40
 		health_bar.offset_top  = -50; health_bar.offset_bottom = -44
+
+# A brief change of appearance never creates a new enemy. Preserve the
+# actual sprite, HP, rewards and serial, including during an early release.
+func apply_order(value: String, direction: Vector2) -> void:
+	if is_boss: return
+	if order!=value:
+		damage_timer = 0.0
+		if order in ["transfigure","shrink"]:
+			sprite.scale = _former_scale
+			sprite.visible = _former_visibility
+		if value in ["transfigure","shrink"]:
+			_former_scale = sprite.scale
+			_former_visibility = sprite.visible
+			if value=="shrink": sprite.scale *= 0.5
+			else: sprite.visible = false
+		order = value
+	directed = direction
 
 func advance(delta: float, player: Node2D) -> void:
 	if not active_enemy():

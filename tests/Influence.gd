@@ -14,7 +14,7 @@ func _negative(t) -> void:
 	t.check(not X.compose(Modes.pulse(["damage"],[{"kind":"vitality","hp":8}])).ok,"HP requires an actor")
 	t.check(X.compose(Modes.pulse(["damage"]),[V.child("on_destroyed",Modes.pulse(["damage"]))]).feedback.code=="NO_HEALTH",
 		"a timeout cannot stand in for a kill")
-	for kind in ["fear","panic","charm"]:
+	for kind in ["fear","panic","charm","shrink","transfigure"]:
 		var design := X.compose(Modes.pulse([kind]))
 		if not design.ok:
 			t.check(false,str(design.feedback))
@@ -154,8 +154,46 @@ func _vitality(t) -> bool:
 	await a.finish()
 	return true
 
+func _forms(t) -> bool:
+	for kind in ["shrink","transfigure"]:
+		var a := A.new(t)
+		var first := V.piece("field","fixed",V.touch(1,[kind]),{"aim":"radial"})
+		if not await a.begin("shape/"+kind,X.request(first)): return false
+		var enemy = a.unit(1,Vector2(62,0))
+		enemy.speed = 60.0
+		var serial: int = enemy.serial
+		var original: Vector2 = enemy.sprite.scale
+		var icon: Texture2D = enemy.sprite.texture
+		for tick in 10: await a.step()
+		if not a.rt.holds.has(serial):
+			t.check(false,"missing shape order")
+			return false
+		var state: Dictionary = a.rt.holds[serial]
+		t.check(enemy.order==kind and not enemy.immobilized and enemy.hp==100 and enemy.targetable() and
+			state.end-state.start-1==a.rt.spell.bounds.control,"single priced status with same health and identity")
+		if kind=="shrink":
+			t.check(enemy.sprite.scale==original*0.5 and a.rt.world.foes[serial].radius==8 and enemy.velocity.length()==30,
+				"sprite, collision radius and speed all halved")
+		else:
+			t.check(not enemy.sprite.visible and enemy.velocity==Vector2.ZERO and state.art==1 and
+				a.wm.spell_view.transformed_frame(state)!=null,"imposed drawing is visible in place of the original")
+		var hp: float = a.game.player_stats.hp
+		enemy.damage_timer = 999
+		a.place(1,Vector2(20,0),false)
+		await a.step()
+		t.check(a.game.player_stats.hp==hp,"suppressed ordinary attack")
+		enemy.take_hit(7)
+		while a.rt.tick<=state.end: await a.step()
+		t.check(enemy.sprite.visible and enemy.sprite.scale==original and enemy.sprite.texture==icon and
+			a.rt.world.foes[serial].radius==16 and enemy.order=="" and enemy.serial==serial and enemy.hp==93 and
+			a.rt.immunity.has(serial) and a.events(kind).size()==1 and a.ticks("release")==[state.end],
+			"same living foe restored with damage retained and fresh control immunity")
+		await a.finish()
+		t.check(not X.compose(Modes.pulse([kind,"stun"])).ok,"cannot combine shape change and stun")
+	return true
+
 func run(t):
 	_negative(t)
 	if not await _groups(t): return false
-	if not await _orders(t): return false
+	if not await _orders(t) or not await _forms(t): return false
 	return await _vitality(t)

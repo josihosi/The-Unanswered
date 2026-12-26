@@ -33,7 +33,7 @@ static func payload(p: Dictionary, cap := 80) -> Dictionary:
 			"push", "pull":
 				result.forced += e.amount
 				result.power += C.ceil_div(e.amount, C.WEIGHTS.push)
-			"stun", "hold","fear","panic","charm":
+			"stun", "hold","fear","panic","charm","shrink","transfigure":
 				result.control += e.duration
 				result.power += C.ceil_div(e.duration, C.WEIGHTS.stun)
 				if e.kind=="charm":
@@ -45,7 +45,7 @@ static func payload(p: Dictionary, cap := 80) -> Dictionary:
 				result.applications += e.ticks
 				result.payments += e.ticks
 				result.tail = maxi(result.tail, e.ticks * e.interval)
-		if e.kind in ["mark", "streak", "burn", "slow", "stun", "hold","fear","panic","charm"]: result.statuses += 1
+		if e.kind in ["mark", "streak", "burn", "slow", "stun", "hold","fear","panic","charm","shrink","transfigure"]: result.statuses += 1
 		if e.has("duration"): result.tail = maxi(result.tail, e.duration + 1)
 	result.power += result.damage + p.neighbors + C.ceil_div(result.heal10 * C.WEIGHTS.heal, 10)
 	return result

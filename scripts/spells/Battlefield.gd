@@ -41,6 +41,7 @@ func targetable(id: int) -> bool:
 
 func direct(id: int, order: String, direction: Vector2) -> void:
 	if not foes.has(id) or foes[id].boss: return
+	foes[id].radius = 8.0 if order=="shrink" else 16.0
 	foes[id].order = order
 	foes[id].direction = direction
 

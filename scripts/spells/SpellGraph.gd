@@ -55,7 +55,7 @@ static func _payload(p: Dictionary, d: Dictionary, final: bool, upgraded: bool) 
 			if e.get("amount", 0) > slot.cap and e.kind != "burn": return "STACK_LIMIT"
 			if e.kind == "streak" and e.threshold > slot.cap: return "STREAK_CAP"
 			if e.kind == "burn" and slot.life <= e.ticks * e.interval: return "SHORT_STATUS"
-	if ["stun","hold","fear","panic","charm"].filter(func(k):return kinds.has(k)).size()>1:
+	if ["stun","hold","fear","panic","charm","shrink","transfigure"].filter(func(k):return kinds.has(k)).size()>1:
 		return "HARD_CONTROL_CONFLICT"
 	if kinds.has("push") and kinds.has("pull"): return "IMPULSE_CONFLICT"
 	if (p.recipient == "owner") != kinds.has("heal") or (kinds.has("heal") and kinds.size() != 1):

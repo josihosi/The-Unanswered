@@ -43,7 +43,7 @@ static func eligible(engine, root: Dictionary, e: Dictionary, target: int, paylo
 		if effect.kind == "hold":
 			if root.hard or not engine.exists(e.source) or engine.bodies[e.source].carried: return false
 			if not _can_control(engine, -target, effect.duration): return false
-		if effect.kind in ["stun","fear","panic","charm"] and p.effects.size()==1 and not _can_control(engine,-target,effect.duration):
+		if effect.kind in ["stun","fear","panic","charm","shrink","transfigure"] and p.effects.size()==1 and not _can_control(engine,-target,effect.duration):
 			return false
 		if effect.kind == "streak":
 			var key := _key(engine, root.id, e.source, target, effect.channel)
@@ -143,7 +143,7 @@ static func apply(engine, root: Dictionary, e: Dictionary, target: int, payload:
 		engine.record("bank", {"id": e.source, "value": bank[p.bank].amount, "pos": receipt.pos})
 	var threshold := spending > 0
 	if engine.exists(target):
-		for kind in ["mark", "streak", "burn", "slow", "push", "pull", "stun", "hold","fear","panic","charm"]:
+		for kind in ["mark", "streak", "burn", "slow", "push", "pull", "stun", "hold","fear","panic","charm","shrink","transfigure"]:
 			var effect := Graph.named(p.effects, kind)
 			if effect.is_empty(): continue
 			var result := _apply_status(engine, root, receipt, target, effect, origin, payload)
@@ -229,7 +229,7 @@ static func _apply_status(engine, root: Dictionary, e: Dictionary, target: int, 
 			engine.publish(impact)
 		return 1
 	if not engine.reserve(root, "statuses"): return 0
-	if kind in ["stun", "hold","fear","panic","charm"]:
+	if kind in ["stun", "hold","fear","panic","charm","shrink","transfigure"]:
 		if not _can_control(engine, id, effect.duration): return 0
 		if kind == "hold":
 			if root.hard or not engine.exists(e.source) or not engine.world.hold(id, true, e.pos): return 0
@@ -237,6 +237,9 @@ static func _apply_status(engine, root: Dictionary, e: Dictionary, target: int, 
 			engine.bodies[e.source].carried = target
 		engine.holds[id] = {"kind": kind, "id": e.source, "root": root.id, "target": id,
 			"start": engine.tick, "end": engine.tick+effect.duration+1, "pos": e.pos}
+		if kind=="transfigure":
+			var source: Dictionary = engine.bodies.get(e.source,{})
+			engine.holds[id].art = source.get("def",{}).get("art",1)
 		engine.record(kind, engine.holds[id].duplicate())
 		if kind in Options.INFLUENCE:
 			engine.holds[id].dir = e.dir
@@ -350,6 +353,8 @@ static func _steer(engine, state: Dictionary) -> void:
 	var age: int = engine.tick-state.start-1
 	var dir := Motion.direction(from-w.caster,state.dir)
 	match state.kind:
+		"shrink": dir = (w.caster-from).normalized()*0.5
+		"transfigure": dir = Vector2.ZERO
 		"panic":
 			# A finite zigzag, independent of the run's other random draws.
 			var leg := floori(age/9.0)

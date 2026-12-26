@@ -80,7 +80,8 @@ func stage(delta: float, contacts: Array) -> void:
 	for id in GameManager.grid.query(before.min(global_position) - margin, before.max(global_position) + margin, false):
 		var enemy = GameManager.enemies.get(id)
 		if not is_instance_valid(enemy) or not enemy.targetable() or hit_enemies.has(id): continue
-		var t := Grid.impact(before - enemy.previous, global_position - enemy.global_position, hit_radius)
+		var reach := maxf(1.0,hit_radius-8.0) if enemy.order=="shrink" else hit_radius
+		var t := Grid.impact(before - enemy.previous, global_position - enemy.global_position, reach)
 		if t < INF: pending[id] = mini(pending.get(id, 65536), Grid.time_key(t))
 	for id in pending:
 		contacts.append({"kind": "gun", "time": pending[id], "priority": 2,

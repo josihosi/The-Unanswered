@@ -273,7 +273,7 @@ func _paint() -> void:
 		var tint := Ui.MINT if f.order=="charm" else (Color("8be2ff") if f.slow>0 else Color.WHITE)
 		var radius: float = f.radius
 		var icon: Texture2D = BOSS if f.boss else (HEAVY if f.silhouette=="tank" else TARGET)
-		_sprite(icon,f.pos,roundi(radius*2.5),tint)
+		if f.order!="transfigure": _sprite(icon,f.pos,roundi(radius*2.5),tint)
 		var bar := Rect2(f.pos-Vector2(radius,radius+10),Vector2(radius*2,4))
 		field.draw_rect(bar,Color("110d1a"))
 		bar.size.x *= f.hp/f.max_hp

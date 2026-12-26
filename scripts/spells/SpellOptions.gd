@@ -14,7 +14,8 @@ const EXTRA_EVENTS := ["wall","blocked","destroyed","absorb","slam","land"]
 const LIFE := [8,16,24]
 # Durations in ticks for up to two, three, or four or more applications.
 # The shortest panic still includes at least two changes of direction.
-const INFLUENCE := {"fear":[36,30,24],"panic":[42,33,24],"charm":[54,42,30]}
+const INFLUENCE := {"fear":[36,30,24],"panic":[42,33,24],"charm":[54,42,30],
+	"shrink":[48,36,24],"transfigure":[54,42,30]}
 const ALLY_DAMAGE := 6
 const PATTERNS := ["rain","rays","confetti","ripples"]
 

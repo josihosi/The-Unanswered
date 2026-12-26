@@ -164,6 +164,8 @@ static func _actions(d: Dictionary, slot := 0, body := 0) -> PackedStringArray:
 		"stun":say("stun foes","оглушать врагов"),"burn":say("set foes alight","поджигать врагов"),
 		"push":say("push foes back","отбрасывать врагов"),"pull":say("pull foes in","притягивать врагов"),
 		"fear":say("drive foes away","обращать врагов в бегство"),"panic":say("scatter foes","рассеивать врагов"),
+		"shrink":say("briefly shrink and disarm an ordinary foe","ненадолго уменьшить и обезоружить обычного врага"),
+		"transfigure":say("briefly turn an ordinary foe into a harmless object","ненадолго превратить обычного врага в безобидный предмет"),
 		"charm":say("briefly turn a foe into an ally","временно переманить врага"),
 		"mark":say("mark foes","метить врагов"),"heal":say("restore health on return","лечить при возврате"),
 		"damage":say("deal damage","наносить урон")}
@@ -335,6 +337,8 @@ static func _feature(key: String) -> String:
 		"refill":["recharging the shield with pickups","восстановление щита кристаллами"],
 		"retrieve":["crystal collection","сбор кристаллов"],"exchange":["a position swap","обмен местами"],
 		"dash":["a dash","рывок"],"backtrack":["retracing your steps","возврат по твоим следам"],
+		"shrink":["temporary shrinking","временное уменьшение"],
+		"transfigure":["a temporary transformation","временное превращение"],
 		"charm":["temporary allegiance","временный союз"],
 		"panic":["panic","паника"],"fear":["fear","страх"],"capture":["capture","захват"],
 		"manual_modes":["switchable modes","смена режима"],"sequence":["cycling modes","смена по очереди"],
@@ -531,6 +535,8 @@ static func _effect(p: Dictionary, e: Dictionary) -> String:
 		"stun","hold": return term(kind)+" "+Ui.seconds(e.duration)
 		"fear": return say("Flee for ","Бегство на ")+Ui.seconds(e.duration)
 		"panic": return say("Run erratically for ","Паника на ")+Ui.seconds(e.duration)
+		"shrink": return say("Half size and speed, no attacks for %s","Вдвое меньше и медленнее, без атак на %s")%Ui.seconds(e.duration)
+		"transfigure": return say("Take the striking form’s appearance, stay still and harmless for %s","Облик ударившей формы, неподвижность и безвредность на %s")%Ui.seconds(e.duration)
 		"charm": return say("Join your side for %s, up to one 6 HP strike","Союзник на %s, один удар до 6 HP")%Ui.seconds(e.duration)
 		"burn": return term(kind)+" %d × %d / "%[e.ticks,e.amount]+Ui.seconds(e.interval)
 		"streak": return term(kind)+" × %d"%e.threshold

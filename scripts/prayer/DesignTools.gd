@@ -13,7 +13,7 @@ const Bindings := preload("res://scripts/spells/SpellBindings.gd")
 const Refiner := preload("res://scripts/prayer/DesignRefiner.gd")
 const REVIEW := ["compose","adjust_cast","refine"]
 const CADENCES := ["adaptive","1s","2s","3s","4s","5s","6s"]
-const EFFECTS := ["damage","slow","push","pull","stun","burn","fear","panic","charm"]
+const EFFECTS := ["damage","slow","push","pull","stun","burn","fear","panic","charm","shrink","transfigure"]
 const ELEMENTS := ["neutral","ember","frost","venom","storm"]
 const DESCRIPTIONS := {
 	"sketch":"Start with the physical trick that makes this idea distinctive. Lock its signature first. Part 1 is main, 2–4 are reactions in order. Prefer adaptive recharge. Draw the features a player could recognize without a label. Front faces right. Mirrored pairs go left and right.",
@@ -46,7 +46,7 @@ Aim nearest for attacks or cursor without a foe. Away opposes nearest threat, ba
 Use lob to fly up and descend, fall to drop from above. Both land after 24–42 ticks at cursor or chosen foe, up to 480 px. Contact begins on landing. on_land is independent of hitting anyone. Use only disk forms, no attachment. For 2–3 parallel copies use placement row across aim or column along it. For a group ahead choose row, offset 60, follow_owner.
 Ticks 60/s. Brief, medium, lasting are 48,90,150 ticks except blades. delay precedes creation. attach source rides parent, victim follows a foe on cast or contact. For sustained damage to one foe choose fixed, victim_only and repeat. Retrace on_expiry of one brief or medium form. Reaction art can reuse, recolor, draw an accent or use a distinct figure.
 options=[] unless needed. One utility per form. Barrier protects during life. refill_barrier alone collects crystals to repair itself. Restore heals on creation. Drain requires a paid hit and physical return. Dash moves hero along aim. Backtrack reverses recent footsteps and needs walking. Exchange swaps with an ordinary foe. Retrieve collects materials.
-Ordinary foes can flee (fear), zigzag (panic), join your side and attack once (charm), or be stunned. One per hit. Capture and vitality require companions. convert_defeat raises an ally. on_destroyed needs real HP loss. Intercept needs a companion or disk field. on_first_block follows first absorption or interception.
+Ordinary foes can flee (fear), zigzag (panic), join your side and attack once (charm), shrink to half size and lose attacks, transfigure into an immobile harmless version of the hitting part’s artwork, or be stunned. These wear off and bosses resist. One per hit. Capture and vitality require companions. convert_defeat raises an ally. on_destroyed needs real HP loss. Intercept needs a companion or disk field. on_first_block follows first absorption or interception.
 Walls require straight disk motion. on_wall means the form hit a wall. on_slam needs push or pull forcing a foe to a wall. Ramp changes speed, radius or melee reach. Distance is actual flight this cast. hit_streak extends the next melee strike until a miss. widen_on_move and tighten_on_move adjust an orbit continuously.
 For alternatives put choice on main. Each on_cast becomes an alternative. Sequence cycles, seeded varies reproducibly, manual switches A/B with shared cooldown. only_if guards creation or contact. Approaching and retreating refer to PLAYER walking, never enemy motion. A fixed ambush activates by ordinary contact without a guard. Still needs 18 ticks. Use strongest for large foes. Avoid boss-only unless explicitly asked. When incoming_enemy_shots is false, interception does nothing next wave. For protection use barrier. For an explicitly requested specialty keep it and consider a separate ordinary payoff."""
 	if "adjust_cast" in names:
@@ -189,7 +189,7 @@ static func _reject(error: Dictionary) -> Dictionary:
 		"OVER_HORIZON":
 			reason.hint = "Use briefer durations or earlier reactions. All effects must end by 8 seconds."
 		"HARD_CONTROL_CONFLICT":
-			reason.hint = "Choose only one of fear, panic, charm, capture or stun for each hit. A separate later reaction can use a different order after immunity ends."
+			reason.hint = "Choose only one of fear, panic, charm, shrink, transfigure, capture or stun for each hit. A separate later reaction can use a different order after immunity ends."
 		"UNCHANGED":
 			reason.hint = "Identical to the existing plan. Offer the checked plan if available. Otherwise change the missing physical behavior."
 	if not reason.has("hint") and reason.code.begins_with("OVER_"):

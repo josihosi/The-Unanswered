@@ -365,6 +365,12 @@ func _label(at: Vector2, content: String, color: Color) -> void:
 	draw_string_outline(font,at,content,HORIZONTAL_ALIGNMENT_LEFT,-1,14,4,INK)
 	draw_string(font,at,content,HORIZONTAL_ALIGNMENT_LEFT,-1,14,color)
 
+func transformed_frame(state: Dictionary) -> Texture2D:
+	var idx: int = state.art-1
+	var elapsed: int = game.tick-state.start
+	var frame := 0 if reduced else floori(elapsed*4.0/game.spell.art[idx].period)%4
+	return sheets[idx].idle[frame].texture
+
 func _state() -> void:
 	var rows := {}
 	for state in game.statuses.values():
@@ -379,6 +385,13 @@ func _state() -> void:
 			"slow":
 				for i in 2: draw_line(at+Vector2(-9,17+i*4),at+Vector2(9,17+i*4),FRIEND,2)
 	for state in game.holds.values():
+		if state.kind in ["shrink","transfigure"] and game.world.foes.has(state.target):
+			var point: Vector2 = game.world.foes[state.target].pos
+			var time: float = (state.end-game.tick)/float(state.end-state.start)
+			if state.kind=="transfigure":
+				draw_texture_rect(transformed_frame(state),Rect2(point-Vector2.ONE*16,Vector2.ONE*32),false)
+			var radius := 12 if state.kind=="shrink" else 21
+			draw_arc(point,radius,-PI/2,-PI/2+TAU*time,24,WARM,1.5)
 		if state.kind in ["fear","panic","charm"] and game.world.foes.has(state.target):
 			var pos: Vector2 = game.world.foes[state.target].pos
 			if state.kind=="charm":

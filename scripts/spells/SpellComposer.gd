@@ -100,7 +100,7 @@ func _payload(effects: Array, element: String, uses: int) -> int:
 			"push","pull": list.append({"kind":name,"amount":15 if uses<=3 else 10})
 			"slow": list.append({"kind":"slow","duration":24,"amount":25 if uses<=4 else 15})
 			"stun": list.append({"kind":"stun","duration":12 if uses<=3 else 6})
-			"fear","panic","charm":
+			"fear","panic","charm","shrink","transfigure":
 				list.append({"kind":name,"duration":Options.INFLUENCE[name][clampi(uses-2,0,2)]})
 			"hold": list.append({"kind":"hold","duration":30})
 			"burn":

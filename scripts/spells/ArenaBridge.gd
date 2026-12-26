@@ -130,6 +130,4 @@ func direct(id: int, order: String, direction: Vector2) -> void:
 	super.direct(id,order,direction)
 	var enemy = GameManager.enemies.get(id)
 	if not is_instance_valid(enemy) or enemy.generation!=_generation: return
-	if enemy.order!=order: enemy.damage_timer = 0.0
-	enemy.order = order
-	enemy.directed = direction
+	enemy.apply_order(order,direction)
