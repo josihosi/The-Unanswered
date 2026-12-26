@@ -424,6 +424,8 @@ func _surface(left: int) -> Dictionary:
 				# drawing if the proposed sequence cannot be demonstrated.
 				if (left>=4 or "offer" in options) and not Weave.links(_plan).is_empty():
 					options.append("change_link")
+				if (left>=4 or "offer" in options) and not Weave.group_options(_plan).is_empty():
+					options.append("change_group")
 			if options.is_empty(): options.append("ask")
 			options.append("decline")
 			return {"names":options,"sections":[]}
@@ -525,6 +527,11 @@ func _next() -> void:
 		if "change_link" in _legal:
 			request.context.links = Weave.links(_plan)
 			request.children = request.context.links.map(func(pair):return pair.child)
+		if "change_group" in _legal:
+			var menu := Weave.group_options(_plan)
+			request.context.cast_starts = menu.cast_starts
+			if not menu.detach_from_parent.is_empty(): request.context.detach_from_parent = menu.detach_from_parent
+			request.groups = menu.groups
 		if not _plan.get("alternative",{}).is_empty(): request.context.substitute = _plan.alternative.changes
 		if _plan.has("trial"):
 			request.context.tested_proposal = _plan.handle
@@ -613,7 +620,7 @@ func _complete(ticket: Dictionary, reply: Dictionary) -> void:
 		_feedback(reply,{"ok":true,"draft":draft,"feedback":{"ok":true,"section":_page}})
 		return
 	var prior_plan := _plan.merged(_requirements,true) if reply.name in ["sketch","sketch_action"] else _plan
-	var direct_edit: bool = reply.name in ["change_part","change_link"]
+	var direct_edit: bool = reply.name in ["change_part","change_link","change_group"]
 	var correcting: bool = (direct_edit or reply.name=="amend_action") and _plan.has("behavior") and not _reading.is_empty() and _start_draft!=draft
 	if correcting and not direct_edit: _attempted_fix = true
 	var result: Dictionary
@@ -628,6 +635,8 @@ func _complete(ticket: Dictionary, reply: Dictionary) -> void:
 		result = Weave.change(args,_plan,_reading,draft,_requirements,revision,book.history)
 	elif reply.name=="change_link":
 		result = Weave.change_link(args,_plan,_reading,draft,_requirements,revision,book.history)
+	elif reply.name=="change_group":
+		result = Weave.change_group(args,_plan,_reading,draft,_requirements,revision,book.history)
 	elif reply.name=="illustrate":
 		result = Weave.illustrate(args,_plan,draft,revision,book.history)
 	elif reply.name in ["sketch_action","amend_action"] and not _reading.is_empty():
@@ -640,7 +649,7 @@ func _complete(ticket: Dictionary, reply: Dictionary) -> void:
 		# once if the existing turn still covers a trial and an offer.
 		_attempted_fix = result.ok or _rejected_edit or result.feedback.get("code")=="UNCHANGED"
 		if not result.ok: _rejected_edit = true
-	if result.ok and (correcting or reply.name=="change_link"):
+	if result.ok and (correcting or reply.name in ["change_link","change_group"]):
 		_retained = {"draft":draft,"plan":_plan,"requirements":_requirements.duplicate(true),"gaps":_checked_gaps,
 			"evidence":_evidence.duplicate(true),"history_size":_transcript.size()}
 	if not comparison.is_empty(): result.comparison = comparison
@@ -725,7 +734,7 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 			if reply.name=="precision_cast": _context.previous_launch = _previous_launch(false)
 			if result.has("plan"):
 				_plan = result.plan
-				if reply.name in ["sketch","sketch_action","accept_adjustment","amend_action","weave","change_part","change_link"]: _lock_intent(_plan)
+				if reply.name in ["sketch","sketch_action","accept_adjustment","amend_action","weave","change_part","change_link","change_group"]: _lock_intent(_plan)
 				_page = "design"
 			_record_evidence(reply,feedback)
 	else:
@@ -775,12 +784,12 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 			if repairs>=3 or previous.get("name","")=="weave" and previous.args==reply.args:
 				_advanced = "graph"
 				feedback.hint = feedback.get("hint","")+" The plan failed again. Use the detailed editor to preserve those relationships."
-		if reply.name in ["change_part","change_link"] and not _attempted_fix and turn_limit-decisions>=3:
+		if reply.name in ["change_part","change_link","change_group"] and not _attempted_fix and turn_limit-decisions>=3:
 			feedback.drawing = _plan.handle
 			if _plan.has("trial"): feedback.proposal = _plan.handle
 			var advice := " One retry. Keep the declared attack. Correct the linked paths and event together." if feedback.get("code")=="IMPACT_SOURCE" and "change_link" in _surface(turn_limit-decisions).names else " One retry. Change the invalid selection or keep the current drawing."
 			feedback.hint = feedback.get("hint","")+advice
-		elif reply.name in ["amend_action","change_part","change_link"] and _plan.has("trial") and draft!=_start_draft:
+		elif reply.name in ["amend_action","change_part","change_link","change_group"] and _plan.has("trial") and draft!=_start_draft:
 			feedback.proposal = _plan.handle
 			feedback.hint = "The tested proposal is intact. Offer that proposal now with honest limitations."
 		if reply.name in ["compose_action","illustrate"] and _limitation in ["NO_PAYOFF","OUTLIER","UNPAID_BANK"] and _plan.has("profiles"):
@@ -791,7 +800,7 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 			feedback.hint = C.HINTS[feedback.code]
 		if reply.name=="present" and feedback.get("code")!="INCOMPLETE": _page = "edit"
 	decision_complete.emit(reply.name,feedback.get("code","OK"))
-	if result.ok and reply.name in ["sketch_action","accept_adjustment","amend_action","weave","change_part","change_link"]:
+	if result.ok and reply.name in ["sketch_action","accept_adjustment","amend_action","weave","change_part","change_link","change_group"]:
 		# Only the game's normalized, closed action facts. Never include
 		# raw model arguments, drawings, supplied identifiers or player text.
 		action_preview.emit({"revision":revision,"trigger":_plan.trigger,"choices":_plan.actions.cast_parts,
@@ -827,7 +836,7 @@ func _record_evidence(reply: Dictionary, feedback: Dictionary) -> void:
 	# Keep only accepted reference edges. A new sketch starts a fresh proof.
 	var item := {"id":reply.id,"name":reply.name,"model":reply.get("model",""),"args":{},"feedback":{"ok":true}}
 	match reply.name:
-		"amend_action","change_part","change_link":
+		"amend_action","change_part","change_link","change_group":
 			item.args.drawing = reply.args.drawing
 			item.feedback.drawing = feedback.drawing
 			item.feedback.silhouette = feedback.silhouette
@@ -947,13 +956,22 @@ func _balanced(proof: Dictionary) -> void:
 			if not _reading.is_empty():
 				var link: Dictionary = edit.plan.get("relation",{})
 				var addition: Dictionary = edit.plan.get("addition",{})
-				var tests: Dictionary = link.get("tests",addition.get("tests",_reading.facts))
+				var selection: Dictionary = edit.plan.get("regroup",{})
+				var tests: Dictionary = link.get("tests",addition.get("tests",selection.get("tests",_reading.facts)))
 				var measured := Measure.assess(tests,proof.get("witness",{}),edit.plan.get("assigned",[]))
 				if not addition.is_empty() and not Measure.added(addition,measured,edit.plan.trial):
 					_feedback(call,{"ok":false,"feedback":{"ok":false,"code":"ADDITION_UNSEEN",
 						"difference":{"part":addition.part,"requires":addition.requires}}})
 					return
 				var revised := []
+				if not selection.is_empty():
+					if not Measure.regrouped(selection,measured,edit.plan.trial,proof.witness):
+						_feedback(call,{"ok":false,"feedback":{"ok":false,"code":"GROUP_UNSEEN",
+							"difference":{"cast_starts":selection.starts,"unverified":edit.plan.trial.unverified}}})
+						return
+					# The edit can only replace timing at launch, and the
+					# trial above had to prove all other original properties.
+					revised = range(1,1+measured.items.size())
 				if not link.is_empty():
 					if not Measure.linked(link,measured,edit.plan.trial,proof.witness):
 						_feedback(call,{"ok":false,"feedback":{"ok":false,"code":"LINK_UNSEEN",
@@ -967,7 +985,8 @@ func _balanced(proof: Dictionary) -> void:
 					# For a same-turn amendment demand a gain on the locked
 					# reading. A player's deliberate new turn is not a repair.
 					var delta := Measure.amendment(prior,measured,revised)
-					if not delta.is_empty() and (call.name!="retune_action" or delta.code!="NO_GAIN"):
+					var gained: bool = call.name=="retune_action" or selection.get("mode","")=="together"
+					if not delta.is_empty() and (not gained or delta.code!="NO_GAIN"):
 						_feedback(call,{"ok":false,"feedback":{"ok":false,"code":delta.code,
 							"proposal":_plan.handle,"difference":delta,"hint":"Keep the earlier measured result. Disclose its remaining limits."}})
 						return
@@ -1006,10 +1025,12 @@ func _balanced(proof: Dictionary) -> void:
 	if not _reading.is_empty():
 		var link: Dictionary = _plan.get("relation",{})
 		var addition: Dictionary = _plan.get("addition",{})
-		var tests: Dictionary = link.get("tests",addition.get("tests",_reading.facts))
+		var selection: Dictionary = _plan.get("regroup",{})
+		var tests: Dictionary = link.get("tests",addition.get("tests",selection.get("tests",_reading.facts)))
 		var reading_check := Measure.assess(tests,proof.get("witness",{}),_plan.get("assigned",[]))
-		if not link.is_empty() or not addition.is_empty():
+		if not link.is_empty() or not addition.is_empty() or not selection.is_empty():
 			checked.original_check = Measure.assess(_reading.facts,proof.get("witness",{}),_plan.assigned)
+		if not selection.is_empty(): checked.revised_group = {"mode":selection.mode,"cast_starts":selection.starts}
 		if not link.is_empty(): checked.revised_link = [link.source,link.child]
 		if not addition.is_empty(): checked.added_effect = {"part":addition.part,"requires":addition.requires}
 		checked.wish_check = reading_check
@@ -1030,6 +1051,10 @@ func _balanced(proof: Dictionary) -> void:
 		caveats.append("appearance_only")
 	if _requirements.has("actions"):
 		var check := Design.Proof.assess(_requirements.actions,proof.witness)
+		if checked.has("revised_group") and not Measure.regrouped(_plan.regroup,checked.wish_check,check,proof.witness):
+			_feedback(call,{"ok":false,"feedback":{"ok":false,"code":"GROUP_UNSEEN",
+				"hint":"The final trial could not verify the edited alternatives. Do not claim them."}})
+			return
 		if checked.has("added_effect") and not Measure.added(_plan.addition,checked.wish_check,check):
 			_feedback(call,{"ok":false,"feedback":{"ok":false,"code":"ADDITION_UNSEEN",
 				"hint":"The added effect was not confirmed on its original actor. Do not claim it."}})

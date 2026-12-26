@@ -336,6 +336,21 @@ static func linked(pair: Dictionary, measured: Dictionary, trial: Dictionary, wi
 				return true
 	return false
 
+static func regrouped(change: Dictionary, measured: Dictionary, trial: Dictionary, witness: Dictionary) -> bool:
+	# Selection is the only mutable dimension. Every effect and its
+	# dependencies still need evidence, with the right branch boundaries.
+	if not trial.unverified.is_empty() or not measured.unconfirmed.is_empty(): return false
+	var found := []
+	for episode in witness.get("episodes",[]):
+		var starts := []
+		for row in episode:
+			if row[0] in change.starts and row[1]<0 and row[0] not in starts: starts.append(row[0])
+		if change.mode=="together":
+			if starts.size()==change.starts.size(): return true
+		elif starts.size()>1: return false
+		elif starts.size()==1 and starts[0] not in found: found.append(starts[0])
+	return change.mode!="together" and found.size()==change.starts.size()
+
 static func added(addition: Dictionary, measured: Dictionary, trial: Dictionary) -> bool:
 	if addition.part not in trial.verified_parts: return false
 	var row: Dictionary = measured.items[addition.part-1]

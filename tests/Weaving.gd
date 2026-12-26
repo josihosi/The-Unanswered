@@ -72,6 +72,7 @@ func run(runner):
 	Ui.language = "en"
 	_protocol()
 	if not await _links(): return false
+	if not await _groups(): return false
 	if not await _checked(): return false
 	if not await _preserve(): return false
 	if not await _addition(): return false
@@ -294,6 +295,60 @@ func _links() -> bool:
 			speaker.rejected.front().code==("KEPT_PROPOSAL" if post else "KEPT_DRAWING") and
 			s.current_offer().quote.power==original_price and not s.current_offer().report.has("revised_link"),
 			"restore charged handles and remove abandoned edits after redraw "+str(post))
+	return true
+
+func _groups() -> bool:
+	var steps := [after("parent_born",part("shot","straight_at_enemy",["damage"])),
+		after("parent_born",part("shot","straight_at_enemy",["poison"]))]
+	var bundle := idea(part("shot","straight_at_enemy",["slow"]),steps,
+		{"avoid":[{"effect":"random","first_word":1,"last_word":0}]})
+	var initial := W.start(bundle,"test",Compiler.blank(),{},0,{})
+	t.check(initial.ok,"initial grouped pricing "+str(initial.feedback.get("code","OK")))
+	if not initial.ok: return false
+	var menu := W.group_options(initial.plan)
+	t.check(menu=={"cast_starts":[1,2,3],"detach_from_parent":[2,3],"groups":["alternate_on_successive_casts"]},
+		"no random, three-way toggle or duplicate selection in the correction menu")
+	var arg := {"drawing":1,"group":"alternate_on_successive_casts"}
+	var change := W.change_group(arg,initial.plan,initial.reading,Compiler.blank(),{},1,{})
+	t.check(change.ok,"regrouped pricing "+str(change.feedback.get("code","OK")))
+	if not change.ok: return false
+	var duplicate := bundle.duplicate(true)
+	duplicate.then[1].actor_after.enemy_effects = ["damage"]
+	var earlier := W.start(duplicate,"test",Compiler.blank(),{},0,{})
+	t.check(earlier.ok and W.change_group(arg,earlier.plan,earlier.reading,Compiler.blank(),{},1,{}).feedback.get("code")=="SAME_BRANCH",
+		"regrouping never counts duplicate effects as different mechanics")
+	t.check(change.plan.actions.cast_parts=="cycle_between_casts" and change.plan.actions.then.all(func(s):return s.when=="also_on_cast")
+		and initial.plan.actions.then.all(func(s):return s.when=="when_parent_appears") and
+		change.plan.regroup.tests.essential.all(func(c):return "sequence_selection" in c.observations and c.parent_part==0),
+		"one priced edit changes every launch while preserving the original")
+	for bad in [{"drawing":0},{"group":"random_one_each_cast"},{"group":"choose_A_or_B"},{"bonus":true}]:
+		t.check(not W.change_group(arg.merged(bad,true),initial.plan,initial.reading,Compiler.blank(),{},1,{}).ok,
+			"closed cast correction")
+	for attached in [part("trail","along_parent_path",["set_alight"]),part("shot","straight_at_enemy",["copy_parent_attack"])]:
+		var pair := W.start(idea(part("shot","straight_at_enemy",["damage"]),[after("parent_born",attached)]),"test",Compiler.blank(),{},0,{})
+		t.check(pair.ok and W.group_options(pair.plan).is_empty(),"never separate a donor or attached trail")
+	var observed := {"episodes":[[[1,-1]],[[2,-1]],[[3,-1]]]}
+	var same := {"episodes":[[[1,-1],[2,-1],[3,-1]]]}
+	var verified := {"unverified":[]}
+	var check := {"unconfirmed":[]}
+	t.check(Measure.regrouped(change.plan.regroup,check,verified,observed) and
+		not Measure.regrouped(change.plan.regroup,check,verified,same) and
+		not Measure.regrouped(change.plan.regroup,check,{"unverified":[[2,"slow"]]},observed),
+		"every alternative must be witnessed separately with its own effects")
+	for late in [false,true]:
+		await _new_visit(6)
+		var sequence := [["weave",bundle]]
+		if late: sequence.append(["illustrate",art(3)])
+		sequence.append(["change_group",arg.merged({"drawing":sequence.size()},true)])
+		sequence.append(["illustrate",art(3,"far",sequence.size())])
+		sequence.append(R.offer(["met","met","met"],sequence.size()))
+		speaker.script_calls = sequence
+		await _submit("Three different effects in rotation, never at random")
+		if not await _await_offer("retest complete cast group"): return false
+		var report: Dictionary = s.current_offer().report
+		t.check(speaker.handled and speaker.valid_request and speaker.rejected.is_empty() and
+			report.get("revised_group",{}).get("mode")==arg.group and report.wish_check.unconfirmed.is_empty()
+			and not report.original_check.unconfirmed.is_empty(),"honest comparison before and after regrouping")
 	return true
 
 func _checked() -> bool:

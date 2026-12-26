@@ -367,7 +367,7 @@ func _wave() -> void:
 		if plan.has("reading") and runtime.monitor:
 			var checked := preload("res://scripts/spells/WishMeasure.gd").assess(plan.reading,trace,plan.get("assigned",[]))
 			_note("EVIDENCE wish_payoffs="+JSON.stringify(checked))
-			for update in ["relation","addition"]:
+			for update in ["relation","addition","regroup"]:
 				if not plan.has(update): continue
 				var revised := preload("res://scripts/spells/WishMeasure.gd").assess(plan[update].tests,trace,plan.get("assigned",[]))
 				_note("EVIDENCE "+update+"_payoffs="+JSON.stringify(revised))
@@ -530,7 +530,7 @@ func _evidence(spell: Dictionary) -> void:
 		var assessment := {"self":trial.comparison,"tested":trial.wish_check}
 		if trial.has("original_check"):
 			assessment.original = trial.original_check
-			for key in ["added_effect","revised_link"]:
+			for key in ["added_effect","revised_link","revised_group"]:
 				if trial.has(key): assessment[key] = trial[key]
 		_note("COMPARISON "+JSON.stringify(assessment))
 	var fit: String = "conditional" if warning!="" and spell.style.fit=="direct" else spell.style.fit
