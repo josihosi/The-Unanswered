@@ -176,7 +176,7 @@ static func schedule(engine, root: Dictionary, rid: int, e: Dictionary) -> void:
 		# during overlap, on a missed contact or every rendered frame.
 		var number: int = e.get("hit_number",0)
 		if number==0: return
-		var draw := Choices.draw(engine.world.run_seed,engine.spell.mechanics,root.cast_ordinal,rid,e.source,number)
+		var draw := Choices.draw(engine.world.run_seed,engine.spell.draw_key,root.cast_ordinal,rid,e.source,number)
 		engine.record("roll",{"id":e.source,"target":-e.subject,"ordinal":number,"slot":rid,"value":draw})
 		if draw!=0: return
 	var times: int = 1 if e.name == "timer" else r.repeat

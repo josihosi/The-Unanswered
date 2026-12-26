@@ -3,8 +3,8 @@ extends RefCounted
 ## or the test transport is included in a release or visible to the provider.
 const PASSIVE := {"kind":"passive"}
 
-static func detail(role: String, shape: String, place: String, pose: String, ink := "accent") -> Dictionary:
-	return {"role":role,"shape":shape,"place":place,"pose":pose,"ink":ink}
+static func detail(role: String, shape: String, place: String, pose: String, ink := "accent", size := "normal", direction := "auto") -> Dictionary:
+	return {"role":role,"shape":shape,"place":place,"pose":pose,"ink":ink,"size":size,"direction":direction}
 
 static func sketch(trigger := "invoke", shape := "diamond", motion := "still", palette := "ice", details := []) -> Dictionary:
 	return {"trigger":trigger,"cadence":"adaptive","signature":[],"interactions":[],"essentials":[],"avoid":[],

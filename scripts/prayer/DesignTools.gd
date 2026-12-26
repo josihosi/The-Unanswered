@@ -16,7 +16,7 @@ const CADENCES := ["adaptive","1s","2s","3s","4s","5s","6s"]
 const EFFECTS := ["damage","slow","push","pull","stun","burn","fear","panic","charm"]
 const ELEMENTS := ["neutral","ember","frost","venom","storm"]
 const DESCRIPTIONS := {
-	"sketch":"Start with the physical trick that makes this idea distinctive. Lock its signature rules first. Part 1 is main and 2,3,4 are reactions in order. Draw a recognizable outline. Mirrored pairs go left and right. Front faces right. Prefer adaptive recharge.",
+	"sketch":"Start with the physical trick that makes this idea distinctive. Lock its signature first. Part 1 is main, 2–4 are reactions in order. Prefer adaptive recharge. Draw the features a player could recognize without a label. Front faces right. Mirrored pairs go left and right.",
 	"compose":"Complete behavior for this drawing. Main starts on cast. For each reaction choose its actual parent. on_spawn fires from each parent at birth. on_cast is independent of any parent. Use [] for absent lists. touch hits distinct foes, repeat can reapply. Choose effects explicitly. Connections join copies of one body.",
 	"offer":"Send this checked proposal to the player. List every requested feature omitted or changed in omissions. Use [] only for a faithful design. The game simulates it before the player can choose.",
 	"adjust_cast":"Change only trigger or recharge on this proposal. Copy unchanged choices. All artwork and behavior are preserved.",
@@ -34,6 +34,7 @@ static func instructions(names: Array) -> String:
 	if "sketch" in names:
 		result += """
 Usually sketch → compose → offer. Imagine what someone watching should see happen. Identify the unusual verb, who or what changes, the cause, target, order, and how it ends. A bare object suggests a characteristic action. Keep that action even if scaled down. An element is cosmetic unless you choose its physical effect.
+Draw the outline before decoration. Use long thin axes for long implements, upright or broad bodies for different profiles. Give 1–2 identifying features large or huge size. For creatures include face and articulated limbs or wings. For tools include working end and grip. Emphasize moving anatomy over sparkles. Only mirrored pairs duplicate.
 In signature, choose the closest physical rules for those parts, or [] if none fit. They are executable commitments. Part 1 acts first. Parts 2–4 are its reactions in order. Each rule fixes one property. Distinguish sticking with a foe, moving to a different foe, transferring one object among many foes, and independent targets. Growth over distance differs from hitting more enemies. Use no more than one path and one timing rule per part.
 In interactions, specify 1-2 distinctive outcomes with their cause and acting form. Prefer the payoff over generic casting or damage. Use any only where unstated. Essentials holds other defining properties and limitations. Avoid contains explicit prohibitions only. auto acts by itself, invoke uses a key, hurt requires actual damage. Prefer adaptive. Reserve precision_cast for gates, shared damage, custom channels or copying a prior cast."""
 	if "compose" in names:
@@ -55,10 +56,12 @@ For alternatives put choice on main. Each on_cast becomes an alternative. Sequen
 	return result
 
 static func _motif() -> Dictionary:
-	var detail := C._object({"role":C._enum(["head","eye","limb","wing","crest","tail","shell","appendage","ornament","effect"]),
-		"shape":C._enum(Layout.SHAPES),"place":C._enum(Layout.PLACES),"ink":C._enum(["dark","accent","glow"]),
+	var detail := C._object({"role":C._enum(["head","eye","limb","wing","crest","tail","shell","appendage","ornament","effect","edge","shaft","grip","jaw"]),
+		"shape":C._enum(Layout.SHAPES),"place":C._enum(Layout.PLACES),
+		"size":C._enum(["small","normal","large","huge"]),"direction":C._enum(Layout.DIRECTIONS),
+		"ink":C._enum(["dark","accent","glow"]),
 		"pose":C._enum(["still","breathe","blink","stride","flap","sway","extend","rotate"])})
-	return C._object({"silhouette":C._enum(Layout.SHAPES),"aspect":C._enum(["round","wide","tall"]),
+	return C._object({"silhouette":C._enum(Layout.SHAPES),"aspect":C._enum(Layout.SPANS.keys()),
 		"palette":C._enum(C.PALETTES),"motion":C._enum(["still","walk","crawl","fly","bank"]),
 		"details":C._list(detail,5,0)})
 

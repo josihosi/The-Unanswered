@@ -270,13 +270,14 @@ static func compile(spec: Dictionary, final := true, prior := {}, upgrades := []
 		body.erase("art")
 		body.erase("cue")
 	var mechanics := C.fingerprint([C.RULES, d.cast, cooldown, bodies, d.rules, d.payloads, d.channels, d.copy, copy_aim])
+	var draw_key := C.fingerprint([C.DRAW_DOMAIN, d.cast, cooldown, bodies, d.rules, d.payloads, d.channels, d.copy, copy_aim])
 	var topology := []
 	for r in d.rules:
 		topology.append([r.source, r.event, r.select.kind, r.actions.map(func(a): return [a.kind, a.get("body"), a.get("payload")])])
 	var identity := C.fingerprint([C.RULES, Art.VERSION, spec, upgrades, cost, copied])
 	var record := {"source": spec.duplicate(true), "effective": d, "trigger": d.cast.trigger,
 		"cooldown": cooldown, "children": graph.children, "choice":graph.choice, "bounds": cost, "style": d.style, "art": d.drawings,
-		"atlas_bytes": bytes, "id": identity, "mechanics": mechanics, "topology": C.fingerprint(topology),
+		"atlas_bytes": bytes, "id": identity, "mechanics": mechanics, "draw_key":draw_key, "topology": C.fingerprint(topology),
 		"upgrades": upgrades.duplicate(true), "copy_id": copied, "copy_aim": copy_aim}
 	result.spell = Compiled.new(C.freeze(record))
 	return result

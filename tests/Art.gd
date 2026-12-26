@@ -25,12 +25,41 @@ func _silhouettes(t) -> void:
 				for frame in tracks[track]:
 					signature.append_array(Art.image(drawing,frame.pixels).get_data())
 			var hash_bytes := signature.hex_encode().sha256_text()
-			t.check(signature.size()==16*4*24*24 and not seen.has(hash_bytes),
+			t.check(signature.size()==16*4*drawing.size*drawing.size and not seen.has(hash_bytes),
 				"distinct RGBA atlas "+aspect+" "+shape+" vs "+seen.get(hash_bytes,""))
 			seen[hash_bytes] = shape
 
+func _hierarchy(t) -> void:
+	var details := [V.detail("head","drop","front","breathe"),
+		V.detail("eye","ellipse","face","blink","dark","small"),
+		V.detail("wing","chevron","upper_pair","flap","glow","large"),
+		V.detail("tail","fork","back","sway","accent","normal","left")]
+	var figure: Dictionary = V.sketch("auto","capsule","fly","jade",details).figure
+	var result := Layout.layout(figure)
+	t.check(result.has("drawing"),"articulated hierarchical figure")
+	if not result.has("drawing"): return
+	var rig: Dictionary = result.drawing
+	var art := Art.raster(rig)
+	t.check(rig.parts[2].parent==2 and rig.parts[3].mirror=="part" and art.metrics.parts==6 and
+		art.tracks.fly[0].pixels!=art.tracks.fly[1].pixels and art.tracks.idle[2].pixels!=art.tracks.idle[0].pixels,
+		"eyes follow head, mirrored wings vary by frame and the face blinks")
+	var short := V.sketch("invoke","rectangle","bank","ash",
+		[V.detail("grip","capsule","back","still","dark"),V.detail("edge","fork","front","extend","accent","small")])
+	short.figure.aspect = "slender"
+	var heavy: Dictionary = short.figure.duplicate(true)
+	heavy.details[1].size = "huge"
+	heavy.details[1].direction = "rising"
+	var first: Dictionary = Layout.layout(short.figure).drawing
+	var second: Dictionary = Layout.layout(heavy).drawing
+	t.check(first.parts[2].w<second.parts[2].w and first.parts[2].turn!=second.parts[2].turn and second.sockets[0].part==2,
+		"working end changes independently of the grip")
+	for shape in Layout.SHAPES:
+		var small := Layout.accent(shape,"amber")
+		t.check(not Art.raster(small).has("code"),"secondary glyph remains readable "+shape)
+
 func run(t):
 	_silhouettes(t)
+	_hierarchy(t)
 	var mesh := D.silk()
 	var result := Art.raster(mesh)
 	t.check(not result.has("code") and result.metrics.parts==23,"jointed subtree expansion")

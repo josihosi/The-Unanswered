@@ -2,7 +2,7 @@ extends RefCounted
 ## Pixel art is independent of every gameplay radius and damage calculation.
 ## Frames store ink indices 1..4. Zero is transparent.
 const Contract := preload("res://scripts/spells/SpellContract.gd")
-const VERSION := "joint-5"
+const VERSION := "joint-6"
 const X := [1024, 946, 724, 392, 0, -392, -724, -946, -1024, -946, -724, -392, 0, 392, 724, 946]
 const WAVE := [0, 1, 0, -1]
 const PALETTES := {
@@ -34,6 +34,8 @@ static func _pose(p: Dictionary, track: String, frame: int, motion: String) -> V
 	if track == "impact" and p.role == "body": return Vector3i(-movement, 0, -angle)
 	if track == "idle" and p.pose == "breathe": return Vector3i(0, -movement, angle)
 	if track == "idle" and p.pose == "blink": return Vector3i(0, 0, 0)
+	if track=="idle" and p.pose in ["sway","flap","rotate"] and p.role!="body":
+		return Vector3i(0,0,clampi(angle,-1,1))
 	if track == motion:
 		match p.pose:
 			"stride": return Vector3i(movement, -absi(movement), angle)
@@ -67,6 +69,12 @@ static func _inside(shape: String, u: float, v: float, w: int, h: int) -> bool:
 			if mini(w,h) <= 2: return true
 			return absf(v if w>=h else u) <= 0.45
 		"diamond": return absf(u) + absf(v) <= 1.01
+		"ring": return r<=1.0 and r>=0.34
+		"fork": return (u < -0.15 and absf(v)<0.25) or (u>=-0.25 and (u<=0.15 or absf(v)>0.5))
+		"star": return r<=1.0 and (absf(u)+absf(v)<=0.77 or minf(absf(u),absf(v))<=0.21)
+		"trapezoid": return absf(u)<=0.72+0.28*v
+		"chevron": return absf(u-(0.52-1.30*absf(v)))<=0.46
+		"drop": return (u-0.28)*(u-0.28)/0.52+v*v<=1.0 or (u<=0.28 and absf(v)<(u+1.0)*0.90)
 		"wedge": return absf(v) * 2.0 <= 1.0 - u
 		"triangle": return absf(u) * 2.0 <= 1.0 + v
 		"taper": return absf(v) <= 0.65 - u * 0.35
@@ -147,6 +155,23 @@ static func _pixels(art: Dictionary, track: String, frame: int) -> Dictionary:
 				bounds[1] = mini(bounds[1], y)
 				bounds[2] = maxi(bounds[2], x)
 				bounds[3] = maxi(bounds[3], y)
+				# Define each overlapping part with a light-facing rim and
+				# a shadow. Keep thin strokes legible and all four inks local.
+				if size_px==32 and x>0 and y>0 and x+1<size_px and y+1<size_px:
+					var part_id := visible[index]
+					var top: bool = visible[index-size_px]!=part_id
+					var bottom: bool = visible[index+size_px]!=part_id
+					var left: bool = visible[index-1]!=part_id
+					var right: bool = visible[index+1]!=part_id
+					var layer: Dictionary = art.parts[part_id-1]
+					if layer.role=="eye" and layer.pose=="blink" and frame==2 and track=="idle": pass
+					elif layer.role=="eye":
+						if (top or left) and not (bottom or right): outline[index] = 4
+						elif not (top or left or bottom or right): outline[index] = 1
+					elif top and left: outline[index] = mini(4,pixels[index]+2)
+					elif (top and not bottom) or (left and not right): outline[index] = mini(4,pixels[index]+1)
+					elif (bottom and not top) or (right and not left): outline[index] = maxi(1,pixels[index]-1)
+					elif not (top or bottom or left or right) and pixels[index]==1: outline[index] = 2
 			elif (x > 0 and pixels[index-1]) or (x+1 < size_px and pixels[index+1]) \
 					or (y > 0 and pixels[index-size_px]) or (y+1 < size_px and pixels[index+size_px]):
 				outline[index] = 1
@@ -214,7 +239,14 @@ static func image(art: Dictionary, pixels: PackedByteArray) -> Image:
 	for y in art.size:
 		for x in art.size:
 			var ink := pixels[y * art.size + x]
-			if ink: img.set_pixel(x, y, PALETTES[art.palette][ink - 1])
+			if ink:
+				# Light from the upper left, quantized to the selected four
+				# inks. Keep the silhouette, sockets and alpha mask exact.
+				if ink==2 and art.size<32 and x>0 and y>0 and x+1<art.size and y+1<art.size:
+					var index: int = y*art.size+x
+					if pixels[index-art.size]<=1 or pixels[index-1]<=1: ink = 3
+					elif pixels[index+art.size]<=1 or pixels[index+1]<=1: ink = 1
+				img.set_pixel(x, y, PALETTES[art.palette][ink - 1])
 	return img
 
 static func atlas(art: Dictionary) -> Dictionary:

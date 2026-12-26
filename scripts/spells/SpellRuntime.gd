@@ -164,7 +164,7 @@ func switch_mode() -> bool:
 	return true
 
 func next_slot() -> int:
-	return Choices.slot(spell.choice,world.run_seed,spell.mechanics,stats.casts,manual)
+	return Choices.slot(spell.choice,world.run_seed,spell.draw_key,stats.casts,manual)
 
 func _ready(root: Dictionary) -> bool:
 	var slot: int = root.slot

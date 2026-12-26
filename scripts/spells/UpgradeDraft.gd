@@ -82,8 +82,8 @@ static func _unused_radius(s: Dictionary, change: Dictionary) -> bool:
 static func generate(context: Dictionary, balance: Balance) -> Dictionary:
 	var spell: Compiler.Compiled = context.spell
 	var rng := RandomNumberGenerator.new()
-	var salt := C.fingerprint([context.seed_value,context.visit,context.upgrades,C.RULES,
-		Balance.VERSION,spell.data.mechanics if spell else ""])
+	var salt := C.fingerprint([context.seed_value,context.visit,context.upgrades,C.DRAW_DOMAIN,
+		C.DRAFT_DOMAIN,spell.data.draw_key if spell else ""])
 	rng.seed = salt.left(15).hex_to_int()
 	var choices := []
 	if spell != null:

@@ -4,6 +4,10 @@ extends RefCounted
 
 const VERSION := "forge-4"
 const RULES := "ledger-6"
+# The version above expires old combat approvals. Keep random streams for
+# unchanged graphs stable across balance, logging and renderer revisions.
+const DRAW_DOMAIN := "ledger-5"
+const DRAFT_DOMAIN := "walk-6.0"
 const HZ := 60
 const RATE := 14
 const MAX_DECISIONS := 20
@@ -135,7 +139,7 @@ static func _rig() -> Dictionary:
 	var part := _object({"parent": _integer(0, 23).merged({"description":"Only the first part has parent 0. Part N>1 must use an earlier ID in 1..N-1. Use 1 to attach to the body."}), "role": _enum(["body", "head", "limb", "eye", "wing",
 		"tail", "shell", "crest", "appendage", "ornament", "effect"]),
 		"shape": _enum(["ellipse", "rectangle", "capsule", "diamond", "wedge", "triangle",
-		"crescent", "arc", "line", "taper"]), "w": _integer(1, 32), "h": _integer(1, 32),
+		"crescent", "arc", "line", "taper","ring","fork","star","trapezoid","chevron","drop"]), "w": _integer(1, 32), "h": _integer(1, 32),
 		"turn": _integer(0, 15), "pivot": _integer(0, 8), "socket": _integer(0, 8),
 		"x": xy, "y": xy, "z": _integer(-8, 8), "ink": _integer(0, 3),
 		"mirror": _enum(["none", "part", "tree"]).merged({"description":"Always none on the first part and inside a mirrored subtree. Mirror only a child."}),

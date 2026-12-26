@@ -3,11 +3,24 @@ extends RefCounted
 ## Pack each accent into a visible socket before the ordinary raster checks.
 ## Sprite space never supplies a reach, collision shape or gameplay anchor.
 const Raster := preload("res://scripts/spells/SpriteCompiler.gd")
-const SHAPES := ["ellipse","diamond","capsule","triangle","wedge","crescent","arc","rectangle","taper","line"]
-const PLACES := ["face","top","bottom","front","back","upper_pair","side_pair","lower_pair","feet_pair","horn_pair"]
+const SHAPES := ["ellipse","diamond","capsule","triangle","wedge","crescent","arc","rectangle","taper","line",
+	"ring","fork","star","trapezoid","chevron","drop"]
+const PLACES := ["face","top","bottom","front","back","upper_pair","side_pair","lower_pair","feet_pair","horn_pair",
+	"front_top","back_top","front_bottom","back_bottom","eye_pair","center"]
 const SLOTS := [Vector2i(3,-1),Vector2i(0,-7),Vector2i(0,7),Vector2i(7,0),Vector2i(-7,0),
-	Vector2i(6,-3),Vector2i(7,0),Vector2i(6,3),Vector2i(4,6),Vector2i(4,-6)]
-const PAIRS := [9,5,6,7,8]
+	Vector2i(6,-3),Vector2i(7,0),Vector2i(6,3),Vector2i(4,6),Vector2i(4,-6),
+	Vector2i(5,-5),Vector2i(-5,-5),Vector2i(5,5),Vector2i(-5,5),Vector2i(3,0),Vector2i.ZERO]
+const PAIRS := [9,5,6,7,8,14]
+const SPANS := {"round":Vector2i(15,15),"wide":Vector2i(18,9),"tall":Vector2i(9,18),
+	"slender":Vector2i(23,5),"upright":Vector2i(5,23),"compact":Vector2i(10,10),"broad":Vector2i(21,14)}
+const DIRECTIONS := ["auto","out","in","right","left","up","down","rising","falling"]
+const TURNS := {"right":0,"left":8,"up":12,"down":4,"rising":14,"falling":2}
+const ROLE := {"grip":"limb","jaw":"appendage","edge":"appendage","shaft":"appendage"}
+const WEIGHT := {"small":0.64,"normal":1.0,"large":1.38,"huge":1.80}
+const PARTS := {"eye":Vector2i(4,4),"head":Vector2i(10,9),"limb":Vector2i(9,4),"tail":Vector2i(11,5),
+	"wing":Vector2i(12,6),"crest":Vector2i(8,5),"shell":Vector2i(13,8),"appendage":Vector2i(10,5),
+	"ornament":Vector2i(6,5),"effect":Vector2i(7,5),"edge":Vector2i(14,6),"shaft":Vector2i(16,3),
+	"grip":Vector2i(9,4),"jaw":Vector2i(10,7)}
 
 static func _part(role: String, shape: String, w: int, h: int, pos: Vector2i, ink: int) -> Dictionary:
 	return {"role":role,"shape":shape,"parent":0 if role=="body" else 1,"w":w,"h":h,
@@ -40,46 +53,107 @@ static func _positions(details: Array) -> Array:
 			out[i] = best
 	return out
 
-static func _figure(sketch: Dictionary, slots: Array, compact: bool) -> Dictionary:
-	var span: Vector2i = {"round":Vector2i(12,12),"wide":Vector2i(14,9),"tall":Vector2i(9,14)}[sketch.aspect]
-	# A square capsule degenerates to a circle. Retain a short flat span
-	# so it remains distinguishable even in the round aspect.
-	if sketch.silhouette=="capsule" and sketch.aspect=="round": span = Vector2i(13,11)
+static func _dimensions(d: Dictionary, fit: int) -> Vector2i:
+	var scale: float = WEIGHT[d.size]*[1.0,0.82,0.66,0.54][fit]
+	var span := Vector2(PARTS[d.role])
+	if d.role in ["effect","ornament"] and d.shape in ["taper","line","wedge","chevron"]: span = Vector2(10,4)
+	if d.role in ["effect","ornament"] and d.shape in ["triangle","diamond","star"]: span = Vector2(8,8)
+	if d.role=="limb" and d.shape=="line": span = Vector2(12,4)
+	if d.role=="shell" and d.shape in ["ellipse","rectangle"]: span = Vector2(12,10)
+	if d.role!="eye" and d.shape=="arc": span = Vector2(maxf(10,span.x),maxf(9,span.y))
+	if d.role in ["jaw","appendage"] and d.shape in ["fork","crescent"]: span = Vector2(13,13)
+	if d.shape in ["arc","fork","ring","crescent","star"]: span.y = maxf(span.y,span.x*0.84)
+	var width := roundi(span.x*scale)
+	var height := roundi(span.y*scale)
+	var minimum := 5 if d.shape in ["ring","arc","star","fork","chevron"] else 3
+	return Vector2i(clampi(width,minimum,19),clampi(height,minimum,16))
+
+static func _turn(d: Dictionary, v: Vector2) -> int:
+	var key: String = d.direction
+	var bearing := roundi(v.angle()*8.0/PI)
+	if key=="auto":
+		if d.role in ["eye","head","shell"]: return 0
+		if d.shape in ["triangle","trapezoid"] and d.role in ["crest","ornament","effect"]: return 0
+		key = "out"
+	var turn: int = TURNS.get(key,bearing+(8 if key=="in" else 0))
+	if d.shape=="triangle": turn += 4
+	if d.shape=="drop": turn += 8
+	return posmod(turn,16)
+
+static func _anchor(d: Dictionary, v: Vector2, span: Vector2i, child: Vector2i, angle: int, fit: int) -> Vector2i:
+	if v==Vector2.ZERO: return Vector2i.ZERO
+	if d.place=="eye_pair": return Vector2i(clampi(span.x/5,2,4),-1)
+	if d.place=="face": return Vector2i(clampi(span.x/4,1,5),-1)
+	var normal := v.normalized()
+	var root := normal*Vector2(span)*0.48
+	var extent := Vector2(child)*0.5
+	var axis := Vector2.from_angle(angle*TAU/16.0).abs()
+	var box := Vector2(extent.dot(axis),extent.dot(Vector2(axis.y,axis.x)))
+	var overhang := 0.55 if d.role in ["shell","head","eye"] else 0.80
+	var center := root+normal*box*overhang
+	var safe := (Vector2.ONE*(13.0+fit*0.4)-box).max(Vector2.ONE*2)
+	return Vector2i(center.clamp(-safe,safe).round())
+
+static func _span(sketch: Dictionary) -> Vector2i:
+	# A substantial extension needs room on its own axis. Reserve that
+	# space by slimming the core. Names, palette and randomness play no role.
+	var base: Vector2i = SPANS[sketch.aspect]
+	var open_x := 0
+	var open_y := 0
+	for d in sketch.details:
+		if d.role=="eye" or d.size=="small": continue
+		var extension := 2 if d.size=="normal" else 4
+		if d.role in ["limb","wing","tail","shaft","grip","edge","jaw","appendage"]: extension += 1
+		if d.place in ["front","back","front_bottom","front_top","back_bottom","back_top"]: open_x += extension
+		elif d.place in ["side_pair","upper_pair","lower_pair"]: open_x += 2*extension
+		elif d.place in ["top","bottom","horn_pair","feet_pair"]: open_y += extension
+	if sketch.silhouette in ["line","taper","wedge"] and sketch.aspect=="wide": base.y -= 2
+	if sketch.silhouette in ["ring","crescent","arc"]: base.y = maxi(base.y,13)
+	if sketch.silhouette=="capsule" and base.x==base.y: base += Vector2i(2,-1)
+	base.x -= mini(maxi(base.x-9,0),open_x)
+	base.y -= mini(maxi(base.y-9,0),open_y)
+	return base
+
+static func _figure(sketch: Dictionary, slots: Array, fit: int) -> Dictionary:
+	var span := _span(sketch)
+	if fit==3: span = Vector2i(mini(14,span.x),mini(14,span.y))
 	var base := _part("body",sketch.silhouette,span.x,span.y,Vector2i.ZERO,1)
 	base.pose = "breathe"
 	base.travel = 1
-	if sketch.motion=="bank": base.swing = 1
-	var art := {"size":24,"scale":150,"palette":sketch.palette,"motion":sketch.motion,"period":24,
+	if sketch.motion=="bank" and fit==0: base.swing = 1
+	var art := {"size":32,"scale":150,"palette":sketch.palette,"motion":sketch.motion,"period":24,
 		"stride":16,"parts":[base],"sockets":[{"name":"grip","part":1,"x":0,"y":0}]}
 	var emitter := 1
 	var gaze := 1
 	var trail := 1
+	var head := 0
 	for i in sketch.details.size():
 		var detail: Dictionary = sketch.details[i]
 		var role: String = detail.role
-		var place: Vector2i = SLOTS[slots[i]]
-		var width := 5
-		var height := 3
-		match role:
-			"eye": width = 3
-			"head","shell","wing": height = 5
-			"limb","tail","crest","appendage": height = 2
-		if compact:
-			width = 3
-			height = 3
-		# A hollow arc sampled on an integer center needs at least four
-		# rows to have a visible band between its inner and outer radii.
-		if detail.shape=="arc":
-			width = 4
-			height = 4
-		var p := _part(role,detail.shape,width,height,place,{"dark":0,"accent":2,"glow":3}[detail.ink])
+		var v := Vector2(SLOTS[slots[i]])
+		var size := _dimensions(detail,fit)
+		var turn := _turn(detail,v)
+		var place := _anchor(detail,v,span,size,turn,fit)
+		if fit==3:
+			size = Vector2i(5,5)
+			place = Vector2i((v*1.3).round())
+		var p := _part(ROLE.get(role,role),detail.shape,size.x,size.y,place,{"dark":0,"accent":2,"glow":3}[detail.ink])
 		if detail.place.ends_with("_pair"): p.mirror = "part"
-		p.turn = posmod(roundi(atan2(place.y,place.x)*8.0/PI),16) if role in ["wing","limb","crest","tail","appendage"] else 0
+		p.turn = turn
+		if role=="head" and p.mirror=="none": head = i+2
+		if role=="eye" and head and detail.place in ["face","eye_pair"] and fit<2:
+			p.parent = head
+			p.x = 2 if p.mirror!="none" else 1
+			p.y = -1
+		if fit<2 and role in ["wing","tail","limb","shaft"]: p.z = -1
+		if role=="head": p.z = 2
+		if role=="eye": p.z = 3
 		p.pose = detail.pose
-		p.phase = 0 if compact else i%4
-		p.travel = 0 if p.pose in ["still","blink","rotate"] else 1
-		p.swing = 1 if p.pose in ["sway","stride","rotate","flap"] else 0
+		p.phase = 0 if fit>=2 else (i%2)*2
+		p.travel = 0 if p.pose in ["still","blink","rotate"] else (2 if fit==0 else 1)
+		p.swing = (2 if fit==0 else 1) if p.pose in ["sway","stride","rotate","flap"] else 0
 		art.parts.append(p)
+		if role=="grip": art.sockets[0].part = i+2
 		if role=="eye": gaze = i+2
 		if role in ["appendage","head","effect"]: emitter = i+2
 		if role in ["tail","wing"]: trail = i+2
@@ -92,15 +166,15 @@ static func layout(sketch: Dictionary) -> Dictionary:
 	# the same per-pose visibility, world size and attachment validation.
 	var slots := _positions(sketch.details)
 	if slots.size()!=sketch.details.size(): return {"code":"LAYOUT"}
-	for compact in [false,true]:
-		var art := _figure(sketch,slots,compact)
+	for fit in 4:
+		var art := _figure(sketch,slots,fit)
 		var image := Raster.raster(art)
 		if image.has("code"): continue
 		var positions := []
 		for i in slots.size():
-			var v: Vector2i = SLOTS[slots[i]]
-			positions.append([v.x,v.y])
-		return {"drawing":art,"silhouette":image.metrics,"positions":positions,"compact":compact}
+			var p: Dictionary = art.parts[i+1]
+			positions.append([p.x,p.y])
+		return {"drawing":art,"silhouette":image.metrics,"positions":positions,"compact":fit>=2,"fit":fit}
 	return {"code":"LAYOUT","hint":"Use fewer moving accents or a wider silhouette. No drawing was saved."}
 
 static func accent(shape: String, palette: String) -> Dictionary:
