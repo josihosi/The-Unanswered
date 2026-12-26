@@ -46,6 +46,15 @@ func _strict() -> void:
 						"room for indented schema echo with overhead "+str(names)+" "+str(size))
 					pages[str(names)] = size
 	print("COMPACT padded full echo max=",pages.values().max()," pages=",pages.size())
+	for protected in [[],["damage","heal"]]:
+		var native := D.schema("compose",2,true,4,protected)
+		var defs: Dictionary = native["$defs"]
+		t.check(defs.contour.enum==D.Layout.SHAPES and defs.pigment.enum==Contract.PALETTES and
+			JSON.stringify(native).count("#/$defs/contour")==3 and JSON.stringify(native).count("#/$defs/contact_effect")==3,
+			"duplicate typed artwork and combat choices encoded once")
+		t.check(("damage" in defs.contact_effect.enum)==protected.is_empty() and
+			("burn" in defs.contact_effect.enum)==protected.is_empty() and "slow" in defs.contact_effect.enum,
+			"factoring cannot widen a restricted list")
 	var limited := D.schema("refine",2,true,2)
 	t.check(limited.properties.changes.items.properties.part.enum==[1,2],"only real part IDs are sent")
 	for args in [adjust(1,[set_field(1,"size","large")]),adjust(2,[set_field(1,"size","huge")]),

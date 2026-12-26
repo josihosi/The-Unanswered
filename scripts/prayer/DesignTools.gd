@@ -96,6 +96,20 @@ static func _motif() -> Dictionary:
 		"palette":C._enum(C.PALETTES),"motion":C._enum(["still","walk","crawl","fly","bank"]),
 		"details":C._list(detail,5,0)})
 
+# The Responses service may echo indented tools. Factor out identical
+# enumerations, including nested figure details. Share the entire typed
+# field, never an overlapping or longer list that could lift a restriction.
+static func _factor(value: Variant, choices: Dictionary) -> Variant:
+	if value is Array:
+		return value.map(func(item):return _factor(item,choices))
+	if not value is Dictionary: return value
+	if value.has("enum"):
+		var key: Variant = choices.find_key(value)
+		return value if key==null else {"$ref":"#/$defs/"+key}
+	var result := {}
+	for field in value: result[field] = _factor(value[field],choices)
+	return result
+
 static func _composition(handle: int, wire: bool, avoid := []) -> Dictionary:
 	# Advertise only choices compatible with previously accepted exclusions.
 	# Final validation checks the expanded graph independently of this hint.
@@ -135,6 +149,10 @@ static func _composition(handle: int, wire: bool, avoid := []) -> Dictionary:
 		defs.part = C._compact(part,defs)
 		defs.appearance = C._compact(appearance,defs)
 		full["$defs"] = defs
+		var choices := {"contour":C._enum(Layout.SHAPES),"pigment":C._enum(C.PALETTES),
+			"contact_effect":C._enum(allowed),"affinity":C._enum(ELEMENTS)}
+		full = _factor(full,choices)
+		full["$defs"].merge(choices)
 	return full
 
 static func schema(name: String, handle: int, wire := false, count := 4, avoid := [], profiles := []) -> Dictionary:
