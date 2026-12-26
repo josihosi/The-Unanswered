@@ -33,9 +33,16 @@ static func guidance() -> Dictionary:
 static func cue() -> Dictionary:
 	return {"when":C._enum(MARKERS),"pattern":C._enum(PATTERNS),"pose":C._enum(["action","impact"])}
 
-static func signal_shape() -> Dictionary:
-	return {"when":C._enum(MARKERS+SIGNALS),"pattern":C._enum(PATTERNS),"pose":C._enum(["action","impact"]),
-		"anchor":C._enum(ANCHORS),"requires":C._enum(["any"]+PAYMENTS)}
+static func signal_shape(avoid := []) -> Dictionary:
+	# A cue can only describe a possible event. Excluding the effect
+	# also removes its marker and payment from the authoring surface.
+	var moments := MARKERS+SIGNALS
+	if "movement" in avoid:
+		for key in Utility.DRIVES+["backtrack","exchange"]: moments.erase(key)
+	if "heal" in avoid: moments.erase("recovery")
+	var allowed := PAYMENTS.filter(func(k):return ("damage" not in avoid or k not in ["damage","burn","charm"]) and ("companion" not in avoid or k!="hold"))
+	return {"when":C._enum(moments),"pattern":C._enum(PATTERNS),"pose":C._enum(["action","impact"]),
+		"anchor":C._enum(ANCHORS),"requires":C._enum(["any"]+allowed)}
 
 static func walls() -> Dictionary:
 	return {"bounces":C._enum([0,1,2,3,4]),"gain":C._enum([0,15,30]),"reset":C._enum(["cast","hit"])}
@@ -58,7 +65,7 @@ static func schema(avoid := []) -> Dictionary:
 		"vitality":{"hp":C._enum(LIFE)},
 		"choice":{"mode":C._enum(Choices.MODES.filter(func(m):return m!="seeded" or "random" not in avoid))},
 		"only_if":{"test":C._enum(Choices.FOE+Choices.GENERAL),"on":C._enum(["create","hit"])},
-		"cue":cue(),"cue_at":signal_shape(),"cross_only":{}
+		"cue":cue(),"cue_at":signal_shape(avoid),"cross_only":{}
 	}.merged(Utility.options())
 	if "movement" in avoid:
 		for kind in Utility.DRIVES: variants.erase(kind)

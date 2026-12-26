@@ -101,6 +101,18 @@ func _protocol() -> void:
 	t.check(W.C.fingerprint(initial)==prior and state.reading.facts.is_read_only() and state.reading.facts.essential.front().request.is_read_only(),"caller unchanged and accepted reading immutable")
 	var raw := Wire.request({"context":{},"history":[],"word_count":6,"design":true},["weave","expert","decline"])
 	t.check(raw.tools.map(func(tool):return tool.name)==["weave","expert","decline"] and raw.tools.front().parameters["$defs"].part.properties.travel.enum==W.PATH.keys(),"single call chooses actor, frame and payoff under strict schema")
+	var no := W.D.Evidence.AVOID
+	var limited := W.schema("weave",{"avoid":no},true)
+	var variants: Dictionary = limited["$defs"].part.properties
+	var replacement := W.schema("change_part",{"avoid":no,"parts":2,"handle":1},true)
+	var allowed: Array = variants.effects.items.enum
+	for e in ["damage","electric_hit","temporarily_recruit","poison","set_alight","drain_on_return","heal_hero","heal_hero_if_inside","dash","evade","swap_hero_with_foe","carry_then_release","throw_randomly"]:
+		t.check(e not in allowed and e in raw.tools.front().parameters["$defs"].part.properties.effects.items.enum,"direct exclusion "+e)
+	t.check("living_helper" not in variants.actor.enum and "automatic" not in limited.properties.start.enum and
+		"random_one_each_cast" not in limited.properties.group.enum and "half_chance_per_hit" not in limited.properties.then.items.properties.when.enum,
+		"exclude actors and activation rules on the same visit")
+	t.check(allowed==replacement.properties.replacement.properties.effects.items.enum and "push_along_path" in allowed and
+		"absorb_hits" in allowed and "copy_parent_attack" in allowed,"same filtered grammar with non-damage and delegation intact")
 	var actual: Dictionary = W.A.step_schema().properties
 	for k in W.GATES: t.check(k in actual.only_when.enum,"gate exposed "+k)
 	for k in W.CAUSE.values(): t.check(k in W.A.WHEN and (k=="on_block" or k in W.D.Proof.SOURCES),"event accounted for "+k)

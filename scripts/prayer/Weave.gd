@@ -84,25 +84,31 @@ const DESCRIPTIONS := {
 static func _cite(end: int) -> Dictionary:
 	return {"first_word":C._integer(1,end),"last_word":C._integer(0,end)}
 
-static func _part(end: int, cited: bool) -> Dictionary:
+static func _part(end: int, cited: bool, avoid: Array) -> Dictionary:
+	var shared: Dictionary = A.step_schema(avoid).properties
+	var actors := ACTOR.keys().filter(func(k):return ACTOR[k] in shared.actor.enum)
+	var impacts := IMPACT.keys().filter(func(k):return IMPACT[k] in shared.foes.items.enum and ("companion" not in avoid or k!="carry_then_release"))
+	var benefits := BENEFIT.keys().filter(func(k):return BENEFIT[k] in shared.hero.enum)
 	return C._object((_cite(end) if cited else {}).merged({
-		"actor":C._enum(ACTOR.keys()),"travel":C._enum(PATH.keys()),
-		"effects":C._list(C._enum(IMPACT.keys()+BENEFIT.keys()+["copy_parent_attack","carry_parent_attack"]),3,0),
+		"actor":C._enum(actors),"travel":C._enum(PATH.keys()),
+		"effects":C._list(C._enum(impacts+benefits+INHERIT),3,0),
 		"only_when":C._enum(GATES),"copies":C._integer(1,3),"traits":C._list(C._enum(MODS),3,0)}))
 
 static func schema(name: String, s: Dictionary, wire := false) -> Dictionary:
 	var end := clampi(s.get("word_count",Terms.MAX_WORDS),1,Terms.MAX_WORDS)
 	var count: int = s.get("parts",1)
 	var handle: int = s.get("handle",0)
-	var parent := {"parent":C._enum(["first","previous"]),"when":C._enum(CAUSE.keys())}
+	var avoid: Array = s.get("avoid",[])
+	var causes := CAUSE.keys().filter(func(k):return ("random" not in avoid or k!="half_chance_per_hit") and ("companion" not in avoid or k!="raise_defeated_foe"))
+	var parent := {"parent":C._enum(["first","previous"]),"when":C._enum(causes)}
 	match name:
 		"expert": return C._object({"editor":C._enum(["graph","precision"])})
 		"weave":
-			var part := _part(end,true)
+			var part := _part(end,true,avoid)
 			var ref: Dictionary = {"$ref":"#/$defs/part"} if wire else part
 			var edge := C._object(parent.merged({"actor_after":ref}))
-			var result := C._object({"start":C._enum(START.keys()),"first":ref,"then":C._list(edge,3,0),
-				"group":C._enum(GROUP.keys()),
+			var result := C._object({"start":C._enum(START.keys().filter(func(k):return "automatic" not in avoid or k!="automatic")),"first":ref,"then":C._list(edge,3,0),
+				"group":C._enum(GROUP.keys().filter(func(k):return "random" not in avoid or k!="random_one_each_cast")),
 				"avoid":C._list(C._object(_cite(end).merged({"effect":C._enum(D.Evidence.AVOID)})),3,0),
 				"missing":C._list(C._object(_cite(end).merged({"limit":C._enum(A.LIMITS)})),4,0),
 				"core":C._enum(D.Layout.SHAPES)})
@@ -111,7 +117,7 @@ static func schema(name: String, s: Dictionary, wire := false) -> Dictionary:
 		"change_part":
 			var props := {"drawing":C._enum([handle]),"part":C._integer(1,mini(count+1,4))}
 			props.merge(parent)
-			return C._object(props.merged({"replacement":_part(end,false)}))
+			return C._object(props.merged({"replacement":_part(end,false,avoid)}))
 		"illustrate":
 			var props: Dictionary = D._motif().properties.duplicate(true)
 			props.erase("silhouette")

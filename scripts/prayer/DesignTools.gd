@@ -149,7 +149,7 @@ static func _composition(handle: int, wire: bool, avoid := []) -> Dictionary:
 		full["$defs"] = defs
 		var choices := {"contour":C._enum(Layout.SHAPES),"pigment":C._enum(C.PALETTES),
 			"contact_effect":C._enum(allowed),"affinity":C._enum(ELEMENTS),
-			"signal_time":Options.signal_shape().when,"visual":C._enum(Options.PATTERNS),
+			"signal_time":Options.signal_shape(avoid).when,"visual":C._enum(Options.PATTERNS),
 			"age":C._enum(Options.AGES),"detail":_motif().properties.details.items.properties.role,
 			"site":C._enum(Layout.PLACES),"pattern":Options.cue().when}
 		full = _factor(full,choices)
