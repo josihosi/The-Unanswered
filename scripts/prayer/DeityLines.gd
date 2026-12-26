@@ -826,7 +826,7 @@ static func _effect(p: Dictionary, e: Dictionary) -> String:
 			var qty := 0
 			for other in p.effects:
 				if other.kind=="consume": qty = other.amount
-			var paid := maxi(1,floori(e.amount*(p.scale+p.extra*qty)/100.0))
+			var paid := Contract.damage_units(e.amount,p.scale,p.extra,qty)
 			return "%d "%paid+_effect_name(p,e).to_lower()
 		"slow": return term(kind)+" %d%% · "%e.amount+Ui.seconds(e.duration)
 		"stun","hold": return term(kind)+" "+Ui.seconds(e.duration)
@@ -842,9 +842,14 @@ static func _effect(p: Dictionary, e: Dictionary) -> String:
 		"push","pull": return term(kind)+"  "+change_value(kind,e.amount)
 	return term(kind)
 
-static func _effects(p: Dictionary) -> String:
+static func _effects(p: Dictionary, channels := []) -> String:
 	var pieces := PackedStringArray()
-	for e in p.effects: pieces.append(_effect(p,e))
+	for e in p.effects:
+		var label := _effect(p,e)
+		if e.kind=="burn" and e.channel<=channels.size():
+			label += say(" per foe and source"," на цель и источник") if channels[e.channel-1].stack=="source" else say(" per foe"," на цель")
+			label += say(" · repeat hits refresh expiry only"," · повтор продлевает срок без новых доз")
+		pieces.append(label)
 	if p.share: pieces.append(say("split %d%% with up to %d others","раздать %d%% ещё максимум %d целям") % [p.share,p.neighbors])
 	if p.leech: pieces.append(say("save %d%% of actual HP loss","сохранить %d%% снятого HP") % p.leech)
 	return ", ".join(pieces)
@@ -882,7 +887,7 @@ static func _action(d: Dictionary, a: Dictionary) -> String:
 			return "%d × "%a.count+_entity(d,a.body)+" · "+loc+" · "+heading
 		"convert": return say("raise an ally","вызвать союзника")+" · "+_entity(d,a.body)
 		"link": return say("connect","связать")+" · "+_entity(d,a.body)
-		"apply": return _entity(d,-a.payload)+" · "+_effects(d.payloads[a.payload-1])
+		"apply": return _entity(d,-a.payload)+" · "+_effects(d.payloads[a.payload-1],d.channels)
 		"travel":
 			return say("signal every %s, up to %d hops / %d visits","сигнал через %s, до %d переходов / %d касаний") % [Ui.seconds(a.delay),a.hops,a.visits]
 		"add","consume": return term(a.kind)+" "+str(a.amount)

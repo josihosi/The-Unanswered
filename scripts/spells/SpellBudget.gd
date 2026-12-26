@@ -22,7 +22,7 @@ static func _over(key: String, actual: int, allowed: int, rule := 0) -> Dictiona
 
 static func payload(p: Dictionary, cap := 80) -> Dictionary:
 	var result := {"damage": 0, "power": 0, "slow": 0, "forced": 0, "control": 0, "heal10": 0,
-		"applications": 1 + p.neighbors, "statuses": 0, "tail": 0, "payments": 0, "rounding": 0}
+		"applications": 1 + p.neighbors, "statuses": 0, "tail": 0, "payments": 0, "periodic": 0, "rounding": 0}
 	var stacks: int = Graph.named(p.effects, "consume").get("amount", 0)
 	for e in p.effects:
 		match e.kind:
@@ -45,7 +45,8 @@ static func payload(p: Dictionary, cap := 80) -> Dictionary:
 					result.applications += 1
 			"heal": result.heal10 += e.amount * 10
 			"burn":
-				result.damage += e.ticks * e.amount
+				result.periodic = e.ticks * e.amount
+				result.damage += result.periodic
 				result.applications += e.ticks
 				result.payments += e.ticks
 				result.tail = maxi(result.tail, e.ticks * e.interval)
@@ -303,8 +304,14 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 					var price_info := payload(p, d.channels[p.bank-1].cap if p.bank and p.bank<=d.channels.size() else 80)
 					usage.applications += quota * price_info.applications
 					total.reserved_damage += quota*(price_info.damage+price_info.rounding)
-					total.damage += priced*price_info.damage
-					total.power += priced*price_info.power
+					var refresh := 0
+					if price_info.payments:
+						var streams := delivery.streams(id,a.payload,priced)
+						refresh = (priced-streams)*price_info.periodic
+						if not usage.has("schedules"): usage.schedules = []
+						usage.schedules.append([a.payload,streams,price_info.payments])
+					total.damage += priced*price_info.damage-refresh
+					total.power += priced*price_info.power-refresh
 					for key in ["slow", "forced", "control", "statuses", "applications", "heal10"]:
 						total[key] += quota * price_info[key]
 					total.queued += quota * price_info.payments

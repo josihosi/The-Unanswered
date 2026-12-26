@@ -94,7 +94,7 @@ static func doses(element: String) -> Dictionary:
 
 # Amounts are derived from the paid multiplicity, never parsed from prose.
 # No selected effect or target is removed to balance an expensive combination.
-func _payload(effects: Array, element: String, uses: int) -> int:
+func _payload(effects: Array, element: String, uses: int, locked_for := 0, groups := 0) -> int:
 	var list := []
 	var seen := {}
 	for name in effects:
@@ -111,11 +111,14 @@ func _payload(effects: Array, element: String, uses: int) -> int:
 				list.append({"kind":name,"duration":Options.INFLUENCE[name][clampi(uses-2,0,2)]})
 			"hold": list.append({"kind":"hold","duration":30})
 			"burn":
-				# Burn is the shared periodic damage channel. Venom uses a
-				# longer schedule and pays for every possible dose.
+				# Identical copies bound to one foe refresh the same clock.
+				# Keep it through the last possible contact so it cannot
+				# expire and restart. Other recipients remain independent.
 				var schedule := doses(element)
-				_d.channels.append({"scope":"victim","type":"status","cap":1,"life":schedule.ticks*schedule.interval+1,"stack":"target","loss":"time"})
-				list.append(schedule.merged({"kind":"burn","channel":_d.channels.size(),"amount":2 if uses<=3 else 1}))
+				var life := 1+maxi(locked_for,schedule.ticks*schedule.interval)
+				var streams := groups if locked_for else uses
+				_d.channels.append({"scope":"victim","type":"status","cap":1,"life":life,"stack":"target","loss":"time"})
+				list.append(schedule.merged({"kind":"burn","channel":_d.channels.size(),"amount":2 if streams<=3 else 1}))
 	if seen.has("push") and seen.has("pull"):
 		_fail("IMPULSE_CONFLICT","effects","Choose push or pull on one contact. Put an opposite force on a later reaction.")
 		return 0
@@ -145,7 +148,8 @@ func _contact(node: Dictionary, spec: Dictionary) -> void:
 		return
 	var hits: int = spec.get("hits",1)
 	var uses: int = node.count*hits
-	var packet := _payload(spec.get("effects",["damage"] if spec.kind=="drain" else ["hold"]),spec.get("element","neutral"),uses)
+	var packet := _payload(spec.get("effects",["damage"] if spec.kind=="drain" else ["hold"]),
+		spec.get("element","neutral"),uses,b.life if b.get("only_victim",false) else 0,node.get("groups",node.count))
 	if not _problem.is_empty(): return
 	node.packet = packet
 	node.hits = hits
@@ -639,7 +643,7 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 		return
 	var effects: Array = part.contact.get("effects",[])
 	var periodic := doses(part.contact.get("element","neutral"))
-	var node := {"id":id,"slot":_slot,"last":last,"origin_end":origin_end,"count":calls*part.copies,"field":_part,
+	var node := {"id":id,"slot":_slot,"last":last,"origin_end":origin_end,"count":calls*part.copies,"groups":calls,"field":_part,
 		"impulse":"push" in effects or "pull" in effects,
 		"contact":part.contact.kind,"damaging":"damage" in effects or "burn" in effects or part.contact.kind=="drain",
 		"tail":periodic.ticks*periodic.interval if "burn" in effects else 0}
