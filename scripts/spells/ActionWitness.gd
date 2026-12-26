@@ -388,6 +388,9 @@ func event(kind: String, data: Dictionary) -> void:
 				note(id,"heal")
 				if data.get("inside",false) and data.pos.distance_to(data.at)<=data.radius: note(id,"sanctuary")
 		"hit":
+			if data.has("boundary"):
+				var distance: float = data.actor_at.distance_to(data.recipient_at)
+				if distance<=data.reach: note(id,"inside_hit" if distance<=data.boundary else "outside_hit")
 			var row: Dictionary = _objects[id]
 			if not row.has("targets"): row.targets = {}
 			if not row.targets.has(data.target): row.targets[data.target] = now

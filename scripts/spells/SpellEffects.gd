@@ -213,9 +213,13 @@ static func apply(engine, root: Dictionary, e: Dictionary, target: int, payload:
 		if body.get("boost",0)>0 and body.def.walls.reset=="hit":
 			body.boost = 0
 			engine.record("reset_speed",{"id":e.source,"pos":receipt.pos,"speed":body.def.path.speed})
-		engine.record("hit", {"id": e.source, "target": -target, "pos": receipt.pos, "amount": total,
+		var contact := {"id": e.source, "target": -target, "pos": receipt.pos, "amount": total,
 			"payload": payload, "ordinal": e.ordinal, "leg": e.leg, "packet": packet, "element": p.element,
-			"applied":applied,"recipient_at":impact_site,"actor_at":body.get("pos",receipt.pos),"crossed":e.name=="cross"})
+			"applied":applied,"recipient_at":impact_site,"actor_at":body.get("pos",receipt.pos),"crossed":e.name=="cross"}
+		if body.get("def",{}).has("region") and e.name=="contact":
+			contact.boundary = Options.boundary(body.def)
+			contact.reach = body.def.shape.radius
+		engine.record("hit",contact)
 		engine.publish(receipt)
 		if threshold:
 			var change := receipt.duplicate()

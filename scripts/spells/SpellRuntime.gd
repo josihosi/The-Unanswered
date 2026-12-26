@@ -391,6 +391,7 @@ func resolve(item: Dictionary) -> void:
 		publish(event(b, "return", OWNER if b.bank_open else 0, b.pos))
 		return
 	if item.subject and not exists(item.subject): return
+	if b.def.has("region") and item.event in ["contact","enter","stay"] and item.subject<0 and not Dynamics.contains(b,pos(item.subject),tick): return
 	var e := event(b, item.event, item.subject, item.pos)
 	e.time = item.time
 	e.dir = item.get("dir", b.dir)

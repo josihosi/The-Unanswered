@@ -228,6 +228,12 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 		writer.track = _tracks
 	var body := _body(part,_drawing(look))
 	if not _problem.is_empty(): return
+	if extra.has("region"):
+		if form.kind!="field" or part.contact.kind=="intercept":
+			_fail("REGION","options","Use inside or outside on a disk field with foe contact.")
+			return
+		body.region = extra.region.side
+		if body.region=="outside": body.shape.radius += Options.BELT
 	if extra.has("home"):
 		if extra.home.turn=="paid_hit" and part.contact.kind in ["passive","intercept"]:
 			_fail("RETURN_HIT","contact","This turn needs its own effect on an enemy. Use a timed return for a passive emitter.")

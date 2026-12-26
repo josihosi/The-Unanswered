@@ -14,6 +14,7 @@ static func _radius(b: Dictionary, tick: int) -> float:
 static func contains(b: Dictionary, point: Vector2, tick: int) -> bool:
 	var distance: float = b.pos.distance_to(point)
 	var r := _radius(b, tick)
+	if b.def.get("region")=="outside": return distance>Graph.Options.boundary(b.def) and distance<=r
 	if b.def.shape.kind == "annulus": return absf(distance - r) <= b.def.shape.width
 	return distance <= r
 
@@ -116,7 +117,7 @@ static func _occupancy(engine, b: Dictionary, id: int, spans: Array, events: Dic
 	var encounter: int = b.inside.get(id, {}).get("encounter", 0)
 	var entering_side: int = b.inside.get(id, {}).get("side", 0)
 	var band: bool = b.def.get("shape", {}).get("kind") == "annulus"
-	var at_start: bool = not spans.is_empty() and spans[0].x <= 0.000001
+	var at_start: bool = not spans.is_empty() and (spans[0].x <= 0.000001 or b.def.has("region"))
 	if inside and not at_start:
 		if events.has("exit"): _item(contacts,b,-id,"exit",0,b.before,b.dir,encounter)
 		inside = false
@@ -192,6 +193,15 @@ static func _sense(engine, b: Dictionary, contacts: Array, groups: Dictionary) -
 		if b.def.get("guidance",{}).get("contact")=="locked" and b.lock!=-id: continue
 		if b.exclude.has(-id) or b.visited.has(-id) or not engine.world.targetable(id): continue
 		var f: Dictionary = engine.world.foes[id]
+		# Regions sample the enemy center at the fixed-step boundary.
+		# Swept contact of a large sprite with a rim is a different test.
+		# Explicitly skip the swept endpoint fallback in this case.
+		if b.def.has("region"):
+			tested[id] = true
+			var here := contains(b,f.pos,engine.tick)
+			if here or b.inside.has(id):
+				_occupancy(engine,b,id,[Vector2.ONE] if here else [],listeners,contacts,groups)
+			continue
 		var spans: Array
 		if disk:
 			var segment: Dictionary = b.pieces[0]

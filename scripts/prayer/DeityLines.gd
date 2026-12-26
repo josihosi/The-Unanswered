@@ -3,6 +3,7 @@ extends RefCounted
 const Ui := preload("res://scripts/ui/Ui.gd")
 const Contract := preload("res://scripts/spells/SpellContract.gd")
 const Draft := preload("res://scripts/spells/UpgradeDraft.gd")
+const Options := preload("res://scripts/spells/SpellOptions.gd")
 
 static func say(en: String, ru: String) -> String:
 	return Ui.lang(en,ru)
@@ -671,6 +672,7 @@ static func summary(s: Dictionary) -> String:
 	for i in s.effective.bodies.size():
 		var b: Dictionary = s.effective.bodies[i]
 		var item := term(b.kind)
+		if b.has("region"): item = _region(b)
 		var path := _motion(s.effective,i+1)
 		if b.has("path") and path!="fixed": item += " ("+term(path)+")"
 		if not entities.has(item): entities.append(item)
@@ -897,9 +899,15 @@ static func _utility(u: Dictionary) -> String:
 		"retrieve": return say("collect up to %d materials within %d px","собрать до %d кристаллов в %d пкс")%[u.limit,u.radius]
 	return ""
 
+static func _region(b: Dictionary) -> String:
+	if b.region=="outside":
+		return say("foes beyond %d px up to %d px","враги дальше %d пкс и до %d пкс")%[Options.boundary(b),b.shape.radius]
+	return say("foes within %d px","враги в радиусе %d пкс")%b.shape.radius
+
 static func _body(d: Dictionary, id: int) -> String:
 	var b: Dictionary = d.bodies[id-1]
 	var parts := PackedStringArray([_entity(d,id),Ui.seconds(b.life)])
+	if b.has("region"): parts.append(_region(b))
 	if b.has("push_direction"):
 		parts.append({"along_aim":say("push along the launch direction","толчок по направлению запуска"),
 			"away_from_owner":say("push away from you","толчок от тебя"),"scatter":say("fling in a random direction","бросок в случайном направлении")}[b.push_direction])

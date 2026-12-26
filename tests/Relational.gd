@@ -7,7 +7,47 @@ func run(runner) -> bool:
 	_edges()
 	_homes()
 	_doses()
+	_regions()
 	return true
+
+func _regions() -> void:
+	for side in ["inside","outside"]:
+		var p := _compile(V.part(side+"_circle","stay_here",["slow"]))
+		if p.is_empty(): continue
+		for shift in [false,true]:
+			var w := World.new()
+			var origin := w.caster
+			var expected := 7 if side=="inside" else 8
+			w.add(7,origin+Vector2(76,0),300)
+			w.add(8,origin-Vector2(76.25,0),300,true)
+			w.add(9,origin-Vector2(124.25,0),300)
+			if shift:
+				w.foes[7].pos = origin+Vector2(114,0)
+				w.foes[8].pos = origin-Vector2(26,0)
+			var rt := Runtime.new(p.review,w)
+			rt.monitor = Monitor.new()
+			var hits := []
+			for tick in 8:
+				if shift and tick==3:
+					# Cross both ways within one tick. A large target's
+					# sprite overlaps the rim on either side.
+					w.foes[7].pos.x -= 55
+					w.foes[8].pos.x -= 55
+				rt.step(tick==0)
+				for e in rt.events:
+					if e.kind!="hit": continue
+					var distance: float = e.recipient_at.distance_to(e.actor_at)
+					t.check(e.boundary==76 and e.reach==(76 if side=="inside" else 124),"declared reach")
+					t.check((distance<=76)==(side=="inside") and distance<=124,"enemy center on intended side")
+					hits.append(e.target)
+			t.check(w.foes[9].slow==0 and not rt.fault,"outer limit clips overlapping enemy")
+			if shift:
+				t.check(hits==([8,7] if side=="inside" else [7,8]),"two distinct end-of-tick occupancies "+str(hits))
+				rt.stop()
+			else:
+				t.check(hits==[expected] and w.foes[expected].slow>0 and w.foes[15-expected].slow==0,"paid only on intended side "+str(hits))
+				_take(side,p,rt,{"slowed":hits})
+	_compare()
 
 func _doses() -> void:
 	var solitary := V.idea(V.part("living_helper","stay_here",["heal_nearby_other_helper"]))

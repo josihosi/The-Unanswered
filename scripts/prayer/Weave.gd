@@ -10,7 +10,8 @@ const A := preload("res://scripts/spells/ActionPlan.gd")
 const START := {"automatic":"auto","press_to_cast":"invoke","hero_loses_health":"hurt","hero_weapon_damages_enemy":"weapon_hit",
 	"hero_starts_moving":"start_walking","hero_stops_moving":"stop_walking"}
 const GROUP := {"together":"together","one_after_another_per_cast":"cycle_between_casts","choose_A_or_B":"switch_A_B","random_one_each_cast":"random_per_cast"}
-const ACTOR := {"shot":"projectile","living_helper":"familiar","disk":"area","wave_expands":"expanding_ring",
+const ACTOR := {"shot":"projectile","living_helper":"familiar","disk":"area",
+	"inside_circle":"area","outside_circle":"area","wave_expands":"expanding_ring",
 	"ring_edge":"surrounding_ring","trail":"trail","swing":"sweep","stab":"thrust","closing_blades":"closing_pair",
 	"line_between_posts":"linked_pair","trace_parents_route":"retrace"}
 # The first component is a path, the second a target or reference frame.
@@ -174,6 +175,7 @@ static func _actor(part: Dictionary) -> Dictionary:
 	var a := {"actor":ACTOR[part.actor],"motion":path[0],"toward":path[1] if path.size()>1 else "natural",
 		"foes":[],"hero":"nothing","traits":[],"copies":part.copies,"only_when":part.only_when}
 	for trait_id in path.slice(2): _add(a,trait_id)
+	if part.actor in ["inside_circle","outside_circle"]: _add(a,part.actor)
 	for tag in part.traits:
 		_add(a,tag)
 	for name in part.effects:
@@ -584,6 +586,7 @@ static func hint(feedback: Dictionary) -> String:
 		"RELAY","BOUNCE_COUNT": return "Only a shot or living_helper with a contact effect can pass between enemies. To stay around another helper, choose orbit_parent and describe the loss of a transfer."
 		"NEED_HITS","NO_TRIGGER_FOE","FOLLOWUP_TARGET": return "Use parent_touches_foe after a sensor. Use parent_hits or then_same_foe after an actor with a real enemy effect."
 		"NO_PATIENT": return "There is one spell slot. Include another living_helper with destructible, e.g. independent_cast in group together. A healer cannot heal itself."
+		"REGION": return "Inside and outside circles affect enemy centers. Put an enemy effect on a disk or use a contact child. Choose disk for a hero benefit or interception."
 		"SANCTUARY": return "Use a living_helper or a disk to heal a nearby hero or a distinct wounded helper. A ring_edge touches only the rim."
 		"VITALITY_FORM": return "Only living_helper has health. For other actors use expires_alive without destructible."
 		"CAST_INTERVAL": return "Put every N casts on a child with parent_born. The first actor must activate normally."

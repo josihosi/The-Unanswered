@@ -307,6 +307,14 @@ static func check(d: Dictionary, final: bool, upgraded: bool) -> Dictionary:
 	for i in d.bodies.size():
 		if not made.has(i+1): open.append("body_%d" % (i+1))
 		var path: Dictionary = d.bodies[i].get("path", {})
+		if final and d.bodies[i].has("region"):
+			var listen: Dictionary = children.get(i+1,{})
+			if not listen.has("contact") or listen.has("catch"):
+				return {"code":"REGION","body":i+1,"hint":"A circle needs an enemy contact."}
+			for rid in listen.contact:
+				var rule: Dictionary = d.rules[rid-1]
+				if rule.actions.any(func(a):return a.kind=="apply") and (rule.select.kind!="subject" or rule.delay or rule.repeat!=1):
+					return {"code":"REGION","body":i+1,"hint":"Pay the enemy on this side of the boundary immediately."}
 		if final and d.bodies[i].has("push_direction"):
 			var can_push := false
 			for rule in children.get(i+1,{}).get("contact",[]):

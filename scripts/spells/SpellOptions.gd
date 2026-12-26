@@ -44,6 +44,12 @@ static func signal_shape(avoid := []) -> Dictionary:
 	return {"when":C._enum(moments),"pattern":C._enum(PATTERNS),"pose":C._enum(["action","impact"]),
 		"anchor":C._enum(ANCHORS),"requires":C._enum(["any"]+allowed)}
 
+# The exterior is a finite belt around the same visible boundary.
+const BELT := 48
+
+static func boundary(body: Dictionary) -> int:
+	return body.shape.radius-(BELT if body.region=="outside" else 0)
+
 static func home() -> Dictionary:
 	return {"destination":C._enum(["hero","launch"]),"turn":C._enum(["paid_hit","timed"])}
 
@@ -63,7 +69,7 @@ static func schema(avoid := []) -> Dictionary:
 		"attach":{"to":C._enum(["ground","owner","source","victim","victim_only","launch_from_owner","until_pickup"])},
 		"then":phase(),
 		"guidance":guidance(),
-		"walls":walls(),"home":home(),
+		"walls":walls(),"home":home(),"region":{"side":C._enum(["inside","outside"])},
 		"ramp":Progress.schema(),
 		"vitality":{"hp":C._enum(LIFE)},
 		"choice":{"mode":C._enum(Choices.MODES.filter(func(m):return m!="seeded" or "random" not in avoid))},
@@ -135,11 +141,14 @@ static func validate(record: Variant, base: Dictionary, key: String) -> Dictiona
 		return C._check(C._object(spec),record,key)
 	if not record is Dictionary or key!="bodies": return C._check(base,record,key)
 	var plain: Dictionary = record.duplicate()
-	for field in ["steps","home","cue","only_victim","walls","utility","vitality","guidance","ramp","handoff","recipient","orbit_shift","flight","layout","hinge","pair_center","recoverable","band","curve","push_direction","art_extent","at_site","at_center","axis_site","fear_center","visits","fetch"]: plain.erase(field)
+	for field in ["steps","home","region","cue","only_victim","walls","utility","vitality","guidance","ramp","handoff","recipient","orbit_shift","flight","layout","hinge","pair_center","recoverable","band","curve","push_direction","art_extent","at_site","at_center","axis_site","fear_center","visits","fetch"]: plain.erase(field)
 	var error := C._check(base,plain,key)
 	if not error.is_empty(): return error
 	error = Geometry.validate(record)
 	if not error.is_empty(): return error
+	if record.has("region"):
+		if record.region not in ["inside","outside"] or plain.kind!="zone" or plain.shape.kind!="disk" or boundary(record)<2 or record.has("ramp") or record.has("flight") or record.has("utility"):
+			return {"code":"REGION","hint":"Use a grounded disk field with an enemy contact, without a utility or size change."}
 	if record.has("home"):
 		error = C._check(C._object(home()),record.home,"home")
 		if not error.is_empty(): return error

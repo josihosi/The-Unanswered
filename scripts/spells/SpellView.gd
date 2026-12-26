@@ -297,6 +297,12 @@ func _shape(b: Dictionary) -> void:
 	var remaining: float = (b.end-game.tick)/float(b.def.life)
 	match s.kind:
 		"disk":
+			if b.def.get("region")=="outside":
+				var inner := float(Dynamics.Graph.Options.boundary(b.def))
+				draw_arc(b.pos,(inner+r)*0.5,0,TAU,72,Color(color,0.18),r-inner)
+				draw_arc(b.pos,inner,0,TAU,72,color,2.5)
+				draw_arc(b.pos,r,-PI/2,-PI/2+TAU*remaining,72,Color(color,0.6),1.5)
+				return
 			if b.def.kind=="actor" and b.def.get("utility",{}).get("kind") in ["mend","sanctuary"] and not b.has("dose_used"):
 				var reach := Dynamics.Utility.halo(b)
 				draw_arc(b.pos,reach,0,TAU,56,Color(FRIEND,0.48),1.5)
