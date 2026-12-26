@@ -76,6 +76,7 @@ func run(runner):
 	if not await _checked(): return false
 	if not await _preserve(): return false
 	if not await _addition(): return false
+	if not await _anchor_change(): return false
 	if not await _priced_edit(): return false
 	if not await _recover(): return false
 	if not await _substitute(): return false
@@ -456,6 +457,32 @@ func _preserve() -> bool:
 	if not await _await_offer("unchanged amendment"): return false
 	t.check(speaker.handled and speaker.rejected.size()==1 and speaker.rejected[0].code=="UNCHANGED" and
 		speaker.rejected[0].next_tools==["illustrate","decline"],"a duplicate correction closes the correction path")
+	return true
+
+func _anchor_change() -> bool:
+	# The requested carrier and victim selection survive. The first
+	# drawing's pursuit and the new contact motion remain distinguishable.
+	for remove in [false,true]:
+		await _new_visit(W.C.MAX_DECISIONS)
+		var initial := part("living_helper","chase_nearest_enemy",["damage","slow"])
+		var changed := part("living_helper","stay_on_enemy",["slow"] if remove else ["damage","slow"])
+		speaker.script_calls = [["weave",idea(initial)],["illustrate",art(1,"lasting")],correction(1,changed,2),
+			["illustrate",art(1,"lasting",3)],R.offer(["met"],2 if remove else 4)]
+		await _submit("A biting companion stays latched on the nearest foe and chills it")
+		if not await _await_offer("change of anchor"): return false
+		var report: Dictionary = s.current_offer().report
+		t.check(speaker.handled and speaker.requests==5 and report.has("revised_anchor")!=remove,"amend motion only while retaining payment")
+		if remove:
+			t.check(speaker.rejected.size()==1 and speaker.rejected[0].code=="KEPT_PROPOSAL" and
+				"homing" in report.wish_check.items[0].observed,"lost effect restores the travelling proposal")
+		else:
+			if not report.has("revised_anchor"): return false
+			var measured: Dictionary = report.wish_check.items[0]
+			t.check("homing" in report.original_check.items[0].missing and measured.state=="seen" and
+				["nearest_hit","nearest_frame","attached_after_hit","travel","damage","slow"].all(func(k):return k in measured.observed),
+				"follow the paid recipient while moving, no credit for a pursuit")
+			t.check("motion" in s.current_offer().spell.data.style.omissions and "starts attached" in Lines.caution(report),
+				"state the actual motion even if the decision calls it a perfect fit")
 	return true
 
 func _addition() -> bool:

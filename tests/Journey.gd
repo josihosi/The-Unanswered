@@ -530,7 +530,7 @@ func _evidence(spell: Dictionary) -> void:
 		var assessment := {"self":trial.comparison,"tested":trial.wish_check}
 		if trial.has("original_check"):
 			assessment.original = trial.original_check
-			for key in ["added_effect","revised_link","revised_group"]:
+			for key in ["added_effect","revised_link","revised_group","revised_anchor"]:
 				if trial.has(key): assessment[key] = trial[key]
 		_note("COMPARISON "+JSON.stringify(assessment))
 	var fit: String = "conditional" if warning!="" and spell.style.fit=="direct" else spell.style.fit

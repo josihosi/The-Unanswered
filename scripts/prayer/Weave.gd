@@ -121,7 +121,7 @@ static func _part(end: int, cited: bool, avoid: Array, child: bool) -> Dictionar
 	var gates := GATES.keys().filter(func(k):return child or GATES[k] not in A.Choices.PERIOD)
 	var fields := _cite(end) if cited else {}
 	fields.actor = _about(C._enum(actors),"A living_helper can move and strike. A disk overlaps foes. Inside/outside test enemy centers within the circle or in the next 48 px beyond it. Ring_edge touches both sides of the rim.")
-	fields.travel = _about(C._enum(paths),"Chase pursues. Straight fires toward or away from the nearest foe once. Fan_out spreads copies (one goes right). Arc, rain and rise track an enemy unless _at_aim or _to_aim fixes the landing on the player’s selected point. Largest/smallest compare collision radius, strongest compares current HP. Launch stays fixed, hero moves. Hit turns on effect, timed turns even on a miss. Use own_gesture for melee or default movement.")
+	fields.travel = _about(C._enum(paths),"Chase flies toward a foe. Stay_on_enemy starts on the foe and moves with it, without an approach. Straight fires toward or away from the nearest foe once. Fan_out spreads copies (one goes right). Arc, rain and rise track an enemy unless _at_aim or _to_aim fixes the landing on the player’s selected point. Largest/smallest compare collision radius, strongest compares current HP. Launch stays fixed, hero moves. Hit turns on effect, timed turns even on a miss. Use own_gesture for melee or default movement.")
 	fields.enemy_effects = _about(C._list(C._enum(impacts),2,0),"[] for a sensor or emitter. Stun stops foes. Repel_from_object pushes outward from the source. Push_along_path uses heading, even on a ring. Transform_enemy changes the victim. Carry, drain or intercept each needs its own contact. Intercept catches bullets on a disk or helper.")
 	fields.support = _about(C._enum(["none"]+benefits),"Hero unless named otherwise. Steer adds speed along walking input. Glide adds motion along aim. Nearby healing requires 0.2s inside a disk or helper halo. Supply a second living_helper with destructible to receive allied healing. Absorb_hits shields the hero. Guard_helper protects ONE of TWO other helpers at each hit. Use one guard, then independent_cast living_helper copies=2, support=none. Copies of the guard cannot receive its shield.")
 	if child:
@@ -263,7 +263,7 @@ const HEADING := {"up":"up","down":"down","left":"left","right":"right","against
 const PARTICIPANT := {"projectile":"flying_shot","familiar":"helper","area":"ground_field","trail":"trailing_path",
 	"linked_pair":"connecting_line","sweep":"melee_weapon","thrust":"melee_weapon","closing_pair":"melee_weapon"}
 const MOTION := {"orbit_hero":"circle","orbit_parent":"circle","orbit_foe":"circle","fly_into_orbit":"circle",
-	"widen_when_running":"grow","tighten_when_running":"shrink","seek":"pursue","follow_behind":"follow","stay_here":"stay",
+	"widen_when_running":"grow","tighten_when_running":"shrink","seek":"pursue","stick_to_foe":"follow","follow_behind":"follow","stay_here":"stay",
 	"pass_between_foes":"pass_on","bounce_between_foes":"rebound","bounce_off_walls":"rebound","fetch_nearby_loot":"collect",
 	"visit_defeat_sites":"visit","arc_to_target":"land","drop_from_above":"land","rise_from_below":"rise","seek_and_return":"return",
 	"fly_pause_return":"return","boomerang":"return","fly":"fly"}
@@ -774,6 +774,27 @@ static func change_link(args: Variant, plan: Dictionary, reading: Dictionary, dr
 # correction must keep every original test, nominate an existing actor and
 # require a *new* combat fact on that same actor. Never count a reprice,
 # different shape, new target, different condition or swapped role as gain.
+# One motion correction can replace a travelling pursuit with attachment
+# to that same nearest foe. The cast, trigger, recipient, payment, size and
+# every other property remain in force. Never rewrite the original reading.
+static func _attachment(plan: Dictionary, score: Dictionary, next: Dictionary, reading: Dictionary, i: int) -> Dictionary:
+	if not plan.has("observations") or plan.has("alternative") or i>=reading.facts.essential.size(): return {}
+	if plan.assigned[i]!=i+1 or plan.assigned!=next.assigned or i>0 and score.then[i-1].when!="independent_cast": return {}
+	var initial: Dictionary = plan.weave.duplicate(true)
+	var original: Dictionary = _part_list(initial)[i]
+	var target: Dictionary = _part_list(score)[i]
+	if target.travel!="stay_on_enemy" or target.actor not in ["living_helper","shot"] or target.copies!=1: return {}
+	if original.travel!="chase_nearest_enemy" or target.enemy_effects.is_empty(): return {}
+	original.travel = target.travel
+	if initial!=score: return {}
+	var facts: Dictionary = reading.facts.duplicate(true)
+	var term: Dictionary = facts.essential[i]
+	if "homing" not in term.observations or "nearest_hit" not in term.observations: return {}
+	term.observations.erase("homing")
+	term.observations.append_array(["nearest_frame","foe_frame","follow_motion","attached_after_hit"])
+	term.action = "follow"
+	return {"part":i+1,"requires":["nearest_hit","nearest_frame","travel","attached_after_hit"],"tests":C.freeze(facts),"replaces":"homing"}
+
 static func _addition(plan: Dictionary, score: Dictionary, next: Dictionary, reading: Dictionary, i: int) -> Dictionary:
 	if not plan.has("observations") or i>=reading.facts.essential.size(): return {}
 	if plan.assigned[i]!=i+1 or plan.assigned!=next.assigned: return {}
@@ -889,7 +910,11 @@ static func change(args: Variant, plan: Dictionary, reading: Dictionary, draft: 
 			result.plan.actions.adjusted_by = plan.actions.adjusted_by
 			return result
 		var addition := _addition(plan,score,result.plan,reading,index)
-		if not addition.is_empty(): result.plan.addition = addition
+		if addition.is_empty(): addition = _attachment(plan,score,result.plan,reading,index)
+		if not addition.is_empty():
+			result.plan.addition = addition
+			if addition.has("replaces"):
+				result.feedback.new_anchor = "Starts attached. Must hit and travel with the same nearest enemy in trials. There is no approach flight."
 	return result
 
 static func illustrate(args: Variant, plan: Dictionary, draft: Dictionary, revision: int, prior: Dictionary) -> Dictionary:
@@ -975,7 +1000,7 @@ static func timeline(resolved: Array) -> Array:
 # as a substitute for actual motion, recipients and event timing.
 static func compact(name: String,feedback: Dictionary) -> Dictionary:
 	var result := {}
-	var keys := ["ok","adjustment","next_tools","decisions_left","drawing","activation","group","mode","assigned","missing","transfers","counteroffer","link","periodic"]
+	var keys := ["ok","adjustment","next_tools","decisions_left","drawing","activation","group","mode","assigned","missing","transfers","counteroffer","link","periodic","new_anchor"]
 	if name=="illustrate":
 		keys += ["proposal","example_cast","one_trial","cannot_do","coverage","unmatched","binding_conflict","cues","not_shown","outline_fit","inactive_next_wave","advice"]
 		if feedback.has("simulation"):

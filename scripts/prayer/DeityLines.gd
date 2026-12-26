@@ -640,6 +640,8 @@ static func caution(report: Dictionary, detailed := false) -> String:
 		var line := _tradeoff(item)
 		if line not in parts: parts.append(line)
 		if not detailed and parts.size()==2: break
+	if report.has("revised_anchor"):
+		parts.insert(0,say("It starts attached to the nearest foe. There’s no approach flight.","Сразу цепляется за ближайшего врага, без подлёта."))
 	if report.has("adjusted_by"): parts.append(change_note(report.adjusted_by))
 	if "no_boss" in limits:
 		parts.append(say("Boss-only effects won’t trigger next wave.","В следующей волне нет босса, эффекты против него не сработают."))

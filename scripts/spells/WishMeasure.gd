@@ -302,7 +302,7 @@ static func category(c: Dictionary) -> String:
 # Compare concrete observations within each clause, including a clause
 # that failed one of several checks. Do not trade a real observation for
 # another way to satisfy a disjunction (e.g. size at birth vs later growth).
-static func amendment(before: Dictionary, after: Dictionary, revised := []) -> Dictionary:
+static func amendment(before: Dictionary, after: Dictionary, revised := [], change := {}) -> Dictionary:
 	if before.items.size()!=after.items.size(): return {"code":"READING_CHANGED"}
 	var gain := false
 	for i in before.items.size():
@@ -311,6 +311,9 @@ static func amendment(before: Dictionary, after: Dictionary, revised := []) -> D
 		if prior.state=="seen" and next.state!="seen":
 			return {"code":"LOST_OBSERVATION","clause":i+1}
 		for fact in prior.observed:
+			if fact=="homing" and change.get("replaces")=="homing" and change.get("part")==i+1 and \
+					"attached_after_hit" in next.observed and "nearest_hit" in next.observed and "nearest_frame" in next.observed:
+				continue
 			if fact not in next.observed and i+1 not in revised:
 				return {"code":"LOST_OBSERVATION","clause":i+1,"property":fact}
 		if next.state=="seen" and prior.state!="seen": gain = true

@@ -1025,7 +1025,7 @@ func _balanced(proof: Dictionary) -> void:
 					# A retune already had to prove an additional action above.
 					# For a same-turn amendment demand a gain on the locked
 					# reading. A player's deliberate new turn is not a repair.
-					var delta := Measure.amendment(prior,measured,revised)
+					var delta := Measure.amendment(prior,measured,revised,addition)
 					var gained: bool = call.name=="retune_action" or selection.get("mode","")=="together"
 					if not delta.is_empty() and (not gained or delta.code!="NO_GAIN"):
 						_feedback(call,{"ok":false,"feedback":{"ok":false,"code":delta.code,
@@ -1076,7 +1076,12 @@ func _balanced(proof: Dictionary) -> void:
 			checked.original_check = Measure.assess(_reading.facts,proof.get("witness",{}),_plan.assigned)
 		if not selection.is_empty(): checked.revised_group = {"mode":selection.mode,"cast_starts":selection.starts}
 		if not link.is_empty(): checked.revised_link = [link.source,link.child]
-		if not addition.is_empty(): checked.added_effect = {"part":addition.part,"requires":addition.requires}
+		if not addition.is_empty():
+			var change := {"part":addition.part,"requires":addition.requires}
+			if addition.has("replaces"):
+				checked.revised_anchor = change
+				caveats.append("follow_victim")
+			else: checked.added_effect = change
 		checked.wish_check = reading_check
 		checked.comparison = edit.get("comparison",[])
 		checked.tradeoffs = []
@@ -1099,9 +1104,9 @@ func _balanced(proof: Dictionary) -> void:
 			_feedback(call,{"ok":false,"feedback":{"ok":false,"code":"GROUP_UNSEEN",
 				"hint":"The final trial could not verify the edited alternatives. Do not claim them."}})
 			return
-		if checked.has("added_effect") and not Measure.added(_plan.addition,checked.wish_check,check):
+		if (checked.has("added_effect") or checked.has("revised_anchor")) and not Measure.added(_plan.addition,checked.wish_check,check):
 			_feedback(call,{"ok":false,"feedback":{"ok":false,"code":"ADDITION_UNSEEN",
-				"hint":"The added effect was not confirmed on its original actor. Do not claim it."}})
+				"hint":"The revised interaction was not confirmed on its original actor. Do not claim it."}})
 			return
 		checked.action_check = check
 		if checked.has("revised_link") and not Measure.linked(_plan.relation,checked.wish_check,check,proof.witness):

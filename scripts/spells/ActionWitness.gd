@@ -223,7 +223,9 @@ func birth(b: Dictionary, root: Dictionary, outlines := []) -> void:
 	if b.def.has("layout"): note(b.id,b.def.layout)
 	if b.credit=="ally": note(b.id,"ally")
 	if b.frame>0 and b.frame==b.parent: note(b.id,"parent_frame")
-	if b.frame<0 and b.frame!=-2000000000: note(b.id,"foe_frame")
+	if b.frame<0 and b.frame!=-2000000000:
+		note(b.id,"foe_frame")
+		if b.def.get("only_victim",false): row.anchor_foe = -b.frame
 	if b.frame==-2000000000: note(b.id,"hero_frame")
 	if b.frame==0: note(b.id,"world_frame")
 	var placement: Vector2 = b.origin-root.origin
@@ -330,7 +332,14 @@ func movement(b: Dictionary, mode: String, age: int) -> void:
 	elif mode=="follow" and b.travelled>=12:
 		note(b.id,"follow_motion")
 		if b.frame==-2000000000: note(b.id,"follows_hero")
-	elif mode=="fixed" and b.frame!=0 and b.travelled>=12: note(b.id,"follow_motion")
+	elif mode=="fixed" and b.frame!=0 and b.travelled>=12:
+		note(b.id,"follow_motion")
+		# This actor must still be moving with the very enemy it hit.
+		# A brief collision, a nearby hit or a different sibling is insufficient.
+		var row: Dictionary = _objects[b.id]
+		if age>=6 and row.has("anchor_foe") and row.anchor_foe==-b.frame and b.pos.distance_squared_to(b.center)<0.01 \
+				and row.get("targets",{}).has(row.anchor_foe) and row.targets.size()==1:
+			note(b.id,"attached_after_hit")
 	elif mode=="spiral" and b.travelled>=24: note(b.id,"spiral")
 	elif mode=="playback" and b.travelled>=12: note(b.id,"playback")
 	if b.def.shape.kind=="strip" and b.travelled>=12: note(b.id,"strip_motion")

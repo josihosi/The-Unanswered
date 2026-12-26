@@ -148,6 +148,7 @@ func run(runner) -> bool:
 	_location()
 	_weapon()
 	_mobile()
+	_attachment()
 	_emitters()
 	_bearings()
 	_landing()
@@ -319,6 +320,31 @@ func _weapon() -> void:
 		t.check((one>0)==forward and (two<0)!=forward and (one==0 or two==0),"physical side of the strike "+str([path,one,two]))
 		_take(path,p,rt,[one,two])
 	_compare()
+
+func _attachment() -> void:
+	for kind in ["living_helper","shot"]:
+		for step in [0,1]:
+			var p := _compile(V.part(kind,"stay_on_enemy",["damage","slow"]))
+			if p.is_empty(): continue
+			var w := World.new()
+			var goal := w.caster+Vector2(85,0)
+			# The lower ID overlaps the chosen target, but is slightly farther.
+			w.add(1,goal+Vector2(2,0),100)
+			w.add(7,goal,100)
+			var rt := Runtime.new(p.review,w)
+			rt.monitor = Monitor.new()
+			var drift := 0.0
+			for tick in 28:
+				w.foes[7].pos += Vector2(0,step)
+				rt.step(tick==0)
+				if not rt.bodies.is_empty():
+					drift = maxf(drift,rt.bodies.values()[0].pos.distance_to(w.foes[7].pos))
+			var trace: Dictionary = rt.monitor.result()
+			var stayed: bool = trace.episodes.any(func(rows):return rows.any(func(row):return "attached_after_hit" in row[2]))
+			t.check(drift<0.01 and w.foes[7].hp<100 and w.foes[1].hp==100 and stayed==(step==1),
+				"an attached hit follows the intended target through a bystander, motion evidence needs movement "+kind)
+			print("LATCH ",kind," movement=",step," target_hp=",w.foes[7].hp," bystander_hp=",w.foes[1].hp," drift=",drift," follows=",stayed)
+			rt.stop()
 
 func _mobile() -> void:
 	for path in ["follow_behind_hero","chase_nearest_enemy"]:

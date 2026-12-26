@@ -352,7 +352,12 @@ static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, elem
 		"orbit_parent","ride_parent": options.append({"kind":"attach","to":"source"})
 		"leave_until_recovered": options.append({"kind":"attach","to":"until_pickup"})
 		"stick_to_foe","orbit_foe","fly_into_orbit":
-			options.append({"kind":"attach","to":"victim_only" if r.target=="only_struck_enemy" and "repeat_on_contact" in a.traits else "victim"})
+			var locked: bool = r.target=="only_struck_enemy" and "repeat_on_contact" in a.traits
+			# A single attached strike belongs to its anchor even when a
+			# bystander overlaps it. Area and piercing contacts stay broad.
+			if r.path=="stick_to_foe" and a.actor in ["projectile","familiar"] and a.copies==1 and \
+					contact.kind=="touch" and contact.hits==1: locked = true
+			options.append({"kind":"attach","to":"victim_only" if locked else "victim"})
 		"seek","seek_and_return":
 			if r.target=="only_struck_enemy" and pursuit_origin(when)=="hero": options.append({"kind":"attach","to":"launch_from_owner"})
 			elif r.target in ["largest_in_size","smallest_in_size","most_hp"]: options.append({"kind":"guidance","order":TARGETS[r.target],"contact":"locked"})
