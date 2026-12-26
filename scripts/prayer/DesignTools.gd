@@ -638,6 +638,8 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 		"cooldown_ticks":result.draft.cast.cooldown,"rules":result.draft.rules.size(),"compiled":facts(result.draft),
 		"requires_foe":result.draft.cast.requires_target,"power":bounds.power,"budget":bounds.budget,
 		"next":"Use offer with this proposal number. Disclose any omissions."}
+	if bounds.get("recovery",{}).has("wait_ticks"):
+		verified.recovery = "Hero and allies share 8 HP in any 180 ticks. At continuous injury 180 ticks between casts restores more per second. Keep explicit timing and mixed attacks unless the player chooses the trade."
 	if not changes.is_empty():
 		verified.changes = changes.changed
 		verified.art_only = changes.art_only

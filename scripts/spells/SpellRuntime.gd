@@ -224,6 +224,10 @@ func next_slot() -> int:
 	return Choices.slot(spell.choice,world.run_seed,spell.draw_key,stats.casts,manual)
 
 func _ready(root: Dictionary) -> bool:
+	var healing: Dictionary = spell.bounds.get("recovery",{})
+	if healing.get("only",false) and world.recovery_room(healing.latest)<=0:
+		root.unavailable = "recovery_window"
+		return false
 	var slot: int = root.slot
 	var needs: bool = d.cast.requires_target if not slot else spell.choice.needs[slot]
 	if needs and world.pick(world.caster,480,1).is_empty(): return false
@@ -300,6 +304,9 @@ func before_movement() -> void:
 	if monitor: monitor.now = tick
 	# A second contact can occur before stage(). Preserve the damage
 	# receipt already due and leave a separate slot for the next tick.
+	if unavailable_reason=="recovery_window" and world.recovery_room(spell.bounds.get("recovery",{}).get("latest",0)+1)>0:
+		unavailable_until = -1
+		unavailable_reason = ""
 	_transition = ""
 	_hurt_due = _hurt == tick
 	_hurt = -1

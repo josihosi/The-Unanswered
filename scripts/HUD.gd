@@ -143,6 +143,7 @@ func update_hud(time_left: float) -> void:
 	meter.value = meter.max_value-left
 	if magic.tick<=magic.unavailable_until:
 		if left>0: cooldown.text = Ui.lang("Blocked · ","Преграда · ")+Ui.seconds(left)
+		elif magic.unavailable_reason=="recovery_window": cooldown.text = Ui.lang("Healing recharging","Лечение заряжается")
 		elif magic.unavailable_reason=="no_route": cooldown.text = Ui.lang("No safe step","Нет пути")
 		elif magic.spell.trigger=="auto": cooldown.text = Ui.lang("Crowded · retrying","Тесно · повтор")
 		else: cooldown.text = Ui.lang("Crowded · retry","Тесно · повторите")

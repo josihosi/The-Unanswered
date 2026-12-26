@@ -72,6 +72,63 @@ static func price(total: Dictionary, u: Dictionary, count: int, paid: int) -> vo
 const HALO := 84
 const STAY := 12
 
+# Count credit earned across repeated continuous-injury opportunities.
+# Waiting fields pay after STAY ticks. Claims are evaluated in time order,
+# including split casts and simultaneous doses sharing the same window.
+static func _credit(claims: Array, period: int) -> int:
+	var due := []
+	for cycle in 12:
+		for claim in claims: due.append(Vector2i(cycle*period+claim.x,claim.y))
+	due.sort()
+	var active := []
+	var available := World.RECOVERY_CAP
+	var paid := 0
+	for event in due:
+		while not active.is_empty() and active.front().x<=event.x-World.RECOVERY_WINDOW:
+			available += active.pop_front().y
+		var amount := mini(event.y,available)
+		if amount<=0: continue
+		active.append(Vector2i(event.x,amount))
+		available -= amount
+		if event.x>=period*6 and event.x<period*12: paid += amount
+	return paid
+
+static func recovery_plan(d: Dictionary, period: int) -> Dictionary:
+	# Leave conditional, copied, on-hit and manual branches to the live
+	# rolling clock. Only fixed opportunities support a cadence comparison.
+	if not d.copy.is_empty(): return {}
+	var pure := true
+	var claims := []
+	var last := 0
+	for r in d.rules:
+		if r.has("branch"): return {}
+		for a in r.actions:
+			if a.kind!="create":
+				pure = false
+				continue
+			var b: Dictionary = d.bodies[a.body-1]
+			var u: Dictionary = b.get("utility",{})
+			if u.get("kind") not in ["restore","mend","sanctuary"]:
+				pure = false
+				continue
+			if b.has("vitality"): pure = false
+			if r.source!=0 or r.event not in ["cast","timer"] or r.select.kind!="self" or not r.tests.is_empty() or r.has("condition"):
+				return {}
+			for ordinal in mini(r.quota,r.repeat):
+				var at: int = r.at+r.delay+ordinal*r.gap+(0 if u.kind=="restore" else STAY)
+				last = maxi(at,last)
+				claims.append(Vector2i(at,u.hp*a.count))
+	if claims.is_empty(): return {}
+	var plan := {"only":pure,"latest":last}
+	# Compare to the full recovery window. Never shorten a requested
+	# cooldown or recommend a slower mixed attack as an automatic edit.
+	if period<World.RECOVERY_WINDOW:
+		var paced := _credit(claims,World.RECOVERY_WINDOW)
+		var normal := _credit(claims,period)
+		if paced*period>normal*World.RECOVERY_WINDOW:
+			plan.wait_ticks = World.RECOVERY_WINDOW
+	return plan
+
 static func halo(b: Dictionary) -> float:
 	return HALO if b.def.kind=="actor" else b.get("earned_radius",b.def.shape.radius)
 

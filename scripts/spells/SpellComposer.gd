@@ -815,6 +815,10 @@ func build(behavior: Dictionary, root: Dictionary, trigger: String, cadence: Str
 		return result
 	if cadence=="adaptive":
 		_d.cast.cooldown = maxi(90,result.bounds.min_cooldown)
+		if result.bounds.heal10:
+			var recovery := Utility.recovery_plan(_d,_d.cast.cooldown)
+			if recovery.get("only",false) and recovery.has("wait_ticks"):
+				_d.cast.cooldown = recovery.wait_ticks
 		if _d.cast.cooldown<360 or not preview:
 			result = Compiler.price_preview(_d) if preview else Compiler.compile(_d,true)
 			if result.has("code"): return result

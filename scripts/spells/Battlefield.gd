@@ -220,12 +220,20 @@ func pick(at: Vector2, reach: float, limit: int, mode := "nearest", skip := {}, 
 
 # All healing draws from one three-second allowance. Passing a living
 # helper changes the recipient only, never the allowance or player HP.
+const RECOVERY_WINDOW := 180
+const RECOVERY_CAP := 8
+
+func recovery_room(ahead := 0) -> float:
+	# Projecting a future opportunity must never free credit early.
+	var left := float(RECOVERY_CAP)
+	for payment in recovery:
+		if payment.time>stamp+ahead-RECOVERY_WINDOW: left -= payment.amount
+	return maxf(0, left)
+
 func rolling_heal(tenths: int, helper := {}) -> float:
-	while not recovery.is_empty() and recovery.front().time <= stamp - 180:
+	while not recovery.is_empty() and recovery.front().time <= stamp - RECOVERY_WINDOW:
 		recovery.pop_front()
-	var left := 8.0
-	for payment in recovery: left -= payment.amount
-	var available := maxf(0, minf(left, tenths / 10.0))
+	var available := minf(recovery_room(), tenths / 10.0)
 	var actual := 0.0
 	if helper.is_empty(): actual = heal(available)
 	elif not helper.gone and helper.get("hp",0)>0 and helper.def.has("vitality"):

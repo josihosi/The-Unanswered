@@ -370,6 +370,9 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 		var err := _over(bottleneck, used, C.AGGREGATE.get(bottleneck, 3))
 		err.min_cooldown = total.min_cooldown
 		return err
+	if total.heal10 and not slot:
+		var recovery := Utility.recovery_plan(d,cooldown)
+		if not recovery.is_empty(): total.recovery = recovery
 	total.budget = allowance
 	total.remaining = allowance - total.power
 	return total
