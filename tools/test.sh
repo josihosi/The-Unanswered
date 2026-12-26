@@ -4,12 +4,19 @@ cd "$(dirname "$0")/.."
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
 engine=$(command -v godot)
-# A full run also evaluates each draft in several simulated encounters.
-# Allow slow and shared workers more wall time without changing tick limits.
-timeout 900 "$engine" --headless --path . --fixed-fps "${FPS:-60}" --quit-after 120000 --script res://tests/run.gd "$@" 2>&1 | tee "$log" || {
+# Full runs include hundreds of priced encounters and UI visits. The
+# 15-minute watchdog for focused checks cannot cover all of them on a
+# shared machine. This only changes the outer test process watchdogs.
+seconds=900
+frames=120000
+if [ "$#" -eq 0 ]; then
+    seconds=3600
+    frames=480000
+fi
+timeout "$seconds" "$engine" --headless --path . --fixed-fps "${FPS:-60}" --quit-after "$frames" --script res://tests/run.gd "$@" 2>&1 | tee "$log" || {
     status=$?
     if [ "$status" = 124 ]; then
-        echo "Test process exceeded 900 seconds before completing the selected suites." >&2
+        echo "Test process exceeded $seconds seconds before completing the selected suites." >&2
     fi
     exit "$status"
 }
