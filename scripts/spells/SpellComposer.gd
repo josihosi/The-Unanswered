@@ -367,11 +367,11 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 				event = "destroyed"
 				last += owner.life
 			"on_blocked":
-				if owner.get("utility",{}).get("kind")!="dash":
-					_fail("NO_DASH","when","Use on_blocked after a dash. For a projectile hitting the arena wall use on_wall.")
+				if owner.get("utility",{}).get("kind") not in Utility.DRIVES:
+					_fail("NO_DASH","when","Use on_blocked after dash, glide or recoil. For a projectile hitting the arena wall use on_wall.")
 					return
 				event = "blocked"
-				last += Utility.STEPS
+				last += Utility.duration(owner.utility)
 			"on_land":
 				if not owner.has("flight"):
 					_fail("NO_FLIGHT","when","Choose lob or fall on the parent for on_land. on_touch reacts to an enemy.")
@@ -471,6 +471,7 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 		var marker: String = extra.cue.when
 		var applies := {"absorb":"barrier","blocked":"dash","retrieve":"retrieve"}
 		if body.get("utility",{}).get("kind")=="refill_barrier": applies = {"blocked":"dash"}
+		if body.get("utility",{}).get("kind") in Utility.DRIVES: applies.erase("blocked")
 		if applies.has(marker) and body.get("utility",{}).get("kind")!=applies[marker]:
 			_fail("CUE_EVENT","options","Choose "+applies[marker]+" to use this cue, or react to spawn instead.")
 			return

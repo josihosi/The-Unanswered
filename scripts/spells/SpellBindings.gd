@@ -20,8 +20,10 @@ const AFTER := {
 	"after_kill":"on_defeat","after_block":"on_first_block","after_break":"on_destroyed",
 	"emitted_along_path":"drop_three","after_return":"on_return"
 }
-const EXTRA := ["same_foe","another_foe","highest_hp","refill","switch_with_movement","row_ahead","column","fall_from_above","arc_to_aim","close_inward","pull_pair"]
+const EXTRA := ["same_foe","another_foe","highest_hp","refill","switch_with_movement","row_ahead","column","fall_from_above","arc_to_aim","close_inward","pull_pair","recoil","glide"]
 const HINTS := {
+	"recoil":"Push the player opposite the attack. Pick the attack's real aim, not the recoil direction. Do not add backtrack.",
+	"glide":"Carry the player along aim for 48 ticks. Use a non-melee part. No damage immunity.",
 	"close_inward":"Two blades sweep inward to meet at the end. Use closing_sweep, touch, and no placement offset.",
 	"pull_pair":"Use one fixed field, aim between_foes, with pull. It draws two nearby ordinary foes toward their shared midpoint.",
 	"after_landing":"Reaction. Give the parent lob or fall. Child appears once at the landing point, even on empty ground.",
@@ -148,6 +150,11 @@ static func bind(behavior: Dictionary, locks: Array) -> Array:
 			p.aim = "strongest"
 			if p.form.get("path") in ["homing","seek_return","homing_bounce","relay"]:
 				_option(p,{"kind":"guidance","order":"strongest","contact":"locked"})
+		elif k in ["glide","recoil"]:
+			var distance := 120
+			for o in p.options:
+				if o.kind in Utility.DRIVES or o.kind=="backtrack": distance = o.distance
+			_option(p,{"kind":k,"distance":distance},Utility.ACTIONS)
 		elif k=="refill":
 			if not p.options.any(func(o):return o.kind=="refill_barrier"):
 				_option(p,{"kind":"refill_barrier","hp":8,"radius":160,"limit":2},Utility.ACTIONS)
@@ -195,6 +202,9 @@ static func _matches(d: Dictionary, lock: Dictionary, proof: Dictionary) -> bool
 			"grow_on_block":"grow","faster_on_return":"accelerate"}[k]
 	else:
 		match k:
+			"glide","recoil":
+				if b.get("utility",{}).get("kind")!=k: return false
+				witness = k
 			"refill":
 				if b.get("utility",{}).get("kind")!="refill_barrier": return false
 				witness = "refill"

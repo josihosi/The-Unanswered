@@ -3,17 +3,22 @@ extends RefCounted
 ## aftermath is revoked by body loss or the generation boundary.
 const C := preload("res://scripts/spells/SpellContract.gd")
 const World := preload("res://scripts/spells/Battlefield.gd")
-const ACTIONS := ["barrier","refill_barrier","restore","dash","backtrack","exchange","retrieve"]
+const DRIVES := ["dash","recoil","glide"]
+const ACTIONS := ["barrier","refill_barrier","restore","backtrack","exchange","retrieve"]+DRIVES
 const REFILL := 4
 const LIMITS := {"barrier":16,"travel":180,"swaps":1,"retrievals":6,"collectors":2,"vitality":24}
 const STEPS := 6
 const TRAIL_TICKS := 60
 const MAX_RETURN_STEP := 15.0
 
+static func duration(u: Dictionary) -> int:
+	return 48 if u.kind=="glide" else STEPS
+
 static func options() -> Dictionary:
 	return {"barrier":{"hp":C._enum([4,8,12])},"restore":{"hp":C._enum([2,4,6,8])},
 		"refill_barrier":{"hp":C._enum([4,8]),"radius":C._enum([96,160,240]),"limit":C._enum([1,2])},
-		"dash":{"distance":C._enum([60,90,120,150])},"backtrack":{"distance":C._enum([60,90,120,150])},
+		"dash":{"distance":C._enum([60,90,120,150])},"recoil":{"distance":C._enum([60,90,120,150])},
+		"glide":{"distance":C._enum([60,90,120,150])},"backtrack":{"distance":C._enum([60,90,120,150])},
 		"exchange":{"reach":C._enum([120,180,240])},
 		"retrieve":{"radius":C._enum([96,160,240]),"limit":C._enum([1,2,3])}}
 
@@ -38,7 +43,7 @@ static func price(total: Dictionary, u: Dictionary, count: int) -> void:
 		"restore":
 			total.heal10 += 10*u.hp*count
 			total.power += C.WEIGHTS.heal*u.hp*count
-		"dash","backtrack":
+		"dash","recoil","glide","backtrack":
 			total.travel += u.distance*count
 			# At the base rate a dash adds at most 35 px/s on average.
 			# Repeated travel can otherwise outrun an entire pack unaided.
@@ -65,9 +70,11 @@ static func start(engine, root: Dictionary, b: Dictionary) -> void:
 			var actual: float = engine.world.rolling_heal(10*u.hp)
 			engine.stats.healing += actual
 			engine.record("recovery",{"id":b.id,"pos":engine.world.caster,"amount":actual,"bank":0})
-		"dash":
+		"dash","recoil","glide":
 			if not engine.reserve(root,"travel",u.distance): return
-			b.dash = {"left":STEPS,"step":b.dir*(u.distance/float(STEPS))}
+			var ticks := duration(u)
+			var direction: Vector2 = -b.dir if u.kind=="recoil" else b.dir
+			b.dash = {"left":ticks,"step":direction.normalized()*(u.distance/float(ticks))}
 		"backtrack":
 			if not engine.reserve(root,"travel",u.distance): return
 			# Snapshot positions only. Health, resources, other objects and
@@ -168,7 +175,7 @@ static func move(engine) -> void:
 		engine.stats.travel += actual
 		b.dash.left -= 1
 		if actual>0.0001:
-			engine.record("dash",{"id":b.id,"pos":engine.world.caster,"from":start_pos})
+			engine.record(b.def.utility.kind,{"id":b.id,"pos":engine.world.caster,"from":start_pos,"left":b.dash.left})
 		if not engine.world.caster.is_equal_approx(start_pos+offset):
 			b.dash.left = 0
 			engine.record("blocked",{"id":b.id,"pos":engine.world.caster,"dir":offset.normalized()})

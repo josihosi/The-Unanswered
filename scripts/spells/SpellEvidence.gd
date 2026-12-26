@@ -5,7 +5,7 @@ extends RefCounted
 const Options := preload("res://scripts/spells/SpellOptions.gd")
 const Bindings := preload("res://scripts/spells/SpellBindings.gd")
 const MOTION := ["homing","enemy_bounce","wall_bounce","orbit","spiral","return","dwell","retrace",
-	"moving_field","trail","follow_owner","follow_source","follow_victim","dash","backtrack","exchange","accelerate","grow",
+	"moving_field","trail","follow_owner","follow_source","follow_victim","dash","recoil","glide","backtrack","exchange","accelerate","grow",
 	"distance_gain","hit_streak","moving_orbit"]
 const EFFECT := ["damage","slow","burn","stun","push","pull","capture","fear","panic","charm","shrink","transfigure",
 	"barrier","refill","intercept","heal","retrieve","companion","destructible","split","pierce","chain",
@@ -14,7 +14,7 @@ const SPECIAL := ["repeat_victim","victim_only","same_foe","another_foe","handof
 	"permanent","freehand","world_change","inventory_change","other_effect"]
 const AVOID := ["damage","heal","movement","companion","random","automatic"]
 const FEATURES := MOTION+EFFECT+SPECIAL
-const MARKERS := ["catch","wall","return","rebound","destroyed","absorb","dash","backtrack","exchange","retrieve","ally_hit","arrival","grow","accelerate"]
+const MARKERS := ["catch","wall","return","rebound","destroyed","absorb","dash","recoil","glide","backtrack","exchange","retrieve","ally_hit","arrival","grow","accelerate"]
 
 static func category(key: String) -> String:
 	if key in MOTION or key in ["movement","row_ahead","column","fall_from_above","arc_to_aim","expand_moving","contract_moving","grow_in_flight","reach_until_miss","faster_on_return"]: return "motion"
@@ -48,7 +48,7 @@ static func features(d: Dictionary) -> Dictionary:
 		if u!="":
 			if u=="refill_barrier": tags.merge({"barrier":true,"retrieve":true,"refill":true})
 			else: tags["heal" if u=="restore" else u] = true
-			_has(tags,u in ["dash","backtrack","exchange"],"movement")
+			_has(tags,u in ["dash","recoil","glide","backtrack","exchange"],"movement")
 		_has(tags,Options.seeks(b),"homing")
 		if b.has("ramp"):
 			tags["accelerate" if b.ramp.stat=="speed" else "grow"] = true

@@ -103,7 +103,29 @@ func _refill(t) -> bool:
 		await t.process_frame
 	return true
 
+func _drives(t) -> bool:
+	for mode in ["glide","recoil","dash"]:
+		var a := A.new(t)
+		var p := V.piece("projectile","straight",V.touch(1,["damage"]),{"aim":"cursor","options":[{"kind":mode,"distance":120}]})
+		var request := X.request(p)
+		if mode!="dash": request.compact[0][1].signature = [{"part":1,"rule":mode}]
+		if not await a.begin("drive/"+mode,request): return false
+		var foe = a.unit(1,Vector2(140,0))
+		for tick in 50:
+			await a.step()
+			if tick==6:
+				var d: float = a.main.player.global_position.x-a.origin.x
+				t.check(is_equal_approx(d,{"dash":120.0,"glide":15.0,"recoil":-120.0}[mode]),
+					"motion sampled midway "+mode+" "+str(d))
+		t.check(a.ticks(mode).size()==(48 if mode=="glide" else 6) and foe.hp<100 and
+			a.rt.spell.bounds.travel==120 and is_equal_approx(a.rt.stats.travel,120.0) and
+			a.rt.absorb(1.0)==1.0 and a.rt.evidence.has("1."+mode),
+			"attack travels forward during paid displacement without immunity "+mode)
+		await a.finish()
+	return true
+
 func run(t):
+	if not await _drives(t): return false
 	if not await _refill(t): return false
 	_bounds(t)
 	var a := A.new(t)

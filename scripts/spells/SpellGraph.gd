@@ -85,7 +85,7 @@ static func _producer(r: Dictionary, d: Dictionary) -> String:
 		if r.event=="wall" and not b.has("walls"): return "NO_WALL"
 		if r.event=="slam": return "RECEIPT_EVENT"
 		if r.event=="absorb" and b.get("utility",{}).get("kind") not in ["barrier","refill_barrier"]: return "NO_BARRIER"
-		if r.event=="blocked" and b.get("utility",{}).get("kind")!="dash": return "NO_DASH"
+		if r.event=="blocked" and b.get("utility",{}).get("kind") not in Options.Utility.DRIVES: return "NO_DASH"
 		if r.event=="destroyed" and not b.has("vitality"): return "NO_HEALTH"
 		if r.event == "transfer" and b.kind != "shot": return "SHOT_ONLY"
 		if b.kind == "point" and r.event in ["contact","enter","stay","exit","distance"]: return "SENSOR_REQUIRED"

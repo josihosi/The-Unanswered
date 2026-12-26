@@ -99,7 +99,7 @@ func _visit(source: int, when: String, time: int, generation: int, trail: Array,
 					for event in graph.children.get(a.body, {}):
 						if event == "arrival": continue
 						var time_bound := due if event in ["timer", "spawn"] else end
-						if event=="blocked": time_bound = due+Utility.STEPS
+						if event=="blocked": time_bound = due+Utility.duration(b.utility)
 						if event == "cross" and b.get("sense_until", 0):
 							time_bound = mini(time_bound, b.sense_until - 1)
 						_visit(a.body, event, time_bound, gen, next, height if time_bound == due else 0, links)

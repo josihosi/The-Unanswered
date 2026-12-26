@@ -72,7 +72,7 @@ static func system_error(code: String) -> String:
 const WORDS := {
 	"lob":["arcs to a landing","летит по дуге"],"fall":["drops from above","падает сверху"],
 	"land":["landing","приземление"],"landing":["landing","приземление"],
-	"wall":["at a wall","у стены"],"blocked":["when a dash is blocked","при прерванном рывке"],
+	"wall":["at a wall","у стены"],"blocked":["when travel is blocked","при прерванном движении"],
 	"slam":["when a displaced foe reaches a wall","когда враг врезается в стену"],
 	"absorb":["on first absorption","при первом поглощении"],
 	"destroyed":["on destruction","при уничтожении"],
@@ -245,7 +245,7 @@ static func _reaction(d: Dictionary) -> String:
 				return say(" An echo retraces the path in reverse."," Эхо повторяет путь в обратном порядке.")
 			var causes := {"land":say("On landing","При приземлении"),"contact":say("On contact","При касании"),"death":say("After a kill","После убийства"),
 				"expire":say("On expiry","При исчезновении"),"return":say("On return","При возврате"),
-				"wall":say("At a wall","У стены"),"blocked":say("On a blocked dash","При прерванном рывке"),
+				"wall":say("At a wall","У стены"),"blocked":say("On blocked movement","При прерванном движении"),
 				"slam":say("When a foe is forced into a wall","При ударе врага о стену"),
 				"absorb":say("When the shield first absorbs damage","Когда щит поглощает первый удар"),
 				"destroyed":say("When destroyed","При уничтожении"),
@@ -336,7 +336,7 @@ static func _feature(key: String) -> String:
 		"intercept":["shot interception","перехват снарядов"],"barrier":["shield absorption","поглощение щитом"],
 		"refill":["recharging the shield with pickups","восстановление щита кристаллами"],
 		"retrieve":["crystal collection","сбор кристаллов"],"exchange":["a position swap","обмен местами"],
-		"dash":["a dash","рывок"],"backtrack":["retracing your steps","возврат по твоим следам"],
+		"recoil":["recoil","отдача"],"glide":["gliding","полёт"],"dash":["a dash","рывок"],"backtrack":["retracing your steps","возврат по твоим следам"],
 		"shrink":["temporary shrinking","временное уменьшение"],
 		"transfigure":["a temporary transformation","временное превращение"],
 		"charm":["temporary allegiance","временный союз"],
@@ -623,6 +623,8 @@ static func _utility(u: Dictionary) -> String:
 			return say("shield %d HP and refill up to 4 HP per crystal (%d within %d px)",
 				"сохранить щит на %d ед., до 4 ед. за кристалл (%d в радиусе %d пкс)")%[u.hp,u.limit,u.radius]
 		"restore": return say("restore up to %d HP","восстановить до %d HP")%u.hp
+		"recoil": return say("push you back up to %d px opposite the attack","оттолкнуть тебя назад до %d пкс")%u.distance
+		"glide": return say("carry you up to %d px over 0.8s","пронести тебя до %d пкс за 0,8 с")%u.distance
 		"dash": return say("dash up to %d px","сделать рывок до %d пкс")%u.distance
 		"backtrack": return say("retrace up to %d px of your last second of movement","пройти обратно до %d пкс своего пути за секунду")%u.distance
 		"exchange": return say("swap with a non-boss within %d px","поменяться местами с обычным врагом в %d пкс")%u.reach

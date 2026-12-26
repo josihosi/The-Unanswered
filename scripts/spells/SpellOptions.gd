@@ -47,7 +47,7 @@ static func schema(avoid := []) -> Dictionary:
 		"cue":cue()
 	}.merged(Utility.options())
 	if "movement" in avoid:
-		variants.erase("dash")
+		for kind in Utility.DRIVES: variants.erase(kind)
 		variants.erase("backtrack")
 		variants.erase("exchange")
 	if "heal" in avoid: variants.erase("restore")
@@ -120,6 +120,8 @@ static func validate(record: Variant, base: Dictionary, key: String) -> Dictiona
 		error = C._check(C._kind(Utility.options()),record.utility,"utility")
 		if not error.is_empty(): return error
 		if plain.kind=="link": return {"code":"UTILITY_BODY"}
+		if record.utility.kind=="glide" and plain.life<48:
+			return {"code":"GLIDE_LIFE","hint":"Glide needs a body lasting at least 48 ticks. Use a non-melee form."}
 	if record.has("vitality"):
 		error = C._check(C._enum(LIFE),record.vitality,"vitality")
 		if not error.is_empty(): return error

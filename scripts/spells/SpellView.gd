@@ -82,7 +82,7 @@ func consume() -> void:
 			"pull","push": _cue(e.kind,e,10,{"from":e.from})
 			"absorb","blocked":
 				if not accents.has(h) or e.kind!=accents[h].when: _cue("rim",e,12)
-			"exchange","dash","backtrack","retrieve": _cue("beam",e,10,{"from":e.from})
+			"exchange","dash","recoil","glide","backtrack","retrieve": _cue("beam",e,10,{"from":e.from})
 			"wound": _animate(h,"impact",10)
 			"destroyed":
 				if not accents.has(h) or e.kind!=accents[h].when: _cue("rays",e,15)

@@ -21,7 +21,7 @@ const TIPS := {
 	"same_foe":"For a follow-up that can hit only the original victim use a reaction on_hit, aim same_foe, homing or fixed, and a real contact effect. Lost targets are not replaced.",
 	"another_foe":"For a secondary form which must hit a different enemy use on_hit, aim another_foe and homing. Each transfer excludes previous recipients.",
 	"handoff":"To pass a single object between distinct enemies, choose projectile or companion path relay, touch with 2-4 hits. The same object pauses on each. on_last_hit can emit a finishing field.",
-	"move_player":"Utility on a body: dash (aim away, movement or cursor), exchange or backtrack. A moving body alone never transports its owner.",
+	"move_player":"Utility on a body: dash (aim away, movement or cursor), glide (48 ticks along aim), recoil (opposite aim), exchange or backtrack. A moving body alone never transports its owner.",
 	"backtrack":"Use the backtrack utility for player movement. Retrace is for an object's path.",
 	"exchange":"Exchange utility swaps the player with an ordinary enemy.",
 	"barrier":"Barrier is finite protection for the player, even on a passive body.",
@@ -176,7 +176,7 @@ static func _supports(d: Dictionary, id: int, need: Dictionary, proof: Dictionar
 				if b.ramp.on=="hit_streak": triggers.append("hit")
 				witness = verb
 		"barrier","move_player","exchange","backtrack","retrieve","heal","refill":
-			applies = (u in ["dash","exchange","backtrack"]) if verb=="move_player" else (u==("restore" if verb=="heal" else verb))
+			applies = (u in ["dash","glide","recoil","exchange","backtrack"]) if verb=="move_player" else (u==("restore" if verb=="heal" else verb))
 			if u=="refill_barrier" and verb in ["barrier","refill","retrieve"]: applies = true
 			if applies:
 				carriers.append("player")
