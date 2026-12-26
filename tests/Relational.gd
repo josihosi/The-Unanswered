@@ -8,7 +8,48 @@ func run(runner) -> bool:
 	_homes()
 	_doses()
 	_regions()
+	_swap_form()
 	return true
+
+func _swap_form() -> void:
+	for move_first in [false,true]:
+		var stage := "replace_parent_on_foe_contact" if move_first else "replace_parent_after_pause"
+		var a := V.part("shot","chase_nearest_enemy" if move_first else "stay_here")
+		var b := V.part("living_helper","stay_here" if move_first else "chase_nearest_enemy",["slow"])
+		var p := _compile(a,[V.after(stage,b)])
+		if p.is_empty(): continue
+		var w := World.new()
+		w.add(13,w.caster+Vector2(169,3),300)
+		var rt := Runtime.new(p.review,w)
+		rt.monitor = Monitor.new()
+		var births := []
+		var retired := -1
+		var slow := -1
+		var last := Vector2.ZERO
+		var moved := [0.0,0.0]
+		var overlapped := false
+		var changed := false
+		for tick in 115:
+			rt.step(tick==0)
+			if rt.bodies.size()>1: overlapped = true
+			for e in rt.events:
+				if e.kind=="spawn": births.append([tick,e.id,e.pos,e.parent])
+				if e.kind=="retire" and e.type==1:
+					retired = tick
+					last = e.pos
+				if e.kind=="slow" and e.target==13: slow = tick
+				if e.kind=="transfigure": changed = true
+			for body in rt.bodies.values():
+				moved[body.type-1] = maxf(moved[body.type-1],body.pos.distance_to(body.origin))
+		t.check(not rt.fault and not overlapped and not changed and births.size()==2,"one successor and no change of enemy "+str(births))
+		if births.size()!=2:
+			rt.stop()
+			continue
+		t.check(births[1][3]==births[0][1] and births[1][0]==retired and retired>0 and births[1][2].distance_to(last)<8,"lineage, retirement and same location")
+		t.check(moved[0 if move_first else 1]>100 and moved[1 if move_first else 0]<0.1 and slow>retired and w.foes[13].hp==300,
+			"only one stage travels, successor slows "+str([moved,retired,slow]))
+		_take(stage,p,rt,{"travel":moved,"change_at":retired,"slow_at":slow})
+	_compare()
 
 func _regions() -> void:
 	for side in ["inside","outside"]:

@@ -128,6 +128,7 @@ func birth(b: Dictionary, root: Dictionary, outlines := []) -> void:
 	if owner>=0 and b.get("cause") in ["expire","destroyed","wall","contact","hit","land","lap"]:
 		row.start = b.pos
 		row.emitter = b.parent
+		row.different = not outlines.is_empty() and outlines[_objects[b.parent].actor-1][b.type-1]
 	if b.has("nearest_seen"): row.nearest = -b.nearest_seen
 	if b.def.get("push_direction","")=="away_from_owner": row.hero_impulse = true
 	if b.has("last_holder"): row.holder = b.last_holder
@@ -347,7 +348,9 @@ func event(kind: String, data: Dictionary) -> void:
 	if not _objects.has(id): return
 	if kind in ["fled","push","pull"]: _recipient(id,"foe",data.pos-data.origin)
 	elif kind in ["dash","recoil","glide","grapple","backtrack","steer","exchange","evade"]: _recipient(id,"player",data.pos-data.from)
-	if kind=="retire": _objects[id].departed = now
+	if kind=="retire":
+		_objects[id].departed = now
+		_objects[id].ended_at = data.pos
 	if kind=="handoff" and _objects[id].facts.has("handoff"): note(id,"many_handoffs")
 	if kind=="miss_reset": _pending_reset[_objects[id].actor] = id
 	if kind=="grow" and data.has("reach") and data.level>1: note(id,"stacked_reach")
@@ -461,6 +464,17 @@ func result() -> Dictionary:
 	for volley in _volleys.values():
 		if volley.size() not in [1,2,3]: continue
 		for item in volley: item.facts["copies_"+str(volley.size())] = true
+		if volley.size()==1 and volley.front().has("emitter"):
+			var child: Dictionary = volley.front()
+			var previous: Dictionary = _objects[child.emitter]
+			# Only same-tick succession where the source actually vanished.
+			# Contact uses a swept position within the last simulation step.
+			if previous.get("departed",-1)==child.origin+child.at.get("present",-2) and child.facts.has("after_parent") and child.start.distance_to(previous.ended_at)<=12:
+				child.facts.replaced_in_place = true
+				child.at.replaced_in_place = child.at.present
+				if child.different:
+					child.facts.new_outline = true
+					child.at.new_outline = child.at.present
 		# A split is the disappearance of a particular emitter and
 		# diverging trajectories from a shared point. A simultaneous
 		# cast, a row, or an emitter that survives is not a shatter.

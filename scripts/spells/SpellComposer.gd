@@ -642,7 +642,19 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 				_fail("NEED_VICTIM","options","A foe condition needs a hit, on_touch or an attached victim. Player and area conditions can guard any creation.")
 				return
 			opts.condition = guard.test
-	_rule(source,event,select,[action],calls,opts)
+	var creation := [action]
+	if extra.has("replace_source"):
+		# A replacement is one simultaneous transaction. Keep the old
+		# instance if no legal successor could be made at contact. Expiry
+		# already removes a parent at the end of its normal lifetime.
+		if when not in ["on_expiry","on_touch"] or action.kind!="create" or action.count!=1 or action.offset or opts.get("delay",0) or \
+				action.at!="impact" or action.frame!="world" or body.kind not in ["shot","actor","zone"] or \
+				body.has("at_site") or body.has("flight") or body.has("at_center") or body.has("pair_center") or body.has("axis_site"):
+			_fail("REPLACEMENT","when","Replace one parent in place after a pause or on contact. No offset or delay.")
+			return
+		action.exclude = false
+		if when=="on_touch": creation.append({"kind":"retire","ref":"source"})
+	_rule(source,event,select,creation,calls,opts)
 	_nodes.append(node)
 	if form.kind=="span":
 		if node.count!=2:

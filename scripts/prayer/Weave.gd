@@ -57,6 +57,7 @@ const BENEFIT := {"absorb_hits":"protect","refill_barrier_from_loot":"repair_shi
 	"steer":"steer_with_input","pull_hero_to_struck_foe":"pull_me_to_hit_enemy","hero_backtracks":"retrace_my_steps",
 	"swap_hero_with_foe":"swap_positions"}
 const CAUSE := {"independent_cast":"also_on_cast","parent_born":"when_parent_appears","parent_touches_foe":"first_touch",
+	"replace_parent_after_pause":"replace_after_pause","replace_parent_on_foe_contact":"replace_on_touch",
 	"parent_hits":"each_paid_hit","then_same_foe":"each_paid_hit","then_different_foe":"each_paid_hit",
 	"half_chance_per_hit":"chance_per_hit","second_hit":"second_hit","third_hit":"third_hit","last_hit":"last_hit",
 	"parent_kills":"on_kill","raise_defeated_foe":"raise_kill_as_ally","any_nearby_death":"nearby_death",
@@ -158,7 +159,7 @@ const MOTION := {"orbit_hero":"circle","orbit_parent":"circle","orbit_foe":"circ
 	"fly_pause_return":"return","boomerang":"return","fly":"fly"}
 const CORE := {"expanding_ring":"wave","linked_pair":"bridge","sweep":"swing","thrust":"thrust","closing_pair":"swing",
 	"retrace":"return"}
-const TIMES := {"first_touch":"on_contact","each_paid_hit":"on_hit","on_landing":"after_landing","on_block":"on_block",
+const TIMES := {"replace_after_pause":"on_expiry","replace_on_touch":"on_contact","first_touch":"on_contact","each_paid_hit":"on_hit","on_landing":"after_landing","on_block":"on_block",
 	"on_return":"on_return","on_timeout":"on_expiry","on_release":"on_release","on_destroyed":"when_destroyed",
 	"after_full_turn":"after_full_turn","on_wall":"on_wall","on_pickup":"on_collect","after_half_second":"after_delay",
 	"on_kill":"on_kill","on_miss":"on_miss","on_arriving":"after_arrival","nearby_death":"nearby_death"}
@@ -223,6 +224,11 @@ static func _edge(score: Dictionary, parts: Array, i: int, edge: Dictionary, tra
 			child.motion = "stick_to_foe" if same else "seek"
 		if not child.traits.any(func(k):return k.begins_with("delay_")): _add(child,"delay_briefly")
 		if same and child.copies>1: return _error("REPEAT_RECIPIENT","Use one child per contact with the same foe. Multiple attackers need independent targets.")
+	if when in A.REPLACE:
+		if parent.motion=="natural":
+			parent.motion = "seek" if when=="replace_on_touch" else "stay_here"
+		if child.motion=="natural": child.motion = "stay_here" if when=="replace_on_touch" else "seek"
+		if child.motion=="stay_here": child.toward = "all_sides"
 	if child.hero=="pull_me_to_hit_enemy": child.toward = "only_struck_enemy"
 	# Resolve a delegated motion from its required next event before the
 	# budget pass. Never replace a selected living actor with a stationary
@@ -584,7 +590,9 @@ static func hint(feedback: Dictionary) -> String:
 		"UNUSED_BODY","NO_STRIKE": return "Each passive actor needs a real effect or a child it emits. independent_cast is separate. Try parent_born on the child."
 		"NO_FLIGHT","FLIGHT_AIM": return "lands_on_ground needs arc_then_land or rain_from_above on its parent. For a foe collision use parent_touches_foe."
 		"RELAY","BOUNCE_COUNT": return "Only a shot or living_helper with a contact effect can pass between enemies. To stay around another helper, choose orbit_parent and describe the loss of a transfer."
-		"NEED_HITS","NO_TRIGGER_FOE","FOLLOWUP_TARGET": return "Use parent_touches_foe after a sensor. Use parent_hits or then_same_foe after an actor with a real enemy effect."
+		"NO_TRIGGER_FOE","FOLLOWUP_TARGET": return "At launch there is no earlier victim. Aim with chase_nearest_enemy. For a return after damage choose chase_hit_then_return_to_hero or chase_hit_then_return_to_launch. Use then_same_foe only on a later part."
+		"REPLACEMENT": return "A single successor appears immediately at the previous actor. Choose stay_here or chase_nearest_enemy without delays. Apply any pause to the earlier actor."
+		"NEED_HITS": return "Use parent_touches_foe after a sensor. Use parent_hits or then_same_foe after an actor with a real enemy effect."
 		"NO_PATIENT": return "There is one spell slot. Include another living_helper with destructible, e.g. independent_cast in group together. A healer cannot heal itself."
 		"REGION": return "Inside and outside circles affect enemy centers. Put an enemy effect on a disk or use a contact child. Choose disk for a hero benefit or interception."
 		"SANCTUARY": return "Use a living_helper or a disk to heal a nearby hero or a distinct wounded helper. A ring_edge touches only the rim."
