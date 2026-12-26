@@ -9,6 +9,11 @@ until the wave ends. It starts holstered if your spell has demonstrated damage
 against a lone boss without gunfire. Press Esc to draw or holster it at any time.
 The loan cannot be sold or combined. Defeat the boss even if time runs out.
 
+When an area is too crowded for a complete search, the spell indicator
+shows a warning. An automatic cast will retry. For a manual cast, move
+out of the crowd and press your cast key again. A blocked launch costs no
+cooldown. A spell already in flight keeps its original cooldown.
+
 ## Start
 
 Extract the whole archive on Linux x86_64. Keep `TheUnanswered.pck` beside

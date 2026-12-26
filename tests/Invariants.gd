@@ -135,7 +135,38 @@ func _space(t) -> void:
 	aim.cast.requires_target = true
 	var runtime := Runtime.new(A.compile(aim).spell,dense)
 	runtime.step(true)
-	t.check(runtime.stopped and runtime.fault=="DENSE" and runtime.stats.casts==0,"refuse incomplete nearest set")
+	t.check(not runtime.stopped and runtime.stats.casts==1 and dense.target_tests==257,"charge unique candidates rather than edges")
+	runtime.stop()
+	for trigger in ["invoke","auto"]:
+		dense = World.new()
+		for i in range(1,World.Grid.MAX_CANDIDATES+2): dense.add(i,dense.caster+Vector2(40,0))
+		aim.cast.trigger = trigger
+		runtime = Runtime.new(A.compile(aim).spell,dense)
+		runtime.step(true)
+		t.check(not runtime.stopped and runtime.fault=="" and runtime.unavailable_reason=="crowd_limit" and runtime.stats.casts==0
+			and runtime.ready_at==0 and runtime.bodies.is_empty() and runtime.stats.damage==0,"refuse incomplete nearest set without payment "+trigger)
+		t.check(dense.grid_reads<=World.Grid.MAX_BUCKET_READS and dense.target_tests==0 and dense.queries<=World.MAX_REQUESTS,"bounded failed lookup")
+		dense.foes.erase(World.Grid.MAX_CANDIDATES+1)
+		runtime.step(trigger=="invoke")
+		t.check(not dense.dense and runtime.stats.casts==1 and runtime.unavailable_until<0,"retry once on a fresh search "+trigger)
+		runtime.stop()
+	var grid := World.Grid.new()
+	for id in 1100: grid.insert(1100-id,Vector2.ZERO,Vector2.ZERO,16)
+	t.check(grid.query(-Vector2.ONE,Vector2.ONE).is_empty() and grid.saturated and grid.reads<=World.Grid.MAX_BUCKET_READS,
+		"no partial IDs returned for an oversized bucket")
+	grid.clear()
+	for i in 512: grid.insert(512-i,Vector2.ZERO,Vector2.ZERO,16)
+	t.check(grid.query(-Vector2.ONE,Vector2.ONE)==range(1,513) and grid.reads==2048 and not grid.saturated,"deduplicate and order across cells")
+	t.check(grid.query(-Vector2.ONE,Vector2.ONE,true,2000).is_empty() and grid.saturated,"independent membership budget")
+	var tests := World.new()
+	tests.grid = grid
+	for i in 8: tests.candidates(-Vector2.ONE,Vector2.ONE)
+	t.check(not tests.dense and tests.grid_reads==World.MAX_READS and tests.target_tests==World.MAX_TESTS,"inclusive aggregate limits")
+	t.check(not tests.room_for(1) and tests.candidates(-Vector2.ONE,Vector2.ONE).is_empty() and tests.grid_reads==World.MAX_READS,
+		"next action cannot begin a partial volley")
+	var spatial := World.new()
+	for i in 33: spatial.pick(spatial.caster,30,1)
+	t.check(spatial.dense and spatial.queries==World.MAX_REQUESTS,"failed request does not overrun counter")
 
 func _field_limits(t) -> void:
 	var spell := F.definition([F.ACTOR,F.ZONE],[F.packet([F.damage(2)])],

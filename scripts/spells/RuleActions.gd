@@ -158,9 +158,26 @@ static func available(engine, root: Dictionary, rid: int, source: int) -> bool:
 	var per_source: int = root.per_source.get(key, 0)
 	return per_source < r.each * r.repeat
 
-# Test immediate cast conditions with the exact launch selector. Retain the
-# chosen handles until delivery in this tick, then recheck them before use.
-# Secondary hit and delayed triggers are still conditional at delivery time.
+# Count only spatial work remaining at launch. The initial candidate
+# search and any saved launch selectors have already spent their budget.
+static func launch_requests(engine, root: Dictionary) -> int:
+	var queries := 0
+	for rid in engine.rules(0,"cast"):
+		var r: Dictionary = engine.d.rules[rid-1]
+		if root.slot and r.branch.slot!=root.slot or r.delay: continue
+		if r.select.kind=="near" and not root.first_picks.has(rid): queries += 1
+		if r.get("condition","") in ["source_clear","source_near"]: queries += r.select.get("limit",1)
+		for a in r.actions:
+			if a.kind!="create": continue
+			var b: Dictionary = engine.d.bodies[a.body-1]
+			var recipients: int = r.select.get("limit",1)
+			if a.heading in ["nearest","strongest","largest","smallest"] or b.has("pair_center") or b.has("axis_site"):
+				queries += recipients
+			if b.get("utility",{}).get("kind")=="exchange": queries += recipients*a.count
+	return queries
+
+# Retain chosen handles until delivery in this tick, then recheck them.
+# Secondary hit and delayed triggers remain conditional at delivery time.
 static func eligible_cast(engine, root: Dictionary, rid: int, e: Dictionary) -> bool:
 	var r: Dictionary = engine.d.rules[rid-1]
 	if engine.tracks_owner and not engine.has_route and not r.delay:
@@ -168,6 +185,10 @@ static func eligible_cast(engine, root: Dictionary, rid: int, e: Dictionary) -> 
 			return false
 	if r.actions.size()==1 and r.actions[0].kind=="create":
 		var def: Dictionary = engine.d.bodies[r.actions[0].body-1]
+		if not r.delay and def.get("utility",{}).get("kind")=="evade":
+			if engine.Utility.escape(engine.world,float(def.utility.distance)/engine.Utility.STEPS).is_empty():
+				if not engine.world.dense: root.unavailable = "no_route"
+				return false
 		if def.has("axis_site"):
 			var site := Dynamics.Geometry.axial(engine,e.pos,def)
 			if site.is_empty(): return false
@@ -268,6 +289,7 @@ static func deliver(engine, root: Dictionary, rid: int, e: Dictionary) -> void:
 		if e.name=="cast" and target and not engine.exists(target): continue
 		if not _filters(engine, root, r, e, target) or not _allowed(engine, root, rid, r, e, target): continue
 		var plan := _prepare(engine, root, r, e, target)
+		if engine.world.dense: return
 		if plan.is_empty(): continue
 		_commit(engine, root, rid, r, e, plan)
 		fired = true

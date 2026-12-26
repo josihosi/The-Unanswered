@@ -141,7 +141,12 @@ func update_hud(time_left: float) -> void:
 	if magic.spell.choice.get("mode")=="manual":
 		condition.text = " %s · %s · %s ↔" % [("A" if magic.manual==1 else "B"),Ui.trigger(magic.spell.trigger),Ui.action("switch_spell")]
 	meter.value = meter.max_value-left
-	if magic.tick-magic.last_launch.get("tick",-60)<18:
+	if magic.tick<=magic.unavailable_until:
+		if left>0: cooldown.text = Ui.lang("Blocked · ","Преграда · ")+Ui.seconds(left)
+		elif magic.unavailable_reason=="no_route": cooldown.text = Ui.lang("No safe step","Нет пути")
+		elif magic.spell.trigger=="auto": cooldown.text = Ui.lang("Crowded · retrying","Тесно · повтор")
+		else: cooldown.text = Ui.lang("Crowded · retry","Тесно · повторите")
+	elif magic.tick-magic.last_launch.get("tick",-60)<18:
 		cooldown.text = Ui.lang("Cast!","Призыв!")
 	else:
 		cooldown.text = Ui.word("ready") if left==0 else Ui.seconds(left)

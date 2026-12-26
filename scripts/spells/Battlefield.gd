@@ -15,6 +15,10 @@ var spent_defeats := {}
 var dense := false
 var queries := 0
 var target_tests := 0
+var grid_reads := 0
+const MAX_REQUESTS := 32
+const MAX_TESTS := 4096
+const MAX_READS := 16384
 var aim := Vector2.RIGHT
 var focus := Vector2.INF
 var concealed := false
@@ -154,13 +158,24 @@ func complete() -> void:
 	before = caster
 	for id in foes: foes[id].previous = foes[id].pos
 
+# A cast can request several target sets at launch. Do not start a
+# volley with room only for its first heading. This does not spend the
+# reservation. Each read and narrow-phase test is charged once below.
+func room_for(requests: int) -> bool:
+	if requests>0 and (queries+requests>MAX_REQUESTS or grid.population>Grid.MAX_CANDIDATES or grid.memberships>Grid.MAX_BUCKET_READS
+			or target_tests+requests*grid.population>MAX_TESTS or grid_reads+requests*grid.memberships>MAX_READS):
+		dense = true
+	return not dense
+
 func candidates(low: Vector2, high: Vector2, spatial := true) -> Array:
-	if spatial: queries += 1
-	if queries > 32:
+	if dense or (spatial and queries>=MAX_REQUESTS):
 		dense = true
 		return []
-	var ids := grid.query(low, high)
-	if grid.saturated or target_tests + ids.size() > 4096:
+	if spatial: queries += 1
+	var start := grid.reads
+	var ids := grid.query(low, high, true, MAX_READS-grid_reads, MAX_TESTS-target_tests)
+	grid_reads += grid.reads-start
+	if grid.saturated:
 		dense = true
 		return []
 	target_tests += ids.size()

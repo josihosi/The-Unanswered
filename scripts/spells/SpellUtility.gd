@@ -269,10 +269,10 @@ static func _return_step(engine, b: Dictionary) -> void:
 	engine.stats.travel += progress
 	engine.record("backtrack",{"id":b.id,"pos":engine.world.caster,"from":origin,"left":trip.left})
 
-# Tactical movement examines at most 128 living positions and eight
-# headings for each of six paid steps. No background tracking, teleport
-# or immunity. Never infer safety from aim. Compare the nearest surface,
-# including bosses, at both ends and along the swept segment.
+# Movement runs before this tick's grid refresh. Scan a bounded roster
+# once to find the nearest surface. A foe farther than margin+2*distance
+# cannot become closest over this step, even when approaching it directly.
+# Compare all remaining threats at both ends and along the swept segment.
 const THREATS := 128
 
 static func _clearance(foes: Array, at: Vector2) -> float:
@@ -282,13 +282,29 @@ static func _clearance(foes: Array, at: Vector2) -> float:
 	return gap
 
 static func escape(world: World, distance: float) -> Dictionary:
-	if world.foes.is_empty() or world.foes.size()>THREATS: return {}
-	var foes := []
-	for id in world.foes:
-		if world.targetable(id): foes.append(world.foes[id])
-	if foes.is_empty(): return {}
+	if world.foes.is_empty() or world.dense: return {}
+	if world.foes.size()>World.Grid.MAX_CANDIDATES or world.target_tests+world.foes.size()>World.MAX_TESTS or world.queries>=World.MAX_REQUESTS:
+		world.dense = true
+		return {}
+	world.queries += 1
+	world.target_tests += world.foes.size()
 	var start := world.caster
-	var margin := _clearance(foes,start)
+	var margin := INF
+	var gaps := {}
+	for id in world.foes:
+		if not world.targetable(id): continue
+		var foe: Dictionary = world.foes[id]
+		var gap: float = start.distance_to(foe.pos)-foe.radius
+		gaps[id] = gap
+		margin = minf(margin,gap)
+	if gaps.is_empty(): return {}
+	var foes := []
+	for id in gaps:
+		if gaps[id]>margin+2.0*distance+0.001: continue
+		if foes.size()>=THREATS:
+			world.dense = true
+			return {}
+		foes.append(world.foes[id])
 	var best := margin
 	var direction := Vector2.ZERO
 	for k in 8:
@@ -325,6 +341,7 @@ static func move(engine) -> void:
 		if key=="evade":
 			info = escape(engine.world,offset.length())
 			if info.is_empty():
+				if not engine.world.dense: engine.unavailable("no_route")
 				b.dash.left = 0
 				continue
 			offset = info.offset

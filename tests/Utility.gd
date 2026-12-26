@@ -25,6 +25,30 @@ static func drop(a, x: int):
 	return item
 
 func _bounds(t) -> void:
+	var evade := X.compose(part({"kind":"evade","distance":120}))
+	for count in [128,129,501]:
+		var arena := World.new()
+		arena.add(1,arena.caster+Vector2(50,0))
+		for i in range(2,count+1): arena.add(i,arena.caster+Vector2(540,540))
+		var move := Runtime.new(evade.review,arena)
+		for i in 8: move.step(i==0)
+		t.check(move.stats.casts==1 and is_equal_approx(move.stats.travel,120.0) and not move.stopped,
+			"remote enemies never crowd out a real local threat "+str(count))
+		move.stop()
+	var crowded := World.new()
+	for i in 129: crowded.add(i+1,crowded.caster+Vector2(40,0))
+	var waiting := Runtime.new(evade.review,crowded)
+	waiting.step(true)
+	t.check(waiting.unavailable_reason=="crowd_limit" and waiting.ready_at==0 and waiting.stats.casts==0 and not waiting.stopped,
+		"too many actual hazards explicitly blocks before launch")
+	crowded.foes.erase(129)
+	for i in 8: waiting.step(i==0)
+	t.check(waiting.stats.casts==1 and is_equal_approx(waiting.stats.travel,120.0),"real hazard limit recovers")
+	waiting.stop()
+	waiting = Runtime.new(evade.review,World.new())
+	waiting.step(true)
+	t.check(waiting.unavailable_reason=="no_route" and waiting.stats.casts==0 and waiting.ready_at==0,"empty evade never spends a cooldown")
+	waiting.stop()
 	for distance in [60,90,120,150]:
 		var plan := X.compose(part({"kind":"dash","distance":distance}))
 		t.check(plan.ok and plan.review.data.cooldown*35>=distance*60,"bounded average travel "+str(distance))

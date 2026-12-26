@@ -59,6 +59,8 @@ var _todo := []
 var _fact := 0
 var _retiring := {}
 var _dense_tick := false
+var unavailable_until := -1
+var unavailable_reason := ""
 var _seen_packets := {}
 var coverage := {}
 var last_launch := {}
@@ -211,6 +213,7 @@ func invoke() -> void:
 func switch_mode() -> bool:
 	if stopped or spell.choice.get("mode")!="manual": return false
 	manual = 3-manual
+	unavailable_until = -1
 	return true
 
 func next_slot() -> int:
@@ -308,6 +311,7 @@ func before_movement() -> void:
 	world.dense = false
 	world.queries = 0
 	world.target_tests = 0
+	world.grid_reads = 0
 	_dense_tick = false
 	Effects.advance(self)
 
@@ -342,7 +346,14 @@ func stage(previous: Vector2, contacts: Array) -> void:
 	_invoked = false
 	if intent and tick >= ready_at:
 		var root := _candidate(next_slot())
-		if not _ready(root):
+		var eligible := not world.dense and _ready(root)
+		if world.dense:
+			_density()
+			return
+		if not eligible:
+			if root.has("unavailable"):
+				unavailable(root.unavailable)
+				return
 			if spell.trigger == "auto": ready_at = tick+(1 if counts_steps else 6)
 			var conditions := []
 			for rid in rules(0,"cast"):
@@ -351,15 +362,22 @@ func stage(previous: Vector2, contacts: Array) -> void:
 			var waiting: String = conditions[0] if conditions.size()==1 else "target"
 			if tracks_owner and not has_route and waiting=="target": waiting = "walked"
 			if not counts_steps or crossed_step: record("waiting",{"condition":waiting})
-		elif not world.dense:
+		elif world.room_for(Actions.launch_requests(self,root)):
 			_launch(root)
 	if world.dense: _density()
 
 func _density() -> void:
 	if _dense_tick: return
 	_dense_tick = true
-	# Queries are complete or empty. Do not continue a partially inspected cast.
-	fail("DENSE")
+	# Do not refund an already-paid effect, remove other roots or poison
+	# future casts. The next tick starts with a new complete search budget.
+	unavailable("crowd_limit")
+
+func unavailable(reason: String) -> void:
+	if tick>unavailable_until or reason!=unavailable_reason:
+		record("waiting",{"condition":reason})
+	unavailable_reason = reason
+	unavailable_until = tick+36
 
 func stage_hostile(shot, before: Vector2, after: Vector2, contacts: Array) -> void:
 	if stopped: return
@@ -567,6 +585,7 @@ func _candidate(slot: int) -> Dictionary:
 		"copied": false, "copy_at": -1, "formations": 0, "hard": 0, "encounters": 0}
 
 func _launch(root: Dictionary) -> void:
+	unavailable_until = -1
 	var id := next_id()
 	var slot: int = root.slot
 	roots[id] = root
