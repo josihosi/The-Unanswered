@@ -30,6 +30,7 @@ func run(t):
 	t.check(_decode(complete).status=="CALL","provider echo with every native schema fits in 64 KiB")
 	_transport(t,body,call)
 	_response_size(t,body,call)
+	_reasoning(t)
 	_surfaces(t,body)
 	var history := []
 	var draft := Compiler.blank()
@@ -51,6 +52,18 @@ func run(t):
 	t.check(not Wire.used_handles(invalid,terminal),"duplicate native correlation")
 	t.check(not Wire.used_handles(history,terminal.merged({"model":Wire.MODEL})),"cannot stitch proof across model changes")
 	return true
+
+func _reasoning(t) -> void:
+	var state := {"context":{"prayer":"test","reasoning":{"effort":"none"}},"history":[],"handle":1,
+		"design":true,"direct":true,"term_count":2,"children":[2],"parts":2}
+	for tools in [["weave","decline"],["illustrate","change_part","change_link"],["offer"],["ask"]]:
+		var native := Wire.request(state,tools,"")
+		t.check(native.reasoning=={"effort":"medium"} and native.max_output_tokens==4096,
+			"every authoring and review decision has room for reasoning")
+		for effort in ["none","low","medium","high","invalid"]:
+			var expected := native.duplicate(true)
+			if effort in ["none","low"]: expected.reasoning.effort=effort
+			t.check(Wire.request(state,tools,effort)==expected,"only the closed effort setting can change")
 
 func _decode(body: Dictionary) -> Dictionary:
 	return Wire.decode(JSON.stringify(body).to_utf8_buffer(), ["ask"])

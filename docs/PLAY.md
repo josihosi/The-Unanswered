@@ -170,7 +170,12 @@ before Luna compares the result with your request. Check any warning on
 the card and try the spell before binding. The game can verify a hit or
 a completed orbit, but only you can judge whether the shape looks right.
 One wish and its clarifications share a limit of 20 billable API calls. A new
-wish or a change to an issued offer starts another allowance. Your prayer, replies
+wish or a change to an issued offer starts another allowance. Luna uses medium
+reasoning by default. Each call allows up to 4,096 output tokens including
+reasoning. This can increase wait time and cost. For a controlled comparison
+set the process variable `LUNA_REASONING` to `none`, `low` or `medium`. Any
+other value uses medium. The limit stays the same in each setting.
+Your prayer, replies
 for the current draft, relevant spell details and recent combat totals go to
 OpenAI. Keep personal information out. Closing the visit clears the conversation.
 If a reply fails after testing, the game can keep the checked draft during
