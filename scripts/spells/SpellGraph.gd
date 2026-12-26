@@ -364,6 +364,10 @@ static func _carriers(d: Dictionary, source: int) -> Array:
 	return found.keys()
 
 static func _payoffs(d: Dictionary) -> Dictionary:
+	for i in d.bodies.size():
+		if d.bodies[i].get("utility",{}).get("kind")!="mend": continue
+		if not range(d.bodies.size()).any(func(j):return j!=i and d.bodies[j].has("vitality")):
+			return {"code":"NO_PATIENT","body":i+1,"hint":"Include a separate companion with vitality in this spell. Healing cannot target the healer."}
 	var deposits := {}
 	var settlements := {}
 	var practical: bool = d.bodies.any(func(b):return b.has("utility") or b.has("vitality"))

@@ -379,6 +379,10 @@ func event(kind: String, data: Dictionary) -> void:
 			if data.degrees>=359.95: note(id,"full_turn")
 		"recovery":
 			if data.amount>0:
+				if data.has("helper"):
+					if data.helper!=id and _objects.has(data.helper) and data.before>0 and data.after>data.before and data.duration>=12 and data.pos.distance_to(data.at)<=data.radius:
+						note(id,"mend")
+					return
 				if data.get("bank",0)>0 and _objects[id].facts.has("return"): note(id,"return_heal")
 				_objects[id].payments = _objects[id].get("payments",0)+1
 				note(id,"heal")

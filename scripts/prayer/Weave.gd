@@ -51,7 +51,7 @@ const IMPACT := {
 	"panic":"panic","temporarily_recruit":"fight_for_me","shrink_enemy":"shrink","transform_enemy":"transform",
 	"carry_then_release":"carry_enemy","intercept_enemy_shots":"catch_shots","drain_on_return":"steal_life_on_return"}
 const BENEFIT := {"absorb_hits":"protect","refill_barrier_from_loot":"repair_shield_with_loot","heal_hero":"heal",
-	"heal_hero_if_inside":"heal_inside","hide_hero_inside":"hide","gather_materials":"collect_loot",
+	"heal_hero_if_inside":"heal_inside","heal_nearby_other_helper":"heal_helper","hide_hero_inside":"hide","gather_materials":"collect_loot",
 	"dash":"dash_toward","recoil":"move_opposite","glide":"glide_toward","evade":"move_to_safety",
 	"steer":"steer_with_input","pull_hero_to_struck_foe":"pull_me_to_hit_enemy","hero_backtracks":"retrace_my_steps",
 	"swap_hero_with_foe":"swap_positions"}
@@ -191,7 +191,7 @@ static func _actor(part: Dictionary) -> Dictionary:
 			a.motion = "natural"
 		elif part.travel!="own_gesture":
 			return _error("GESTURE","These gestures already move. Use own_gesture or choose a travelling shot, disk or living_helper.")
-	if a.copies>1 and a.hero in ["protect","heal","heal_inside","repair_shield_with_loot"] and a.traits.size()<3: _add(a,"divide_power")
+	if a.copies>1 and a.hero in ["protect","heal","heal_inside","heal_helper","repair_shield_with_loot"] and a.traits.size()<3: _add(a,"divide_power")
 	if a.copies>1 and a.motion in ["stay_here","wear_on_hero"] and a.traits.size()<3 and "single_file" not in a.traits: _add(a,"parallel_row")
 	return a
 
@@ -292,6 +292,15 @@ static func _expand(score: Dictionary) -> Dictionary:
 	for i in range(1,parts.size()):
 		var problem := _edge(sketch,parts,i,score.then[i-1],transfers)
 		if not problem.is_empty(): return problem
+	# A living auxiliary needs an HP pool to receive an ally-only dose.
+	# Do not replace the intended target with the hero or silently add
+	# an unrequested spell. The emitted body and its price stay visible.
+	for i in parts.size():
+		if parts[i].hero!="heal_helper": continue
+		var choices: Array = range(parts.size()).filter(func(j):return i!=j and parts[j].actor=="familiar")
+		if choices.is_empty(): return _error("NO_PATIENT",hint({"code":"NO_PATIENT"}))
+		if not choices.any(func(j):return "destructible" in parts[j].traits):
+			_add(parts[choices.front()],"destructible")
 	for ban in score.avoid:
 		if ban.effect not in sketch.avoid: sketch.avoid.append(ban.effect)
 	for gap in score.missing:
@@ -530,7 +539,7 @@ static func _signal(plan: Dictionary,body: Dictionary,actor: Dictionary,i: int,f
 			elif "chase_this_actor" in actor.foes: marker = "pursuit"
 			elif actor.hero!="nothing":
 				var kind: String = A.HERO[actor.hero]
-				marker = {"barrier":"absorb","refill_barrier":"absorb","sanctuary":"recovery",
+				marker = {"barrier":"absorb","refill_barrier":"absorb","sanctuary":"recovery","mend":"recovery",
 					"restore":"recovery","veil":"divert"}.get(kind,kind)
 			elif emits: marker = "emit"
 			else: return {}
@@ -561,7 +570,7 @@ static func _signal(plan: Dictionary,body: Dictionary,actor: Dictionary,i: int,f
 			if not body.options.any(func(o):return o.kind=="walls"): return {}
 		"return":
 			if actor.motion not in ["boomerang","fly_pause_return","seek_and_return"] and body.form.get("path") not in ["seek_return","return"]: return {}
-	if anchor=="recipient" and marker not in ["touch","hit","crossing"]: return {}
+	if anchor=="recipient" and marker not in ["touch","hit","crossing","recovery"]: return {}
 	return {"kind":"cue_at","when":marker,"pattern":fx.pattern,"anchor":anchor,"requires":payment,
 		"pose":"impact" if marker in ["touch","hit","catch","absorb","wound","crossing","destroyed"] else "action"}
 
@@ -574,6 +583,8 @@ static func hint(feedback: Dictionary) -> String:
 		"NO_FLIGHT","FLIGHT_AIM": return "lands_on_ground needs arc_then_land or rain_from_above on its parent. For a foe collision use parent_touches_foe."
 		"RELAY","BOUNCE_COUNT": return "Only a shot or living_helper with a contact effect can pass between enemies. To stay around another helper, choose orbit_parent and describe the loss of a transfer."
 		"NEED_HITS","NO_TRIGGER_FOE","FOLLOWUP_TARGET": return "Use parent_touches_foe after a sensor. Use parent_hits or then_same_foe after an actor with a real enemy effect."
+		"NO_PATIENT": return "There is one spell slot. Include another living_helper with destructible, e.g. independent_cast in group together. A healer cannot heal itself."
+		"SANCTUARY": return "Use a living_helper or a disk to heal a nearby hero or a distinct wounded helper. A ring_edge touches only the rim."
 		"VITALITY_FORM": return "Only living_helper has health. For other actors use expires_alive without destructible."
 		"CAST_INTERVAL": return "Put every N casts on a child with parent_born. The first actor must activate normally."
 		"RECLAIM_SITE": return "Use one stay_here_until_hero_returns parent and a hero_reclaims child."

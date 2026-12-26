@@ -1,10 +1,10 @@
 extends RefCounted
-## Owner effects spend only the allowance of their existing paid body. All
+## Utility effects spend only the allowance of their existing paid body. All
 ## aftermath is revoked by body loss or the generation boundary.
 const C := preload("res://scripts/spells/SpellContract.gd")
 const World := preload("res://scripts/spells/Battlefield.gd")
 const DRIVES := ["dash","recoil","glide","steer","grapple","evade"]
-const ACTIONS := ["barrier","refill_barrier","veil","lure","restore","sanctuary","backtrack","exchange","retrieve"]+DRIVES
+const ACTIONS := ["barrier","refill_barrier","veil","lure","restore","sanctuary","mend","backtrack","exchange","retrieve"]+DRIVES
 const REFILL := 4
 const LIMITS := {"barrier":16,"travel":180,"swaps":1,"retrievals":6,"collectors":2,"vitality":24,"veils":1}
 const STEPS := 6
@@ -17,7 +17,7 @@ static func duration(u: Dictionary) -> int:
 static func options() -> Dictionary:
 	return {"lure":{"ticks":C._enum([24,36,48]),"limit":C._enum([1,2,3])},
 		"veil":{"ticks":C._enum([24,36,48]),"limit":C._enum([1,2,3])},
-		"barrier":{"hp":C._enum([4,8,12])},"restore":{"hp":C._enum([2,4,6,8])},"sanctuary":{"hp":C._enum([2,4,6])},
+		"barrier":{"hp":C._enum([4,8,12])},"restore":{"hp":C._enum([2,4,6,8])},"sanctuary":{"hp":C._enum([2,4,6])},"mend":{"hp":C._enum([2,4,6])},
 		"refill_barrier":{"hp":C._enum([4,8]),"radius":C._enum([96,160,240]),"limit":C._enum([1,2])},
 		"evade":{"distance":C._enum([60,90,120,150])},
 		"dash":{"distance":C._enum([60,90,120,150])},"recoil":{"distance":C._enum([60,90,120,150])},
@@ -50,7 +50,7 @@ static func price(total: Dictionary, u: Dictionary, count: int) -> void:
 				total.collectors += count
 				total.retrievals += count*u.limit
 				total.power += count*u.limit*(3+C.ceil_div(u.radius,80))
-		"restore","sanctuary":
+		"restore","sanctuary","mend":
 			total.heal10 += 10*u.hp*count
 			total.power += C.WEIGHTS.heal*u.hp*count
 		"dash","recoil","glide","steer","grapple","backtrack","evade":
@@ -68,22 +68,58 @@ static func price(total: Dictionary, u: Dictionary, count: int) -> void:
 			total.retrievals += count*u.limit
 			total.power += count*u.limit*(3+C.ceil_div(u.radius,80))
 
-# A grounded field grants one prepaid dose after a continuous stay. A
-# fly-through, a cast on the hero or time spent outside earns no credit.
+const HALO := 84
+const STAY := 12
+
+static func halo(b: Dictionary) -> float:
+	return HALO if b.def.kind=="actor" else b.get("earned_radius",b.def.shape.radius)
+
+# One prepaid dose for one continuously present recipient. An ally
+# cannot borrow a sibling's ticks, revive, or heal the caster itself.
+# Search only the bounded live spell bodies, never the arena population.
+static func _companion(engine, b: Dictionary, radius: float) -> Dictionary:
+	var best := {}
+	var d2 := radius*radius
+	var prior: int = b.get("patient",0)
+	for other in engine.bodies.values():
+		if other.id==b.id or other.gone or other.get("hp",0)<=0 or other.hp>=other.def.vitality or other.born>=engine.tick: continue
+		var diff: float = b.pos.distance_squared_to(other.pos)
+		if diff>radius*radius: continue
+		if other.id==prior: return other
+		if diff<d2 or (diff==d2 and (best.is_empty() or other.id<best.id)):
+			best = other
+			d2 = diff
+	return best
+
+# A fly-through or time spent outside earns no credit.
 static func occupy(engine, root: Dictionary, b: Dictionary) -> void:
 	if b.has("dose_used") or b.born>=engine.tick: return
-	var radius: float = b.get("earned_radius",b.def.shape.radius)
-	var at: Vector2 = engine.world.caster
-	var inside: bool = at.distance_to(b.pos)<=radius
-	if engine.monitor: engine.monitor.condition(b.type,"inside",inside)
+	var radius := halo(b)
+	var other: bool = b.def.utility.kind=="mend"
+	var ally := _companion(engine,b,radius) if other else {}
+	if other and ally.get("id",0)!=b.get("patient",0):
+		b.stay_ticks = 0
+		b.patient = ally.get("id",0)
+	var at: Vector2 = ally.get("pos",engine.world.caster)
+	var inside: bool = not ally.is_empty() if other else at.distance_to(b.pos)<=radius
+	if engine.monitor: engine.monitor.condition(b.type,"helper_inside" if other else "inside",inside)
 	b.stay_ticks = b.get("stay_ticks",0)+1 if inside else 0
-	if b.stay_ticks<12 or engine.world.hp>=engine.world.max_hp: return
+	if b.stay_ticks<STAY or (not other and engine.world.hp>=engine.world.max_hp): return
 	var amount: int = 10*b.def.utility.hp
 	if not engine.reserve(root,"heal10",amount): return
 	b.dose_used = true
-	var actual: float = engine.world.rolling_heal(amount)
+	var prior: float = ally.get("hp",engine.world.hp)
+	var actual: float = engine.world.rolling_heal(amount,ally)
 	engine.stats.healing += actual
-	engine.record("recovery",{"id":b.id,"pos":at,"amount":actual,"bank":0,"at":b.pos,"radius":radius,"inside":true,"duration":b.stay_ticks})
+	var receipt := {"id":b.id,"pos":at,"amount":actual,"bank":0,"at":b.pos,"radius":radius,"inside":true,"duration":b.stay_ticks}
+	if other:
+		receipt.helper = ally.id
+		receipt.before = prior
+		receipt.after = ally.hp
+	if other or b.def.kind=="actor" or b.def.get("cue",{}).get("anchor")=="recipient":
+		receipt.recipient_at = at
+		receipt.actor_at = b.pos
+	engine.record("recovery",receipt)
 
 static func start(engine, root: Dictionary, b: Dictionary) -> void:
 	var u: Dictionary = b.def.utility
@@ -98,7 +134,9 @@ static func start(engine, root: Dictionary, b: Dictionary) -> void:
 			if not engine.reserve(root,"heal10",10*u.hp): return
 			var actual: float = engine.world.rolling_heal(10*u.hp)
 			engine.stats.healing += actual
-			engine.record("recovery",{"id":b.id,"pos":engine.world.caster,"amount":actual,"bank":0})
+			var receipt := {"id":b.id,"pos":engine.world.caster,"amount":actual,"bank":0}
+			if b.def.get("cue",{}).get("anchor")=="recipient": receipt.recipient_at = engine.world.caster
+			engine.record("recovery",receipt)
 		"dash","recoil","glide","grapple","steer","evade":
 			if not engine.reserve(root,"travel",u.distance): return
 			var ticks := duration(u)

@@ -66,7 +66,7 @@ static func suggest(original: Dictionary, problem: Dictionary) -> Dictionary:
 					ancestor = Plan.parent(args,ancestor)
 			cost = "reduced_count"
 		"OVER_HEAL10","OVER_BARRIER","OVER_COLLECTORS","OVER_RETRIEVALS":
-			var targets := ["heal","heal_inside"] if reason=="OVER_HEAL10" else ["protect","repair_shield_with_loot"] if reason=="OVER_BARRIER" else ["collect_loot","repair_shield_with_loot"]
+			var targets := ["heal","heal_inside","heal_helper"] if reason=="OVER_HEAL10" else ["protect","repair_shield_with_loot"] if reason=="OVER_BARRIER" else ["collect_loot","repair_shield_with_loot"]
 			var collectors: bool = reason in ["OVER_COLLECTORS","OVER_RETRIEVALS"]
 			for k in parts.size():
 				var a: Dictionary = parts[k]

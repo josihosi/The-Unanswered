@@ -25,7 +25,7 @@ const DIRECTIONS := {"push_along_aim":"along_aim","push_away_from_me":"away_from
 const CONTACTS := {"soak":"slow","shock":"damage","push_along_aim":"push","push_away_from_me":"push","fling_randomly":"push","hurt":"damage","knock_away":"push","pull_here":"pull","ignite":"burn","poison":"burn","slow":"slow",
 	"stun":"stun","scare_away":"fear","fear_this_object":"fear","panic":"panic","fight_for_me":"charm","shrink":"shrink",
 	"transform":"transfigure","carry_enemy":"capture","chase_this_actor":"lure","catch_shots":"intercept","steal_life_on_return":"drain"}
-const HERO := {"nothing":"","protect":"barrier","repair_shield_with_loot":"refill_barrier","heal":"restore","heal_inside":"sanctuary",
+const HERO := {"nothing":"","protect":"barrier","repair_shield_with_loot":"refill_barrier","heal":"restore","heal_inside":"sanctuary","heal_helper":"mend",
 	"hide":"veil","collect_loot":"retrieve","dash_toward":"dash","move_opposite":"recoil","glide_toward":"glide",
 	"move_to_safety":"evade","steer_with_input":"steer","pull_me_to_hit_enemy":"grapple","retrace_my_steps":"backtrack","swap_positions":"exchange"}
 const WHEN := {"also_on_cast":"on_cast","when_parent_appears":"on_spawn","first_touch":"on_touch","each_paid_hit":"on_hit",
@@ -46,7 +46,7 @@ const AUTOMATIC := "natural"
 
 static func step_schema(avoid := []) -> Dictionary:
 	var contacts := CONTACTS.keys().filter(func(k):return ("damage" not in avoid or k not in ["hurt","shock","ignite","poison","fight_for_me","steal_life_on_return"]) and ("heal" not in avoid or k!="steal_life_on_return") and ("random" not in avoid or k!="fling_randomly"))
-	var hero := HERO.keys().filter(func(k):return ("movement" not in avoid or HERO[k] not in ["dash","recoil","glide","steer","grapple","evade","backtrack","exchange"]) and ("heal" not in avoid or k not in ["heal","heal_inside"]))
+	var hero := HERO.keys().filter(func(k):return ("movement" not in avoid or HERO[k] not in ["dash","recoil","glide","steer","grapple","evade","backtrack","exchange"]) and ("heal" not in avoid or k not in ["heal","heal_inside","heal_helper"]) and ("companion" not in avoid or k!="heal_helper"))
 	return C._object({"actor":C._enum(FORMS.keys().filter(func(k):return k!="familiar" or "companion" not in avoid)),
 		"motion":C._enum([AUTOMATIC]+PATHS.keys()),"toward":C._enum([AUTOMATIC]+TARGETS.keys()),
 		"foes":C._list(C._enum(contacts),2,0),"hero":C._enum(hero),
@@ -198,7 +198,7 @@ static func _hero(which: String, shared := false) -> Dictionary:
 		"veil": return {"kind":k,"ticks":36,"limit":3}
 		"barrier": return {"kind":k,"hp":4 if shared else 8}
 		"refill_barrier": return {"kind":k,"hp":4 if shared else 8,"radius":160,"limit":1 if shared else 2}
-		"restore","sanctuary": return {"kind":k,"hp":2 if shared else 4}
+		"restore","sanctuary","mend": return {"kind":k,"hp":2 if shared else 4}
 		"retrieve": return {"kind":k,"radius":160,"limit":2}
 		"exchange": return {"kind":k,"reach":240}
 	return {"kind":k,"distance":120}
@@ -281,7 +281,7 @@ static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, elem
 		options.append({"kind":"art_extent","percent":70 if "smaller" in a.traits else 135})
 	if i==0 and plan.cast_parts!="together":
 		options.append({"kind":"choice","mode":MODES[plan.cast_parts]})
-	if "divide_power" in a.traits and a.hero not in ["protect","heal","heal_inside","repair_shield_with_loot"]:
+	if "divide_power" in a.traits and a.hero not in ["protect","heal","heal_inside","heal_helper","repair_shield_with_loot"]:
 		return _problem(i,"DIVIDE_POWER","Split barrier or healing only. For other actions reduce copies or repeats.")
 	if a.hero!="nothing":
 		var power := _hero(a.hero,"divide_power" in a.traits)

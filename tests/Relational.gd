@@ -6,11 +6,89 @@ func run(runner) -> bool:
 	_rank()
 	_edges()
 	_homes()
+	_doses()
 	return true
 
+func _doses() -> void:
+	var solitary := V.idea(V.part("living_helper","stay_here",["heal_nearby_other_helper"]))
+	var absent := W.start(solitary,"Test",V.Compiler.blank(),{},0,{})
+	t.check(not absent.ok and absent.feedback.code=="NO_PATIENT" and "independent_cast" in absent.feedback.hint,
+		"request a reachable target instead of healing the player")
+	for other in [false,true]:
+		var effect := "heal_nearby_other_helper" if other else "heal_hero_if_inside"
+		var companion := V.part("living_helper","on_hero",[],{"traits":["destructible"]})
+		var p := _compile(V.part("living_helper","stay_here",[effect]),[V.after("independent_cast",companion)])
+		if p.is_empty(): continue
+		t.check(p.review.data.bounds.heal10==40 and p.review.data.bounds.vitality==16,"one priced dose and HP pool")
+		if other: _patient_switch(p)
+		for mode in ["normal","dead","interrupted","full"]:
+			var field := World.new()
+			field.hp = 100 if mode=="full" else 43
+			var start := field.caster
+			field.add(9,start,300)
+			if mode=="dead": field.foes[9].damage = 50
+			var rt := Runtime.new(p.review,field)
+			rt.monitor = Monitor.new()
+			var doses := []
+			var wounds := []
+			var helper := 0
+			var first_paid := -1
+			for tick in 32:
+				if tick==3: field.foes[9].pos.x += 600
+				if tick>=4: field.caster.y += 0.8
+				if mode=="interrupted":
+					if tick==9: field.caster.x += 140
+					if tick==13: field.caster = start
+				rt.step(tick==0)
+				for e in rt.events:
+					if e.kind=="spawn" and e.type==2: helper = e.id
+					if e.kind=="wound": wounds.append([e.id,e.left])
+					if e.kind=="recovery":
+						doses.append([e.get("helper",0),e.amount])
+						first_paid = tick
+						t.check(e.duration==12 and e.pos.distance_to(e.at)<=84,"same subject stayed in range")
+			t.check(not rt.fault and wounds==[[helper,0.0 if mode=="dead" else 12.0]],"real bite "+str(wounds))
+			var paid: bool = not ((other and mode=="dead") or (not other and mode=="full"))
+			t.check(doses==([[helper if other else 0,4.0]] if paid else []),"bounded dose "+str([effect,mode,doses]))
+			t.check(field.hp==(100 if mode=="full" else 43 if other else 47),"only recipient gains HP")
+			t.check(first_paid<0 or first_paid==(24 if mode=="interrupted" else 12),"interrupted stay must restart "+str(first_paid))
+			if mode=="dead": t.check(not rt.exists(helper),"no resurrection")
+			else: t.check(rt.exists(helper) and rt.bodies[helper].hp==(16 if other else 12),"same helper was treated")
+			if mode=="normal": _take(effect,p,rt,{"hero":field.hp,"helper":rt.bodies[helper].hp,"receipts":doses})
+			else: rt.stop()
+	_compare()
+
+func _patient_switch(p: Dictionary) -> void:
+	# Isolate the dose rule. Two synthetic, wounded instances of the same
+	# type enter successively. Normal spawning and damage are covered above.
+	var field := World.new()
+	field.hp = 40
+	var rt := Runtime.new(p.review,field)
+	field.add(9,field.caster+Vector2(90,0),300)
+	rt.step(true)
+	var original: Dictionary = rt.bodies.values().filter(func(o):return o.type==1).front()
+	var first: Dictionary = rt.bodies.values().filter(func(o):return o.type==2).front()
+	var second: Dictionary = first.duplicate()
+	second.id = 90
+	rt.bodies[90] = second
+	first.hp = 9.0
+	second.hp = 9.0
+	for tick in 19:
+		rt.tick += 1
+		if tick==7: first.pos.x += 175.0
+		Runtime.Utility.occupy(rt,rt.roots[original.root],original)
+		if tick==17: t.check(second.hp==9.0,"no borrowed attendance")
+	t.check(first.hp==9.0 and second.hp==13.0 and field.hp==40,"recipient change restarts the full stay")
+	t.check(field.rolling_heal(80)==4.0 and field.hp==44,"helper and hero share a single rolling cap")
+	rt.bodies.erase(90)
+	rt.stop()
+
 func _homes() -> void:
+	for actor in ["shot","disk"]: _home_for(actor)
+
+func _home_for(actor: String) -> void:
 	for destination in ["hero","launch"]:
-		var pick := _compile(V.part("shot","chase_hit_then_return_to_"+destination,["damage"]))
+		var pick := _compile(V.part(actor,"chase_hit_then_return_to_"+destination,["damage"]))
 		if pick.is_empty(): continue
 		for miss in [false,true]:
 			var w := World.new()
@@ -41,10 +119,10 @@ func _homes() -> void:
 				t.check(hit==-1 and turn==-1 and returned==-1,"a miss must not silently use a timed return")
 				rt.stop()
 			else:
-				t.check(hit>0 and turn==hit and returned>turn and outward>120,"outbound hit causes the turn "+str([hit,turn,returned,outward]))
-				t.check(value.get(destination,INF)<0.01 and value.get("hero" if destination=="launch" else "launch",0)>55,
+				t.check(hit>0 and turn==hit and returned>turn and outward>(120 if actor=="shot" else 60),"outbound hit causes the turn "+str([hit,turn,returned,outward]))
+				t.check(value.get(destination,INF)<0.01 and value.get("hero" if destination=="launch" else "launch",0)>(55 if actor=="shot" else 28),
 					"moving player separates destinations "+str(value))
-				_take("home/"+destination,pick,rt,{"range":outward,"hit":hit,"arrival":returned,"distances":value})
+				_take(actor+"/home/"+destination,pick,rt,{"range":outward,"hit":hit,"arrival":returned,"distances":value})
 	_compare()
 
 func _edges() -> void:

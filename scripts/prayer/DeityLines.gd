@@ -699,7 +699,7 @@ static func limits(s: Dictionary) -> String:
 	if b.control:
 		text += say(" Bosses resist capture, stun, fear, panic and charm."," Боссы неуязвимы для захвата, оглушения, страха, паники и чар.")
 	if b.heal10:
-		if s.effective.bodies.any(func(item):return item.get("utility",{}).get("kind") in ["restore","sanctuary"]):
+		if s.effective.bodies.any(func(item):return item.get("utility",{}).get("kind") in ["restore","sanctuary","mend"]):
 			text += say(" Spell healing shares an 8 HP limit every 3 seconds."," От заклинаний можно получить до 8 HP за 3 секунды.")
 		else: text += say(" Healing needs a successful return."," Для лечения нужен успешный возврат.")
 	if b.get("barrier",0)>0: text += say(" Unused protection fades with its source."," Защита исчезает вместе с источником.")
@@ -881,6 +881,7 @@ static func _utility(u: Dictionary) -> String:
 		"refill_barrier":
 			return say("shield %d HP and refill up to 4 HP per crystal (%d within %d px)",
 				"сохранить щит на %d ед., до 4 ед. за кристалл (%d в радиусе %d пкс)")%[u.hp,u.limit,u.radius]
+		"mend": return say("heal one other wounded companion up to %d HP after 0.2 s nearby","лечить другого раненого спутника на %d ОЗ после 0,2 с рядом")%u.hp
 		"sanctuary": return say("restore up to %d HP once after standing inside for 0.2 s","один раз восстановить до %d ОЗ после 0,2 с внутри")%u.hp
 		"restore": return say("restore up to %d HP","восстановить до %d HP")%u.hp
 		"recoil": return say("push you back up to %d px opposite the attack","оттолкнуть тебя назад до %d пкс")%u.distance
@@ -906,6 +907,7 @@ static func _body(d: Dictionary, id: int) -> String:
 	if b.has("recoverable"): parts.append(say("walk over 44 px away, then within 24 px to recover","отойди дальше 44 пкс и вернись в радиус 24 пкс для подбора"))
 	if b.has("hinge"): parts.append(say("blades close together","клинки смыкаются"))
 	if b.has("axis_site"): parts.append(_axis_site(b))
+	if b.kind=="actor" and b.get("utility",{}).get("kind") in ["mend","sanctuary"]: parts.append(say("healing reach 84 px","радиус лечения 84 пкс"))
 	if b.has("at_center"): parts.append(say("fixed at the middle of the arena","в центре арены"))
 	if b.has("fear_center"): parts.append(say("fear follows this source, then its last position","враги бегут от источника или места его исчезновения"))
 	if b.has("at_site"): parts.append(say("fixed at the sampled aim point","остаётся в исходной точке прицела"))

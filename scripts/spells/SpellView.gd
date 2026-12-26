@@ -297,6 +297,11 @@ func _shape(b: Dictionary) -> void:
 	var remaining: float = (b.end-game.tick)/float(b.def.life)
 	match s.kind:
 		"disk":
+			if b.def.kind=="actor" and b.def.get("utility",{}).get("kind") in ["mend","sanctuary"] and not b.has("dose_used"):
+				var reach := Dynamics.Utility.halo(b)
+				draw_arc(b.pos,reach,0,TAU,56,Color(FRIEND,0.48),1.5)
+				if b.get("stay_ticks",0)>0:
+					draw_arc(b.pos,reach,-PI/2,-PI/2+TAU*minf(1,b.stay_ticks/float(Dynamics.Utility.STAY)),56,FRIEND,2.5)
 			if b.def.kind != "zone" and game.rules(b.type,"catch").is_empty() and not b.has("earned_radius"): return
 			var pair := false
 			for edge in game.roots[b.root].incident.get(b.id,[]):

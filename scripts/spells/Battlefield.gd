@@ -193,11 +193,18 @@ func pick(at: Vector2, reach: float, limit: int, mode := "nearest", skip := {}, 
 			if scores.size() > limit: scores.pop_back()
 	return scores.map(func(item): return -item.id)
 
-func rolling_heal(tenths: int) -> float:
+# All healing draws from one three-second allowance. Passing a living
+# helper changes the recipient only, never the allowance or player HP.
+func rolling_heal(tenths: int, helper := {}) -> float:
 	while not recovery.is_empty() and recovery.front().time <= stamp - 180:
 		recovery.pop_front()
 	var left := 8.0
 	for payment in recovery: left -= payment.amount
-	var actual := heal(maxf(0, minf(left, tenths / 10.0)))
+	var available := maxf(0, minf(left, tenths / 10.0))
+	var actual := 0.0
+	if helper.is_empty(): actual = heal(available)
+	elif not helper.gone and helper.get("hp",0)>0 and helper.def.has("vitality"):
+		actual = clampf(helper.def.vitality-helper.hp,0.0,available)
+		helper.hp += actual
 	if actual > 0: recovery.append({"time": stamp, "amount": actual})
 	return actual

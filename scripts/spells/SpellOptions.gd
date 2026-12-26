@@ -77,7 +77,10 @@ static func schema(avoid := []) -> Dictionary:
 	if "heal" in avoid:
 		variants.erase("restore")
 		variants.erase("sanctuary")
-	if "companion" in avoid: variants.erase("vitality")
+		variants.erase("mend")
+	if "companion" in avoid:
+		variants.erase("vitality")
+		variants.erase("mend")
 	return C._list(C._kind(variants),6,0)
 
 static func group(items: Array) -> Dictionary:
@@ -162,13 +165,13 @@ static func validate(record: Variant, base: Dictionary, key: String) -> Dictiona
 		if located:
 			if record.cue.requires!="any" and record.cue.when not in ["hit","crossing"]: return {"code":"CUE_PAYMENT"}
 			if record.cue.when=="crossing" and record.kind!="link": return {"code":"CUE_LINK"}
-			if record.cue.anchor=="recipient" and record.cue.when not in ["hit","crossing","touch"]: return {"code":"CUE_RECIPIENT"}
+			if record.cue.anchor=="recipient" and record.cue.when not in ["hit","crossing","touch","recovery"]: return {"code":"CUE_RECIPIENT"}
 	if record.has("utility"):
 		error = C._check(C._kind(Utility.options()),record.utility,"utility")
 		if not error.is_empty(): return error
 		if plain.kind=="link": return {"code":"UTILITY_BODY"}
-		if record.utility.kind=="sanctuary" and (plain.kind!="zone" or plain.shape.kind!="disk" or record.has("flight")):
-			return {"code":"SANCTUARY","hint":"Healing inside requires a grounded disk area. Use heal for restoration on appearance."}
+		if record.utility.kind in ["sanctuary","mend"] and (plain.kind not in ["actor","zone"] or plain.shape.kind!="disk" or record.has("flight")):
+			return {"code":"SANCTUARY","hint":"Proximity healing requires a grounded disk or familiar. It can move."}
 		if record.utility.kind=="lure" and (plain.kind not in ["actor","zone"] or plain.shape.kind!="disk" or plain.life<record.utility.ticks or record.has("flight")):
 			return {"code":"LURE_FORM","hint":"A decoy needs one grounded familiar or disk area. It may move. Use stay_here to leave it behind."}
 		if record.utility.kind=="veil" and (plain.kind!="zone" or plain.shape.kind!="disk" or plain.path.kind!="fixed" or plain.life<record.utility.ticks):

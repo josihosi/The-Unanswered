@@ -125,7 +125,7 @@ func record(type: String, data := {}) -> void:
 	if (type in Evidence.MARKERS or type=="recovery") and bodies.has(data.get("id",0)):
 		var source: int = bodies[data.id].type
 		if type=="recovery":
-			if data.amount>0: observe(source,"heal")
+			if data.amount>0: observe(source,"mend" if data.has("helper") else "heal")
 		else: observe(source,type)
 		if type=="wall" and data.speed>0: observe(source,"reflection")
 	if monitor: monitor.event(type,data)
@@ -429,7 +429,7 @@ func finish() -> void:
 	for b in bodies.values():
 		if b.gone or b.born >= tick or b.get("reclaimed",false): continue
 		Dynamics.sample(self, b)
-		if b.def.get("utility",{}).get("kind")=="sanctuary": Utility.occupy(self,roots[b.root],b)
+		if b.def.get("utility",{}).get("kind") in ["sanctuary","mend"]: Utility.occupy(self,roots[b.root],b)
 		if b.get("capacity",0)>0 and (b.def.has("fetch") or (tick-b.born)%12==0): Utility.collect(self,roots[b.root],b)
 		_timers(b)
 	for root in roots.values():
