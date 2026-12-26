@@ -266,7 +266,9 @@ static func _edge(score: Dictionary, parts: Array, i: int, edge: Dictionary, tra
 		for effect in parent.foes:
 			if effect not in child.foes: child.foes.append(effect)
 		if inherit.front()=="carry_parent_attack":
-			if when not in ["when_parent_appears","after_half_second","on_timeout","on_landing","first_touch","three_times_along_path","five_times_along_path"]:
+			# Replacement listens for expiry or touch. Neither requires a paid
+			# hit from the parent after its attack has moved to the successor.
+			if when not in A.REPLACE and when not in ["when_parent_appears","after_half_second","on_timeout","on_landing","first_touch","three_times_along_path","five_times_along_path"]:
 				return _error("EMITTER","The attack left its original actor. Use parent_born, parent_touches_foe, half_second_later or copy_parent_attack.")
 			parent.foes = []
 			parent.traits = parent.traits.filter(func(tag):return tag not in ["pierce","repeat_on_contact"])

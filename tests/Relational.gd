@@ -106,6 +106,27 @@ func _release() -> void:
 				print("RELEASE ",when," acquired=",orbit," release=",child," slow=",paid," degrees=",degrees)
 			rt.stop()
 
+# Rewire only the child's event before illustration. A carried effect
+# belongs on the successor, even though the original actor declares it.
+func _carry_replacement(a: Dictionary, b: Dictionary, stage: String, explicit: Dictionary) -> void:
+	var donor := a.merged({"enemy_effects":["slow"]},true)
+	var child := b.merged({"enemy_effects":[],"parent_attack":"carry_parent_attack"},true)
+	var initial := W.start(V.idea(donor,[V.after("parent_born",child)]),"Typed input",V.Compiler.blank(),{},0,{})
+	t.check(initial.ok and not initial.plan.has("alternative"),"ordinary emission before change")
+	if not initial.ok: return
+	var proposal := W.C.fingerprint(initial.plan)
+	var missing := W.change(V.correction(1,a)[1],initial.plan,initial.reading,initial.draft,{},1,{})
+	t.check(not missing.ok and missing.feedback.code=="IMPACT_SOURCE","never fabricate a removed source effect")
+	var paid := W.change(V.correction(2,child,1,"parent_hits")[1],initial.plan,initial.reading,initial.draft,{},1,{})
+	t.check(not paid.ok and paid.feedback.code=="EMITTER","a passive parent cannot score a hit")
+	var revised := W.change(V.correction(2,child,1,stage)[1],initial.plan,initial.reading,initial.draft,{},1,{})
+	t.check(W.C.fingerprint(initial.plan)==proposal,"failed and successful edits preserve the original")
+	t.check(revised.ok,stage+" can carry an attack "+str(revised.feedback.get("code","")))
+	if not revised.ok: return
+	var art := W.illustrate(V.art(2,"lasting",2),revised.plan,revised.draft,2,{})
+	t.check(art.ok and art.review.data.mechanics==explicit.mechanics and art.review.data.bounds==explicit.bounds,
+		"same paid combat as a single explicit successor effect "+stage)
+
 func _swap_form() -> void:
 	for move_first in [false,true]:
 		var stage := "replace_parent_on_foe_contact" if move_first else "replace_parent_after_pause"
@@ -113,6 +134,7 @@ func _swap_form() -> void:
 		var b := V.part("living_helper","stay_here" if move_first else "chase_nearest_enemy",["slow"])
 		var p := _compile(a,[V.after(stage,b)])
 		if p.is_empty(): continue
+		_carry_replacement(a,b,stage,p.review.data)
 		var w := World.new()
 		w.add(13,w.caster+Vector2(169,3),300)
 		var rt := Runtime.new(p.review,w)
