@@ -312,7 +312,7 @@ static func facts(d: Dictionary) -> Dictionary:
 		rules.append(summary)
 	return {"forms":forms,"triggers":rules}
 
-static func interpreted(draft: Dictionary,plan: Dictionary,revision: int,name: String,args: Variant,prior: Dictionary,wish: Dictionary) -> Dictionary:
+static func interpreted(draft: Dictionary,plan: Dictionary,revision: int,name: String,args: Variant,prior: Dictionary,wish: Dictionary,consent := 0) -> Dictionary:
 	var count: int = wish.essential.size()
 	if not args is Dictionary or not C._check(Relations.indices(count),args.get("bind_parts"),"bind_parts").is_empty():
 		return _reject({"code":"BIND_COUNT","hint":"Use one number for each reading entry, in order. Main 1, reactions 2–4. Mark an unsupported clause 0."})
@@ -329,8 +329,17 @@ static func interpreted(draft: Dictionary,plan: Dictionary,revision: int,name: S
 	var style := plan.merged({"emphasis":wish.outline},true)
 	var result := edit(draft,style,revision,"sketch_action",tx.args,prior)
 	if not result.ok and not tx.bound.is_empty():
-		# Never discard an affordable original in favor of an incompatible
-		# binding. Expose the conflict and test those same obligations.
+		# A valid fallback may do the opposite of the requested action.
+		# Prefer a priced adjustment preserving bindings when the player
+		# can still get an offer. A repair always needs explicit consent.
+		if consent>0 and name=="sketch_action" and not plan.has("actions"):
+			result.feedback.assigned = tx.parts
+			result.feedback.relationships = tx.bound
+			var priced := adjustment(draft,style,revision,consent,tx.args,result.feedback,prior)
+			if not priced.is_empty():
+				result.costed = tx.args
+				result.priced_alternative = priced
+				return result
 		var previous := edit(draft,style,revision,"sketch_action",raw,prior)
 		if previous.ok:
 			previous.feedback.not_applied = {"reason":result.feedback.code,"changes":tx.bound}

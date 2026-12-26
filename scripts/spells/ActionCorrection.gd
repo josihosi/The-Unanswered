@@ -50,8 +50,20 @@ static func suggest(original: Dictionary, problem: Dictionary) -> Dictionary:
 			for k in parts.size():
 				var a: Dictionary = parts[k]
 				if "chase_this_actor" not in a.foes and a.hero!="hide": continue
-				_amend(edits,k,a,"copies",1)
-				_amend(edits,k,a,"traits",a.traits.filter(func(key):return key not in ["parallel_row","single_file"]))
+				# The budget counts activations along the whole causal path.
+				# Reducing just the leaf cannot fix a repeated emitter.
+				var ancestor: int = k
+				while true:
+					var node: Dictionary = parts[ancestor]
+					_amend(edits,ancestor,node,"copies",1)
+					_amend(edits,ancestor,node,"traits",node.traits.filter(func(key):return key not in ["parallel_row","single_file"]))
+					if ancestor==0: break
+					var edge: Dictionary = args.then[ancestor-1]
+					if edge.when=="also_on_cast": break
+					if edge.when in ["five_times_along_path","three_times_along_path"]:
+						_amend(edits,ancestor,edge,"when","after_half_second")
+					elif edge.when=="each_paid_hit": _amend(edits,ancestor,edge,"when","first_touch")
+					ancestor = Plan.parent(args,ancestor)
 			cost = "reduced_count"
 		"OVER_HEAL10","OVER_BARRIER","OVER_COLLECTORS","OVER_RETRIEVALS":
 			var targets := ["heal","heal_inside"] if reason=="OVER_HEAL10" else ["protect","repair_shield_with_loot"] if reason=="OVER_BARRIER" else ["collect_loot","repair_shield_with_loot"]

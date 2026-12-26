@@ -9,6 +9,7 @@ var _bearings := {}
 var _seen := {}
 var _flaws := {}
 var _gates := {}
+var _pending_reset := {}
 var _serial := 0
 var _volleys := {}
 var _timed := {}
@@ -107,7 +108,7 @@ static func _form(def: Dictionary) -> String:
 			return "sweep" if path=="swing" else "thrust"
 	return "other"
 
-func birth(b: Dictionary, root: Dictionary) -> void:
+func birth(b: Dictionary, root: Dictionary, outlines := []) -> void:
 	if not _casts.has(b.root): _casts[b.root] = []
 	var cluster: Array = _casts[b.root]
 	var owner: int = _objects.get(b.parent,{}).get("index",-1)
@@ -154,8 +155,10 @@ func birth(b: Dictionary, root: Dictionary) -> void:
 		var prior: Dictionary = _objects[b.parent]
 		if b.get("cause","")=="expire" and prior.facts.has("has_hp") and prior.facts.has("expired") and not prior.facts.has("destroyed"):
 			note(b.id,"survived_source")
-		if b.get("cause","") in ["expire","destroyed"] and (_form(b.def)!=prior.form or (prior.art!=b.def.get("art",1) and prior.path!=b.def.get("path",{}).get("kind",""))):
-			note(b.id,"replacement")
+		if b.get("cause","") in ["expire","destroyed"] and (_form(b.def)!=prior.form or prior.path!=b.def.get("path",{}).get("kind","")):
+			note(b.id,"role_changed")
+			if not outlines.is_empty() and outlines[prior.actor-1][b.type-1]:
+				note(b.id,"replacement")
 		note(b.id,"child")
 		note(b.parent,"emitted")
 		if b.born>_objects[b.parent].at.present+root.born: note(b.id,"after_parent")
@@ -171,7 +174,6 @@ func birth(b: Dictionary, root: Dictionary) -> void:
 		if mode=="seeded": note(b.id,"branch_"+str(root.slot))
 	note(b.id,b.get("cause","cast")+"_source")
 	row.form = _form(b.def)
-	row.art = b.def.get("art",1)
 	row.path = b.def.get("path",{}).get("kind","")
 	note(b.id,"form_"+row.form)
 	if b.has("trigger_foe"): note(b.id,"has_subject")
@@ -212,6 +214,12 @@ func condition(id: int, test: String, passed: bool) -> void:
 	_gates[key] = _gates.get(key,0) | (1 if passed else 2)
 
 func movement(b: Dictionary, mode: String, age: int) -> void:
+	if age==1 and b.def.kind=="blade" and _pending_reset.has(b.type):
+		var prior: int = _pending_reset[b.type]
+		_pending_reset.erase(b.type)
+		# The next swing's actual reach, not simply a reset notification.
+		if b.get("blade",b.def.shape).reach==b.def.shape.reach:
+			note(prior,"next_swing_reset")
 	if age<3: return
 	if age==3 and b.frame==0 and b.pos.distance_to(b.origin)<0.1 and mode=="fixed": note(b.id,"stationary")
 	if age>=60: note(b.id,"lived_second")
@@ -265,6 +273,7 @@ func event(kind: String, data: Dictionary) -> void:
 	elif kind in ["dash","recoil","glide","grapple","backtrack","steer","exchange","evade"]: _recipient(id,"player",data.pos-data.from)
 	if kind=="retire": _objects[id].departed = now
 	if kind=="handoff" and _objects[id].facts.has("handoff"): note(id,"many_handoffs")
+	if kind=="miss_reset": _pending_reset[_objects[id].actor] = id
 	if kind=="grow" and data.has("reach") and data.level>1: note(id,"stacked_reach")
 	if kind=="retrieve":
 		var entry: Dictionary = _objects[id]

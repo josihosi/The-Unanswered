@@ -170,7 +170,9 @@ func _lower_event(i: int, c: Dictionary) -> void:
 			_assign(i,a,"toward","natural")
 		if c.action=="wave":
 			_assign(i,a,"actor","expanding_ring")
-			if a.motion in AXIAL: _assign(i,a,"motion","stay_here")
+			if a.motion in AXIAL or (Actions.Choices.STEPS.has(c.when) and a.motion in ORBITS and not _requires(i,c.subject,"circle")):
+				_assign(i,a,"motion","stay_here")
+				_assign(i,a,"toward","all_sides")
 		if c.action in ["land","rise"]:
 			if a.actor not in MOVERS: _assign(i,a,"actor","projectile")
 			if c.action=="rise": _assign(i,a,"motion","rise_from_below")
@@ -273,6 +275,11 @@ func _edge(i: int, n: int, c: Dictionary) -> void:
 		_assign(i,incoming,"when","on_timeout")
 		if parent.actor in MOVERS and parent.motion in ["fly","seek","fly_pause_return"] and parent.foes.is_empty() and not _requires(p,"creation","fly"):
 			_assign(p,parent,"motion","stay_here")
+	# If the action is tied to a step the walking root is already the
+	# clock. A superfluous alarm would swallow every step out of combat.
+	if Actions.Choices.STEPS.has(trigger) and incoming.when in ["when_enemy_closes","when_three_close"]:
+		if not facts.any(func(term):return term.when=="in_danger"):
+			_assign(i,incoming,"when","when_parent_appears")
 	if trigger=="after_arrival" and parent.motion=="visit_defeat_sites":
 		_assign(i,incoming,"when","on_arriving")
 	elif trigger=="if_survives" and "companion" not in forbidden:
@@ -280,6 +287,10 @@ func _edge(i: int, n: int, c: Dictionary) -> void:
 		_trait(p,"destructible")
 		_assign(i,incoming,"when","on_timeout")
 		if a.motion in ["ride_parent","orbit_parent"]: _assign(i,a,"motion","natural")
+		if c.action=="change_form" and c.subject in ["creation","offspring"] and a.actor=="familiar" and c.get("via")=="mobile_helper" and parent.motion==a.motion:
+			# A new life cannot just replay the same locomotion. Visible
+			# shape change is checked separately after drawing.
+			_assign(i,a,"motion","follow_behind" if parent.motion=="orbit_hero" else "orbit_hero")
 	elif trigger=="after_landing" and parent.motion in ["arc_to_target","drop_from_above","rise_from_below"]:
 		_assign(i,incoming,"when","on_landing")
 	elif trigger=="after_full_turn" and parent.motion in ORBITS:

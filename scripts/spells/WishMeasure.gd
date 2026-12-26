@@ -102,7 +102,7 @@ static func _tests(c: Dictionary,action: String) -> Array:
 	if c.when in ["while_running","while_still"] and c.action not in ["grow","shrink"]:
 		tests.append("guard_moving" if c.when=="while_running" else "guard_still")
 	if c.when=="inside" and c.subject=="player": tests.append("guard_inside")
-	if c.when=="hit_streak_until_miss": tests.append("miss_reset")
+	if c.when=="hit_streak_until_miss": tests.append_array(["miss_reset","next_swing_reset"])
 	if c.reference in CONTROLS: tests.append("guard_behind" if c.reference==CONTROLS[0] else "guard_ahead")
 	if c.extent in CENSUS:
 		if c.action=="visit" and c.extent in ["two","several"]: tests.append("several_visits")
@@ -235,7 +235,7 @@ static func _one(c: Dictionary, witness: Dictionary, previous: Dictionary, hits:
 const EFFECTS := ["damage","stun","slow","fire_tick","venom_tick","owner_push","object_push","along_aim","inward","toward_hero",
 	"fled_object","fled_hero","panic","lure","charm","ally_hit","transfigure","shrink","hold","release","catch","absorb","heal",
 	"evade","dash","glide","steer","grapple","recoil","exchange","backtrack","retrieve","fetched","refill","divert","link_paid"]
-const PHASES := ["travel","hit_streak","miss_reset","distance_gain","grow","trigger_foe","attach","handoff","many_handoffs","rebound",
+const PHASES := ["travel","hit_streak","miss_reset","next_swing_reset","distance_gain","grow","trigger_foe","attach","handoff","many_handoffs","rebound",
 	"orbit_arc","approached_orbit","full_turn","land","rise","reclaim","reflection","replacement","destroyed","emitted","remember",
 	"visited","ring_expanded","placed_behind","placed_in_front","connected_pair","stride_3","stride_5","widen_running","narrow_running","fragmented"]
 

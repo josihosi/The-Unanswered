@@ -43,7 +43,7 @@ static func build(engine, root: Dictionary, type: int, e: Dictionary, at: Vector
 		"updated": engine.tick, "frozen": false, "detached": false, "discontinuous": false}
 
 static func install(engine, root: Dictionary, b: Dictionary) -> void:
-	if engine.monitor: engine.monitor.birth(b,root)
+	if engine.monitor: engine.monitor.birth(b,root,engine.spell.outline_changes)
 	root.members[b.id] = true
 	engine.bodies[b.id] = b
 	if b.def.kind == "link": Links.attach(root, b)

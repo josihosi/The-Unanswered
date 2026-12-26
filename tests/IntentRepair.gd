@@ -220,8 +220,84 @@ func _shatter() -> bool:
 	rt.stop()
 	return true
 
+func _priced_alternative() -> void:
+	var initial := V.act("familiar","stay_here",[],"nothing",{"copies":2,"traits":["parallel_row"]})
+	var second := V.act("area","stay_here",["fear_this_object"],"nothing",{"toward":"right","traits":["in_front"]})
+	var plan := V.sketch(initial,[V.after("when_parent_appears",second)])
+	var reading := R.read([R.clause("creation","appear","any","any","two"),R.clause("foe","pursue","created_object")])
+	var draft := V.Compiler.blank()
+	var old := D.edit(draft,{},0,"sketch_action",plan,{})
+	t.check(old.ok,"an affordable but opposite interpretation "+str(old.feedback.get("code","")))
+	var parts := plan.merged({"bind_parts":[1,2]})
+	var denial := D.interpreted(draft,{},0,"sketch_action",parts,{},reading,2)
+	t.check(not denial.ok and denial.feedback.code=="OVER_VEILS" and denial.has("priced_alternative"),"multiple active redirects must be repriced")
+	if not denial.has("priced_alternative"): return
+	var correction: Dictionary = denial.priced_alternative
+	var revised: Dictionary = correction.staged
+	t.check(plan.first.copies==2 and revised.plan.actions.first.copies==1 and
+		correction.public_info.limitation=="reduced_count" and correction.public_info.changes.size()==2 and
+		revised.plan.actions.then[0].action.foes==["chase_this_actor"],"an explicit reduction never reverts to flight or hides its cost")
+	var checked := D.edit(revised.draft,revised.plan,1,"compose_action",V.selection("lasting",1),{})
+	t.check(checked.ok and checked.review.data.bounds.veils==1,"physical redirect in paid bound")
+	if not checked.ok: return
+	var w := World.new()
+	var rt := Runtime.new(checked.review,w)
+	rt.monitor = Observer.new()
+	w.add(1,w.caster+Vector2(20,50),100)
+	w.add(2,w.caster+Vector2(20,55),100,true)
+	for n in 20:
+		rt.step(n==0)
+		for f in w.foes.values():
+			if f.order!="": f.pos += f.direction
+	var decision := M.assess(reading,rt.monitor.result(),[1,2])
+	t.check(w.foes[1].order=="lure" and w.foes[1].pos.x>w.caster.x+22 and w.foes[2].order=="" and
+		decision.unconfirmed==[1] and rt.stats.damage==0,"ordinary pursuit only, reduced count still unconfirmed "+str(decision))
+	rt.stop()
+
+func _replacement() -> void:
+	var helper := V.act("familiar","follow_behind",[],"protect")
+	var other := V.act("familiar","follow_behind",[],"protect",{"traits":["divide_power"]})
+	var clauses := [R.clause("creation","vulnerable"),R.clause("creation","change_form","any","if_survives").merged({"via":"mobile_helper"})]
+	var wish := R.read(clauses)
+	var plan := V.sketch(helper,[V.after("after_half_second",other)],{"bind_parts":[1,2]})
+	var first := D.interpreted(V.Compiler.blank(),{},0,"sketch_action",plan,{},wish)
+	t.check(first.ok and first.plan.actions.then[0].action.motion=="orbit_hero","new movement for a surviving actor")
+	if not first.ok: return
+	var cache_keys := {}
+	for draw in ["reuse","tint","accent"]:
+		var selection := V.selection("quick",1)
+		if draw=="reuse": selection.appearances = [{"kind":"reuse"}]
+		if draw=="tint": selection.appearances = [{"kind":"tint","palette":"violet"}]
+		var result := D.edit(first.draft,first.plan,1,"compose_action",selection,{})
+		t.check(result.ok,"survival with "+draw)
+		if not result.ok: return
+		var rt := Runtime.new(result.review,World.new())
+		rt.monitor = Observer.new()
+		for n in 100: rt.step(n==0)
+		var assessment := M.assess(wish,rt.monitor.result(),[1,2])
+		t.check(assessment.unconfirmed==([] if draw=="accent" else [2]),"changing art index or ink alone cannot transform "+draw+" "+str(assessment))
+		cache_keys[draw] = preload("res://scripts/spells/SpellBalancer.gd").key(result.review)
+		rt.stop()
+	t.check(cache_keys.accent!=cache_keys.tint and cache_keys.accent!=cache_keys.reuse,"changed silhouette cannot reuse palette-only proof")
+
+func _step_child() -> void:
+	var host := V.act("familiar","wear_on_hero")
+	var ripple := V.act("expanding_ring","tighten_when_running",["slow"])
+	var raw := V.sketch(host,[V.after("when_enemy_closes",ripple)])
+	var wish := R.read([R.clause("creation","wave","any","every_third_step")])
+	var normalized := D.Relations.new().propose(raw,wish,[2])
+	t.check(normalized.args.trigger=="auto" and normalized.args.first.only_when=="every_third_step" and
+		normalized.args.then[0].when=="when_parent_appears" and normalized.args.then[0].action.motion=="stay_here",
+		"an incidental alarm cannot gate the authored movement clock")
+	wish.essential.append(R.clause("creation","appear","any","in_danger"))
+	var with_alarm := D.Relations.new().propose(raw,wish,[2,2])
+	t.check(with_alarm.args.then[0].when=="when_enemy_closes","a separate explicit threat condition is retained")
+
 func run(runner) -> bool:
 	t = runner
+	_step_child()
+	_priced_alternative()
+	_replacement()
 	if not await _shatter(): return false
 	if not await _approach(): return false
 	if not await _chain(): return false

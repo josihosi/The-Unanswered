@@ -6,7 +6,7 @@ const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
 const Arena := preload("res://scripts/spells/Battlefield.gd")
 const C := preload("res://scripts/spells/SpellContract.gd")
 const Witness := preload("res://scripts/spells/ActionWitness.gd")
-const VERSION := "walk-10.0"
+const VERSION := "walk-10.1"
 const SEEDS := [19, 73]
 const LAYOUTS := ["lone", "pack", "line", "boss", "returns", "wounded"]
 const LENGTH := 720
@@ -48,7 +48,7 @@ static func key(spell: Compiler.Compiled) -> String:
 	# The visual scale is excluded from combat RNG, but is itself an
 	# observed property. A cosmetic revision may not reuse its old proof.
 	var sizes: Array = spell.data.effective.bodies.map(func(b):return b.get("art_extent",100))
-	return C.fingerprint([VERSION, C.RULES, SEEDS, spell.data.mechanics, spell.data.upgrades, sizes])
+	return C.fingerprint([VERSION, C.RULES, SEEDS, spell.data.mechanics, spell.data.upgrades, sizes, spell.data.outline_changes])
 
 func _position(layout: String, index: int, rng: RandomNumberGenerator) -> Vector2:
 	var offset := Vector2.RIGHT
@@ -124,6 +124,13 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 		var reach := 128.0 if layout=="returns" else 26.0
 		w.caster = ORIGIN + Vector2(reach*sin(age*2.25),24*sin(age*1.3))
 		if setting=="still": w.caster = ORIGIN
+		if setting=="withdraw":
+			# A sustained approach followed by disengagement and re-entry.
+			# Gives melee a chance to build a streak, miss and swing again.
+			# Same bounded movement for both references and the spell.
+			var phase := clock%420
+			var retreat := clampi(mini(phase-205,420-phase),0,84)
+			w.caster = ORIGIN+Vector2(60-3*retreat,0)
 		if setting in ["near_wall","slam"]: w.caster = Vector2(Arena.ARENA.end.x-64,w.caster.y)
 		path = w.caster
 		if runtime and (runtime.counts_steps or spell.data.bounds.travel or spell.data.bounds.swaps or spell.data.bounds.veils):
@@ -268,6 +275,8 @@ func evaluate(spell: Compiler.Compiled) -> Dictionary:
 			setting = "healthy"
 		if layout=="returns" and spell.data.effective.bodies.any(func(b):return b.has("orbit_shift")):
 			setting = "stop_start"
+		if layout=="returns" and spell.data.effective.bodies.any(func(b):return b.get("ramp",{}).get("on")=="hit_streak"):
+			setting = "withdraw"
 		if layout=="pack" and spell.data.effective.rules.any(func(r):return r.event=="slam"): setting = "slam"
 		for seed_value in SEEDS:
 			if token.requested(): return {"ok":false,"code":"CANCELLED"}

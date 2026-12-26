@@ -566,7 +566,8 @@ func _complete(ticket: Dictionary, reply: Dictionary) -> void:
 	if correcting: _attempted_fix = true
 	var result: Dictionary
 	if reply.name in ["sketch_action","amend_action"] and not _reading.is_empty():
-		result = Design.interpreted(draft,prior_plan,revision,reply.name,args,book.history,_reading.facts)
+		var consent := _wish_calls if _plan.is_empty() and turn_limit-decisions>=3 else 0
+		result = Design.interpreted(draft,prior_plan,revision,reply.name,args,book.history,_reading.facts,consent)
 	elif Design.DESCRIPTIONS.has(reply.name): result = Design.edit(draft,prior_plan,revision,reply.name,args,book.history)
 	else: result = Compiler.edit(draft,reply.name,args,book.history)
 	if result.ok and correcting:
@@ -661,7 +662,9 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 				_requirements.avoid = protected
 				feedback.keep_excluded = protected.duplicate()
 			if turn_limit-decisions>=3:
-				_adjustment = Design.adjustment(draft,_requirements,revision,_wish_calls,priced,feedback,book.history,not _reading.is_empty() and repairs>=2)
+				_adjustment = result.get("priced_alternative",{})
+				if _adjustment.is_empty():
+					_adjustment = Design.adjustment(draft,_requirements,revision,_wish_calls,priced,feedback,book.history,not _reading.is_empty() and repairs>=2)
 				if not _adjustment.is_empty():
 					feedback.proposed = _adjustment.public_info
 					feedback.hint = "Use accept_adjustment if these changes preserve the main action. Otherwise revise sketch_action."

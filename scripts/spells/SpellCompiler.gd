@@ -246,6 +246,41 @@ static func price_preview(spec: Dictionary) -> Dictionary:
 	if cost.has("code"): return cost
 	return {"bounds":cost}
 
+# A different art index or palette cannot prove a transformation.
+# Compare opaque silhouettes at a common canvas resolution, ignoring ink.
+# Only the table of visible transitions survives compilation.
+static func _mask(size: int, pixels: PackedByteArray) -> PackedByteArray:
+	var mask := PackedByteArray()
+	mask.resize(32*32)
+	for y in 32:
+		for x in 32:
+			var index := floori((y+0.5)*size/32.0)*size + floori((x+0.5)*size/32.0)
+			mask[32*y+x] = int(pixels[index]!=0)
+	return mask
+
+static func _outline_changes(bodies: Array, masks: Array) -> Array:
+	var table := []
+	for i in masks.size():
+		var row := []
+		for j in masks.size():
+			if i==j: row.append(false)
+			elif j<i: row.append(table[j][i])
+			else:
+				var shared := 0
+				var covered := 0
+				for k in masks[i].size():
+					shared += masks[i][k] & masks[j][k]
+					covered += masks[i][k] | masks[j][k]
+				row.append(covered>0 and 100*shared<85*covered)
+		table.append(row)
+	var changes := []
+	for body in bodies:
+		var row := []
+		for next in bodies:
+			row.append(table[body.get("art",1)-1][next.get("art",1)-1])
+		changes.append(row)
+	return changes
+
 static func compile(spec: Dictionary, final := true, prior := {}, upgrades := [], check_art := true) -> Dictionary:
 	var error := _validate(spec, final)
 	if not error.is_empty(): return error
@@ -265,12 +300,14 @@ static func compile(spec: Dictionary, final := true, prior := {}, upgrades := []
 		copied = prior.id
 		copy_aim = prior.aim
 	var metrics := []
+	var masks := []
 	var bytes := 0
 	if final or check_art:
 		for item in d.drawings:
 			if not item is Dictionary: return {"code": "DRAWING"}
 			var raster := Art.raster(item)
 			if raster.has("code"): return raster
+			if final and d.drawings.size()>1: masks.append(_mask(item.size,raster.tracks.idle[0].pixels))
 			metrics.append(raster.metrics)
 			bytes += raster.bytes
 		if bytes > 393216: return {"code": "ATLAS_SIZE"}
@@ -293,6 +330,7 @@ static func compile(spec: Dictionary, final := true, prior := {}, upgrades := []
 	var identity := C.fingerprint([C.RULES, Art.VERSION, spec, upgrades, cost, copied])
 	var record := {"source": spec.duplicate(true), "effective": d, "trigger": d.cast.trigger,
 		"cooldown": cooldown, "children": graph.children, "choice":graph.choice, "bounds": cost, "style": d.style, "art": d.drawings,
+		"outline_changes":_outline_changes(d.bodies,masks) if masks.size()>1 else [],
 		"atlas_bytes": bytes, "id": identity, "mechanics": mechanics, "draw_key":draw_key, "topology": C.fingerprint(topology),
 		"upgrades": upgrades.duplicate(true), "copy_id": copied, "copy_aim": copy_aim}
 	result.spell = Compiled.new(C.freeze(record))
