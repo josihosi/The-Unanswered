@@ -151,6 +151,56 @@ func _retain() -> bool:
 	Ui.language = "en"
 	return true
 
+func _bindings() -> bool:
+	var sk := V.sketch()
+	for invalid in [[{"rule":"script","part":1}],[{"rule":"return","part":0}],
+			[{"rule":"highest_hp","part":true}],[{"rule":"return","part":1,"data":{}}]]:
+		sk.signature = invalid
+		t.check(not Tools.check("sketch",0,sk).is_empty(),"signature is closed and typed")
+	for k in Tools.Bindings.schema().items.properties.rule.enum:
+		t.check(Tools.Bindings.HINTS.has(k) and Card._feature(k)!="","signature has public wording "+k)
+	var profile := {"part":1,"rule":"grow_in_flight"}
+	sk.signature = [profile]
+	var shot := V.piece("projectile","straight",V.touch(1,["push"]),{"aim":"radial"})
+	var first := Tools.edit(X.Compiler.blank(),{},0,"sketch",sk,{})
+	var raw := V.behavior(shot)
+	var plan := Tools.edit(first.draft,first.plan,1,"compose",raw,{})
+	if not plan.ok:
+		t.check(false,"binding failed "+str(plan.feedback))
+		return false
+	t.check(plan.feedback.bound==[profile] and plan.draft.bodies[0].ramp.on=="distance" and raw.main.options==[],
+		"the sketch fixed physical behavior without mutating input")
+	var proof := {"seen":{1:true,2:true},"evidence":{"2.distance_gain":true,"1.grow":true}}
+	t.check(Tools.Bindings.missing(plan.draft,sk,proof)==[profile],"same label with unrelated provenance does not qualify")
+	proof.evidence["1.distance_gain"] = true
+	t.check(Tools.Bindings.missing(plan.draft,sk,proof).is_empty(),"flight evidence matched to its own form")
+	var moving := Tools.edit(first.draft,first.plan,1,"compose",V.behavior(B.pulse(["slow"])),{})
+	t.check(moving.ok and moving.draft.bodies[0].path.kind=="line" and moving.draft.bodies[0].ramp.on=="distance",
+		"explicit flight binding makes a disk move")
+	var stationary := V.behavior(V.piece("ring","fixed",V.touch(1,["slow"]),{"aim":"radial"}))
+	var bad := Tools.edit(first.draft,first.plan,1,"compose",stationary,{})
+	t.check(bad.ok and bad.feedback.get("missing_essentials")==["grow_in_flight"] and bad.plan.repair_once and
+		not bad.feedback.signature_gaps.is_empty(),"a stationary ring remains a visible mismatch")
+	await _new_visit(9)
+	sk.interactions = [need("projectile","distance","grow")]
+	speaker.script_calls = V.steps(sk,raw)
+	speaker.pretty_echo = true
+	await _submit("Make the flying disk spread out the farther it goes.")
+	if not await _await_offer("binding route"): return false
+	var card: Dictionary = s.current_offer()
+	t.check(speaker.requests==3 and speaker.handled and card.report.evidence.has("1.distance_gain") and
+		card.spell.data.style.fit=="direct" and card.report.missing.is_empty() and card.report.unmatched.is_empty(),
+		"three decisions through production checks and actual paid motion")
+	await _new_visit(10)
+	speaker.script_calls = [["sketch",sk],["compose",stationary],
+		["compose",stationary.merged({"drawing":2},true)],["offer",V.offer(2)]]
+	await _submit("I want the disk to expand during its flight.")
+	if not await _await_offer("retained alternative"): return false
+	card = s.current_offer()
+	t.check(card.report.missing==["grow_in_flight"] and card.spell.data.style.fit=="approximate" and
+		"growth during flight" in _labels(),"the fallback explains the real missing motion")
+	return true
+
 func run(runner):
 	t = runner
 	main = t.main
@@ -162,6 +212,7 @@ func run(runner):
 	Ui.language = "en"
 	_targets()
 	if not await _correct() or not await _limits() or not await _retain(): return false
+	if not await _bindings(): return false
 	shop.continue_btn.pressed.emit()
 	await _frame()
 	return game.game_state=="fight"

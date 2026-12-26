@@ -160,6 +160,8 @@ static func apply(engine, root: Dictionary, e: Dictionary, target: int, payload:
 			body.pierced = first
 		if not body.is_empty():
 			body.paid_hits = body.get("paid_hits",0)+1
+			if body.get("lock",0)==target and body.def.get("guidance",{}).get("order")=="strongest":
+				engine.observe(body.type,"ranked_hit")
 			receipt.hit_number = body.paid_hits
 			if body.has("trigger_foe"):
 				var same: bool = target==body.trigger_foe

@@ -53,6 +53,13 @@ static func install(engine, root: Dictionary, b: Dictionary) -> void:
 			"fraction": 0, "jump": false}], "sealed": false}
 	engine.record("spawn", {"id": b.id, "pos": b.pos, "type": b.type, "gen": b.gen,
 		"parent": b.parent, "ordinal": b.ordinal, "credit": b.credit, "dir": b.dir})
+	if b.parent>0 and engine.exists(b.parent):
+		var parent: Dictionary = engine.bodies[b.parent]
+		if not parent.has("emissions"): parent.emissions = {}
+		var first: Dictionary = parent.emissions.get(b.type,{})
+		if first.is_empty(): parent.emissions[b.type] = {"at":engine.tick,"pos":parent.pos}
+		elif engine.tick>first.at and parent.pos.distance_squared_to(first.pos)>=64:
+			engine.observe(b.type,"moving_emission")
 	if b.has("trigger_foe"):
 		engine.record("bind_target",{"id":b.id,"parent":b.parent,"target":-b.trigger_foe,"pos":b.pos})
 	if b.def.has("utility"): Utility.start(engine,root,b)
@@ -339,6 +346,10 @@ static func sample(engine, b: Dictionary) -> void:
 	for piece in b.pieces: delta += piece.a.distance_to(piece.b)
 	if b.cutoff: delta = b.get("entry", b.pos).distance_to(b.before)
 	b.travelled += delta
+	var mode: String = b.def.path.kind
+	if mode=="orbit" and b.travelled>=24: engine.observe(b.type,"orbit_arc")
+	if (mode=="follow" or (mode=="fixed" and b.frame==engine.OWNER)) and b.travelled>=12:
+		engine.observe(b.type,"follow_motion")
 	if b.discontinuous: b.trail.clear()
 	b.trail.append(b.pos)
 	while b.trail.size() > b.def.shape.get("points", 8): b.trail.pop_front()

@@ -9,13 +9,14 @@ const Composer := preload("res://scripts/spells/SpellComposer.gd")
 const Options := preload("res://scripts/spells/SpellOptions.gd")
 const Evidence := preload("res://scripts/spells/SpellEvidence.gd")
 const Intent := preload("res://scripts/spells/SpellIntent.gd")
+const Bindings := preload("res://scripts/spells/SpellBindings.gd")
 const Refiner := preload("res://scripts/prayer/DesignRefiner.gd")
 const REVIEW := ["compose","adjust_cast","refine"]
 const CADENCES := ["adaptive","1s","2s","3s","4s","5s","6s"]
 const EFFECTS := ["damage","slow","push","pull","stun","burn","fear","panic","charm"]
 const ELEMENTS := ["neutral","ember","frost","venom","storm"]
 const DESCRIPTIONS := {
-	"sketch":"First identify the defining actions, then choose the cast and draw the main silhouette with up to five accents. The engine fits all joints. Pairs mirror left and right. Front faces right. Adaptive chooses an affordable cooldown.",
+	"sketch":"Start with the physical trick that makes this idea distinctive. Lock its signature rules first. Part 1 is main and 2,3,4 are reactions in order. Draw a recognizable outline. Mirrored pairs go left and right. Front faces right. Prefer adaptive recharge.",
 	"compose":"Complete behavior for this drawing. Main starts on cast. For each reaction choose its actual parent. on_spawn fires from each parent at birth. on_cast is independent of any parent. Use [] for absent lists. touch hits distinct foes, repeat can reapply. Choose effects explicitly. Connections join copies of one body.",
 	"offer":"Send this checked proposal to the player. List every requested feature omitted or changed in omissions. Use [] only for a faithful design. The game simulates it before the player can choose.",
 	"adjust_cast":"Change only trigger or recharge on this proposal. Copy unchanged choices. All artwork and behavior are preserved.",
@@ -32,19 +33,19 @@ static func instructions(names: Array) -> String:
 	var result := INSTRUCTIONS
 	if "sketch" in names:
 		result += """
-Normally sketch, compose, offer. Start with one or two defining actions in interactions. Who does what, and when? Via names the acting or causing form. Player means the hero moves, heals, gains protection or collects. Leave unspecified details as any. Use [] for a purely visual request. Essentials names other important properties, even if impossible. Only explicit player prohibitions go in avoid. Default avoid=[].
-If the wish only names a thing, infer a useful action from what it does. Preserve its distinctive behavior or surprise in battle. Keep requested numbers if possible. Prefer a scaled version with honest omissions. Do not silently substitute just damage or slowing.
-auto casts by itself, invoke uses the cast key, hurt needs surviving damage. Prefer adaptive. Compose has personal movement, return speed gains, timed emissions, switches, chance, conditions, control, temporary allies, destructible summons, shields, healing, pickups, walls, links and signals. Reserve precision_cast for channels, gate pairs, shared damage or copying a previous ability."""
+Usually sketch → compose → offer. Imagine what someone watching should see happen. Identify the unusual verb, who or what changes, the cause, target, order, and how it ends. A bare object suggests a characteristic action. Keep that action even if scaled down. An element is cosmetic unless you choose its physical effect.
+In signature, choose the closest physical rules for those parts, or [] if none fit. They are executable commitments. Part 1 acts first. Parts 2–4 are its reactions in order. Each rule fixes one property. Distinguish sticking with a foe, moving to a different foe, transferring one object among many foes, and independent targets. Growth over distance differs from hitting more enemies. Use no more than one path and one timing rule per part.
+In interactions, specify 1-2 distinctive outcomes with their cause and acting form. Prefer the payoff over generic casting or damage. Use any only where unstated. Essentials holds other defining properties and limitations. Avoid contains explicit prohibitions only. auto acts by itself, invoke uses a key, hurt requires actual damage. Prefer adaptive. Reserve precision_cast for gates, shared damage, custom channels or copying a prior cast."""
 	if "compose" in names:
 		result += """
-Build the defining interaction first. Link each outcome to its actual cause. Read mechanics in the sketch result. Effects and utilities do the work. Affinity and art alone do nothing.
+Use the sketch's binding_rules first. Part 1 is main. Parts 2–4 are reactions in list order. Each binding overrides that one setting, so include the right form and contact and leave redundant options out. Include every required part. Link the payoff to its real cause. Avoid unrelated extra forms. Affinity and art alone do nothing.
 Parent timing: on_cast is independent. on_spawn fires from each parent at birth. on_touch is first contact, even for a passive sensor. on_hit fires per successful paid hit, sometimes_on_hit rolls 50% per such hit. on_defeat follows a kill. drop_three or drop_five emits at intervals along the parent's path. Use fixed pools for persistent ground effects. Pins are passive. A passive form needs a utility, children or connections. Pulses spread once nodes are placed or after their maker expires.
-Aim nearest for attacks, movement, radial or cursor without a foe. Away opposes nearest threat, backward opposes movement. Placement offsets copies. follow_owner sticks to hero, follow_behind pursues from behind. Homing pursues by guidance, strongest means highest HP, locked passes through others. Bounce redirects once per hit, needs 2+ hits. For stages start straight or homing, then change up to twice before expiry, return last.
+Aim nearest for attacks or cursor without a foe. Away opposes nearest threat, backward opposes movement. follow_owner sticks to hero, follow_behind pursues behind. For a follow-up aim same_foe or another_foe. Homing follows, strongest ranks by HP, locked never switches. Bounce redirects on impact, relay pauses then hands off to unvisited foes. Both need 2–4 hits. on_last_hit means the declared hit count. For stages start straight or homing, then change up to twice before expiry, return last.
 Ticks 60/s. Brief, medium, lasting are 48,90,150 ticks except blades. delay precedes creation. attach source rides parent, victim follows a foe on cast or contact. For sustained damage to one foe choose fixed, victim_only and repeat. Retrace on_expiry of one brief or medium form. Reaction art can reuse, recolor, draw an accent or use a distinct figure.
-options=[] unless needed. One utility per form. Barrier protects hero during life. Restore heals at creation (8 HP per 3s cap). Drain requires physical return. Dash moves hero along aim, backtrack retraces the hero’s last second of walking, exchange swaps with nearest ordinary foe. Retrieve collects materials near the form.
+options=[] unless needed. One utility per form. Barrier protects during life. refill_barrier alone collects crystals to repair itself. Restore heals on creation. Drain requires a paid hit and physical return. Dash moves hero along aim. Backtrack reverses recent footsteps and needs walking. Exchange swaps with an ordinary foe. Retrieve collects materials.
 Ordinary foes can flee (fear), zigzag (panic), join your side and attack once (charm), or be stunned. One per hit. Capture and vitality require companions. convert_defeat raises an ally. on_destroyed needs real HP loss. Intercept needs a companion or disk field. on_first_block follows first absorption or interception.
-Walls require straight disk motion. on_wall means the form hit a wall. on_slam needs push or pull forcing a foe to a wall (up to 30 px per tick). on_blocked follows a blocked dash. Ramp gains +15% speed or +18 px field radius per real event on that form across casts this wave.
-For alternatives put choice on main. Each on_cast becomes an alternative. Sequence cycles, seeded varies reproducibly, manual switches A/B with shared cooldown. only_if guards creation or contact. Approaching and retreating compare player movement to nearest foe. Still requires 18 ticks, near_wall within 96 px, crowded 3+ nearby foes, isolated up to one, close within 128 px."""
+Walls require straight disk motion. on_wall means the form hit a wall. on_slam needs push or pull forcing a foe to a wall. Ramp changes speed, radius or melee reach. Distance is actual flight this cast. hit_streak extends the next melee strike until a miss. widen_on_move and tighten_on_move adjust an orbit continuously.
+For alternatives put choice on main. Each on_cast becomes an alternative. Sequence cycles, seeded varies reproducibly, manual switches A/B with shared cooldown. only_if guards creation or contact. Approaching and retreating refer to PLAYER walking, never enemy motion. A fixed ambush activates by ordinary contact without a guard. Still needs 18 ticks. Use strongest for large foes. Avoid boss-only unless explicitly asked."""
 	if "adjust_cast" in names:
 		result += "\nUse adjust_cast for activation or recharge only. Copy the latest proposal number or editing.handle."
 	if "refine" in names:
@@ -105,7 +106,7 @@ static func _composition(handle: int, wire: bool, avoid := []) -> Dictionary:
 static func schema(name: String, handle: int, wire := false, count := 4, avoid := []) -> Dictionary:
 	var timing := {"trigger":C._enum(["invoke","hurt"] if "automatic" in avoid else ["auto","invoke","hurt"]),"cadence":C._enum(CADENCES)}
 	match name:
-		"sketch": return C._object({"interactions":Intent.schema(),"essentials":C._list(C._enum(Evidence.FEATURES),6,0),
+		"sketch": return C._object({"signature":Bindings.schema(),"interactions":Intent.schema(),"essentials":C._list(C._enum(Evidence.FEATURES),6,0),
 			"avoid":C._list(C._enum(Evidence.AVOID),3,0)}.merged(timing).merged({"figure":_motif()}))
 		"compose": return _composition(handle,wire,avoid)
 		"refine": return Refiner.schema(handle,_composition(handle,false,avoid),_motif(),count,wire)
@@ -178,6 +179,8 @@ static func _reject(error: Dictionary) -> Dictionary:
 			reason.hint = "Use briefer durations or earlier reactions. All effects must end by 8 seconds."
 		"HARD_CONTROL_CONFLICT":
 			reason.hint = "Choose only one of fear, panic, charm, capture or stun for each hit. A separate later reaction can use a different order after immunity ends."
+		"UNCHANGED":
+			reason.hint = "Identical to the existing plan. Offer the checked plan if available. Otherwise change the missing physical behavior."
 	if not reason.has("hint") and reason.code.begins_with("OVER_"):
 		reason.hint = "Reduce multiplicity in this branch. No part of this group was saved."
 	return {"ok":false,"feedback":reason.merged({"ok":false})}
@@ -249,10 +252,15 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 		for item in args.interactions:
 			if item not in obligations and obligations.size()<2: obligations.append(item)
 		state.interactions = obligations
+		var locks: Array = plan.get("signature",[]).duplicate(true)
+		for item in args.signature:
+			if item not in locks and locks.size()<4: locks.append(item)
+		state.signature = locks
 		state.handle = handle
 		return {"ok":true,"draft":next,"plan":state,
 			"feedback":{"ok":true,"drawing":handle,"silhouette":fitted.silhouette,"fitted_offsets":fitted.positions,
 				"avoid":state.avoid,"essentials":state.essentials,
+				"binding_rules":Bindings.instructions(state.signature),
 				"interactions":state.interactions,"mechanics":Intent.hints(state),
 				"compact":fitted.compact,"next":"Use this drawing number in compose. Choose an effect on the main body or on its reactions."}}
 	if plan.is_empty() or draft.drawings.is_empty(): return _reject({"code":"PLAN"})
@@ -279,9 +287,13 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 	state.erase("full")
 	var drawing: Dictionary = draft.drawings[0]
 	var changes := {}
+	var applied := []
 	if name=="compose":
 		state.behavior = args.duplicate(true)
 		state.behavior.erase("drawing")
+		applied = Bindings.bind(state.behavior,state.get("signature",[]))
+		var checked := check("compose",state.handle,state.behavior.merged({"drawing":state.handle}))
+		if not checked.is_empty(): return _reject(checked)
 		state.erase("previous")
 		state.erase("carry")
 	elif name=="adjust_cast" and state.has("behavior"):
@@ -304,7 +316,9 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 			var inferred: Array = Evidence.difference(draft,plan).missing.map(Evidence.category)
 			state.carry = draft.style.get("omissions",[]).filter(func(k):return k not in inferred)
 	var result := Composer.new().build(state.behavior,drawing,state.trigger,state.cadence)
-	if result.has("code"): return _reject(result)
+	if result.has("code"):
+		if not applied.is_empty(): result.bound = applied
+		return _reject(result)
 	if result.draft==draft.merged({"style":result.draft.style},true): return _reject({"code":"UNCHANGED"})
 	if changes.get("art_only",false):
 		var existing := Compiler.compile(draft,true,prior)
@@ -330,12 +344,15 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 	if bounds.has("branch_power"):
 		verified.branch_power = bounds.branch_power
 		verified.requires_foe = result.spell.data.choice.needs
+	if not applied.is_empty(): verified.bound = applied
+	var gaps := Bindings.missing(result.draft,state)
+	if not gaps.is_empty(): verified.signature_gaps = Bindings.instructions(gaps)
 	if not difference.missing.is_empty():
 		verified.missing_essentials = difference.missing
 		verified.next = "These requested features are absent. Revise if possible, otherwise disclose the differences and offer the playable alternative."
 	state.retry_fit = difference.missing.any(func(k):return not k in ["custom_audio","world_change","inventory_change","freehand","permanent","other_effect"])
 	var missing := Intent.missing(result.draft,state)
-	state.repair_once = not missing.is_empty() and not plan.has("behavior")
+	state.repair_once = (not missing.is_empty() or not gaps.is_empty()) and not plan.has("behavior")
 	if not missing.is_empty():
 		verified.unmatched = missing
 		verified.hints = Intent.hints({"interactions":missing})

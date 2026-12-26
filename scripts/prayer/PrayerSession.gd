@@ -162,6 +162,7 @@ func _new_intent(plan := {}) -> void:
 func _lock_intent(plan: Dictionary) -> void:
 	_requirements = {"essentials":plan.get("essentials",[]).duplicate(),"avoid":plan.get("avoid",[]).duplicate()}
 	if not plan.get("interactions",[]).is_empty(): _requirements.interactions = plan.interactions.duplicate(true)
+	if not plan.get("signature",[]).is_empty(): _requirements.signature = plan.signature.duplicate(true)
 
 func _clear_turn() -> void:
 	_plan = {}
@@ -572,6 +573,9 @@ func _balanced(proof: Dictionary) -> void:
 				edit.feedback.next = "Some conditional forms did not appear in testing. Disclose the limitation and offer only the verified capability."
 			var unmet := Design.Intent.missing(edit.draft,edit.plan,proof)
 			var absent_goals: Array = edit.feedback.get("missing_essentials",[])
+			var gaps := Design.Bindings.missing(edit.draft,edit.plan,proof)
+			for item in gaps:
+				if item.rule not in absent_goals: absent_goals.append(item.rule)
 			if call.name=="compose" and _plan.get("repair_once",false) and not _checked_gaps.is_empty():
 				# An automatic correction is an attempt to add what was
 				# missing. Never discard an already verified interaction.
@@ -585,6 +589,10 @@ func _balanced(proof: Dictionary) -> void:
 						"hint":"The correction lost an already tested requirement. Offer the retained proposal and disclose its remaining gaps."}})
 					return
 			_checked_gaps = {"unmatched":unmet,"missing":absent_goals}
+			if not gaps.is_empty():
+				edit.feedback.signature_gaps = Design.Bindings.instructions(gaps)
+				edit.feedback.next = "A part failed to demonstrate its binding rule. Repair that part if possible. Otherwise offer the verified alternative and disclose this loss."
+				edit.plan.repair_once = not _plan.has("behavior")
 			if not unmet.is_empty():
 				edit.feedback.unmatched = unmet
 				edit.feedback.hints = Design.Intent.hints({"interactions":unmet})
@@ -595,10 +603,16 @@ func _balanced(proof: Dictionary) -> void:
 	var checked := proof.duplicate(true)
 	checked.not_confirmed = Evidence.unobserved(edit.spell.data.effective,proof)
 	checked.missing = Evidence.difference(edit.spell.data.effective,_requirements).missing
+	var gaps := Design.Bindings.missing(edit.spell.data.effective,_requirements,proof)
+	for lock in gaps:
+		if lock.rule not in checked.missing and [lock.part,lock.rule] not in checked.not_confirmed:
+			checked.not_confirmed.append([lock.part,lock.rule])
 	checked.limits = Design.Intent.limits(edit.spell.data.effective,checked.missing)
 	checked.unmatched = Design.Intent.missing(edit.spell.data.effective,_requirements,proof)
 	var unverified: Array = checked.not_confirmed.filter(func(m):return m[1] in _requirements.get("essentials",[]))
 	var caveats: Array = checked.missing + unverified.map(func(m):return m[1])
+	for lock in gaps:
+		if lock.rule not in caveats: caveats.append(lock.rule)
 	if not checked.unmatched.is_empty(): caveats.append("effect")
 	if not caveats.is_empty():
 		var style: Dictionary = edit.draft.style.duplicate(true)

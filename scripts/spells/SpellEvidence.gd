@@ -3,6 +3,7 @@ extends RefCounted
 ## compiler checks structural support, and paired trials separately record
 ## what actually happened. A paid hit on one payload cannot prove another.
 const Options := preload("res://scripts/spells/SpellOptions.gd")
+const Bindings := preload("res://scripts/spells/SpellBindings.gd")
 const MOTION := ["homing","enemy_bounce","wall_bounce","orbit","spiral","return","dwell","retrace",
 	"moving_field","trail","follow_owner","follow_source","follow_victim","dash","backtrack","exchange","accelerate","grow",
 	"distance_gain","hit_streak","moving_orbit"]
@@ -16,8 +17,9 @@ const FEATURES := MOTION+EFFECT+SPECIAL
 const MARKERS := ["catch","wall","return","rebound","destroyed","absorb","dash","backtrack","exchange","retrieve","ally_hit","arrival","grow","accelerate"]
 
 static func category(key: String) -> String:
-	if key in MOTION or key=="movement": return "motion"
-	if key in ["victim_only","repeat_victim","same_foe","another_foe","handoff"]: return "target"
+	if key in MOTION or key in ["movement","expand_moving","contract_moving","grow_in_flight","reach_until_miss","faster_on_return"]: return "motion"
+	if key in ["victim_only","repeat_victim","same_foe","another_foe","handoff","highest_hp"]: return "target"
+	if Bindings.AFTER.has(key): return "timing"
 	if key in ["delay","hit_count","automatic","permanent"]: return "timing"
 	if key=="freehand": return "shape"
 	return "effect"
@@ -106,6 +108,8 @@ static func difference(d: Dictionary, intent: Dictionary) -> Dictionary:
 	var forbidden := []
 	for key in intent.get("essentials",[]):
 		if not tags.has(key) and not key in missing: missing.append(key)
+	for lock in Bindings.missing(d,intent):
+		if lock.rule not in missing: missing.append(lock.rule)
 	for key in intent.get("avoid",[]):
 		if tags.has(key) and not key in forbidden: forbidden.append(key)
 	return {"missing":missing,"conflicts":forbidden}

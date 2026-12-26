@@ -345,6 +345,9 @@ func _wave() -> void:
 		_note("EVIDENCE branches=%s paid_or_observed=%s unconfirmed=%s"%[
 			JSON.stringify(slots),JSON.stringify(runtime.evidence.keys()),JSON.stringify(unobserved)])
 		var plan: Dictionary = game.book.design
+		if not plan.get("signature",[]).is_empty():
+			var unproven := Evidence.Bindings.missing(runtime.spell.effective,plan,{"seen":spawned,"evidence":runtime.evidence})
+			_note("EVIDENCE requested_signature=%s unverified_in_wave=%s"%[JSON.stringify(plan.signature),JSON.stringify(unproven)])
 		if not plan.get("interactions",[]).is_empty():
 			var gaps := Goals.missing(runtime.spell.effective,plan,{"seen":spawned,"evidence":runtime.evidence})
 			_note("EVIDENCE requested_interactions=%s unverified_in_wave=%s"%[JSON.stringify(plan.interactions),JSON.stringify(gaps)])

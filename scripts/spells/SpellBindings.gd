@@ -1,0 +1,209 @@
+extends RefCounted
+## A signature is a typed constraint on one part. The sketch fixes a small
+## number of physical relationships before any incidental choices. Compose
+## fills in the rest. No words, spell names or player input are used here.
+const C := preload("res://scripts/spells/SpellContract.gd")
+const Options := preload("res://scripts/spells/SpellOptions.gd")
+const Utility := preload("res://scripts/spells/SpellUtility.gd")
+
+# Entries describe single physical operations, not whole weapons.
+const PATHS := {
+	"handoff":"relay","return":"return","orbit":"orbit","follow_owner":"follow_behind",
+	"expand_moving":"widen_on_move","contract_moving":"tighten_on_move"
+}
+const RAMPS := {
+	"grow_in_flight":["distance","radius"],"reach_until_miss":["hit_streak","reach"],
+	"faster_on_return":["return","speed"],"grow_on_block":["absorb","radius"]
+}
+const AFTER := {
+	"after_touch":"on_touch","after_hit":"on_hit","after_final_hit":"on_last_hit",
+	"after_kill":"on_defeat","after_block":"on_first_block","after_break":"on_destroyed",
+	"emitted_along_path":"drop_three","after_return":"on_return"
+}
+const EXTRA := ["same_foe","another_foe","highest_hp","refill","switch_with_movement"]
+const HINTS := {
+	"handoff":"Projectile or companion. Choose touch with 2–4 hits. Pauses, then passes to an unvisited enemy. No repeated victim.",
+	"return":"Projectile, companion or field. Travels outward then physically returns to you.",
+	"orbit":"Orbit the player. Multiple copies stay in the same orbit.",
+	"follow_owner":"A mobile form follows you from behind.",
+	"expand_moving":"The same orbit expands as you run and closes as you stop. No condition needed.",
+	"contract_moving":"The same orbit closes as you run and widens as you stop. No condition needed.",
+	"grow_in_flight":"A moving projectile, companion or disk gains radius every 72 px it travels. Use touch.",
+	"reach_until_miss":"A single sweep or thrust. Successful strikes extend the next attack until a miss.",
+	"faster_on_return":"A mobile form. Every successful return makes the next flight faster.",
+	"grow_on_block":"A disk field. Give it a barrier or intercept, and real contact or shot interception for the larger area.",
+	"same_foe":"Reaction only. After a paid hit, only that victim can receive this part's contact. Choose homing or fixed.",
+	"another_foe":"Reaction only. After a paid hit, exclude that victim. Use a homing projectile or companion.",
+	"highest_hp":"A homing part locks to the foe with most HP, including ordinary foes. No boss condition needed.",
+	"refill":"Protection shrinks with damage and refills on real pickups. Leave utility empty. Prefer lasting.",
+	"switch_with_movement":"Two separate on_cast parts. One requires moving, the other standing still.",
+	"after_touch":"Contact sensor fires even without effects. Choose a passive or active parent.",
+	"after_hit":"Parent needs a contact effect. Fires once for each successful hit.",
+	"after_final_hit":"Parent needs a contact effect. Fires only after the declared number of hits.",
+	"after_kill":"Parent must deal damage or burn. Activates only on its own kill.",
+	"after_block":"Parent needs barrier, refill_barrier or intercept. Fires after first real block.",
+	"after_break":"Use vitality on the parent familiar. Fires after it loses its last HP.",
+	"emitted_along_path":"Choose a moving parent. Part is emitted three times along that path. Fixed fields stay behind.",
+	"after_return":"Parent needs a return path. Fires only when it reaches the player."
+}
+
+static func schema() -> Dictionary:
+	return C._list(C._object({"part":C._enum([1,2,3,4]),"rule":C._enum(PATHS.keys()+RAMPS.keys()+AFTER.keys()+EXTRA)}),4,0)
+
+static func instructions(locks: Array) -> Array:
+	var result := []
+	for lock in locks:
+		result.append("Part %d · %s. "%[lock.part,lock.rule]+HINTS[lock.rule])
+	return result
+
+static func _option(p: Dictionary, item: Dictionary, family := []) -> bool:
+	for i in p.options.size():
+		if p.options[i].kind==item.kind or p.options[i].kind in family:
+			p.options[i] = item
+			return true
+	if p.options.size()>=6: return false
+	p.options.append(item)
+	return true
+
+static func _motion(p: Dictionary, path: String) -> void:
+	if not p.form.has("path"): return
+	p.form.path = path
+
+static func _ramp(p: Dictionary, rule: String) -> void:
+	var pair: Array = RAMPS[rule]
+	if rule=="grow_in_flight":
+		if p.form.kind not in ["projectile","companion","field"]: return
+		if p.form.path not in ["straight","homing","bounce","homing_bounce","return","seek_return","relay"]: p.form.path = "straight"
+	if rule=="reach_until_miss" and p.form.kind not in ["thrust","sweep"]: return
+	if rule=="faster_on_return":
+		if not p.form.has("path"): return
+		if p.form.path not in ["return","seek_return"]: p.form.path = "return"
+	if rule=="grow_on_block":
+		if p.form.kind!="field": return
+		if p.contact.kind=="intercept": pair = ["catch","radius"]
+		elif not p.options.any(func(o):return o.kind in ["barrier","refill_barrier"]):
+			if not _option(p,{"kind":"barrier","hp":8},Utility.ACTIONS): return
+	var levels := 3
+	for o in p.options:
+		if o.kind=="ramp": levels = o.levels
+	_option(p,{"kind":"ramp","on":pair[0],"stat":pair[1],"levels":levels})
+
+# Bind only the named part and operation. Incompatibilities remain visible as
+# missing requirements. No unnamed parts, damage, cooldowns or targets added.
+static func bind(behavior: Dictionary, locks: Array) -> Array:
+	var parts := [behavior.main]
+	for r in behavior.reactions: parts.append(r.part)
+	var applied := []
+	for lock in locks:
+		var i: int = lock.part-1
+		if i>=parts.size(): continue
+		var p: Dictionary = parts[i]
+		var k: String = lock.rule
+		var r: Dictionary = {} if i==0 else behavior.reactions[i-1]
+		var was := p.duplicate(true)
+		var trigger: String = r.get("when","")
+		if PATHS.has(k):
+			if k=="handoff":
+				if p.form.kind not in ["projectile","companion"] or p.contact.kind not in ["touch","repeat"]: continue
+				p.contact.hits = maxi(2,p.contact.hits)
+			if k=="return" and p.form.get("path")=="seek_return": continue
+			if k=="orbit" and p.form.get("path") in ["reverse_orbit","widen_on_move","tighten_on_move"]: continue
+			_motion(p,PATHS[k])
+		elif RAMPS.has(k): _ramp(p,k)
+		elif AFTER.has(k):
+			if i==0: continue
+			if k=="emitted_along_path" and trigger=="drop_five": continue
+			r.when = AFTER[k]
+		elif k in ["same_foe","another_foe"]:
+			if i==0: continue
+			if trigger not in ["on_hit","on_last_hit","on_touch","on_second_hit","on_third_hit","on_fourth_hit","on_slam","sometimes_on_hit"]:
+				r.when = "on_hit"
+			p.aim = k
+		elif k=="highest_hp":
+			p.aim = "strongest"
+			if p.form.get("path") in ["homing","seek_return","homing_bounce","relay"]:
+				_option(p,{"kind":"guidance","order":"strongest","contact":"locked"})
+		elif k=="refill":
+			if not p.options.any(func(o):return o.kind=="refill_barrier"):
+				_option(p,{"kind":"refill_barrier","hp":8,"radius":160,"limit":2},Utility.ACTIONS)
+		elif k=="switch_with_movement" and i+1<parts.size() and behavior.reactions[i].when=="on_cast":
+			_option(p,{"kind":"only_if","on":"create","test":"moving"})
+			_option(parts[i+1],{"kind":"only_if","on":"create","test":"still"})
+		if was!=p or r.get("when","")!=trigger: applied.append(lock)
+	return applied
+
+static func _creator(d: Dictionary, part: int) -> Dictionary:
+	for r in d.rules:
+		for a in r.actions:
+			if a.get("body")==part and a.kind in ["create","convert"]: return r
+	return {}
+
+static func _matches(d: Dictionary, lock: Dictionary, proof: Dictionary) -> bool:
+	var id: int = lock.part
+	if id>d.bodies.size() or (not proof.is_empty() and not proof.seen.has(id)): return false
+	var b: Dictionary = d.bodies[id-1]
+	var r := _creator(d,id)
+	if r.is_empty(): return false
+	var k: String = lock.rule
+	var path: String = b.get("path",{}).get("kind","")
+	var witness := ""
+	if AFTER.has(k):
+		var event: String = {"after_touch":"contact","after_hit":"hit","after_final_hit":"hit",
+			"after_kill":"death","after_block":"absorb","after_break":"destroyed",
+			"emitted_along_path":"timer","after_return":"return"}[k]
+		if k=="after_block" and r.event=="phase": event = "phase"
+		if r.source==0 or r.event!=event: return false
+		if k=="after_final_hit":
+			if r.source>=0: return false
+			for parent in d.rules:
+				if parent.actions.any(func(a):return a.get("payload")==-r.source):
+					if r.get("hit_number",1)!=parent.each: return false
+		if k=="emitted_along_path":
+			if r.repeat<2: return false
+			witness = "moving_emission"
+	elif RAMPS.has(k):
+		var ramp: Dictionary = b.get("ramp",{})
+		var pair: Array = RAMPS[k]
+		if ramp.get("stat")!=pair[1]: return false
+		if ramp.on!=pair[0] and not (k=="grow_on_block" and ramp.on=="catch"): return false
+		witness = {"grow_in_flight":"distance_gain","reach_until_miss":"hit_streak",
+			"grow_on_block":"grow","faster_on_return":"accelerate"}[k]
+	else:
+		match k:
+			"refill":
+				if b.get("utility",{}).get("kind")!="refill_barrier": return false
+				witness = "refill"
+			"handoff":
+				if not b.has("handoff"): return false
+				witness = "handoff"
+			"same_foe","another_foe":
+				if b.get("recipient")!=k: return false
+				witness = k
+			"highest_hp":
+				if b.get("guidance",{}).get("order")!="strongest" or b.guidance.contact!="locked": return false
+				witness = "ranked_hit"
+			"expand_moving","contract_moving":
+				if b.get("orbit_shift")!=("out" if k=="expand_moving" else "in"): return false
+				witness = "moving_orbit"
+			"return":
+				if not Options.returns(b): return false
+				witness = "return"
+			"orbit":
+				if path!="orbit": return false
+				witness = "orbit_arc"
+			"follow_owner":
+				if path!="follow" and not (path=="fixed" and r.actions[0].get("frame")=="owner"): return false
+				witness = "follow_motion"
+			"switch_with_movement":
+				var other := _creator(d,id+1)
+				if r.event!="cast" or other.get("event")!="cast": return false
+				if r.get("condition")!="moving" or other.get("condition")!="still": return false
+				if not proof.is_empty() and not proof.seen.has(id+1): return false
+			_: return false
+	return witness=="" or proof.is_empty() or proof.evidence.has(str(id)+"."+witness)
+
+static func missing(d: Dictionary, intent: Dictionary, proof := {}) -> Array:
+	var result := []
+	for lock in intent.get("signature",[]):
+		if not _matches(d,lock,proof): result.append(lock)
+	return result
