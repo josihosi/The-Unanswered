@@ -52,6 +52,7 @@ const TEXT := {
 	"fault":["Spell paused for safety","Заклинание остановлено"],
 	"auto":["Automatic","Автоматически"],"invoke":["Press %s","Нажми %s"],"hurt":["After taking damage","После получения урона"],
 	"weapon_hit":["After your weapon hits","При попадании оружием"],
+	"start_walking":["When you start moving","В начале движения"],"stop_walking":["When you stop moving","Когда останавливаешься"],
 	"max_hp":["Max HP","Макс. HP"], "armor":["Armor","Броня"], "speed":["Move speed","Скорость"],
 	"damage_pct":["Weapon damage","Урон оружия"], "attack_speed_pct":["Fire rate","Скорострельность"],
 	"range_pct":["Range","Дальность"], "pierce_bonus":["Pierce","Пробитие"],

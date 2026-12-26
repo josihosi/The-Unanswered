@@ -44,7 +44,7 @@ const VIA := ["any","flying_shot","melee_weapon","helper","mobile_helper","plant
 const FRAMES := ["any","hero","created_object","parent","nearest_foe","original_victim","new_victim","cast_site","arena_middle",
 	"between_hero_and_nearest","beyond_nearest",
 	"only_behind_player","only_in_front","placed_behind","placed_in_front","aim_point","along_motion","against_motion","up","down","left","right"]
-const TIMES := ["any","automatic","on_command","in_danger","when_hurt","when_my_weapon_hits","inside","on_collect","on_contact","on_hit","hit_streak_until_miss",
+const TIMES := ["any","automatic","on_command","in_danger","when_hurt","when_my_weapon_hits","when_movement_starts","when_movement_stops","inside","on_collect","on_contact","on_hit","hit_streak_until_miss",
 	"on_block","on_kill","nearby_death","every_few_kills","in_flight","after_landing","after_full_turn","after_handoffs","after_delay",
 	"after_previous","on_release","on_expiry","on_return","after_drop","while_running","while_still","when_destroyed","if_survives",
 	"after_arrival","every_second_cast","every_third_cast","every_fourth_cast","every_third_step","every_fifth_step","on_miss","on_wall","other"]

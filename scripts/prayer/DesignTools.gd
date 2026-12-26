@@ -157,7 +157,7 @@ static func _composition(handle: int, wire: bool, avoid := []) -> Dictionary:
 	return full
 
 static func schema(name: String, handle: int, wire := false, count := 4, avoid := [], profiles := []) -> Dictionary:
-	var timing := {"trigger":C._enum(["invoke","hurt","weapon_hit"] if "automatic" in avoid else C.TRIGGERS),"cadence":C._enum(CADENCES)}
+	var timing := {"trigger":C._enum(C.TRIGGERS.slice(1) if "automatic" in avoid else C.TRIGGERS),"cadence":C._enum(CADENCES)}
 	match name:
 		"read_wish": return Reading.schema()
 		"advanced_tools": return C._object({"editor":C._enum(["graph","precision"])})

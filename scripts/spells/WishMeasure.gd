@@ -17,7 +17,7 @@ const OBJECT := {"appear":"present","wall":"link_stun|link_owner_push","bridge":
 	"grow":"grow|ring_expanded|widen_running|narrow_running","shrink":"widen_running|narrow_running",
 	"change_form":"replacement","vanish":"destroyed|expired","swap":"exchange","heal":"heal"}
 const CAUSES := {"automatic":"auto_cast","on_command":"invoke_cast","when_hurt":"hurt_cast","inside":"sanctuary","on_collect":"reclaim_source|grow_on_retrieve|refill",
-	"when_my_weapon_hits":"weapon_hit_cast","on_contact":"contact_source|paid","on_hit":"hit_source|grow_on_hit|reach_on_hit|hit_streak","hit_streak_until_miss":"hit_streak",
+	"when_movement_starts":"start_walking_cast","when_movement_stops":"stop_walking_cast","when_my_weapon_hits":"weapon_hit_cast","on_contact":"contact_source|paid","on_hit":"hit_source|grow_on_hit|reach_on_hit|hit_streak","hit_streak_until_miss":"hit_streak",
 	"on_block":"absorb_source|phase_source|grow_on_absorb|grow_on_catch","on_kill":"death_source",
 	"in_flight":"travel","after_landing":"land_source|landing_hit","after_full_turn":"lap_source",
 	"after_handoffs":"hit_source","after_delay":"timer_source|delay_18|delay_30|delay_60","on_release":"release_source",
@@ -166,6 +166,8 @@ static func _rejects(c: Dictionary,witness: Dictionary) -> Dictionary:
 		counter = "between_hero_and_nearest" if c.reference=="beyond_nearest" else "beyond_nearest"
 	elif c.has("turn"):
 		counter = "clockwise" if c.turn=="counterclockwise" else "counterclockwise"
+	elif c.when in ["when_movement_starts","when_movement_stops"]:
+		counter = "stop_walking_cast" if c.when=="when_movement_starts" else "start_walking_cast"
 	elif c.when in ["when_hurt","when_my_weapon_hits"]:
 		counter = "hurt_cast" if c.when=="when_my_weapon_hits" else "weapon_hit_cast"
 	elif c.subject in ["foe","player"] and axis in OPPOSITE and (c.action in DIRECTIONAL or c.action in MOTION):

@@ -192,7 +192,11 @@ func birth(b: Dictionary, root: Dictionary, outlines := []) -> void:
 		if b.def.get("art_extent",100)>100: note(b.id,"oversize")
 		if b.def.get("art_extent",100)<100: note(b.id,"undersize")
 	if b.frame==0 and b.origin.distance_to(root.origin)<0.5: note(b.id,"cast_site")
-	if trigger!="": note(b.id,trigger+"_cast")
+	if root.has("stride_before"):
+		if root.stride_before<=0.01 and root.stride_now>0.01: note(b.id,"start_walking_cast")
+		if root.stride_before>0.01 and root.stride_now<=0.01: note(b.id,"stop_walking_cast")
+	elif trigger!="" and trigger not in ["start_walking","stop_walking"]:
+		note(b.id,trigger+"_cast")
 	if mode!="" and root.slot>0:
 		note(b.id,mode+"_selection")
 		if mode=="seeded": note(b.id,"branch_"+str(root.slot))

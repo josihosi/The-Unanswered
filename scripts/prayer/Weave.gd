@@ -7,7 +7,8 @@ const D := preload("res://scripts/prayer/DesignTools.gd")
 const C := preload("res://scripts/spells/SpellContract.gd")
 const Terms := preload("res://scripts/spells/WishTerms.gd")
 const A := preload("res://scripts/spells/ActionPlan.gd")
-const START := {"automatic":"auto","press_to_cast":"invoke","hero_loses_health":"hurt","hero_weapon_damages_enemy":"weapon_hit"}
+const START := {"automatic":"auto","press_to_cast":"invoke","hero_loses_health":"hurt","hero_weapon_damages_enemy":"weapon_hit",
+	"hero_starts_moving":"start_walking","hero_stops_moving":"stop_walking"}
 const GROUP := {"together":"together","one_after_another_per_cast":"cycle_between_casts","choose_A_or_B":"switch_A_B","random_one_each_cast":"random_per_cast"}
 const ACTOR := {"shot":"projectile","living_helper":"familiar","disk":"area","wave_expands":"expanding_ring",
 	"ring_edge":"surrounding_ring","trail":"trail","swing":"sweep","stab":"thrust","closing_blades":"closing_pair",
@@ -156,7 +157,8 @@ const TIMES := {"first_touch":"on_contact","each_paid_hit":"on_hit","on_landing"
 	"on_return":"on_return","on_timeout":"on_expiry","on_release":"on_release","on_destroyed":"when_destroyed",
 	"after_full_turn":"after_full_turn","on_wall":"on_wall","on_pickup":"on_collect","after_half_second":"after_delay",
 	"on_kill":"on_kill","on_miss":"on_miss","on_arriving":"after_arrival","nearby_death":"nearby_death"}
-const CLOCK := {"invoke":"on_command","auto":"automatic","hurt":"when_hurt","weapon_hit":"when_my_weapon_hits"}
+const CLOCK := {"invoke":"on_command","auto":"automatic","hurt":"when_hurt","weapon_hit":"when_my_weapon_hits",
+	"start_walking":"when_movement_starts","stop_walking":"when_movement_stops"}
 const INHERIT := ["copy_parent_attack","carry_parent_attack"]
 const HIT_ONLY := ["catch_shots","carry_enemy","steal_life_on_return","chase_this_actor"]
 

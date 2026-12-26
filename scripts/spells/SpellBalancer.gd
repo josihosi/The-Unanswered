@@ -6,7 +6,7 @@ const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
 const Arena := preload("res://scripts/spells/Battlefield.gd")
 const C := preload("res://scripts/spells/SpellContract.gd")
 const Witness := preload("res://scripts/spells/ActionWitness.gd")
-const VERSION := "walk-10.2"
+const VERSION := "walk-11.0"
 const SEEDS := [19, 73]
 const LAYOUTS := ["lone", "pack", "line", "boss", "returns", "wounded"]
 const LENGTH := 720
@@ -133,7 +133,7 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 			w.caster = ORIGIN+Vector2(60-3*retreat,0)
 		if setting in ["near_wall","slam"]: w.caster = Vector2(Arena.ARENA.end.x-64,w.caster.y)
 		path = w.caster
-		if runtime and (runtime.counts_steps or spell.data.bounds.travel or spell.data.bounds.swaps or spell.data.bounds.veils):
+		if runtime and (spell.data.trigger in C.WALK_EDGES or runtime.counts_steps or spell.data.bounds.travel or spell.data.bounds.swaps or spell.data.bounds.veils):
 			w.move_owner(w.before+(path-last_path))
 			runtime.move_player()
 		w.heading = w.before.direction_to(w.caster)
@@ -279,6 +279,7 @@ func evaluate(spell: Compiler.Compiled) -> Dictionary:
 		if layout=="returns" and spell.data.effective.bodies.any(func(b):return b.get("ramp",{}).get("on")=="hit_streak"):
 			setting = "withdraw"
 		if layout=="pack" and spell.data.effective.rules.any(func(r):return r.event=="slam"): setting = "slam"
+		if spell.data.trigger in C.WALK_EDGES and layout in ["pack","returns","wounded"]: setting = "stop_start"
 		for seed_value in SEEDS:
 			if token.requested(): return {"ok":false,"code":"CANCELLED"}
 			var base := _reference(layout,seed_value,false,setting)

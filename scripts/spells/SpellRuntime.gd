@@ -64,6 +64,9 @@ var coverage := {}
 var last_launch := {}
 var manual := 1
 var still_ticks := 0
+var _walk_length := 0.0
+var _last_walk := 0.0
+var _transition := ""
 var close_count := -1
 var approach: Variant = null
 var step_origin := Vector2.ZERO
@@ -219,6 +222,18 @@ func move_player() -> void:
 	# Sample walking after the player's own collisions but before any
 	# evasive action, teleport, recoil or path playback. A stationary
 	# wall press and a discontinuous relocation do not add distance.
+	if spell.trigger in C.WALK_EDGES and not stopped:
+		# Read locomotion once, before spell movement. A held key against
+		# a wall and a teleport are not steps. Changes on cooldown expire.
+		_last_walk = _walk_length
+		_walk_length = world.caster.distance_to(world.before)
+		_transition = ""
+		if _walk_length>Choices.STRIDE:
+			_walk_length = 0.0
+		elif _walk_length>0.01 and _last_walk<=0.01:
+			_transition = "start_walking"
+		elif _walk_length<=0.01 and _last_walk>0.01:
+			_transition = "stop_walking"
 	if counts_steps and not stopped:
 		crossed_step = false
 		var travel := world.caster.distance_to(world.before)
@@ -248,6 +263,7 @@ func before_movement() -> void:
 	if monitor: monitor.now = tick
 	# A second contact can occur before stage(). Preserve the damage
 	# receipt already due and leave a separate slot for the next tick.
+	_transition = ""
 	_hurt_due = _hurt == tick
 	_hurt = -1
 	_weapon_due = _weapon_target
@@ -286,7 +302,7 @@ func stage(previous: Vector2, contacts: Array) -> void:
 		return
 	Dynamics.stage(self, contacts)
 	if stopped: return
-	var intent: bool = spell.trigger == "auto" or (spell.trigger == "invoke" and _invoked) \
+	var intent: bool = _transition==spell.trigger or spell.trigger == "auto" or (spell.trigger == "invoke" and _invoked) \
 			or (spell.trigger == "hurt" and _hurt_due) or (spell.trigger == "weapon_hit" and _weapon_due<0)
 	_hurt_due = false
 	_invoked = false
@@ -512,6 +528,11 @@ func _launch(root: Dictionary) -> void:
 	ready_at = tick + spell.cooldown
 	stats.casts += 1
 	last_launch = {"cast": id, "aim": root.aim, "tick": tick, "origin": root.origin}
+	if _transition!="":
+		root.stride_before = _last_walk
+		root.stride_now = _walk_length
+		last_launch.stride_before = _last_walk
+		last_launch.stride_now = _walk_length
 	if _weapon_due: last_launch.target = _weapon_due
 	if slot: last_launch.slot = slot
 	if root.has("stride"): last_launch.stride = strides

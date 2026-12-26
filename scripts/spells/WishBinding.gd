@@ -11,7 +11,7 @@ const ORBITS := ["orbit_hero","orbit_foe","fly_into_orbit","orbit_parent","tight
 const DIRECTIONS := {"up":"up","left":"left","right":"right","down":"down","along_motion":"movement","against_motion":"against_movement","aim_point":"cursor"}
 const SWITCH := {"on_wall":"on_wall","on_expiry":"on_timeout","on_return":"on_return","after_landing":"on_landing","on_release":"on_release",
 	"on_collect":"on_pickup","after_full_turn":"after_full_turn","after_handoffs":"last_hit","when_destroyed":"on_destroyed"}
-const TIMES := {"automatic":"auto","on_command":"invoke","when_hurt":"hurt","when_my_weapon_hits":"weapon_hit"}
+const TIMES := {"automatic":"auto","on_command":"invoke","when_hurt":"hurt","when_my_weapon_hits":"weapon_hit","when_movement_starts":"start_walking","when_movement_stops":"stop_walking"}
 const COUNTS := {"one":1,"two":2,"three":3}
 const MOVERS := ["projectile","familiar","area"]
 const SHAREABLE := ["protect","heal","heal_inside","repair_shield_with_loot"]
