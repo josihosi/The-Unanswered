@@ -90,6 +90,15 @@ func event(kind: String, data: Dictionary) -> void:
 			if data.pos.distance_to(data.at)<data.from.distance_to(data.at): note(id,"grapple")
 			else: flaw(id,"travel_reversed")
 		"push","pull":
+			if data.has("axis"):
+				var moved: Vector2 = data.pos-data.origin
+				if moved.dot(data.axis)>0.001:
+					note(id,data.basis)
+					if data.basis=="along_aim":
+						if absf(moved.x)>0.1: note(id,"right" if moved.x>0 else "left")
+						if absf(moved.y)>0.1: note(id,"down" if moved.y>0 else "up")
+				else: flaw(id,"reversed")
+				return
 			var change: float = data.pos.distance_to(data.from)-data.origin.distance_to(data.from)
 			if change*(1 if kind=="push" else -1)>0.001: note(id,"outward" if kind=="push" else "inward")
 			elif change*(1 if kind=="push" else -1)<-0.001: flaw(id,"reversed")

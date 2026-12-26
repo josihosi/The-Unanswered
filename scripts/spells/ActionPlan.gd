@@ -20,7 +20,8 @@ const TARGETS := {"nearest":"nearest","largest_in_size":"largest","most_hp":"str
 	"left":"left","right":"right","cursor":"cursor","movement":"movement","against_movement":"backward",
 	"away_from_enemy":"away","all_sides":"radial","along_parent":"forward","two_enemies_together":"between_foes",
 	"only_struck_enemy":"same_foe","different_enemy":"another_foe"}
-const CONTACTS := {"hurt":"damage","knock_away":"push","pull_here":"pull","ignite":"burn","slow":"slow",
+const DIRECTIONS := {"push_along_aim":"along_aim","push_away_from_me":"away_from_owner","fling_randomly":"scatter"}
+const CONTACTS := {"push_along_aim":"push","push_away_from_me":"push","fling_randomly":"push","hurt":"damage","knock_away":"push","pull_here":"pull","ignite":"burn","slow":"slow",
 	"stun":"stun","scare_away":"fear","panic":"panic","fight_for_me":"charm","shrink":"shrink",
 	"transform":"transfigure","carry_enemy":"capture","chase_this_actor":"lure","catch_shots":"intercept","steal_life_on_return":"drain"}
 const HERO := {"nothing":"","protect":"barrier","repair_shield_with_loot":"refill_barrier","heal":"restore",
@@ -43,7 +44,7 @@ const TIMINGS := ["quick","far","lasting","wide"]
 const AUTOMATIC := "natural"
 
 static func step_schema(avoid := []) -> Dictionary:
-	var contacts := CONTACTS.keys().filter(func(k):return ("damage" not in avoid or k not in ["hurt","ignite","fight_for_me","steal_life_on_return"]) and ("heal" not in avoid or k!="steal_life_on_return"))
+	var contacts := CONTACTS.keys().filter(func(k):return ("damage" not in avoid or k not in ["hurt","ignite","fight_for_me","steal_life_on_return"]) and ("heal" not in avoid or k!="steal_life_on_return") and ("random" not in avoid or k!="fling_randomly"))
 	var hero := HERO.keys().filter(func(k):return ("movement" not in avoid or HERO[k] not in ["dash","recoil","glide","steer","grapple","backtrack","exchange"]) and ("heal" not in avoid or k!="heal"))
 	return C._object({"actor":C._enum(FORMS.keys().filter(func(k):return k!="familiar" or "companion" not in avoid)),
 		"motion":C._enum([AUTOMATIC]+PATHS.keys()),"toward":C._enum([AUTOMATIC]+TARGETS.keys()),
@@ -211,7 +212,11 @@ static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, elem
 	if "chase_this_actor" in a.foes: options.append({"kind":"lure","limit":3,"ticks":48})
 	if a.only_when!="always":
 		options.append({"kind":"only_if","test":a.only_when,"on":"hit" if a.only_when in Choices.FOE and contact.kind not in ["passive","intercept"] else "create"})
-	if "knock_away" in a.foes or "pull_here" in a.foes:
+	var axes: Array = a.foes.filter(func(k):return k in DIRECTIONS)
+	if axes.size()>1 or (not axes.is_empty() and "knock_away" in a.foes):
+		return _problem(i,"FORCE_AXIS","Select one push direction. Choose away from hero, away from the object, along the aim, or seeded scatter.")
+	if not axes.is_empty(): options.append({"kind":"push_direction","basis":DIRECTIONS[axes.front()]})
+	if "knock_away" in a.foes or "pull_here" in a.foes or not axes.is_empty():
 		options.append({"kind":"force","distance":30 if profile!="quick" or r.target=="two_enemies_together" else 20})
 	if "destructible" in a.traits or "on_destroyed" in events:
 		options.append({"kind":"vitality","hp":16})

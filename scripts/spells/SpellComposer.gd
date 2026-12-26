@@ -537,6 +537,11 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 		"impulse":"push" in effects or "pull" in effects,
 		"contact":part.contact.kind,"damaging":"damage" in effects or "burn" in effects or part.contact.kind=="drain",
 		"tail":36 if "burn" in effects else 0}
+	if extra.has("push_direction"):
+		if "push" not in effects:
+			_fail("FORCE_AXIS","options","Select push for this direction. Pull always pulls toward the actor.")
+			return
+		body.push_direction = extra.push_direction.basis
 	if extra.has("force"):
 		if not node.impulse:
 			_fail("NO_FORCE","options","Force tunes an existing push or pull. Add one to the contact effects or remove force.")

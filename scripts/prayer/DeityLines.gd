@@ -329,6 +329,8 @@ static func _feature(key: String) -> String:
 		"left_lobe":["left loop","левая петля"],"right_lobe":["right loop","правая петля"],
 		"cross_center":["crossing the center","пересечение центра"],"long_axis":["long axis","длинная ось"],
 		"short_axis":["short axis","короткая ось"],"holds_radius":["a fixed ring","кольцо постоянного размера"],
+		"along_aim":["pushing along your aim","толчок в направлении прицела"],"scatter":["random ejection","случайный бросок"],
+		"away_from_hero":["pushing away from you","толчок от тебя"],
 		"direction_reversed":["consistent direction","постоянство направления"],
 		"converge":["two foes touching","столкновение двух врагов"],
 		"outward":["pushing outward","толчок наружу"],"inward":["pulling inward","притяжение к центру"],
@@ -709,6 +711,9 @@ static func _utility(u: Dictionary) -> String:
 static func _body(d: Dictionary, id: int) -> String:
 	var b: Dictionary = d.bodies[id-1]
 	var parts := PackedStringArray([_entity(d,id),Ui.seconds(b.life)])
+	if b.has("push_direction"):
+		parts.append({"along_aim":say("push along the launch direction","толчок по направлению запуска"),
+			"away_from_owner":say("push away from you","толчок от тебя"),"scatter":say("fling in a random direction","бросок в случайном направлении")}[b.push_direction])
 	if b.has("recoverable"): parts.append(say("walk over 44 px away, then within 24 px to recover","отойди дальше 44 пкс и вернись в радиус 24 пкс для подбора"))
 	if b.has("hinge"): parts.append(say("blades close together","клинки смыкаются"))
 	if b.has("pair_center"): parts.append(say("only the chosen pair","только выбранная пара"))

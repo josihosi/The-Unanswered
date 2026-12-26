@@ -50,6 +50,7 @@ static func features(d: Dictionary) -> Dictionary:
 			else: tags["heal" if u=="restore" else u] = true
 			_has(tags,u in Options.Utility.DRIVES or u in ["backtrack","exchange"],"movement")
 		_has(tags,Options.seeks(b),"homing")
+		_has(tags,b.get("push_direction")=="scatter","random")
 		if b.has("ramp"):
 			tags["accelerate" if b.ramp.stat=="speed" else "grow"] = true
 			_has(tags,b.ramp.on=="distance","distance_gain")

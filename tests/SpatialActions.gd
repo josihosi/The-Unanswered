@@ -142,7 +142,51 @@ func _miss(t) -> void:
 			"only a genuine empty attack can restore health")
 		rt.stop()
 
+func _push(t) -> void:
+	for force in ["push_along_aim","push_away_from_me","fling_randomly","knock_away"]:
+		var distant: bool = force in ["push_away_from_me","knock_away"]
+		var tool := V.act("area","place_ahead" if distant else "stay_here",[force],"nothing",{"toward":"right" if force!="fling_randomly" else "natural"})
+		var spec := V.sketch(tool)
+		var choice := V.build(spec,"wide")
+		if not choice.ok:
+			t.check(false,"axis "+force+str(choice.feedback))
+			continue
+		var paths := []
+		for seed_id in ([6,6,17] if force=="fling_randomly" else [6]):
+			var w := W.new()
+			w.run_seed = seed_id
+			var hub: Vector2 = w.caster+Vector2.RIGHT*(144 if distant else 0)
+			var rt := Runtime.new(choice.review,w)
+			rt.monitor = Watch.new()
+			var dirs := [Vector2.LEFT,Vector2.UP,Vector2.DOWN,Vector2.RIGHT]
+			for i in 4: w.add(i+1,hub+dirs[i]*30,100,i==3)
+			for tick in 6: rt.step(tick==0)
+			var path := []
+			for i in 4:
+				var start: Vector2 = hub+dirs[i]*30
+				var displacement: Vector2 = w.foes[i+1].pos-start
+				var expected: Vector2 = dirs[i]
+				if force=="push_along_aim": expected = Vector2.RIGHT
+				if force=="push_away_from_me": expected = (start-w.caster).normalized()
+				if i==3:
+					t.check(displacement.is_zero_approx(),"boss ignores "+force)
+				else:
+					path.append(displacement)
+					t.check(displacement.length()>16 and (force=="fling_randomly" or displacement.normalized().dot(expected)>0.99),
+						"movement agrees at each impact "+force+" "+str(i)+" "+str(displacement))
+			paths.append(path)
+			var proof := Proof.assess(choice.plan.actions,rt.monitor.result())
+			t.check(proof.unverified.is_empty(),"push witnessed "+force+" "+str(proof))
+			rt.stop()
+		if paths.size()==3:
+			t.check(paths[0]==paths[1] and paths[1]!=paths[2],"per-cast seeded bearings replay and vary")
+			spec.avoid = ["random"]
+			t.check(not V.build(spec).ok,"prohibiting random motion also prohibits scatter")
+	var illegal := V.act("area","wear_on_hero",["push_along_aim","fling_randomly"])
+	t.check(V.build(V.sketch(illegal)).feedback.get("code")=="FORCE_AXIS","two different bearings cannot label one movement")
+
 func run(t):
+	_push(t)
 	_loops(t)
 	_noncontacts(t)
 	_miss(t)

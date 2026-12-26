@@ -283,6 +283,12 @@ static func check(d: Dictionary, final: bool, upgraded: bool) -> Dictionary:
 	for i in d.bodies.size():
 		if not made.has(i+1): open.append("body_%d" % (i+1))
 		var path: Dictionary = d.bodies[i].get("path", {})
+		if final and d.bodies[i].has("push_direction"):
+			var can_push := false
+			for rule in children.get(i+1,{}).get("contact",[]):
+				for a in d.rules[rule-1].actions:
+					if a.kind=="apply" and not named(d.payloads[a.payload-1].effects,"push").is_empty(): can_push = true
+			if not can_push: return {"code":"FORCE_AXIS","body":i+1}
 		if final and children.get(i+1,{}).has("miss"):
 			var paid := false
 			for rule in children[i+1].get("contact",[]):

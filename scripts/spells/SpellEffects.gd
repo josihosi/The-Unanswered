@@ -204,7 +204,14 @@ static func _apply_status(engine, root: Dictionary, e: Dictionary, target: int, 
 	var id := -target
 	var kind: String = effect.kind
 	if kind in ["push", "pull"]:
+		var source: Dictionary = engine.bodies.get(e.source,{})
+		var basis: String = source.get("def",{}).get("push_direction","") if kind=="push" else ""
+		if basis=="away_from_owner": origin = engine.world.caster
 		var delta: Vector2 = engine.pos(target) - origin
+		if basis=="along_aim": delta = Vector2.from_angle(source.base)
+		if basis=="scatter":
+			var token := C.fingerprint([engine.world.run_seed,engine.spell.draw_key,root.cast_ordinal,e.source,target,engine.packet])
+			delta = Vector2.from_angle(TAU*(token.left(4).hex_to_int()%16)/16.0)
 		# A center hit has no radial normal. Carry the incoming heading
 		# through the contact, then use the cast direction for a still field.
 		if kind=="push" and delta.is_zero_approx():
@@ -219,7 +226,6 @@ static func _apply_status(engine, root: Dictionary, e: Dictionary, target: int, 
 		if amount <= 0: return 0
 		engine.forced[id] = engine.forced.get(id, 0.0)+amount
 		engine.stats.displacement += amount
-		var source: Dictionary = engine.bodies.get(e.source,{})
 		if kind=="pull" and source.has("pair") and target in source.pair and engine.pos(target).distance_squared_to(origin)<before.distance_squared_to(origin):
 			source.pulled[target] = true
 			if source.pulled.size()==2 and not source.has("joined"):
@@ -236,12 +242,19 @@ static func _apply_status(engine, root: Dictionary, e: Dictionary, target: int, 
 					engine.record("converge" if joined else "attract",{"id":e.source,"target":id,"other":-other,"pos":origin,"gap":gap,"radius":radii})
 		var after: Vector2 = engine.pos(target)
 		var relative := after.distance_to(origin)-before.distance_to(origin)
-		if (kind=="push" and relative>0) or (kind=="pull" and relative<0):
+		if basis in ["along_aim","scatter"]:
+			if (after-before).dot(delta)>0: engine.observe(-payload,basis,e.source)
+			else: engine.observe(-payload,"force_reversed")
+		elif (kind=="push" and relative>0) or (kind=="pull" and relative<0):
 			engine.observe(-payload,"outward" if kind=="push" else "inward")
-		if (kind=="push" and relative<0) or (kind=="pull" and relative>0):
+		if (kind=="push" and basis not in ["along_aim","scatter"] and relative<0) or (kind=="pull" and relative>0):
 			engine.observe(-payload,"force_reversed")
-		engine.record(kind, {"id":e.source,"payload":payload,"target": id, "pos":after, "origin":before,
-			"from":origin,"at":engine.world.caster,"amount":amount})
+		var report := {"id":e.source,"payload":payload,"target": id, "pos":after, "origin":before,
+			"from":origin,"at":engine.world.caster,"amount":amount}
+		if basis in ["along_aim","scatter"]:
+			report.axis = delta
+			report.basis = basis
+		engine.record(kind,report)
 		if engine.world.struck_boundary(id,before,requested):
 			var impact: Dictionary = engine.receipt(e,"slam",-payload,target)
 			impact.pos = engine.pos(target)
