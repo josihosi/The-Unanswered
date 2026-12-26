@@ -340,10 +340,49 @@ static func wire_schema(name: String) -> Dictionary:
 		_wire[name] = freeze(compressed)
 	return _wire[name]
 
-static func tools(names: Array, sections := []) -> Array:
+# Build a restricted precision schema from a private copy. The canonical
+# schema and the cached wire format must stay usable by unrelated wishes.
+static func _limited_record(kind: String, shape: Dictionary, avoid: Array) -> void:
+	if kind=="body" and "companion" in avoid:
+		shape.anyOf = shape.anyOf.filter(func(s):return "actor" not in s.properties.kind.enum)
+	elif kind=="payload":
+		var props: Dictionary = shape.properties
+		var blocked := []
+		if "damage" in avoid: blocked.append_array(["damage","burn"])
+		if "heal" in avoid:
+			blocked.append("heal")
+			props.recipient = _enum(["enemy"])
+			props.leech = _enum([0])
+		props.effects.items.anyOf = props.effects.items.anyOf.filter(func(s):return s.properties.kind.enum[0] not in blocked)
+	elif kind=="rule" and "heal" in avoid:
+		var actions: Dictionary = shape.properties.actions.items
+		actions.anyOf = actions.anyOf.filter(func(s):return "settle" not in s.properties.kind.enum)
+
+static func restricted(name: String, avoid: Array) -> Dictionary:
+	if avoid.is_empty() or name not in ["set_cast","define_bodies","define_payloads","add_rules","copy_ability","replace_node"]:
+		return wire_schema(name)
+	var allowed: Dictionary = schema(name).duplicate(true)
+	var props: Dictionary = allowed.properties
+	match name:
+		"set_cast":
+			if "automatic" in avoid: props.trigger = _enum(TRIGGERS.slice(1))
+		"define_bodies": _limited_record("body",props.bodies.items,avoid)
+		"define_payloads": _limited_record("payload",props.payloads.items,avoid)
+		"add_rules": _limited_record("rule",props.rules.items,avoid)
+		"replace_node":
+			for option in props.changes.items.anyOf:
+				_limited_record(option.properties.kind.enum[0],option.properties.record,avoid)
+		"copy_ability":
+			if "damage" in avoid: props.transform.anyOf = props.transform.anyOf.filter(func(s):return "ember" not in s.properties.kind.enum)
+	var definitions := {}
+	var result := _compact(allowed,definitions)
+	if not definitions.is_empty(): result["$defs"] = definitions
+	return result
+
+static func tools(names: Array, sections := [], avoid := []) -> Array:
 	var result := []
 	for name in names:
-		var params := wire_schema(name)
+		var params := restricted(name,avoid)
 		if name=="browse" and not sections.is_empty():
 			params = _object({"section":_enum(sections)})
 		result.append({"type": "function", "name": name, "strict": true,

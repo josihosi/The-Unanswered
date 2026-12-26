@@ -202,6 +202,7 @@ static func schema(name: String, handle: int, wire := false, count := 4, avoid :
 		"draw_figure": return _motif()
 		"precision_cast":
 			var cast: Dictionary = C.schema("set_cast").properties.duplicate()
+			cast.trigger = timing.trigger
 			cast.cooldown = C._enum(range(60,361,6))
 			return C._object(cast)
 	return {}
@@ -225,7 +226,7 @@ static func tools(names: Array, sections: Array, handle: int, count := 4, answer
 			if not axes.is_empty():
 				result.append({"type":"function","name":name,"strict":true,"description":C.DESCRIPTIONS[name],
 					"parameters":C._object({"axis":C._enum(axes)})})
-		else: result.append_array(C.tools([name],sections))
+		else: result.append_array(C.tools([name],sections,avoid))
 	return result
 
 static func surface(plan: Dictionary, changed: bool, left: int, error := "", revising := false) -> Dictionary:

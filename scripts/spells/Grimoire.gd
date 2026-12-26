@@ -60,6 +60,7 @@ func _stamp() -> Array:
 func issue(spell: Compiler.Compiled, edit: int, report: Dictionary) -> Dictionary:
 	if not open or settled or report.get("id") != spell.data.mechanics: return {}
 	if report.get("samples",0)!=12 or not Evidence.payoff(report): return {}
+	if not _respects_exclusions(spell,report): return {}
 	if spell.data.copy_id != "" and spell.data.copy_id != history.get("id",""): return {}
 	var key := C.fingerprint([_stamp(), spell.data.id, spell.data.bounds, edit, report])
 	var receipt := {"id": key, "edit": edit, "spell": spell, "stamp": _stamp(),
@@ -68,12 +69,17 @@ func issue(spell: Compiler.Compiled, edit: int, report: Dictionary) -> Dictionar
 	_offers[key] = C.freeze(receipt)
 	return _offers[key]
 
+static func _respects_exclusions(spell: Compiler.Compiled, report: Dictionary) -> bool:
+	if not report.has("excluded"): return true
+	return Evidence.difference(spell.data.effective,{"avoid":report.excluded}).conflicts.is_empty()
+
 func bind(id: String, edit: int, replace: bool) -> bool:
 	if not open or settled or not _offers.has(id) or (equipped != null and not replace): return false
 	var offer: Dictionary = _offers[id]
 	if offer.stamp != _stamp() or offer.edit != edit: return false
 	var check := Compiler.compile(offer.spell.data.source, true, history)
 	if not check.has("spell") or check.spell.data.id != offer.spell.data.id or check.bounds != offer.quote: return false
+	if not _respects_exclusions(check.spell,offer.report): return false
 	copy_source = history if check.spell.data.copy_id != "" else {}
 	design = {}
 	equipped = check.spell

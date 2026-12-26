@@ -181,7 +181,12 @@ func _new_intent(plan := {}) -> void:
 	if not plan.is_empty(): _lock_intent(plan)
 
 func _lock_intent(plan: Dictionary) -> void:
-	_requirements = {"essentials":plan.get("essentials",[]).duplicate(),"avoid":plan.get("avoid",[]).duplicate()}
+	# An editing turn may add exclusions. Only a fresh wish or choosing a
+	# different card resets them. Do not derive them from the latest words.
+	var avoid: Array = _requirements.get("avoid",[]).duplicate()
+	for key in plan.get("avoid",[]):
+		if key not in avoid: avoid.append(key)
+	_requirements = {"essentials":plan.get("essentials",[]).duplicate(),"avoid":avoid}
 	_protect()
 	if plan.has("actions"): _requirements.actions = plan.actions.duplicate(true)
 	if not plan.get("interactions",[]).is_empty(): _requirements.interactions = plan.interactions.duplicate(true)
@@ -377,7 +382,8 @@ func submit(raw: String) -> bool:
 		for key in ["assigned","observations","reading","direct","weave","transfers","alternative","editable",
 				"relation","addition","regroup","trial","amended","retune","repair_once","retry_fit"]:
 			_plan.erase(key)
-	_page = "design" if not _plan.is_empty() or draft.cast.is_empty() else "edit"
+	# A precision card can carry restrictions without a compact action plan.
+	_page = "design" if _plan.has("figure") or draft.cast.is_empty() else "edit"
 	if mode=="counter": _pending_change = text
 	if mode in ["reply","continue"] and not _resume.is_empty():
 		_page = _resume.page
@@ -477,6 +483,8 @@ func _surface(left: int) -> Dictionary:
 			surface.names.push_front("amend_action")
 		return surface
 	var legal := Compiler.legal(draft,book.history)
+	if "copy_ability" in legal and not Evidence.difference(book.history.spell.data.effective,
+			{"avoid":_requirements.get("avoid",[])}).conflicts.is_empty(): legal.erase("copy_ability")
 	if not _start_draft.cast.is_empty() and _start_draft==draft: legal.erase("present")
 	if "present" in legal:
 		var preview := Compiler.compile(draft,false,book.history,[],false)
@@ -539,6 +547,7 @@ func _next() -> void:
 		if not request.avoid.is_empty(): request.context.excluded = request.avoid
 	elif "read_wish" in _legal:
 		request.context = {"prayer":_source,"indexed_words":Reading.numbered(_source),"mode":mode,"language":_language}
+		if not request.avoid.is_empty(): request.context.excluded = request.avoid
 		request.word_count = Reading.words(_source).size()
 	elif not _reading.is_empty():
 		request.term_count = _reading.facts.essential.size()
@@ -609,6 +618,9 @@ func _complete(ticket: Dictionary, reply: Dictionary) -> void:
 		if _plan.has("behavior"):
 			_plan.assigned = reading.facts.essential.map(func(_term):return -1)
 		_protect()
+		if not _requirements.avoid.is_empty():
+			_context.requirements = _requirements.duplicate(true)
+			if _plan.has("behavior"): _plan.avoid = _requirements.avoid.duplicate()
 		_context.locked = _reading
 		wish_read.emit(reading.facts.duplicate(true))
 		_feedback(reply,{"ok":true,"draft":draft,"feedback":{"ok":true,
@@ -1087,6 +1099,7 @@ func _balanced(proof: Dictionary) -> void:
 		_feedback(call,edit)
 		return
 	var checked := proof.duplicate(true)
+	if not _requirements.get("avoid",[]).is_empty(): checked.excluded = _requirements.avoid.duplicate()
 	checked.coverage = Evidence.coverage(edit.spell.data.effective,proof.seen,proof.witness)
 	checked.erase("witness")
 	checked.not_confirmed = Evidence.unobserved(edit.spell.data.effective,proof)
@@ -1181,6 +1194,7 @@ func _balanced(proof: Dictionary) -> void:
 	offers.append(offer)
 	_offer_origins.append(initial)
 	var saved := _plan.duplicate(true)
+	if checked.has("excluded"): saved.avoid = checked.excluded.duplicate()
 	if not _reading.is_empty(): saved.reading = _reading.facts.duplicate(true)
 	if call.name=="offer":
 		saved.carry = saved.get("carry",[]).duplicate()
