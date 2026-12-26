@@ -7,9 +7,9 @@ const Plan := preload("res://scripts/spells/ActionPlan.gd")
 const SOURCES := {"also_on_cast":"cast","when_parent_appears":"spawn","first_touch":"contact","each_paid_hit":"hit",
 	"chance_per_hit":"hit","second_hit":"hit","third_hit":"hit","last_hit":"hit","on_kill":"death","raise_kill_as_ally":"death",
 	"nearby_death":"arena_death","nearby_spawn":"arena_birth","after_half_second":"timer","three_times_along_path":"timer",
-	"five_times_along_path":"timer","on_timeout":"expire","on_destroyed":"destroyed","on_return":"return","on_release":"release",
+	"five_times_along_path":"timer","on_timeout":"expire","on_destroyed":"destroyed","on_return":"return","on_release":"release","two_parts_meet":"meet","on_miss":"miss",
 	"on_landing":"land","on_pickup":"reclaim","on_wall":"wall","on_enemy_slam":"slam","on_blocked_dash":"blocked"}
-const PATH_PROOF := {"fly":["forward"],"seek":["homing","travel"],"seek_and_return":["homing","turn","return"],
+const PATH_PROOF := {"fly":["forward"],"place_ahead":["world_frame","ahead"],"seek":["homing","travel"],"seek_and_return":["homing","turn","return"],
 	"boomerang":["turn","return"],"fly_pause_return":["still_phase","return"],"arc_to_target":["lob","land"],
 	"drop_from_above":["fall","land"],"bounce_between_foes":["rebound","distinct"],
 	"pass_between_foes":["attach","handoff"],"bounce_off_walls":["reflection"],"spiral_out":["spiral"],
@@ -114,6 +114,11 @@ static func assess(contract: Dictionary, witness: Dictionary) -> Dictionary:
 				var p: int = row[1]
 				if p<0 or p>=eligible.size() or not eligible[p] or episode[p][0]!=Plan.parent(contract,i)+1:
 					absent.append("same_lineage")
+				if contract.then[i-1].when=="two_parts_meet":
+					var peer: int = row[3] if row.size()>3 else -1
+					var expected := i if Plan.parent(contract,i)==0 else 1
+					if peer<0 or peer>=eligible.size() or not eligible[peer] or episode[peer][0]!=expected:
+						absent.append("missing_partner")
 			eligible.append(absent.is_empty())
 			if absent.size()<closest[i].size() or "spawned" in closest[i]: closest[i] = absent
 			if absent.is_empty() and id not in matched: matched.append(id)

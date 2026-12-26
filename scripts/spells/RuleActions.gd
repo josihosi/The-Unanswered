@@ -366,7 +366,9 @@ static func _prepare(engine, root: Dictionary, r: Dictionary, e: Dictionary, tar
 					if def.has("layout"): center = Dynamics.Geometry.place(center,heading,j,n,def.layout)
 					var b := Dynamics.build(engine, root, a.body, e, center, dir, frame, gen,
 						engine.planned_id(ctx.new.size()))
-					if engine.monitor: b.cause = e.name
+					if engine.monitor:
+						b.cause = e.name
+						if e.has("peer"): b.peer = e.peer
 					if def.has("hinge"): Dynamics.Geometry.close_blade(b,j)
 					if def.has("pair_center"): b.pair = ctx.pair
 					if def.has("layout"):

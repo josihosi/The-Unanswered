@@ -282,6 +282,17 @@ func resolve(item: Dictionary) -> void:
 	if item.kind=="wall":
 		Dynamics.reflect(self,b,item)
 		return
+	if item.kind=="meet":
+		if not exists(item.target) or spent(b,item.rule): return
+		var other: Dictionary = bodies[item.target]
+		if other.root!=b.root or other.cutoff or other.get("reclaimed",false): return
+		var e := event(b,"meet",0,item.pos)
+		e.time = item.time
+		e.required = item.rule
+		e.peer = item.target
+		record("meet",{"id":b.id,"target":other.id,"pos":item.pos,"root":b.root,"time":item.time})
+		dispatch(e)
+		return
 	if item.kind == "shield":
 		if item.shot.done: return
 		var e := event(b, "catch", 0, item.pos)
@@ -339,11 +350,14 @@ func finish() -> void:
 		if b.gone: continue
 		if b.get("reclaimed",false):
 			retire(b.id)
-		elif tick >= b.end:
+		elif tick >= b.end or ((b.get("outside",false) or b.get("wall_end",false)) and not rules(b.type,"miss").is_empty()):
 			dying.append(b.id)
 			if b.def.get("track", 0):
 				roots[b.root].tracks[b.def.track].sealed = true
-			publish(event(b, "expire", 0, b.pos))
+			if b.get("paid_hits",0)==0 and not rules(b.type,"miss").is_empty():
+				record("miss",{"id":b.id,"pos":b.pos})
+				publish(event(b,"miss",0,b.pos))
+			if tick>=b.end: publish(event(b, "expire", 0, b.pos))
 		elif b.get("outside", false) or b.get("wall_end",false): retire(b.id)
 	_drain()
 	for id in dying: retire(id)

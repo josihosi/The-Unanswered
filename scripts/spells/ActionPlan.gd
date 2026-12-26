@@ -10,7 +10,7 @@ const Layout := preload("res://scripts/spells/SpriteLayout.gd")
 const FORMS := {"projectile":"projectile","familiar":"companion","area":"field","expanding_ring":"ring","surrounding_ring":"band",
 	"trail":"trail","sweep":"sweep","thrust":"thrust","closing_pair":"closing_sweep","retrace":"retrace"}
 const STATIONARY := ["sweep","thrust","closing_pair","retrace"]
-const PATHS := {"fly":"straight","seek":"homing","seek_and_return":"seek_return","boomerang":"return",
+const PATHS := {"fly":"straight","place_ahead":"fixed","seek":"homing","seek_and_return":"seek_return","boomerang":"return",
 	"arc_to_target":"lob","drop_from_above":"fall","bounce_between_foes":"homing_bounce","pass_between_foes":"relay",
 	"orbit_hero":"orbit","figure_eight":"figure_eight","ellipse":"ellipse","widen_when_running":"widen_on_move","tighten_when_running":"tighten_on_move",
 	"spiral_out":"spiral","stay_here":"fixed","wear_on_hero":"follow_owner","follow_behind":"follow_behind",
@@ -31,7 +31,7 @@ const WHEN := {"also_on_cast":"on_cast","when_parent_appears":"on_spawn","first_
 	"last_hit":"on_last_hit","on_kill":"on_defeat","raise_kill_as_ally":"convert_defeat","nearby_death":"nearby_defeat",
 	"nearby_spawn":"nearby_birth","after_half_second":"after_half_second","three_times_along_path":"drop_three",
 	"five_times_along_path":"drop_five","on_timeout":"on_expiry","on_destroyed":"on_destroyed","on_return":"on_return",
-	"on_release":"on_release","on_block":"on_first_block","on_landing":"on_land","on_pickup":"on_reclaim",
+	"on_release":"on_release","on_miss":"on_miss","two_parts_meet":"on_meeting","on_block":"on_first_block","on_landing":"on_land","on_pickup":"on_reclaim",
 	"on_wall":"on_wall","on_enemy_slam":"on_slam","on_blocked_dash":"on_blocked"}
 const MODES := {"together":"","cycle_between_casts":"sequence","switch_A_B":"manual","random_per_cast":"seeded"}
 const TRAITS := ["pierce","repeat_on_contact","destructible","grow_as_it_flies","grow_after_hit","grow_when_blocking",
@@ -126,11 +126,11 @@ static func _resolve(a: Dictionary, timing: String, events: Array, i: int) -> Di
 		return _problem(i,"FIXED_GESTURE","The gesture already defines its path. Use motion natural for sweeps, thrusts, closing pairs and retrace. For sustained flight use a projectile.")
 	if target==AUTOMATIC:
 		if a.hero=="pull_me_to_hit_enemy": target = "only_struck_enemy"
-		elif path in ["seek","boomerang","seek_and_return","fly","fly_pause_return","arc_to_target","drop_from_above","stick_to_foe","orbit_foe","bounce_off_walls","pass_between_foes","bounce_between_foes"] or a.actor in ["sweep","thrust","closing_pair"] or "in_front" in a.traits:
+		elif path in ["seek","boomerang","seek_and_return","fly","fly_pause_return","arc_to_target","drop_from_above","stick_to_foe","orbit_foe","bounce_off_walls","place_ahead","pass_between_foes","bounce_between_foes"] or a.actor in ["sweep","thrust","closing_pair"] or "in_front" in a.traits:
 			target = "nearest"
 		elif a.hero in ["dash_toward","glide_toward","move_opposite"]: target = "cursor"
 		else: target = "all_sides"
-	if target in ["only_struck_enemy","different_enemy"] and timing not in ["on_touch","on_hit","on_last_hit","on_second_hit","on_third_hit","sometimes_on_hit","on_slam"]:
+	if target in ["only_struck_enemy","different_enemy"] and timing not in ["on_touch","on_hit","on_last_hit","on_second_hit","on_third_hit","sometimes_on_hit","on_slam","on_release"]:
 		return _problem(i,"NO_TRIGGER_FOE","Use first_touch or each_paid_hit FROM the striking part to identify an enemy. For a target at cast use nearest.")
 	if a.hero=="pull_me_to_hit_enemy" and target!="only_struck_enemy":
 		return _problem(i,"NO_LATCH","Use a reaction on first_touch, toward only_struck_enemy to pull the hero to the foe.")
@@ -217,10 +217,10 @@ static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, elem
 		options.append({"kind":"vitality","hp":16})
 	if "delay_half_second" in a.traits: options.append({"kind":"delay","ticks":30})
 	if "delay_one_second" in a.traits: options.append({"kind":"delay","ticks":60})
-	if "parallel_row" in a.traits or "single_file" in a.traits or "in_front" in a.traits:
+	if r.path=="place_ahead" or "parallel_row" in a.traits or "single_file" in a.traits or "in_front" in a.traits:
 		if "parallel_row" in a.traits and "single_file" in a.traits: return _problem(i,"FORMATION","Choose one formation.")
 		var spacing := "row" if "parallel_row" in a.traits else ("column" if "single_file" in a.traits else "normal")
-		options.append({"kind":"placement","offset":60 if "in_front" in a.traits else 0,"spacing":spacing})
+		options.append({"kind":"placement","offset":144 if r.path=="place_ahead" else (60 if "in_front" in a.traits else 0),"spacing":spacing})
 	for trait_id in a.traits:
 		if trait_id in ["grow_as_it_flies","grow_after_hit","grow_when_blocking","grow_after_collecting","extend_until_miss","faster_after_return"]:
 			var growth := "absorb"

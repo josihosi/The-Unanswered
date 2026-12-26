@@ -71,6 +71,7 @@ static func _payload(p: Dictionary, d: Dictionary, final: bool, upgraded: bool) 
 	return ""
 
 static func _producer(r: Dictionary, d: Dictionary) -> String:
+	if (r.event=="meet")!=r.has("peer"): return "MEETING_PAIR"
 	if r.event=="cast" and Choices.PERIOD.has(r.get("condition","")): return "CAST_INTERVAL"
 	if r.has("hit_number") and (r.event!="hit" or r.source>=0): return "HIT_COUNTER"
 	if r.has("one_in") and (r.event!="hit" or r.source>=0 or r.has("hit_number") or r.repeat!=1 or
@@ -82,6 +83,13 @@ static func _producer(r: Dictionary, d: Dictionary) -> String:
 		if r.source > d.bodies.size() or not r.event in BODY_EVENTS: return "BODY_EVENT"
 		var b: Dictionary = d.bodies[r.source - 1]
 		var mode: String = b.get("path", {}).get("kind", "")
+		if r.event=="meet":
+			if r.peer>d.bodies.size() or r.peer==r.source or r.repeat!=1 or r.each!=1 or r.select.kind!="self": return "MEETING_PAIR"
+			var other: Dictionary = d.bodies[r.peer-1]
+			for obj in [b,other]:
+				if obj.get("shape",{}).get("kind")!="disk" or obj.has("flight") or obj.has("steps") or obj.has("walls") or obj.has("ramp") or obj.path.kind not in ["line","fixed","seek","follow"]:
+					return "MEETING_DISK"
+			if b.path.kind=="fixed" and other.path.kind=="fixed": return "MEETING_MOTION"
 		if r.event=="reclaim" and (not b.has("recoverable") or r.delay or r.repeat!=1): return "RECLAIM_TIME"
 		if r.event=="land" and not b.has("flight"): return "NO_FLIGHT"
 		if r.event=="wall" and not b.has("walls"): return "NO_WALL"
@@ -182,7 +190,7 @@ static func _action(a: Dictionary, r: Dictionary, d: Dictionary, i: int, retired
 		var placement := Options.Geometry.action(b,a)
 		if placement!="": return placement
 		if b.has("recipient"):
-			if a.kind!="create" or r.event not in ["contact","hit","slam"]: return "FOLLOWUP_TARGET"
+			if a.kind!="create" or r.event not in ["contact","hit","slam","release"]: return "FOLLOWUP_TARGET"
 			if a.exclude!=(b.recipient=="another_foe") or (a.exclude and a.frame=="subject"): return "FOLLOWUP_FRAME"
 		if a.kind == "create":
 			if b.get("ramp",{}).get("stat")=="reach" and \
@@ -275,6 +283,11 @@ static func check(d: Dictionary, final: bool, upgraded: bool) -> Dictionary:
 	for i in d.bodies.size():
 		if not made.has(i+1): open.append("body_%d" % (i+1))
 		var path: Dictionary = d.bodies[i].get("path", {})
+		if final and children.get(i+1,{}).has("miss"):
+			var paid := false
+			for rule in children[i+1].get("contact",[]):
+				if d.rules[rule-1].actions.any(func(a):return a.kind=="apply"): paid = true
+			if not paid: return {"code":"NO_STRIKE","body":i+1}
 		if final and d.bodies[i].has("ramp"):
 			var ramp: Dictionary = d.bodies[i].ramp
 			var catcher: bool = children.get(i+1,{}).has("catch")

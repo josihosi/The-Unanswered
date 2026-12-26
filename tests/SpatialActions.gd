@@ -72,7 +72,80 @@ func _lure(a: A) -> bool:
 	await a.finish()
 	return true
 
+func _collision(wrong := false) -> Dictionary:
+	var receiver := V.act("area","place_ahead",[],"nothing",{"toward":"right"})
+	var arrival := V.act("projectile","fly",[],"nothing",{"toward":"up" if wrong else "right"})
+	var burst := V.act("projectile","fly",["hurt"],"nothing",{"copies":3})
+	return V.sketch(receiver,[V.after("also_on_cast",arrival),V.after("two_parts_meet",burst)])
+
+func _meeting(a: A) -> bool:
+	var spec := _collision()
+	if not await a.begin("spatial/meeting",{"compact":V.calls(spec)}): return false
+	a.rt.monitor = Watch.new()
+	var foe = a.unit(1,Vector2(184,0))
+	await a.finish()
+	var births := a.events("spawn")
+	var entered := a.events("meet")
+	var proof := Proof.assess(V.D.Actions.request(spec),a.rt.monitor.result())
+	a.t.check(entered.size()==1 and births.size()==5 and foe.hp<100 and proof.unverified.is_empty(),"clocked meeting caused damage "+str(proof))
+	if entered.size()==1 and births.size()==5:
+		var e: Dictionary = entered[0]
+		var headings := {}
+		for child in births.slice(2):
+			headings[child.dir] = true
+			a.t.check(child.pos.distance_to(e.pos)<0.1 and child.tick==e.tick and child.parent==e.id,"fan starts on the actual contact")
+		a.t.check(headings.size()==3 and e.pos.distance_to(a.origin)>50 and e.pos.distance_to(foe.global_position)>50 and e.tick>1,
+			"three physical headings, independent of foe position")
+	return true
+
+func _noncontacts(t) -> void:
+	for overlap in [true,false]:
+		var spec := _collision(not overlap)
+		if overlap: spec.first.motion = "stay_here"
+		var forged := V.build(spec)
+		if not forged.ok:
+			t.check(false,"noncontact compile "+str(forged.feedback))
+			continue
+		var w := W.new()
+		w.add(1,w.caster+Vector2(192,0))
+		var rt := Runtime.new(forged.review,w)
+		var spawns := 0
+		for i in 91:
+			rt.step(i==0)
+			spawns += rt.events.filter(func(e):return e.kind=="spawn").size()
+		t.check(spawns==2 and rt.stats.damage==0 and not rt.stopped,"born already overlapping or missing the other disk does not emit a volley")
+		rt.stop()
+		var altered: Dictionary = forged.draft.duplicate(true)
+		altered.rules[2].peer = altered.rules[2].source
+		t.check(C.compile(altered,true).get("code")=="MEETING_PAIR","no self contact")
+	var invalid := _collision()
+	invalid.cast_parts = "switch_A_B"
+	t.check(V.build(invalid).feedback.get("code")=="CROSS_CHOICE","a rendezvous cannot cross mutually exclusive alternatives")
+
+func _miss(t) -> void:
+	var tool := V.act("thrust","natural",["slow"],"nothing",{"toward":"right"})
+	var after := V.act("area","wear_on_hero",[],"heal")
+	var miss := V.build(V.sketch(tool,[V.after("on_miss",after)]))
+	if not miss.ok:
+		t.check(false,"miss reaction "+str(miss.feedback))
+		return
+	for reachable in [true,false]:
+		var w := W.new()
+		w.hp = 55
+		w.add(1,w.caster+Vector2.RIGHT*(45 if reachable else -45))
+		var rt := Runtime.new(miss.review,w)
+		var triggers := 0
+		for i in 42:
+			rt.step(i==0)
+			triggers += rt.events.filter(func(e):return e.kind=="miss").size()
+		t.check(triggers==int(not reachable) and (rt.stats.slow>0)==reachable and rt.stats.healing==(0 if reachable else 4),
+			"only a genuine empty attack can restore health")
+		rt.stop()
+
 func run(t):
 	_loops(t)
+	_noncontacts(t)
+	_miss(t)
+	if not await _meeting(A.new(t)): return false
 	if not await _perimeter(A.new(t)): return false
 	return await _lure(A.new(t))

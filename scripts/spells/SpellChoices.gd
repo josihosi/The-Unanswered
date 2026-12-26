@@ -36,6 +36,7 @@ static func inspect(d: Dictionary) -> Dictionary:
 	for r in d.rules:
 		if not r.has("branch") or not branches.has(r.branch.slot): return {"code":"MIXED_CHOICES"}
 		if r.source and owners.get(r.source)!=r.branch.slot: return {"code":"CROSS_CHOICE"}
+		if r.has("peer") and owners.get(r.peer)!=r.branch.slot: return {"code":"CROSS_CHOICE"}
 		if r.select.get("body",0)>0 and owners.get(r.select.body)!=r.branch.slot: return {"code":"CROSS_CHOICE"}
 	return {"mode":mode,"count":branches.size(),"needs":needed}
 

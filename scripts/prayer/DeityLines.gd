@@ -71,7 +71,7 @@ static func system_error(code: String) -> String:
 
 const WORDS := {
 	"reclaim":["when picked up","при подборе"],
-	"figure_eight":["figure eight","восьмёрка"],"ellipse":["oval loop","овал"],"lob":["arcs to a landing","летит по дуге"],"fall":["drops from above","падает сверху"],
+	"figure_eight":["figure eight","восьмёрка"],"ellipse":["oval loop","овал"],"meet":["when two forms touch","при встрече двух форм"],"miss":["when a strike misses","при промахе"],"lob":["arcs to a landing","летит по дуге"],"fall":["drops from above","падает сверху"],
 	"land":["landing","приземление"],"landing":["landing","приземление"],
 	"wall":["at a wall","у стены"],"blocked":["when travel is blocked","при прерванном движении"],
 	"slam":["when a displaced foe reaches a wall","когда враг врезается в стену"],
@@ -266,7 +266,7 @@ static func _reaction(d: Dictionary) -> String:
 			var body: Dictionary = d.bodies[a.body-1]
 			if body.get("path",{}).get("kind")=="playback":
 				return say(" An echo retraces the path in reverse."," Эхо повторяет путь в обратном порядке.")
-			var causes := {"reclaim":say("When you pick it up","При подборе"),"land":say("On landing","При приземлении"),"contact":say("On contact","При касании"),"death":say("After a kill","После убийства"),
+			var causes := {"meet":say("When two forms touch","При встрече двух форм"),"miss":say("On a miss","При промахе"),"reclaim":say("When you pick it up","При подборе"),"land":say("On landing","При приземлении"),"contact":say("On contact","При касании"),"death":say("After a kill","После убийства"),
 				"expire":say("On expiry","При исчезновении"),"return":say("On return","При возврате"),
 				"wall":say("At a wall","У стены"),"blocked":say("On blocked movement","При прерванном движении"),
 				"slam":say("When a foe is forced into a wall","При ударе врага о стену"),
@@ -325,6 +325,10 @@ static func _feature(key: String) -> String:
 		"same_lineage":["the full chain on one source","вся цепочка от одного источника"],
 		"condition_on_and_off":["both sides of the condition","оба состояния условия"],
 		"same_cast":["all effects within one cast","все эффекты за одно применение"],
+		"ahead":["placement ahead","размещение впереди"],"missing_partner":["both forms meeting","встреча обеих форм"],
+		"left_lobe":["left loop","левая петля"],"right_lobe":["right loop","правая петля"],
+		"cross_center":["crossing the center","пересечение центра"],"long_axis":["long axis","длинная ось"],
+		"short_axis":["short axis","короткая ось"],"holds_radius":["a fixed ring","кольцо постоянного размера"],
 		"direction_reversed":["consistent direction","постоянство направления"],
 		"converge":["two foes touching","столкновение двух врагов"],
 		"outward":["pushing outward","толчок наружу"],"inward":["pulling inward","притяжение к центру"],

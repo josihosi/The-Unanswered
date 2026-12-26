@@ -304,6 +304,24 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 				# Unlike another on_cast, inherit this instance, position,
 				# condition and mode. Each actual parent emits exactly once.
 				event = "spawn"
+			"on_meeting":
+				if _nodes.size()<2:
+					_fail("NO_PEER","when","Create two disk forms before reacting to a meeting. One must travel to the other.")
+					return
+				var other: Dictionary = _nodes.front() if parent.id==_nodes.back().id else _nodes.back()
+				if other.slot!=parent.slot:
+					_fail("CROSS_CHOICE","when","Both meeting parts must exist on the same cast. Use together.")
+					return
+				_used[other.id] = true
+				event = "meet"
+				opts.peer = other.id
+				last += owner.life
+			"on_miss":
+				if not parent.get("packet",0):
+					_fail("NO_STRIKE","when","Only an actor with a real enemy effect can miss. Use on_expiry for a timer.")
+					return
+				event = "miss"
+				last += owner.life
 			"on_touch":
 				if owner.kind=="point":
 					_fail("NO_CONTACT","when","A pin cannot touch a foe. Choose a moving body or another event.")
@@ -446,7 +464,7 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 		if body.kind=="point" or form.kind=="retrace" or action.kind!="create":
 			_fail("ATTACH_FORM","options","Use attach on moving bodies, fields or blades, not pins, conversions or retraces.")
 			return
-		if to=="source" and (source<=0 or event in ["expire","destroyed","return","release"]):
+		if to=="source" and (source<=0 or event in ["expire","destroyed","return","release","miss"]):
 			_fail("ATTACH_SOURCE","options","Choose a living parent such as on_touch or drop_three, or attach to ground.")
 			return
 		if to=="until_pickup":
@@ -461,7 +479,7 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 				select = {"kind":"near","body":0,"order":part.aim if part.aim in ["strongest","largest"] else "nearest","radius":480,"limit":1}
 				action.frame = "target"
 				_d.cast.requires_target = true
-			elif event in ["contact","hit","slam"]:
+			elif event in ["contact","hit","slam","release"]:
 				action.frame = "subject"
 			else:
 				_fail("ATTACH_VICTIM","options","Attach to a victim on_cast or on_touch, while the target is alive.")
@@ -474,7 +492,7 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 			action.at = "impact" if to=="ground" else to
 			if form.kind=="trail": action.exclude = false
 	if part.aim in ["same_foe","another_foe"]:
-		if event not in ["contact","hit","slam"] or action.kind!="create" or body.kind not in ["zone","actor","shot","blade"]:
+		if event not in ["contact","hit","slam","release"] or action.kind!="create" or body.kind not in ["zone","actor","shot","blade"]:
 			_fail("FOLLOWUP_TARGET","aim","Use same_foe or another_foe on a hit or touch reaction. At cast choose nearest or strongest.")
 			return
 		if part.aim=="same_foe" and body.path.kind=="rebound":

@@ -48,6 +48,8 @@ const DESCRIPTIONS := {
 const HINTS := {
 	"COOLDOWN_GRID":"Use a cooldown divisible by 6 in 60..360 ticks.",
 	"CAST_INTERVAL":"Put this cast count on a reaction, for instance on_spawn. The main form must be able to launch on earlier casts.",
+	"MEETING_DISK":"Use meeting between two disk forms with simple straight, seeking, fixed or following motion. Remove stages, ramps, walls and landing.",
+	"MEETING_MOTION":"At least one of the pair must travel. Place one ahead and send the other from your position.",
 	"SECTOR_BODY":"Use a sector only with a blade. Other bodies use a point, disk, annulus or strip.",
 	"SECTOR_PATH":"Pair sector with swing or thrust. Other shapes need another path.",
 	"SWEEP_TIME":"Set life to windup + active + recovery.",

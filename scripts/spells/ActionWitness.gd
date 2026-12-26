@@ -14,6 +14,7 @@ func birth(b: Dictionary, root: Dictionary) -> void:
 	var cluster: Array = _casts[b.root]
 	var owner: int = _objects.get(b.parent,{}).get("index",-1)
 	var row := {"index":cluster.size(),"actor":b.type,"parent":owner,"facts":{}}
+	if b.has("peer"): row.peer = _objects.get(b.peer,{}).get("index",-1)
 	_objects[b.id] = row
 	cluster.append(row)
 	_bearings[b.id] = b.dir
@@ -25,6 +26,12 @@ func birth(b: Dictionary, root: Dictionary) -> void:
 	if b.frame<0 and b.frame!=-2000000000: note(b.id,"foe_frame")
 	if b.frame==-2000000000: note(b.id,"hero_frame")
 	if b.frame==0: note(b.id,"world_frame")
+	var placement: Vector2 = b.origin-root.origin
+	if placement.dot(b.dir)>100:
+		note(b.id,"ahead")
+		if b.def.get("path",{}).get("kind")=="fixed":
+			if absf(placement.x)>=100: note(b.id,"left" if placement.x<0 else "right")
+			if absf(placement.y)>=100: note(b.id,"up" if placement.y<0 else "down")
 	if b.born>=root.born+30: note(b.id,"later")
 	if b.def.has("vitality"): note(b.id,"has_hp")
 
@@ -108,7 +115,9 @@ func result() -> Dictionary:
 		for row in rows:
 			var keys: Array = row.facts.keys()
 			keys.sort()
-			episode.append([row.actor,row.parent,keys])
+			var record := [row.actor,row.parent,keys]
+			if row.has("peer"): record.append(row.peer)
+			episode.append(record)
 		if episode not in casts: casts.append(episode)
 	return {"episodes":casts,"reversed":_flaws.keys(),"gates":_gates.duplicate()}
 

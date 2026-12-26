@@ -313,6 +313,27 @@ static func wound(engine, b: Dictionary, item: Dictionary) -> void:
 	engine.dispatch(engine.event(b,"destroyed",0,item.pos))
 	engine.retire(b.id)
 
+static func _meet(engine, b: Dictionary, contacts: Array) -> void:
+	# Both disks belong to this exact root. Use relative motion over this
+	# physics tick, including a moving receiver. Overlap at birth is not an
+	# approach. The earliest eligible entry owns the per-source allowance.
+	for rid in engine.rules(b.type,"meet"):
+		var rule: Dictionary = engine.d.rules[rid-1]
+		if engine.spent(b,rid): continue
+		for key in engine.roots[b.root].members:
+			var peer: Dictionary = engine.bodies[key]
+			if peer.type!=rule.peer or peer.gone or peer.born>=engine.tick or peer.get("reclaimed",false): continue
+			var start: Vector2 = b.before-peer.before
+			var radius: float = b.def.shape.radius+peer.def.shape.radius
+			if start.length_squared()<=radius*radius: continue
+			var t := Grid.impact(start,b.pos-peer.pos,radius)
+			if t==INF: continue
+			var left: Vector2 = b.before.lerp(b.pos,t)
+			var right: Vector2 = peer.before.lerp(peer.pos,t)
+			var touch := left.lerp(right,b.def.shape.radius/radius)
+			contacts.append({"kind":"meet","time":Grid.time_key(t),"priority":3,"source":b.id,"target":key,
+				"body":b.id,"rule":rid,"pos":Motion.quantize(touch),"order":contacts.size()})
+
 static func stage(engine, contacts: Array) -> void:
 	for b in engine.bodies.values(): move(engine,b)
 	var groups := {}
@@ -329,6 +350,7 @@ static func stage(engine, contacts: Array) -> void:
 				contacts.append({"kind":"return", "time":Grid.time_key(t), "priority":9, "source":b.id,
 					"target":0, "body":b.id})
 		_gate_contacts(engine,b,contacts)
+		if not engine.rules(b.type,"meet").is_empty(): _meet(engine,b,contacts)
 		_sense(engine,b,contacts,groups)
 		if engine.world.dense: return
 	_cover(engine,groups,contacts)

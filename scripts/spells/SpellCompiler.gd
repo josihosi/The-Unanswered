@@ -219,6 +219,7 @@ static func _copy(d: Dictionary, prior: Dictionary) -> Dictionary:
 		for e in p.effects:
 			if e.has("channel"): e.channel += nc
 	for r in old.rules:
+		if r.has("peer"): r.peer += nb
 		r.source = 100 if r.source == 0 else (r.source + nb if r.source > 0 else r.source - np)
 		for item in [r.select] + r.actions + r.tests:
 			if item.get("body", 0): item.body += nb
