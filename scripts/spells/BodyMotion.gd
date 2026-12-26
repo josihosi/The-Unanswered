@@ -67,7 +67,9 @@ static func install(engine, root: Dictionary, b: Dictionary) -> void:
 	if b.has("goal"):
 		engine.record("destination",{"id":b.id,"pos":b.pos,"at":b.goal,"target":-b.selected,"duration":b.airtime}.merged(b.get("rank",{})))
 	if b.has("site_from"):
-		engine.record("placed",{"id":b.id,"pos":b.pos,"from":b.site_from,"target":-b.selected}.merged(b.get("rank",{})))
+		var placement := {"id":b.id,"pos":b.pos,"from":b.site_from,"target":-b.selected}.merged(b.get("rank",{}))
+		if b.has("site_foe"): placement.at = b.site_foe
+		engine.record("placed",placement)
 		if b.pos.distance_to(b.site_from)>4: engine.observe(b.type,"placed",b.id)
 	if b.parent>0 and engine.exists(b.parent):
 		var parent: Dictionary = engine.bodies[b.parent]

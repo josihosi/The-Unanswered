@@ -101,8 +101,60 @@ func _obstruction() -> void:
 		print("STOP ",role," at=",contact," ticks=",held)
 		rt.stop()
 
+func _sites() -> void:
+	for actor in ["linked_pair","area"]:
+		for site in ["between_hero_and_nearest","beyond_nearest"]:
+			var is_line: bool = actor=="linked_pair"
+			var beyond: bool = site=="beyond_nearest"
+			var first := V.act(actor,"natural",["slow"],"nothing",{"toward":site,"copies":2 if is_line else 1})
+			var s := V.build(V.sketch(first),"lasting")
+			t.check(s.ok,"compile "+actor+" "+site+" "+str(s.feedback.get("code","")))
+			if not s.ok: continue
+			for delta in [Vector2(132,-94),Vector2(-318,47),Vector2(0,70)]:
+				var w := World.new()
+				var hero := w.caster
+				w.add(3,hero-Vector2.RIGHT*420)
+				w.add(12,hero+delta)
+				w.heading = Vector2.LEFT
+				w.aim = Vector2.UP
+				var rt := Runtime.new(s.review,w)
+				rt.monitor = Witness.new()
+				rt.step(true)
+				var sites := rt.events.filter(func(e):return e.kind=="placed")
+				t.check(sites.size()==(2 if is_line else 1) and sites.all(func(e):return e.target==12),
+					"sampled one nearest foe despite heading, cursor and earlier serial")
+				if sites.is_empty(): continue
+				var center: Vector2 = (sites.front().pos+sites.back().pos)*0.5
+				var expected: Vector2 = hero+(delta+20*delta.normalized() if beyond else 0.5*delta)
+				t.check(center.distance_to(expected)<0.02,"measured world center "+str([site,center,expected]))
+				if is_line:
+					var span: Vector2 = sites.back().pos-sites.front().pos
+					t.check(absf(span.dot(delta.normalized()))<0.02 and absf(span.length()-160)<0.02,"actual perpendicular span")
+				# The targeting foe steps off the line. Only a third enemy
+				# walks into the original world-space site.
+				w.foes[12].pos = hero+Vector2(170,230)
+				w.foes[12].previous = w.foes[12].pos
+				w.add(18,center)
+				for k in 6: rt.step()
+				var measured := rt.monitor.result()
+				for choice in ["between_hero_and_nearest","beyond_nearest"]:
+					var r := M.assess(R.read([R.clause("creation","bridge" if is_line else "appear",choice)]),measured,[1])
+					t.check(r.unconfirmed.is_empty()==(choice==site),"independent site comparison "+str(r))
+				t.check(w.foes[18].slow>0 and w.foes[12].slow==0 and rt.stats.damage==0,"walk-in actor actually slowed "+site)
+				rt.stop()
+			var room := World.new()
+			var test := Runtime.new(s.review,room)
+			test.step(true)
+			t.check(test.stats.casts==0,"no target gives no placement or recharge")
+			if beyond:
+				room.add(1,room.caster+Vector2(479,0))
+				test.step(true)
+				t.check(test.stats.casts==0,"no wrong-side fallback or spend at the edge of reach")
+			test.stop()
+
 func run(runner) -> bool:
 	t = runner
 	_spin()
 	_obstruction()
+	_sites()
 	return true

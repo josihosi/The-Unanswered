@@ -83,7 +83,7 @@ static func _tests(c: Dictionary,action: String) -> Array:
 		if c.get("via")=="flying_shot": tests.append("approached_orbit")
 	elif c.reference=="nearest_foe":
 		tests.append("nearest_hit" if c.subject=="foe" else "nearest_pick|nearest_frame|nearest_hit")
-	if c.reference in ["placed_in_front","placed_behind"]: tests.append(c.reference)
+	if c.reference in ["placed_in_front","placed_behind","between_hero_and_nearest","beyond_nearest"]: tests.append(c.reference)
 	if c.reference=="parent": tests.append("parent_frame" if c.action in MOTION else "child")
 	if c.reference=="hero" and c.subject in BODY:
 		if c.action in ["follow","circle","stay"]: tests.append("hero_frame|follows_hero")
@@ -156,7 +156,9 @@ static func _rejects(c: Dictionary,witness: Dictionary) -> Dictionary:
 			wrong[int(entry.get_slice(".",0))] = "reversed_direction"
 	var axis: String = PATH.get(c.reference,"")
 	var counter := ""
-	if c.has("turn"):
+	if c.reference in ["between_hero_and_nearest","beyond_nearest"]:
+		counter = "between_hero_and_nearest" if c.reference=="beyond_nearest" else "beyond_nearest"
+	elif c.has("turn"):
 		counter = "clockwise" if c.turn=="counterclockwise" else "counterclockwise"
 	elif c.when in ["when_hurt","when_my_weapon_hits"]:
 		counter = "hurt_cast" if c.when=="when_my_weapon_hits" else "weapon_hit_cast"

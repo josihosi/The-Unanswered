@@ -35,6 +35,7 @@ static func walls() -> Dictionary:
 static func schema(avoid := []) -> Dictionary:
 	var variants := {
 		"delay":{"ticks":C._enum(AGES)},
+		"axis_site":{"where":C._enum(Geometry.AXIAL)},
 		"winding":{"turn":C._enum(["clockwise","counterclockwise"])},
 		"placement":{"offset":C._enum([0,36,60,96,144,180]),"spacing":C._enum(["normal","wide","circle","row","column"])},
 		"push_direction":{"basis":C._enum(AXES.filter(func(k):return k!="scatter" or "random" not in avoid))},
@@ -113,7 +114,7 @@ static func validate(record: Variant, base: Dictionary, key: String) -> Dictiona
 		return C._check(C._object(spec),record,key)
 	if not record is Dictionary or key!="bodies": return C._check(base,record,key)
 	var plain: Dictionary = record.duplicate()
-	for field in ["steps","cue","only_victim","walls","utility","vitality","guidance","ramp","handoff","recipient","orbit_shift","flight","layout","hinge","pair_center","recoverable","band","curve","push_direction","art_extent","at_site","at_center","fear_center","visits","fetch"]: plain.erase(field)
+	for field in ["steps","cue","only_victim","walls","utility","vitality","guidance","ramp","handoff","recipient","orbit_shift","flight","layout","hinge","pair_center","recoverable","band","curve","push_direction","art_extent","at_site","at_center","axis_site","fear_center","visits","fetch"]: plain.erase(field)
 	var error := C._check(base,plain,key)
 	if not error.is_empty(): return error
 	error = Geometry.validate(record)

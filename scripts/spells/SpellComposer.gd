@@ -200,7 +200,7 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 		_fail(extra.code,"options",extra.hint)
 		return
 	if form.kind=="span":
-		if part.contact.kind!="touch" or extra.keys().any(func(k):return k not in ["delay","only_if","art_extent","choice","push_direction","force","cue","placement"]) or extra.get("push_direction",{}).get("basis","away_from_owner")!="away_from_owner":
+		if part.contact.kind!="touch" or extra.keys().any(func(k):return k not in ["delay","only_if","art_extent","choice","push_direction","force","cue","placement","axis_site"]) or extra.get("push_direction",{}).get("basis","away_from_owner")!="away_from_owner":
 			_fail("PAIR_ACTION","contact","Choose touch on a single pair. Use an outward impulse or an ordinary effect without attachments.")
 			return
 	if extra.has("choice"):
@@ -229,6 +229,12 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 	if extra.has("guidance"): body.guidance = extra.guidance
 	elif Options.seeks(body) and part.aim in ["strongest","largest"] and extra.get("attach",{}).get("to")!="victim_only":
 		body.guidance = {"order":part.aim,"contact":"any"}
+	if extra.has("axis_site"):
+		if when!="on_cast" or part.aim!="nearest" or extra.has("delay") or extra.has("attach") or extra.has("placement") or not (
+			form.kind=="span" or (form.kind in ["field","ring","band","companion","projectile"] and form.path=="fixed" and part.copies==1)):
+			_fail("SITE_FRAME","options","Choose one fixed disk, ring or pair on cast. Aim at nearest, without delay or offset.")
+			return
+		body.axis_site = extra.axis_site.where
 	if extra.has("winding"):
 		if body.get("path",{}).get("kind") not in ["orbit","spiral"] or form.path=="figure_eight":
 			_fail("WINDING","options","Use one direction on a circular, elliptical or spiral path.")

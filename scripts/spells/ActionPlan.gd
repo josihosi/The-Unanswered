@@ -19,6 +19,7 @@ const PATHS := {"fly":"straight","place_ahead":"fixed","seek":"homing","seek_and
 const TARGETS := {"nearest":"nearest","largest_in_size":"largest","most_hp":"strongest","up":"up","down":"down",
 	"left":"left","right":"right","cursor":"cursor","facing":"movement","movement":"movement","against_movement":"backward",
 	"away_from_enemy":"away","all_sides":"radial","along_parent":"forward","two_enemies_together":"between_foes",
+	"between_hero_and_nearest":"nearest","beyond_nearest":"nearest",
 	"closing_enemy":"same_foe","only_struck_enemy":"same_foe","different_enemy":"another_foe"}
 const DIRECTIONS := {"push_along_aim":"along_aim","push_away_from_me":"away_from_owner","fling_randomly":"scatter"}
 const CONTACTS := {"push_along_aim":"push","push_away_from_me":"push","fling_randomly":"push","hurt":"damage","knock_away":"push","pull_here":"pull","ignite":"burn","poison":"burn","slow":"slow",
@@ -148,6 +149,7 @@ static func _resolve(a: Dictionary, timing: String, events: Array, i: int) -> Di
 	if "on_reclaim" in events: motions.append("leave_until_recovered")
 	if path==AUTOMATIC:
 		if a.actor in STATIONARY: path = ""
+		elif target in Composer.Options.Geometry.AXIAL: path = "stay_here"
 		elif not motions.is_empty(): path = motions.front()
 		elif "enemy_closing" in events or "group_closing" in events: path = "wear_on_hero"
 		elif target=="two_enemies_together" or "chase_this_actor" in a.foes: path = "stay_here"
@@ -261,6 +263,8 @@ static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, elem
 	var duration: String = {"quick":"brief","wide":"medium","far":"medium","lasting":"lasting"}[profile]
 	if r.path in ["fly_pause_return","figure_eight","ellipse","visit_defeat_sites","fetch_nearby_loot","fly_into_orbit"] or "on_lap" in events or "on_reclaim" in events or "leave_until_recovered"==r.path: duration = "lasting"
 	var options := []
+	if r.target in Composer.Options.Geometry.AXIAL:
+		options.append({"kind":"axis_site","where":r.target})
 	if "clockwise" in a.traits and "counterclockwise" in a.traits:
 		return _problem(i,"WINDING","Choose a single direction per actor.")
 	for turn in ["clockwise","counterclockwise"]:

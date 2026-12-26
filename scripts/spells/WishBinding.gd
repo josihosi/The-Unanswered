@@ -221,6 +221,11 @@ func _pose(i: int, c: Dictionary) -> void:
 	if c.subject=="foe" and c.action=="be_pushed":
 		if c.reference=="hero": _foe(i,"knock_away","push_away_from_me")
 		if c.reference=="created_object": _foe(i,"push_away_from_me","knock_away")
+	if c.reference in ["between_hero_and_nearest","beyond_nearest"] and (mobile or a.actor=="linked_pair"):
+		_assign(i,a,"motion","natural" if a.actor=="linked_pair" else "stay_here")
+		_assign(i,a,"toward",c.reference)
+		_assign(i,a,"copies",2 if a.actor=="linked_pair" else 1)
+		_trait(i,"",["in_front","parallel_row","single_file"])
 	if c.reference=="arena_middle" and mobile and a.motion in ["stay_here","natural","wear_on_hero","place_at_target","place_ahead"] and a.copies==1:
 		_assign(i,a,"motion","arena_center")
 		_assign(i,a,"toward","all_sides")
@@ -230,7 +235,7 @@ func _pose(i: int, c: Dictionary) -> void:
 	if c.when=="inside" and c.action=="heal" and a.actor=="area" and a.hero=="heal" and a.motion not in ["arc_to_target","drop_from_above","rise_from_below"]:
 		_assign(i,a,"hero","heal_inside")
 	if c.subject in ["creation","offspring"]:
-		if c.extent in COUNTS and c.action not in ["pass_on","collect","visit"] and mobile and a.motion not in ["arena_center","place_at_target"]:
+		if c.extent in COUNTS and c.action not in ["pass_on","collect","visit"] and mobile and a.motion not in ["arena_center","place_at_target"] and a.toward not in ["between_hero_and_nearest","beyond_nearest"]:
 			_assign(i,a,"copies",COUNTS[c.extent])
 		if c.extent in ["bigger","smaller"] and c.action not in ["grow","shrink"]:
 			_trait(i,"larger" if c.extent=="bigger" else "smaller",["larger","smaller"])

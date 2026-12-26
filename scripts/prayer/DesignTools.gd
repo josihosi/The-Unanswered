@@ -318,6 +318,7 @@ static func facts(d: Dictionary) -> Dictionary:
 				if a.angle: summary.rotate_degrees = a.angle*22.5
 				if a.offset: summary.start_offset = a.offset
 				var def: Dictionary = d.bodies[a.body-1]
+				if def.has("axis_site"): summary.aim = def.axis_site
 				if def.has("hinge"): summary.closing_blades = 2
 				elif def.has("pair_center"): summary.aim = "midpoint of two ordinary foes"
 				elif def.get("layout")=="span": summary.spacing = "across aim up to 160px"

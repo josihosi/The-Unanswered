@@ -242,6 +242,9 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 					if b.has("layout"): total.power += count
 					if b.has("pair_center"): total.power += 3*count
 					if b.has("at_center"): total.power += 3*count
+					if b.has("axis_site"):
+						total.power += 3*count
+						total.requests += peak
 					if b.has("recoverable"): total.power += count
 					var listeners: Dictionary = graph.children.get(a.body,{})
 					if listeners.has("alarm") or listeners.has("surrounded"):

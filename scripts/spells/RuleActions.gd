@@ -168,6 +168,11 @@ static func eligible_cast(engine, root: Dictionary, rid: int, e: Dictionary) -> 
 			return false
 	if r.actions.size()==1 and r.actions[0].kind=="create":
 		var def: Dictionary = engine.d.bodies[r.actions[0].body-1]
+		if def.has("axis_site"):
+			var site := Dynamics.Geometry.axial(engine,e.pos,def)
+			if site.is_empty(): return false
+			if not root.has("sites"): root.sites = {}
+			root.sites[r.actions[0].body] = site
 		if def.has("pair_center"):
 			var pair := Dynamics.Geometry.pair(engine,e.pos,def.shape.radius,{})
 			if pair.is_empty(): return false
@@ -324,6 +329,7 @@ static func _prepare(engine, root: Dictionary, r: Dictionary, e: Dictionary, tar
 				var frame := 0
 				var h := 0
 				var k := 0
+				var site_plan := {}
 				if a.kind == "convert":
 					if not e.has("defeat") or engine.world.spent_defeats.has(e.defeat) or e.credit == "ally": return {}
 					frame = engine.OWNER
@@ -345,7 +351,13 @@ static func _prepare(engine, root: Dictionary, r: Dictionary, e: Dictionary, tar
 					if a.frame != "world":
 						frame = _ref(engine, root, ctx, a.frame)
 						if not engine.exists(frame): return {}
-					if def.has("pair_center"):
+					if def.has("axis_site"):
+						site_plan = root.get("sites",{}).get(a.body,{})
+						if site_plan.is_empty(): site_plan = Dynamics.Geometry.axial(engine,at,def)
+						if site_plan.is_empty() or not engine.exists(site_plan.id): return {}
+						ctx.selection = [site_plan.id]
+						heading = site_plan.axis
+					elif def.has("pair_center"):
 						var pair: Array = root.get("active_pair",[]) if e.name=="cast" and not r.delay else []
 						if pair.is_empty(): pair = Dynamics.Geometry.pair(engine,at,def.shape.radius,e.exclude)
 						if pair.is_empty() or not engine.exists(pair[0]) or not engine.exists(pair[1]): return {}
@@ -371,7 +383,8 @@ static func _prepare(engine, root: Dictionary, r: Dictionary, e: Dictionary, tar
 					if def.has("at_site"):
 						var site: Vector2 = root.focus if ctx.selection.is_empty() else engine.pos(ctx.selection.front())
 						center = Dynamics.Geometry.safe(at+(site-at).limit_length(Dynamics.Geometry.REACH))
-					if def.has("layout"): center = Dynamics.Geometry.place(center,heading,j,n,def.layout)
+					if not site_plan.is_empty(): center = site_plan.positions[j]
+					elif def.has("layout"): center = Dynamics.Geometry.place(center,heading,j,n,def.layout)
 					var b := Dynamics.build(engine, root, a.body, e, center, dir, frame, gen,
 						engine.planned_id(ctx.new.size()))
 					if engine.monitor:
@@ -384,6 +397,10 @@ static func _prepare(engine, root: Dictionary, r: Dictionary, e: Dictionary, tar
 						engine.monitor.context(b,a,e,root,engine.world,ctx.get("selection",[]),at)
 					if def.has("hinge"): Dynamics.Geometry.close_blade(b,j)
 					if def.has("pair_center"): b.pair = ctx.pair
+					if not site_plan.is_empty():
+						b.selected = site_plan.id
+						b.site_from = at
+						b.site_foe = site_plan.foe
 					if def.has("at_center"):
 						b.selected = 0
 						b.site_from = at

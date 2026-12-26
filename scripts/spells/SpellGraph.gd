@@ -207,6 +207,8 @@ static func _action(a: Dictionary, r: Dictionary, d: Dictionary, i: int, retired
 		if a.kind == "link" and a.a == a.b: return "SELF_LINK"
 		var placement := Options.Geometry.action(b,a)
 		if placement!="": return placement
+		if b.has("axis_site") and (r.event!="cast" or r.source not in [0,100] or r.delay or r.repeat!=1 or r.quota!=1 or
+				r.select.kind!="self" or r.actions.size()!=1): return "SITE_FRAME"
 		if b.has("recipient"):
 			if a.kind!="create" or r.event not in ["contact","hit","slam","release","alarm","surrounded","lap"]: return "FOLLOWUP_TARGET"
 			if a.exclude!=(b.recipient=="another_foe") or (a.exclude and a.frame=="subject"): return "FOLLOWUP_FRAME"

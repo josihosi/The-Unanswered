@@ -111,6 +111,15 @@ static func _form(def: Dictionary) -> String:
 			return "sweep" if path=="swing" else "thrust"
 	return "other"
 
+func _axis_placement(id: int, row: Dictionary, point: Vector2) -> void:
+	if not row.has("axis_foe"): return
+	var to: Vector2 = row.axis_foe-row.axis_origin
+	var relative: Vector2 = point-row.axis_origin
+	var projection := relative.dot(to.normalized())
+	if to.length()<1 or absf(relative.cross(to.normalized()))>0.05: return
+	if absf(projection-to.length()*0.5)<0.05: note(id,"between_hero_and_nearest")
+	elif projection>to.length()+0.1: note(id,"beyond_nearest")
+
 func birth(b: Dictionary, root: Dictionary, outlines := []) -> void:
 	if not _casts.has(b.root): _casts[b.root] = []
 	var cluster: Array = _casts[b.root]
@@ -140,6 +149,7 @@ func birth(b: Dictionary, root: Dictionary, outlines := []) -> void:
 			note(endpoint,"connected_pair")
 			var dir: Vector2 = _bearings[endpoint]
 			if absf(normal.dot(dir))<0.98: continue
+			_axis_placement(endpoint,_objects[endpoint],midpoint)
 			if absf(dir.x)>0.7: note(endpoint,"right" if dir.x>0 else "left")
 			if absf(dir.y)>0.7: note(endpoint,"down" if dir.y>0 else "up")
 			if (midpoint-root.origin).dot(dir)>20: note(endpoint,"ahead")
@@ -170,6 +180,10 @@ func birth(b: Dictionary, root: Dictionary, outlines := []) -> void:
 		note(b.parent,"emitted")
 		if b.born>_objects[b.parent].at.present+root.born: note(b.id,"after_parent")
 	if b.has("nearest_seen"):
+		if b.has("site_foe") and b.selected==b.nearest_seen:
+			row.axis_origin = b.site_from
+			row.axis_foe = b.site_foe
+			if not b.def.has("layout"): _axis_placement(b.id,row,b.pos)
 		note(b.id,"nearest_pick")
 		if b.frame==b.nearest_seen: note(b.id,"nearest_frame")
 	if b.def.kind=="shot" and b.def.shape.kind=="disk":

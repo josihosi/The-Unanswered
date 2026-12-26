@@ -211,7 +211,14 @@ static func _modes(s: Dictionary) -> String:
 		modes.append("ABCD"[i]+" · "+label)
 	return lead+"  "+" / ".join(modes)+"."
 
+static func _axis_site(b: Dictionary) -> String:
+	return say("halfway to the nearest enemy","на полпути к ближайшему врагу") if b.axis_site=="between_hero_and_nearest" else say("just past the nearest enemy if space allows","сразу за ближайшим врагом, если есть место")
+
 static func _distinctive(b: Dictionary) -> String:
+	if b.has("axis_site"):
+		var result := say(" Placed "," Появляется ")+_axis_site(b)+"."
+		if b.get("layout")=="span": result += say(" Foes can cross it."," Враги могут её пересечь.")
+		return result
 	if b.has("band"): return say(" The ring keeps a steady radius."," Радиус кольца сохраняется.")
 	if b.has("hinge"): return say(" The blades close inward."," Клинки смыкаются.")
 	if b.has("pair_center"): return say(" The field targets the chosen pair."," Поле выбирает пару врагов.")
@@ -543,6 +550,7 @@ static func _tradeoff(item: Dictionary) -> String:
 		if gap=="form_familiar": phrase = say("a separate helper","отдельного помощника")
 		if gap=="form_projectile": phrase = say("a flying projectile","летящий снаряд")
 		if gap=="stationary": phrase = say("staying where placed","остановку на месте появления")
+		if gap in ["between_hero_and_nearest","beyond_nearest"]: phrase = _axis_site({"axis_site":gap})
 		if gap=="opposite_trigger": phrase = say("the right hit to set this off","правильное попадание для запуска")
 		if gap in ["clockwise","counterclockwise"]: phrase = term(gap)
 		if gap=="connected_pair": phrase = say("a connection between two anchors","соединение двух точек")
@@ -858,6 +866,7 @@ static func _body(d: Dictionary, id: int) -> String:
 	if b.has("visits"): parts.append(say("visits up to %d ordinary defeat sites within 480 px in order, while alive","по очереди посещает до %d мест гибели обычных врагов в радиусе 480 пкс, пока жив")%b.visits)
 	if b.has("recoverable"): parts.append(say("walk over 44 px away, then within 24 px to recover","отойди дальше 44 пкс и вернись в радиус 24 пкс для подбора"))
 	if b.has("hinge"): parts.append(say("blades close together","клинки смыкаются"))
+	if b.has("axis_site"): parts.append(_axis_site(b))
 	if b.has("at_center"): parts.append(say("fixed at the middle of the arena","в центре арены"))
 	if b.has("fear_center"): parts.append(say("fear follows this source, then its last position","враги бегут от источника или места его исчезновения"))
 	if b.has("at_site"): parts.append(say("fixed at the sampled aim point","остаётся в исходной точке прицела"))

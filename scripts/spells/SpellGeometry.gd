@@ -7,6 +7,7 @@ const FLIGHTS := ["lob","fall","rise"]
 const SPACING := 44.0
 const REACH := 480.0
 const ALTITUDE := 120.0
+const AXIAL := ["between_hero_and_nearest","beyond_nearest"]
 
 static func focus(world) -> Vector2:
 	var target: Vector2 = world.focus
@@ -18,7 +19,43 @@ static func safe(p: Vector2) -> Vector2:
 	var room := World.ARENA.grow(-5)
 	return Motion.quantize(p.clamp(room.position,room.end))
 
+# A snapshot of one target and one origin. Shorten both arms equally
+# near an edge. Clamping a single endpoint changes the line's center.
+static func axial(engine, origin: Vector2, b: Dictionary) -> Dictionary:
+	var picks: Array = engine.world.pick(origin,REACH,1)
+	if picks.is_empty(): return {}
+	var foe: Vector2 = engine.pos(picks[0])
+	var distance := origin.distance_to(foe)
+	if distance<1: return {}
+	var axis := origin.direction_to(foe)
+	var beyond: bool = b.axis_site=="beyond_nearest"
+	var room := World.ARENA.grow(-5)
+	var half := 80.0 if b.kind=="point" else 0.0
+	var center := origin.lerp(foe,0.5)
+	if beyond:
+		var extra := minf(20,REACH-distance)
+		while extra>=8 and not room.has_point(foe+extra*axis): extra -= 1
+		if extra<8: return {}
+		center = foe+extra*axis
+	if not room.has_point(center): return {}
+	var positions := []
+	if half:
+		while half>=16 and (not room.has_point(center+axis.orthogonal()*half) or not room.has_point(center-axis.orthogonal()*half)):
+			half -= 4
+		if half<16: return {}
+		positions = [safe(center-axis.orthogonal()*half),safe(center+axis.orthogonal()*half)]
+	else:
+		positions = [safe(center)]
+	return {"positions":positions,"axis":axis,"id":picks[0],"foe":foe}
+
 static func validate(b: Dictionary) -> Dictionary:
+	if b.has("axis_site"):
+		if b.axis_site not in AXIAL or b.has("at_center") or b.has("at_site") or b.has("pair_center") or b.has("flight") or b.has("recipient"):
+			return {"code":"SITE_FRAME"}
+		if b.kind=="point":
+			if b.get("layout")!="span": return {"code":"SITE_FRAME"}
+		elif b.kind not in ["zone","shot","actor"] or b.get("path",{}).get("kind")!="fixed" or b.shape.kind=="strip" or b.has("layout"):
+			return {"code":"SITE_FRAME"}
 	if b.has("band") and (not b.band is bool or not b.band or b.kind!="zone" or b.shape.kind!="annulus" or b.shape.start!=b.shape.end):
 		return {"code":"PERIMETER","hint":"A steady perimeter needs matching radii on a ring field."}
 	if b.has("curve") and (b.curve not in ["ellipse","figure_eight"] or b.get("path",{}).get("kind")!="orbit" or b.path.approach or b.path.radius>120 or absi(b.path.angular)>360):
@@ -52,6 +89,8 @@ static func validate(b: Dictionary) -> Dictionary:
 	return {}
 
 static func action(b: Dictionary, a: Dictionary) -> String:
+	if b.has("axis_site") and (a.kind!="create" or a.at!="impact" or a.heading!="nearest" or a.frame!="world" or
+			a.angle or a.offset or a.spread or a.exclude or a.count!=(2 if b.kind=="point" else 1)): return "SITE_FRAME"
 	if b.has("at_center") and (a.kind!="create" or a.count!=1 or a.frame!="world" or a.offset!=0 or a.angle!=0 or a.heading!="radial"): return "MIDPOINT"
 	if b.has("at_site") and (a.kind!="create" or a.count!=1 or a.frame!="world" or a.offset!=0 or a.angle!=0 or
 			(a.heading not in ["strongest","largest","nearest","aim"] and b.get("recipient")!="same_foe")):

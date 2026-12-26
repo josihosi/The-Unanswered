@@ -42,6 +42,7 @@ const EVENTS := {
 # an effect on the ammunition distinct from the same effect on its emitter.
 const VIA := ["any","flying_shot","melee_weapon","helper","mobile_helper","planted_object","ground_field","moving_area","attached_to_hero","trailing_path","connecting_line"]
 const FRAMES := ["any","hero","created_object","parent","nearest_foe","original_victim","new_victim","cast_site","arena_middle",
+	"between_hero_and_nearest","beyond_nearest",
 	"only_behind_player","only_in_front","placed_behind","placed_in_front","aim_point","along_motion","against_motion","up","down","left","right"]
 const TIMES := ["any","automatic","on_command","in_danger","when_hurt","when_my_weapon_hits","inside","on_collect","on_contact","on_hit","hit_streak_until_miss",
 	"on_block","on_kill","nearby_death","every_few_kills","in_flight","after_landing","after_full_turn","after_handoffs","after_delay",
@@ -175,6 +176,8 @@ static func hints(wish: Dictionary) -> Array:
 		"visit":"Use one visit_defeat_sites actor. It follows, remembers two nearby ordinary foe defeat sites and travels there. Use on_arriving from that same actor for each child.",
 		"after_arrival":"Use on_arriving from visit_defeat_sites if the actor must physically travel to each remembered site.",
 		"nearby_death":"nearby_death responds to the arena defeat of an ordinary foe, even if someone else killed it.",
+		"between_hero_and_nearest":"Use toward between_hero_and_nearest with a fixed area, stationary object or linked_pair. Its midpoint lies halfway to the nearest foe.",
+		"beyond_nearest":"Use toward beyond_nearest with a stationary object or linked_pair. It goes on the far side of the nearest foe as seen from the hero.",
 		"placed_in_front":"place_ahead toward facing fixes a site in the facing direction without restricting victims.",
 		"placed_behind":"For a stationary drop behind the caster use stay_here, toward against_movement and trait in_front. For a moving trail use follow_behind.",
 		"sound":"Custom sounds are unavailable. Disclose custom_audio. Keep the visible action and use a timed flourish.",

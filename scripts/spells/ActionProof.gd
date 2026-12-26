@@ -75,6 +75,7 @@ static func _required(contract: Dictionary, a: Dictionary, i: int) -> Array:
 				required.append("same_foe")
 				if a.motion in ["seek","seek_and_return"]: required.append("pursue")
 		"different_enemy": required.append("another_foe")
+		"between_hero_and_nearest","beyond_nearest": required.append(a.toward)
 		"two_enemies_together":
 			if "pull_here" in a.foes: required.append("converge")
 			else: required.append("distinct")
