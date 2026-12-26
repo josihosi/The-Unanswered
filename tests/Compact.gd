@@ -123,7 +123,7 @@ func _art_controls() -> void:
 		var details := []
 		for i in 5:
 			details.append(V.detail("wing" if i%2 else "limb",Layout.SHAPES[(index+i)%10],
-				Layout.PLACES[index],poses[i]))
+				Layout.PLACES[index%Layout.PLACES.size()],poses[i]))
 		var sketch := V.sketch("auto",Layout.SHAPES[index],"fly","jade",details)
 		var one := Layout.layout(sketch.figure)
 		var other := Layout.layout(sketch.figure)

@@ -2,7 +2,7 @@ extends RefCounted
 ## Pixel art is independent of every gameplay radius and damage calculation.
 ## Frames store ink indices 1..4. Zero is transparent.
 const Contract := preload("res://scripts/spells/SpellContract.gd")
-const VERSION := "joint-6"
+const VERSION := "joint-7"
 const X := [1024, 946, 724, 392, 0, -392, -724, -946, -1024, -946, -724, -392, 0, 392, 724, 946]
 const WAVE := [0, 1, 0, -1]
 const PALETTES := {
@@ -62,6 +62,17 @@ static func _inside(shape: String, u: float, v: float, w: int, h: int) -> bool:
 	if absf(u) >= 1.0 or absf(v) >= 1.0: return false
 	var r := u*u + v*v
 	match shape:
+		"fringe":
+			# A widening fan with separated teeth. Local coordinates keep
+			# the silhouette stable when mirrored or rotated on a joint.
+			var half := 0.33+0.33*(u+1.0)
+			var t := absf(v)/half
+			return t<1.0 and (u<0.03 or t<0.18 or (t>0.36 and t<0.59) or (t>0.76 and u<0.84))
+		"plume":
+			# Uneven pointed ridges rising from a broad rounded base.
+			var spine := v-0.12*u
+			var ridge := maxf(0.94-2.5*absf(spine),maxf(0.67-2.6*absf(spine-0.51),0.42-2.1*absf(spine+0.53)))
+			return (u+0.46)*(u+0.46)/0.32+v*v<0.95 or (u> -0.51 and u<ridge)
 		"rectangle": return true
 		"line":
 			# Keep a thin stroke along the longer axis. Tiny accents still

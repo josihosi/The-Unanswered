@@ -4,7 +4,7 @@ extends RefCounted
 ## Sprite space never supplies a reach, collision shape or gameplay anchor.
 const Raster := preload("res://scripts/spells/SpriteCompiler.gd")
 const SHAPES := ["ellipse","diamond","capsule","triangle","wedge","crescent","arc","rectangle","taper","line",
-	"ring","fork","star","trapezoid","chevron","drop"]
+	"ring","fork","star","trapezoid","chevron","drop","fringe","plume"]
 const PLACES := ["face","top","bottom","front","back","upper_pair","side_pair","lower_pair","feet_pair","horn_pair",
 	"front_top","back_top","front_bottom","back_bottom","eye_pair","center"]
 const SLOTS := [Vector2i(3,-1),Vector2i(0,-7),Vector2i(0,7),Vector2i(7,0),Vector2i(-7,0),
@@ -161,19 +161,51 @@ static func _figure(sketch: Dictionary, slots: Array, fit: int) -> Dictionary:
 		{"name":"gaze","part":gaze,"x":0,"y":0},{"name":"trail","part":trail,"x":0,"y":0}])
 	return art
 
-static func layout(sketch: Dictionary) -> Dictionary:
+static func _spread(art: Dictionary,slots: Array) -> void:
+	# Multiple requested layers may want the same face socket. Last resort
+	# is a small ring with separated anchors, never deleting a joint or
+	# bypassing the per-pose raster checks. Reserve bilateral joints first.
+	var anchors := [Vector2i(9,0),Vector2i(7,-6),Vector2i(7,6),Vector2i(3,-9),Vector2i(3,9)]
+	var reserved := []
+	for mirrored in [true,false]:
+		for i in slots.size():
+			var p: Dictionary = art.parts[i+1]
+			if (p.mirror!="none")!=mirrored: continue
+			var desired: Vector2i = SLOTS[slots[i]]
+			var minimum := 1000
+			var best := Vector2i.ZERO
+			for point in anchors:
+				for hand in ([1] if mirrored else [1,-1]):
+					var place := Vector2i(hand*point.x,point.y)
+					if place in reserved: continue
+					var dist := place.distance_squared_to(desired)
+					if dist>=minimum: continue
+					minimum = dist
+					best = place
+			p.x = best.x
+			p.y = best.y
+			reserved.append(best)
+			if mirrored: reserved.append(Vector2i(-best.x,best.y))
+
+static func layout(sketch: Dictionary, emphasis := "free") -> Dictionary:
 	# Input has passed DesignTools.check. Host-generated joints still pass
 	# the same per-pose visibility, world size and attachment validation.
 	var slots := _positions(sketch.details)
 	if slots.size()!=sketch.details.size(): return {"code":"LAYOUT"}
-	for fit in 4:
-		var art := _figure(sketch,slots,fit)
+	var tries := 5 if emphasis=="free" else 8
+	for trial in tries:
+		var preferred := emphasis!="free" and trial<3
+		var fit := trial if preferred or emphasis=="free" else trial-3
+		var art := _figure(sketch,slots,mini(fit,3))
+		if fit==4: _spread(art,slots)
+		if preferred and not preload("res://scripts/spells/SpriteEmphasis.gd").fit(art,sketch,emphasis,fit): continue
 		var image := Raster.raster(art)
 		if image.has("code"): continue
 		var positions := []
 		for i in slots.size():
 			var p: Dictionary = art.parts[i+1]
 			positions.append([p.x,p.y])
+		if emphasis!="free": image.metrics.profile = emphasis if preferred else "standard_fit"
 		return {"drawing":art,"silhouette":image.metrics,"positions":positions,"compact":fit>=2,"fit":fit}
 	return {"code":"LAYOUT","hint":"Use fewer moving accents or a wider silhouette. No drawing was saved."}
 

@@ -51,7 +51,7 @@ Use the locked reading and original request. Each cited constraint should have a
 An actor is a visible thing. Its motion moves that thing. hero moves or protects the player. foes acts on enemies touching it. [] means no enemy effect. Avoid damage excludes enemy harm. Spells never hurt their owner. knock_away repels from an actor, push_away_from_me repels from the hero. push_along_aim sends several foes one way. move_opposite propels YOU opposite aim. chase_this_actor diverts nearby foes to pursue a familiar or area. scare_away makes them flee. Theirs and the actor's emotions differ.
 Use a separate action for each emitter and each thing emitted. also_on_cast is independent, when_parent_appears inherits the parent's position. first_touch triggers even without damage. each_paid_hit needs a foe effect. A follow-up toward only_struck_enemy keeps identity even on release. two_parts_meet needs first and previous disks in one cast, e.g. a place_ahead receiver and a flying projectile, then an effect at their actual intersection. on_miss means no paid hits before expiry or leaving the arena. For advance warning use when_enemy_closes or when_three_close on a familiar or area. It signals once when 1 or 3 foes approach within 192px. Aim a response at closing_enemy for the detected foe. Distinguish up (fly upward), rise_from_below (arrive from below), drop_from_above (arrive from above), and arc_to_target. place_at_target fixes one object where a foe or cursor was. stay_here uses the emitter site. stick_to_foe keeps following it. orbit_parent circles an emitter. surrounding_ring keeps a fixed perimeter. expanding_ring grows outward. orbit_hero moves a single thing. Sweep, thrust and closing_pair have natural motion. A familiar can carry_enemy, a disk area can protect or catch_shots. Protection works on ordinary hits. catch_shots alone needs incoming enemy shots.
 Together applies all parts in order of their events. Only use cycle, random or A/B if also_on_cast parts are alternatives. only_when approaching/retreating tests HERO movement. For an ambush use first_touch with always. every_third_cast tests a reaction, not random chance. Default auto. invoke uses a key. hurt triggers after the hero is injured.
-Draw a distinctive outline. Give long objects a long axis and working end. Give creatures a face and moving limbs. Use 1–2 large or huge identifying features. Front faces right. Mirrored pairs duplicate."""
+Compose the locked outline. Front faces right. Put an edge at the working end, grip opposite. Use fringe for teeth or fibers, plume for asymmetric rays, effect for highlights. For a face use head before eye, jaw for a projecting mouth. Choose wings, paired limbs or tail for the anatomy. Never use eyes for sparks. Use 1–2 large identifying features."""
 	elif "sketch" in names:
 		result += """
 Usually sketch → compose → offer. Imagine what someone watching should see happen. Identify the unusual verb, who or what changes, the cause, target, order, and how it ends. A bare object suggests a characteristic action. Keep that action even if scaled down. Separate the thing that emits from what it emits. Each active object deserves a visible part with its own role. An element is cosmetic unless you choose its physical effect.
@@ -317,11 +317,12 @@ static func interpreted(draft: Dictionary,plan: Dictionary,revision: int,name: S
 		raw = Actions.change(plan,raw)
 		if raw.has("code"): return _reject(raw)
 	var tx := Relations.new().propose(raw,wish,parts)
-	var result := edit(draft,plan,revision,"sketch_action",tx.args,prior)
+	var style := plan.merged({"emphasis":wish.outline},true)
+	var result := edit(draft,style,revision,"sketch_action",tx.args,prior)
 	if not result.ok and not tx.bound.is_empty():
 		# Never discard an affordable original in favor of an incompatible
 		# binding. Expose the conflict and test those same obligations.
-		var previous := edit(draft,plan,revision,"sketch_action",raw,prior)
+		var previous := edit(draft,style,revision,"sketch_action",raw,prior)
 		if previous.ok:
 			previous.feedback.not_applied = {"reason":result.feedback.code,"changes":tx.bound}
 			tx.bound = []
@@ -415,7 +416,7 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 		var execution: Dictionary = plan.execution.merged({"drawing":args.proposal,"profile":args.profile},true)
 		return edit(draft,revision_plan,revision,"compose_action",execution,prior)
 	if name=="sketch":
-		var fitted := Layout.layout(args.figure)
+		var fitted := Layout.layout(args.figure,plan.get("emphasis","free"))
 		if fitted.has("code"): return _reject(fitted)
 		var next := Compiler.blank()
 		next.cast = {"trigger":args.trigger,"cooldown":Composer.cooldown(args.cadence),"requires_target":false}

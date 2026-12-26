@@ -188,6 +188,7 @@ func _protect() -> void:
 	for key in _reading.facts.avoid:
 		if key not in protected: protected.append(key)
 	_requirements.avoid = protected
+	_requirements.emphasis = _reading.facts.outline
 
 func _clear_turn() -> void:
 	_retained = {}
