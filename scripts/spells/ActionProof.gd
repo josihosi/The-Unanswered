@@ -8,7 +8,7 @@ const SOURCES := {"replace_after_pause":"expire","replace_on_touch":"contact","s
 	"chance_per_hit":"hit","second_hit":"hit","third_hit":"hit","last_hit":"hit","on_kill":"death","raise_kill_as_ally":"death",
 	"nearby_death":"arena_death","when_enemy_closes":"alarm","when_three_close":"surrounded","nearby_spawn":"arena_birth","after_half_second":"timer","three_times_along_path":"timer",
 	"five_times_along_path":"timer","on_timeout":"expire","on_destroyed":"destroyed","on_return":"return","on_release":"release","two_parts_meet":"meet","on_miss":"miss",
-	"on_landing":"land","on_arriving":"visited","on_pickup":"reclaim","after_full_turn":"lap","on_wall":"wall","on_enemy_slam":"slam","on_blocked_dash":"blocked"}
+	"on_landing":"land","on_arriving":"visited","on_pickup":"reclaim","after_full_turn":"lap","after_full_turn_at_body":"lap","on_wall":"wall","on_enemy_slam":"slam","on_blocked_dash":"blocked"}
 const PATH_PROOF := {"fly":["forward"],"place_ahead":["world_frame","ahead"],"seek":["homing","travel"],"seek_and_return":["homing","turn","return"],
 	"boomerang":["turn","return"],"fly_pause_return":["still_phase","return"],"arc_to_target":["lob","land"],
 	"drop_from_above":["fall","land"],"rise_from_below":["rise","land"],"arena_center":["world_frame","stationary","midpoint"],"place_at_target":["world_frame","placed","stationary"],"bounce_between_foes":["rebound","distinct"],
@@ -33,6 +33,8 @@ static func _required(contract: Dictionary, a: Dictionary, i: int) -> Array:
 		var emitter: Dictionary = Plan.steps(contract)[Plan.parent(contract,i)]
 		required.append("absorb_source" if emitter.hero in Plan.BARRIERS else "phase_source")
 	else: required.append(SOURCES[when]+"_source")
+	if when=="after_full_turn": required.append("lap_at_center")
+	if when=="after_full_turn_at_body": required.append("lap_at_body")
 	if when in Plan.REPLACE: required.append_array(["after_parent","replaced_in_place","new_outline"])
 	if when=="split_on_touch": required.append("fragmented")
 	if when=="raise_kill_as_ally": required.append("ally")

@@ -485,7 +485,7 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 				opts.each = owner.visits
 				calls *= owner.visits
 				last += owner.life
-			"on_lap":
+			"on_lap","on_lap_body":
 				if owner.get("path",{}).get("kind")!="orbit" or owner.has("curve") or owner.life*absi(owner.path.angular)<360*60:
 					_fail("NO_LAP","when","Use orbit_hero, orbit_foe or orbit_parent for a full turn. Choose lasting, no contact to spend it prematurely.")
 					return
@@ -578,6 +578,15 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 			action.frame = "world" if to=="ground" else to
 			action.at = "impact" if to=="ground" else to
 			if form.kind=="trail": action.exclude = false
+	if when=="on_lap_body":
+		# The lap event position is the pivot. An immediate launch may
+		# instead use the orbiting body. A delay or alternate anchor would
+		# silently move that site, so never admit either as this option.
+		if action.get("at")!="impact" or action.frame!="world" or opts.get("delay",0) or action.offset or body.has("layout") or \
+				body.has("at_site") or body.has("at_center") or body.has("pair_center") or body.has("axis_site"):
+			_fail("LAP_SITE","options","Launch immediately from the moving body with no offset or attachment. Use a free shot, seeker or fixed disk.")
+			return
+		action.at = "source"
 	if path=="approach_orbit":
 		if when!="on_cast" or action.frame!="target" or action.offset!=0 or body.has("layout"):
 			_fail("APPROACH_ORBIT","aim","Use orbit on cast, attached to one victim without an offset or row.")

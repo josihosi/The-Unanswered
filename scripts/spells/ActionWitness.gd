@@ -185,6 +185,11 @@ func birth(b: Dictionary, root: Dictionary, outlines := []) -> void:
 	if b.frame<0 and b.frame==b.get("trigger_foe",0): note(b.id,"original_frame")
 	if owner>=0:
 		var prior: Dictionary = _objects[b.parent]
+		if b.get("cause")=="lap" and prior.has("lap_point"):
+			# Check the actual birth position against this specific emitter.
+			# Neither the rule name nor another copy proves a launch site.
+			if b.pos.distance_to(prior.lap_point)<0.05: note(b.id,"lap_at_body")
+			if b.pos.distance_to(prior.lap_pivot)<0.05: note(b.id,"lap_at_center")
 		if b.get("cause","")=="expire" and prior.facts.has("has_hp") and prior.facts.has("expired") and not prior.facts.has("destroyed"):
 			note(b.id,"survived_source")
 		if b.get("cause","") in ["expire","destroyed"] and (_form(b.def)!=prior.form or prior.path!=b.def.get("path",{}).get("kind","")):
@@ -403,7 +408,10 @@ func event(kind: String, data: Dictionary) -> void:
 			if data.pos.distance_to(data.at)>data.origin.distance_to(data.at):
 				note(id,"fled_object" if data.object else "fled_hero")
 		"lap":
-			if data.degrees>=359.95: note(id,"full_turn")
+			if data.degrees>=359.95:
+				note(id,"full_turn")
+				_objects[id].lap_point = data.pos
+				_objects[id].lap_pivot = data.at
 		"recovery":
 			if data.amount>0:
 				if _first_dose.is_empty() and (not data.has("helper") or _objects.has(data.helper)):

@@ -131,7 +131,7 @@ static func _composition(handle: int, wire: bool, avoid := []) -> Dictionary:
 		"accent":{"shape":C._enum(Layout.SHAPES),"palette":C._enum(["inherit"]+C.PALETTES)},
 		"figure":_motif().properties})
 	var events := ["on_spawn","on_cast","on_touch","on_hit","on_meeting","on_miss","enemy_closing","group_closing","sometimes_on_hit","on_defeat","convert_defeat","nearby_birth","nearby_defeat","on_expiry","on_return","on_release",
-		"on_first_block","on_land","on_reclaim","on_visit","on_lap","on_wall","on_slam","on_blocked","on_destroyed","on_second_hit","on_third_hit","on_fourth_hit","on_last_hit","after_half_second","drop_three","drop_five"]
+		"on_first_block","on_land","on_reclaim","on_visit","on_lap","on_lap_body","on_wall","on_slam","on_blocked","on_destroyed","on_second_hit","on_third_hit","on_fourth_hit","on_last_hit","after_half_second","drop_three","drop_five"]
 	if "random" in avoid: events.erase("sometimes_on_hit")
 	var reaction := C._object({"from":C._enum(["main","previous"]),
 		"when":C._enum(events),

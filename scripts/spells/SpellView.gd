@@ -671,6 +671,10 @@ func _react(owner_id: int,e: Dictionary,config: Dictionary) -> void:
 	var payment: String = config.get("requires","any")
 	if payment!="any" and payment not in e.get("applied",[]): return
 	if e.kind=="recovery" and e.get("amount",0)<=0: return
+	# Old and hand-built diagrams can also carry an emit cue. Do not
+	# render the surviving source as shattered, even for those diagrams.
+	if config.pattern=="shatter" and config.when=="emit" and config.get("anchor")=="actor" and game.exists(owner_id):
+		config = config.merged({"pattern":"pulse"},true)
 	var anchor: String = config.get("anchor","impact")
 	var attach := 0
 	var at: Vector2 = e.get("pos",Vector2.ZERO)

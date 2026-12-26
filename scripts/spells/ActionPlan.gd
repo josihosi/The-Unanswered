@@ -38,7 +38,7 @@ const WHEN := {"replace_after_pause":"on_expiry","replace_on_touch":"on_touch","
 	"last_hit":"on_last_hit","on_kill":"on_defeat","raise_kill_as_ally":"convert_defeat","nearby_death":"nearby_defeat",
 	"when_enemy_closes":"enemy_closing","when_three_close":"group_closing","nearby_spawn":"nearby_birth","after_half_second":"after_half_second","three_times_along_path":"drop_three",
 	"five_times_along_path":"drop_five","on_timeout":"on_expiry","on_destroyed":"on_destroyed","on_return":"on_return",
-	"on_release":"on_release","on_miss":"on_miss","two_parts_meet":"on_meeting","on_block":"on_first_block","on_landing":"on_land","on_pickup":"on_reclaim","on_arriving":"on_visit","after_full_turn":"on_lap",
+	"on_release":"on_release","on_miss":"on_miss","two_parts_meet":"on_meeting","on_block":"on_first_block","on_landing":"on_land","on_pickup":"on_reclaim","on_arriving":"on_visit","after_full_turn":"on_lap","after_full_turn_at_body":"on_lap_body",
 	"on_wall":"on_wall","on_enemy_slam":"on_slam","on_blocked_dash":"on_blocked"}
 const MODES := {"together":"","cycle_between_casts":"sequence","switch_A_B":"manual","random_per_cast":"seeded"}
 const TRAITS := ["pierce","repeat_on_contact","destructible","grow_as_it_flies","grow_after_hit","grow_when_blocking",
@@ -147,7 +147,7 @@ static func _resolve(a: Dictionary, timing: String, events: Array, i: int) -> Di
 			return _problem(i,"NO_ALARM","Use closing_enemy with when_enemy_closes or when_three_close. For ordinary aim use nearest.")
 		target = "only_struck_enemy"
 	var motions := []
-	if "on_lap" in events: motions.append("orbit_hero")
+	if "on_lap" in events or "on_lap_body" in events: motions.append("orbit_hero")
 	if "on_land" in events: motions.append("arc_to_target")
 	if "on_return" in events or "steal_life_on_return" in a.foes or "faster_after_return" in a.traits: motions.append("seek_and_return")
 	if "gain_speed_on_wall" in a.traits or "on_wall" in events: motions.append("bounce_off_walls")
@@ -175,7 +175,7 @@ static func _resolve(a: Dictionary, timing: String, events: Array, i: int) -> Di
 			target = "nearest"
 		elif a.hero in ["dash_toward","glide_toward","move_opposite"]: target = "cursor"
 		else: target = "all_sides"
-	if target in ["only_struck_enemy","different_enemy"] and timing not in ["enemy_closing","group_closing","on_touch","on_hit","on_last_hit","on_second_hit","on_third_hit","sometimes_on_hit","on_slam","on_release","on_lap"]:
+	if target in ["only_struck_enemy","different_enemy"] and timing not in ["enemy_closing","group_closing","on_touch","on_hit","on_last_hit","on_second_hit","on_third_hit","sometimes_on_hit","on_slam","on_release","on_lap","on_lap_body"]:
 		return _problem(i,"NO_TRIGGER_FOE","Use first_touch or each_paid_hit FROM the striking part to identify an enemy. For a target at cast use nearest.")
 	if a.hero=="pull_me_to_hit_enemy" and target!="only_struck_enemy":
 		return _problem(i,"NO_LATCH","Use a reaction on first_touch, toward only_struck_enemy to pull the hero to the foe.")
@@ -258,6 +258,8 @@ static func _contact(a: Dictionary, r: Dictionary, events: Array, i: int, impact
 static func pursuit_origin(when: String) -> String:
 	match when:
 		"on_touch": return "parent_at_contact"
+		"on_lap_body": return "orbiting_body"
+		"on_lap": return "orbit_center"
 		"enemy_closing","group_closing": return "parent_at_detection"
 	return "hero"
 
@@ -279,7 +281,7 @@ static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, elem
 	if "smaller" in a.traits: size = "small"
 	if "larger" in a.traits and "smaller" in a.traits: return _problem(i,"SIZE","Choose one relative scale.")
 	var duration: String = {"quick":"brief","wide":"medium","far":"medium","lasting":"lasting"}[profile]
-	if r.path in ["fly_pause_return","figure_eight","ellipse","visit_defeat_sites","fetch_nearby_loot","fly_into_orbit"] or "on_lap" in events or "on_reclaim" in events or "leave_until_recovered"==r.path: duration = "lasting"
+	if r.path in ["fly_pause_return","figure_eight","ellipse","visit_defeat_sites","fetch_nearby_loot","fly_into_orbit"] or "on_lap" in events or "on_lap_body" in events or "on_reclaim" in events or "leave_until_recovered"==r.path: duration = "lasting"
 	for j in range(1,plan.then.size()+1):
 		if parent(plan,j)==i and plan.then[j-1].when=="replace_after_pause": duration = "brief"
 	var options := []

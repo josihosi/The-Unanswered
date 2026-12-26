@@ -322,6 +322,9 @@ static func _reaction(d: Dictionary) -> String:
 				"absorb":say("When the shield first absorbs damage","Когда щит поглощает первый удар"),
 				"destroyed":say("When destroyed","При уничтожении"),
 				"release":say("On release","При освобождении")}
+			if r.event=="lap" and a.at in ["source","impact"] and not a.offset:
+				causes.lap = say("Once after a full turn from the moving body","Раз после оборота от движущегося тела") if a.at=="source" else say("Once after a full turn from the orbit center","Раз после оборота из центра орбиты")
+				causes.lap += say(" (no breakup)"," (без распада)")
 			if r.event=="spawn": causes.spawn = say("On creation","При появлении")
 			if r.event=="hit": causes.hit = say("After each hit","После каждого попадания")
 			if r.has("one_in"): causes.hit = say("50% chance after each hit","Шанс 50% после каждого попадания")

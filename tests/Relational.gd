@@ -12,6 +12,7 @@ func run(runner) -> bool:
 	_regions()
 	_swap_form()
 	_release()
+	_lap_site()
 	_sweep()
 	_formation()
 	_injury_rate()
@@ -139,6 +140,53 @@ func _sweep() -> void:
 			t.check(measured.unconfirmed.is_empty()==(not partial or not need_turn),"a partial sweep is not a complete turn "+str(measured))
 			if partial and need_turn: t.check(measured.items[0].missing==["full_turn"],"precise unmet requirement")
 			rt.stop()
+
+func _lap_site() -> void:
+	for which in ["body","center"]:
+		var first := V.part("disk","circle_hero_counterclockwise")
+		var then := [V.after("after_orbit_at_"+which,V.part("shot","chase_nearest_enemy",["damage"]))]
+		var q := W.start(V.idea(first,then),"Site",V.Compiler.blank(),{},0,{})
+		t.check(q.ok and q.feedback.actors[1].launch_site==("orbiting_body" if which=="body" else "orbit_center"),"quote actual launch site")
+		if not q.ok: continue
+		if which=="body":
+			var late: Array = then.duplicate(true)
+			late[0].actor_after.traits = ["delay_briefly"]
+			var denied := W.start(V.idea(first,late),"Delay",V.Compiler.blank(),{},0,{})
+			var reason: Dictionary = denied.feedback.get("counteroffer",{}).get("original_failure",denied.feedback)
+			t.check(reason.get("code")=="LAP_SITE","a moving origin cannot also be a delayed live attachment "+str(reason))
+		else:
+			var ambiguous: Array = then.duplicate(true)
+			ambiguous[0].when = "after_one_whole_orbit"
+			var old := W.start(V.idea(first,ambiguous),"Default",V.Compiler.blank(),{},0,{})
+			t.check(old.ok and old.feedback.actors[1].launch_site=="orbit_center" and "approximate_motion" in old.feedback.missing,"default site needs disclosure")
+		var paint := V.art(2,"wide")
+		paint.signals[0] = {"pattern":"shatter","when":"emit","anchor":"actor"}
+		var cue := W.illustrate(paint,q.plan,q.draft,1,{})
+		t.check(cue.ok and cue.draft.bodies[0].cue.pattern=="pulse" and cue.feedback.not_shown[0].reason=="parent_survives","no break-up for a surviving emitter")
+		var p := _compile(first,then,"wide")
+		if p.is_empty(): continue
+		var world := World.new()
+		world.add(23,world.caster+Vector2(142,0),400)
+		var rt := Runtime.new(p.review,world)
+		rt.monitor = Monitor.new()
+		var released := 0
+		var birth := -1
+		var delta := []
+		for tick in 168:
+			world.caster.y += 0.25
+			rt.step(tick==0)
+			for e in rt.events:
+				if e.kind!="spawn" or e.type!=2: continue
+				released += 1
+				birth = tick
+				var lap: Array = rt.events.filter(func(h):return h.kind=="lap" and h.id==e.parent)
+				t.check(lap.size()==1 and rt.exists(e.parent),"one actual winding on this emitter")
+				if lap.is_empty(): continue
+				delta = [e.pos.distance_to(lap[0].pos),e.pos.distance_to(lap[0].at)]
+				t.check(delta[0 if which=="body" else 1]<0.05 and delta[1 if which=="body" else 0]>20,"distance to both physical sites "+str(delta))
+		t.check(not rt.fault and released==1 and birth>30 and rt.stats.damage>0,"one release and actual hit")
+		_take(which,p,rt,delta)
+	_compare()
 
 func _release() -> void:
 	for when in ["half_second_later","after_one_whole_orbit"]:
