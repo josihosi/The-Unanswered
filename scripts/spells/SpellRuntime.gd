@@ -64,6 +64,8 @@ var manual := 1
 var still_ticks := 0
 var close_count := -1
 var approach: Variant = null
+var step_origin := Vector2.ZERO
+var step_motion := Vector2.ZERO
 var tracks_owner := false
 var owner_path := PackedVector2Array()
 var has_route := false
@@ -231,7 +233,11 @@ func before_movement() -> void:
 func stage(previous: Vector2, contacts: Array) -> void:
 	if stopped: return
 	world.before = previous
-	if monitor: monitor.walk = world.caster-previous
+	# Queued rules, including timers, run after world.complete() seals
+	# the sweep. Retain physical movement for those same-tick decisions.
+	step_origin = previous
+	step_motion = world.caster-previous
+	if monitor: monitor.walk = step_motion
 	world.prepare()
 	if tracks_owner: Utility.remember(self,previous)
 	still_ticks = mini(480,still_ticks+1) if world.caster.distance_squared_to(previous)<=0.0001 else 0

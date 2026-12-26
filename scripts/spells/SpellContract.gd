@@ -47,7 +47,7 @@ const DESCRIPTIONS := {
 # mutate a draft, add rules or choose a behavior on the player's behalf.
 const HINTS := {
 	"COOLDOWN_GRID":"Use a cooldown divisible by 6 in 60..360 ticks.",
-	"CAST_INTERVAL":"Put this cast count on a reaction, for instance on_spawn. The main form must be able to launch on earlier casts.",
+	"CAST_INTERVAL":"Keep an unconditional first action. Count casts on a simultaneous extra action or a reaction such as when_parent_appears.",
 	"MEETING_DISK":"Use meeting between two disk forms with simple straight, seeking, fixed or following motion. Remove stages, ramps, walls and landing.",
 	"MEETING_MOTION":"At least one of the pair must travel. Place one ahead and send the other from your position.",
 	"SECTOR_BODY":"Use a sector only with a blade. Other bodies use a point, disk, annulus or strip.",

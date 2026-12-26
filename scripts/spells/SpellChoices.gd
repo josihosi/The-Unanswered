@@ -67,11 +67,11 @@ static func permits(engine, test: String, h: int, origin := Vector2.INF) -> bool
 			# pursuit. Facing, idle and strafing don't count as charging.
 			if engine.approach==null:
 				engine.approach = 0.0
-				var step := w.caster-w.before
+				var step: Vector2 = engine.step_motion
 				if step.length_squared()>0.0001:
 					var nearest := w.pick(w.caster,480,1)
 					if not nearest.is_empty() and not w.dense:
-						var toward: Vector2 = w.before.direction_to(engine.pos(nearest[0]))
+						var toward: Vector2 = engine.step_origin.direction_to(engine.pos(nearest[0]))
 						engine.approach = step.normalized().dot(toward)
 			return engine.approach>0.25 if test=="approaching" else engine.approach< -0.25
 		"source_clear","source_near":

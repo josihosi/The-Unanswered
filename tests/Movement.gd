@@ -37,6 +37,27 @@ func _direction(t) -> void:
 	engine.step(true)
 	t.check(engine.stats.casts==0 and engine.ready_at==0,"movement alone is not approach")
 
+func _emission_direction(t) -> void:
+	# Delay both the movement and the first direction test until a timer
+	# expires. No earlier cast check may seed the per-tick direction cache.
+	for guard in ["approaching","retreating"]:
+		var anchor := V.piece("field","fixed",V.PASSIVE,{"aim":"radial","duration":"lasting"})
+		var child := Branch.pulse(["damage"],[Branch.guard(guard)])
+		var spell := X.compose(anchor,[V.child("after_half_second",child)])
+		t.check(spell.ok,"timed conditional emission "+guard)
+		if not spell.ok: continue
+		for motion in [Vector2.ZERO,Vector2.UP,Vector2.RIGHT,Vector2.LEFT]:
+			var w := World.new()
+			w.add(1,w.caster+Vector2.RIGHT*35)
+			var engine := Runtime.new(spell.review,w)
+			for i in 35:
+				if i==30: w.caster += motion*3
+				engine.step(i==0)
+			var charged: bool = motion==(Vector2.RIGHT if guard=="approaching" else Vector2.LEFT)
+			t.check(engine.stats.casts==1 and (w.foes[1].hp<100)==charged and engine.fault=="",
+				"condition uses movement on the check tick "+str([guard,motion]))
+			engine.stop()
+
 func _backtrack(a) -> bool:
 	var t = a.t
 	var part := U.part({"kind":"backtrack","distance":150})
@@ -187,6 +208,7 @@ func _site(t) -> bool:
 func run(t):
 	if not await _reclaim(t) or not await _site(t): return false
 	_direction(t)
+	_emission_direction(t)
 	var a := A.new(t)
 	if not await _emission(a): return false
 	if not await _backtrack(a): return false

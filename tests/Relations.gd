@@ -104,6 +104,22 @@ func _interval(t) -> void:
 	rt.stop()
 	effect.options.pop_back()
 	t.check(X.compose(effect).feedback.code=="CAST_INTERVAL","a cast cannot depend on consuming itself")
+	for n in [2,3,4]:
+		effect.options[0].test = ["every_second_cast","every_third_cast","every_fourth_cast"][n-2]
+		var linked := X.compose(primary,[V.child("on_cast",effect)])
+		t.check(linked.ok,"periodic secondary with unconditional primary "+str(n))
+		if not linked.ok: continue
+		w = World.new()
+		w.add(1,w.caster,300)
+		rt = Runtime.new(linked.review,w)
+		spawned.clear()
+		for i in linked.review.data.cooldown*8:
+			rt.step(true)
+			for e in rt.events:
+				if e.kind=="spawn" and e.type==2: spawned.append(rt.stats.casts)
+		t.check(rt.stats.casts==8 and spawned==range(n,9,n) and w.foes[1].hp==300-12*spawned.size(),
+			"only the counted sibling fires at its interval "+str([n,spawned]))
+		rt.stop()
 	var outside := V.piece("field","fixed",V.PASSIVE,{"aim":"right"})
 	var offspring := V.piece("companion","fixed",V.touch(1,["slow"]),{"aim":"right"})
 	for close in [true,false]:

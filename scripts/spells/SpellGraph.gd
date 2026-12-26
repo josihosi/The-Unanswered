@@ -70,9 +70,16 @@ static func _payload(p: Dictionary, d: Dictionary, final: bool, upgraded: bool) 
 	if not kinds.has("damage") and (p.scale != 100 or p.extra or p.share or p.leech): return "NO_DIRECT_DAMAGE"
 	return ""
 
+static func _unconditional_cast(r: Dictionary) -> bool:
+	return (r.source==0 and r.event=="cast" and not r.has("branch") and not r.has("condition") and
+		r.tests.is_empty() and r.select.kind=="self" and r.actions.any(func(a):return a.kind=="create"))
+
 static func _producer(r: Dictionary, d: Dictionary) -> String:
 	if (r.event=="meet")!=r.has("peer"): return "MEETING_PAIR"
-	if r.event=="cast" and Choices.PERIOD.has(r.get("condition","")): return "CAST_INTERVAL"
+	if r.event=="cast" and Choices.PERIOD.has(r.get("condition","")):
+		# An additional launch can share the original cast ordinal. A
+		# periodic branch alone would never consume its first cooldown.
+		if r.source!=0 or r.has("branch") or not d.rules.any(_unconditional_cast): return "CAST_INTERVAL"
 	if r.has("hit_number") and (r.event!="hit" or r.source>=0): return "HIT_COUNTER"
 	if r.has("one_in") and (r.event!="hit" or r.source>=0 or r.has("hit_number") or r.repeat!=1 or
 			r.select.kind!="self" or r.actions.size()!=1 or r.actions[0].kind!="create"):
