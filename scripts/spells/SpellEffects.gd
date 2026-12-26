@@ -432,7 +432,11 @@ static func update_cover(engine) -> void:
 			continue
 		var body: Dictionary = engine.bodies[state.id]
 		var center: Vector2 = w.caster+body.local if body.frame==engine.OWNER else body.pos
-		if state.kind=="lure": state.last = center
+		# Enemies steer before the next body update. Aim at the visible
+		# decoy, not the pivot used for its orbit or following path.
+		# A fixed owner-relative field already moves with its anchor.
+		if state.kind=="lure":
+			state.last = center if body.def.path.kind=="fixed" else body.pos
 		elif w.caster.distance_to(center)>body.def.shape.radius:
 			release(engine,id,true)
 			continue
@@ -450,9 +454,11 @@ static func update_cover(engine) -> void:
 					state.steps = state.get("steps",0)+1
 					if state.steps==3:
 						engine.observe(body.type,"lure",body.id)
-						engine.record("pursuit",{"id":body.id,"target":id,"from":state.previous,"pos":from,"to":state.last,"owner":w.caster})
+						engine.record("pursuit",{"id":body.id,"target":id,"from":state.previous,"pos":from,"to":state.aim_site,"owner":state.aim_owner})
 			state.previous = from
 			state.aim = bearing
+			state.aim_site = state.last
+			state.aim_owner = w.caster
 			state.ordinary = from.direction_to(w.caster)
 			continue
 		if not bearing.is_equal_approx(from.direction_to(w.caster)) and from.distance_to(w.caster)>2:

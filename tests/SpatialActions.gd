@@ -72,6 +72,37 @@ func _lure(a: A) -> bool:
 	await a.finish()
 	return true
 
+func _moving_lure(a: A, motion: String) -> bool:
+	var decoy := V.act("familiar",motion,["chase_this_actor"])
+	if not await a.begin("spatial/attract_"+motion,{"compact":V.calls(V.sketch(decoy),"lasting")}): return false
+	var victim = a.unit(1,Vector2(0,115))
+	var immune = a.unit(2,Vector2(-90,-40),100,true)
+	victim.speed = 75
+	await a.step()
+	var redirects := 0
+	var positions := []
+	for tick in 44:
+		var before: Vector2 = victim.global_position
+		var target: Vector2 = a.targets(1).front().pos
+		positions.append(target)
+		var desired := before.direction_to(target)
+		var ordinary := before.direction_to(a.main.player.global_position)
+		await a.step()
+		var actual := before.direction_to(victim.global_position)
+		a.t.check(actual.dot(desired)>0.995,"physical pursuit follows the current "+motion+" decoy")
+		if actual.dot(ordinary)<0.94: redirects += 1
+	var events := a.events("pursuit")
+	a.t.check(redirects>=8 and a.rt.stats.control>7 and events.size()==1,"pursuit differs from the normal chase")
+	if not events.is_empty():
+		var e: Dictionary = events.front()
+		a.t.check(e.to==positions[e.tick-2] and e.from.direction_to(e.to).dot(e.from.direction_to(e.pos))>0.99,
+			"receipt names the observed destination of the paid displacement")
+	a.t.check(immune.order=="" and not a.rt.world.concealed and a.rt.stats.damage==0,"no boss control, free veil or invented damage")
+	for tick in 6: await a.step()
+	a.t.check(victim.order=="" and a.rt.stats.control<=48,"redirect finishes even though the actor survives")
+	await a.finish()
+	return true
+
 func _collision(wrong := false) -> Dictionary:
 	var receiver := V.act("area","place_ahead",[],"nothing",{"toward":"right"})
 	var arrival := V.act("projectile","fly",[],"nothing",{"toward":"up" if wrong else "right"})
@@ -327,4 +358,6 @@ func run(t):
 	if not await _warn_live(A.new(t)): return false
 	if not await _meeting(A.new(t)): return false
 	if not await _perimeter(A.new(t)): return false
-	return await _lure(A.new(t))
+	if not await _lure(A.new(t)): return false
+	if not await _moving_lure(A.new(t),"follow_behind"): return false
+	return await _moving_lure(A.new(t),"widen_when_running")
