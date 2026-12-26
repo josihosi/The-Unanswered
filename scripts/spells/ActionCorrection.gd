@@ -137,6 +137,20 @@ static func suggest(original: Dictionary, problem: Dictionary) -> Dictionary:
 		"NO_PARENT":
 			if i<=0 or args.then[i-1].when!="also_on_cast": return {}
 			_amend(edits,i,args.then[i-1],"when","when_parent_appears")
+		"STREAK_SINGLE":
+			# A fixed melee gesture cannot earn growth from travel. If a
+			# landing should start growth, offer an actual expanding field
+			# at that same point. Keep condition, recipient and payload.
+			if i<=0 or args.then[i-1].when!="on_landing": return {}
+			var follow: Dictionary = parts[i]
+			if follow.actor not in ["sweep","thrust"] or follow.copies!=1 or "grow_as_it_flies" not in follow.traits: return {}
+			if follow.toward not in ["natural","all_sides"] or follow.traits.any(func(k):return k not in ["grow_as_it_flies","smaller","larger"]): return {}
+			_amend(edits,i,follow,"actor","expanding_ring")
+			_amend(edits,i,follow,"motion","stay_here")
+			_amend(edits,i,follow,"toward","all_sides")
+			_amend(edits,i,follow,"traits",follow.traits.filter(func(k):return k!="grow_as_it_flies"))
+			reason = "PLANTED_GROWTH"
+			cost = "approximate_motion"
 		"FIXED_GESTURE":
 			if i<0: return {}
 			_amend(edits,i,parts[i],"motion","natural")

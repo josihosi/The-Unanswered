@@ -304,6 +304,8 @@ static func _actor(part: Dictionary) -> Dictionary:
 		elif a.actor in ["sweep","thrust","closing_pair"] and part.travel in ["straight_at_enemy","along_aim","ahead_of_me","behind_me","on_hero"]:
 			a.motion = "natural"
 		elif part.travel!="own_gesture":
+			if "grow_as_it_flies" in a.traits:
+				return _error("GESTURE","Gestures use own_gesture. For growth anchored at impact, trigger wave_expands with stay_here on lands_on_ground. It is a spreading ring. No grow_as_it_flies needed.")
 			return _error("GESTURE","These gestures already move. Use own_gesture or choose a travelling shot, disk or living_helper.")
 	if a.copies>1 and a.hero in A.SCALABLE and a.traits.size()<3: _add(a,"divide_power")
 	if a.copies>1 and a.motion in ["stay_here","wear_on_hero"] and a.traits.size()<3 and "single_file" not in a.traits: _add(a,"parallel_row")
@@ -392,7 +394,7 @@ static func _claim(plan: Dictionary, raw: Dictionary, part: Dictionary, i: int) 
 	if part.only_when!="always": needs.append("guard_"+part.only_when)
 	if part.motion in ["orbit_foe","fly_into_orbit"]: needs.append("nearest_frame")
 	if part.actor in ["familiar","projectile"] and part.motion=="seek" and part.toward in ["nearest","natural"]: needs.append("nearest_hit" if not part.foes.is_empty() else "nearest_pick")
-	if part.motion=="stay_here" and actor!="linked_pair": needs.append("stationary")
+	if part.motion=="stay_here" and actor!="linked_pair" and "stationary" not in needs: needs.append("stationary")
 	if part.motion=="visit_defeat_sites": needs.append("traveled_to_site")
 	if part.toward=="only_struck_enemy" and event=="each_paid_hit" and not part.foes.is_empty(): needs.append("same_recipient_later")
 	if part.toward=="different_enemy" and event=="each_paid_hit": needs.append("another_foe")
@@ -851,6 +853,19 @@ static func _addition(plan: Dictionary, score: Dictionary, next: Dictionary, rea
 # A compact actor can have inherited effects and no longer have a parent.
 # Only enable a local edit if this declaration expands to the priced graph.
 static func _editable_score(plan: Dictionary) -> Dictionary:
+	if plan.actions.get("adjusted_by")=="PLANTED_GROWTH":
+		var revised: Dictionary = plan.weave.duplicate(true)
+		var actors := A.steps(plan.actions)
+		for change in plan.alternative.changes:
+			var j: int = change.part-1
+			if change.field!="actor" or j<=0: continue
+			var next: Dictionary = revised.then[j-1].actor_after
+			next.actor = ACTOR.find_key(actors[j].actor)
+			next.travel = "stay_here"
+			next.traits = actors[j].traits.duplicate()
+		var expanded := _expand(revised)
+		if expanded.ok and A.steps(expanded.sketch)==actors and expanded.sketch.then==plan.actions.then: return revised
+		return {}
 	if not plan.actions.then.is_empty(): return {}
 	var id: int = plan.assigned.find(1)
 	if id<0: return {}
@@ -931,8 +946,10 @@ static func change(args: Variant, plan: Dictionary, reading: Dictionary, draft: 
 			# obligation to the survivor by silently renumbering the facts.
 			result.plan.assigned = plan.assigned.duplicate()
 			result.feedback.assigned = result.plan.assigned
-			result.plan.actions.adjusted_by = plan.actions.adjusted_by
+			result.plan.actions.adjusted_by = "CHANGED_STAGE" if not proposal.then.is_empty() else plan.actions.adjusted_by
 			return result
+		if plan.actions.get("adjusted_by")=="PLANTED_GROWTH":
+			result.plan.actions.adjusted_by = "CHANGED_STAGE" if proposal.then!=plan.actions.then else "PLANTED_GROWTH"
 		var addition := _addition(plan,score,result.plan,reading,index)
 		if addition.is_empty(): addition = _attachment(plan,score,result.plan,reading,index)
 		if not addition.is_empty():
@@ -1141,6 +1158,7 @@ static func hint(feedback: Dictionary) -> String:
 		"INTERCEPT_SHAPE": return "Put intercept_enemy_shots on a disk or living_helper. For ordinary damage use absorb_hits."
 		"EXCLUSIVE_CONTACT": return "Use carry_then_release, intercept_enemy_shots or drain_on_return alone. Trigger a second effect from a child, for instance on releases_foe."
 		"APPROACH_ORBIT": return "Use approach_then_circle_foe on cast without row or column. Otherwise choose circle_nearest_foe."
+		"STREAK_SINGLE": return "Use extend_until_miss on one swing or stab at cast. After a landing, wave_expands with stay_here grows at the landing site without grow_as_it_flies. A second rising shot seeks a new landing."
 		"NO_LAP": return "Use circle_hero_clockwise, circle_hero_counterclockwise, circle_nearest_foe, approach_then_circle_foe or orbit_parent. Let that actor finish its turn before the next actor strikes."
 		"NO_FLIGHT","FLIGHT_AIM","SITE_LAYOUT": return "at_aim places one stationary object. For up to three landings use rain_at_aim or arc_to_aim at a selected point, rain_from_above or arc_then_land at a foe. Trigger lands_on_ground on arrival."
 		"RELAY","BOUNCE_COUNT": return "Only a shot or living_helper with a contact effect can pass between enemies. To stay around another helper, choose orbit_parent and describe the loss of a transfer."

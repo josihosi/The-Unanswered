@@ -516,6 +516,8 @@ static func change_note(reason: String) -> String:
 		"REMOVE_HP": return say("One companion has no health bar of its own.","У одного спутника нет своей шкалы здоровья.")
 		"FEWER_CONTACTS": return say("One form strikes fewer times.","Одна из форм наносит меньше ударов.")
 		"FEWER_COPIES": return say("One form appears in fewer copies.","Одна из форм появляется в меньшем числе копий.")
+		"PLANTED_GROWTH": return say("A ring spreads from the landing point instead of a blade strike.","От места приземления расходится кольцо вместо удара клинком.")
+		"CHANGED_STAGE": return say("I added a different follow-up. The original effect is still unconfirmed.","Вторая стадия изменена. Изначальный эффект пока не подтверждён.")
 		"SINGLE_ACTION": return say("I could keep just one action from that combination.","Из этого сочетания я могу сохранить только одно действие.")
 		"OVER_HEAL10": return say("Each healing dose is smaller.","Каждая порция лечения уменьшена.")
 		"OVER_BARRIER": return say("The guards share a smaller shield allowance.","Стражи делят меньший запас защиты.")
@@ -545,6 +547,10 @@ static func _tradeoff(item: Dictionary) -> String:
 		if item.state=="seen" and item.get("judgment","")=="not_testable": return say("Try this version to see how closely it fits.","Попробуй этот вариант и оцени его.")
 		if item.state=="seen": return say("This part is a variation on your request.","Эта часть отличается от просьбы.")
 		if item.state=="unassigned": return say("One requested part is missing.","Одной из запрошенных частей нет.")
+		if "at_landing_site" in missing: return say("I couldn’t verify the landing site.","Не удалось проверить место приземления.")
+		if "distance_gain" in missing: return say("Growth with distance is unconfirmed.","Рост по мере движения не подтверждён.")
+		if "form_thrust" in missing: return say("It doesn’t use the requested thrust.","Заданного колющего удара нет.")
+		if "form_sweep" in missing: return say("It doesn’t use the requested sweep.","Заданного взмаха нет.")
 		if "foreign_followup" in missing or "same_recipient_later" in missing or "same_foe" in missing:
 			return say("A follow-up on the original enemy is unproven.","Повтор по той же цели не подтверждён.")
 		if "previous_actor" in missing or missing.any(func(k):return k.ends_with("_source")):

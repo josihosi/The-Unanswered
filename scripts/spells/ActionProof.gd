@@ -33,6 +33,8 @@ static func _required(contract: Dictionary, a: Dictionary, i: int) -> Array:
 		var emitter: Dictionary = Plan.steps(contract)[Plan.parent(contract,i)]
 		required.append("absorb_source" if emitter.hero in Plan.BARRIERS else "phase_source")
 	else: required.append(SOURCES[when]+"_source")
+	if when=="on_landing" and a.motion=="stay_here" and a.copies==1 and "in_front" not in a.traits:
+		required.append_array(["at_landing_site","stationary"])
 	if when=="after_full_turn": required.append("lap_at_center")
 	if when=="after_full_turn_at_body": required.append("lap_at_body")
 	if when in Plan.REPLACE: required.append_array(["after_parent","replaced_in_place","new_outline"])

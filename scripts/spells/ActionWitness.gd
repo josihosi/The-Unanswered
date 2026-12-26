@@ -185,6 +185,8 @@ func birth(b: Dictionary, root: Dictionary, outlines := []) -> void:
 	if b.frame<0 and b.frame==b.get("trigger_foe",0): note(b.id,"original_frame")
 	if owner>=0:
 		var prior: Dictionary = _objects[b.parent]
+		if b.get("cause")=="land" and prior.has("landing") and b.pos.distance_to(prior.landing)<0.05:
+			note(b.id,"at_landing_site")
 		if b.get("cause")=="lap" and prior.has("lap_point"):
 			# Check the actual birth position against this specific emitter.
 			# Neither the rule name nor another copy proves a launch site.
@@ -496,6 +498,7 @@ func event(kind: String, data: Dictionary) -> void:
 				if data.pos.distance_to(data.hero)<0.1: note(id,"returned_hero")
 			note(id,"return")
 		"land":
+			_objects[id].landing = data.pos
 			note(id,"land")
 			if data.target==0 and _objects[id].has("expected_focus") and data.pos.distance_to(_objects[id].expected_focus)<0.05:
 				note(id,"aim_landing")

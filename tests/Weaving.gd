@@ -79,6 +79,7 @@ func run(runner):
 	if not await _anchor_change(): return false
 	if not await _priced_edit(): return false
 	if not await _recover(): return false
+	if not await _growing_site(): return false
 	if not await _substitute(): return false
 	if not await _expert(): return false
 	return await _fight()
@@ -560,6 +561,31 @@ func _recover() -> bool:
 	await _submit("I want slow energy across several connections")
 	if not await _await_offer("repeated plan"): return false
 	t.check(speaker.handled and s.repairs==2 and speaker.rejected.back().next_tools==["read_wish","decline"] and speaker.requests==6,"duplicate rejection routes to a different editor")
+	return true
+
+func _growing_site() -> bool:
+	var first := part("shot","arc_to_aim",["slow"],{"traits":["smaller"]})
+	var follow := part("swing","own_gesture",["slow"],{"traits":["larger","grow_as_it_flies"]})
+	var pair := idea(first,[after("lands_on_ground",follow)],{"avoid":[{"first_word":1,"last_word":0,"effect":"damage"}]})
+	var trial := W.start(pair,"Growth",Compiler.blank(),{},0,{})
+	var info: Dictionary = trial.feedback.get("counteroffer",{})
+	t.check(trial.ok and info.get("reason")=="PLANTED_GROWTH" and info.original_failure.code=="STREAK_SINGLE" and trial.plan.assigned==[1,2],"prefer a planted expansion over deleting the landing step "+str(info))
+	if info.get("reason")!="PLANTED_GROWTH": return false
+	var acts: Dictionary = trial.plan.actions
+	t.check(acts.then[0].action.actor=="expanding_ring" and acts.then[0].action.motion=="stay_here" and acts.then[0].action.foes==["slow"] and
+		"form_sweep" in trial.reading.facts.essential[1].observations and "distance_gain" in trial.reading.facts.essential[1].observations,"the original requirement and proposed weaker effect stay distinct")
+	var unrelated := pair.duplicate(true)
+	unrelated.then[0].when = "parent_born"
+	var other := W.start(unrelated,"Conditional",Compiler.blank(),{},0,{})
+	t.check(other.feedback.get("counteroffer",{}).get("reason")!="PLANTED_GROWTH","no invented landing")
+	await _new_visit(W.C.MAX_DECISIONS)
+	speaker.script_calls = calls(pair,trial.plan.profiles.front(),["met","met"])
+	await _submit("An arcing shot that slows around its landing site with a growing swipe. No damage.")
+	if not await _await_offer("planted growth counteroffer"): return false
+	var card: Dictionary = s.current_offer()
+	t.check(card.report.adjusted_by=="PLANTED_GROWTH" and card.spell.data.style.fit=="approximate" and card.quote.damage==0 and
+		card.report.action_check.verified_parts.has(2) and card.report.wish_check.unconfirmed==[2] and
+		Lines.change_note("PLANTED_GROWTH") in _labels(),"real landing and payment, unmet weapon shape disclosed "+str(card.report.action_check))
 	return true
 
 func _substitute() -> bool:
