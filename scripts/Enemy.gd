@@ -43,7 +43,7 @@ const ARENA_MAX := Vector2(1290, 1040)
 const HALF_E    := Vector2(16, 16)
 const HALF_BOSS := Vector2(40, 40)
 
-const DAMAGE_INTERVAL  := 0.5
+const Arena := preload("res://scripts/spells/Battlefield.gd")
 const DROP_SCENE        := preload("res://scenes/Drop.tscn")
 const FLOAT_TEXT_SCENE  := preload("res://scenes/FloatText.tscn")
 const ENEMY_BULLET_SCENE := preload("res://scenes/EnemyBullet.tscn")
@@ -123,7 +123,7 @@ func advance(delta: float, player: Node2D) -> void:
 		velocity = directed * speed * slow_factor
 		move_and_collide(velocity*delta)
 		_clamp_to_arena()
-		if order in ["veil","lure"]: _check_player_contact(delta,player)
+		if Arena.contact_order(order): _check_player_contact(delta,player)
 		return
 	if _dashing:
 		_update_dash(delta)
@@ -147,14 +147,10 @@ func _clamp_to_arena() -> void:
 	global_position.y = clampf(global_position.y, ARENA_MIN.y + half.y, ARENA_MAX.y - half.y)
 
 func _check_player_contact(delta: float, player: Node2D) -> void:
-	var contact_dist := 60.0 if is_boss else 30.0
-	if global_position.distance_to(player.global_position) < contact_dist:
-		damage_timer += delta
-		if damage_timer >= DAMAGE_INTERVAL:
-			damage_timer = 0.0
-			player.call("take_damage", damage)
-	else:
+	damage_timer = Arena.contact_clock(damage_timer,delta,global_position.distance_to(player.global_position),is_boss)
+	if damage_timer >= Arena.CONTACT_INTERVAL:
 		damage_timer = 0.0
+		player.call("take_damage", damage)
 
 # The sole damage and reward path for every weapon and spell. Record the
 # transition before a lethal boss hit can synchronously close the arena.

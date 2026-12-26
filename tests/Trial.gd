@@ -69,6 +69,35 @@ func _practice() -> bool:
 	t.check(shop.trial==null and active.stopped and s.phase=="closed" and not book.settled,"visit teardown owns practice")
 	return true
 
+func _contact(room: Room) -> void:
+	var world := room.world
+	for order in ["","lure","veil","charm","panic","transfigure"]:
+		world.foes.clear()
+		world.add(1,world.caster+Vector2.RIGHT*29)
+		var hp := world.hp
+		room._foes()
+		var hits := []
+		for tick in 40:
+			world.direct(1,order,Vector2.ZERO)
+			var before := world.hp
+			room._foes()
+			if world.hp!=before: hits.append(tick+1)
+		var expected := ([30] if order=="" else [31]) if order in ["","veil","lure"] else []
+		t.check(hits==expected and world.hp==hp-4*expected.size(),order+" continuous contact and order transition")
+	for boss in [true,false]:
+		var reach := 60 if boss else 30
+		world.foes.clear()
+		world.add(1,world.caster+Vector2.RIGHT*(reach-1),100,boss)
+		var hp := world.hp
+		for tick in 26: room._foes()
+		world.foes[1].pos.x += 1
+		room._foes()
+		world.foes[1].pos.x -= 1
+		for tick in 30: room._foes()
+		t.check(world.hp==hp,"leaving reach resets time")
+		room._foes()
+		t.check(world.hp==hp-4,"contact restarts inside boss or normal threshold")
+
 func _controls() -> void:
 	for trigger in ["hurt","auto","weapon_hit"]:
 		var pickup := V.piece("field","follow_owner",V.PASSIVE,{"aim":"radial",
@@ -88,6 +117,7 @@ func _controls() -> void:
 			trigger+" actual health loss and test-only collection")
 		room.restart()
 		t.check(room.world.wallet==0 and room.world.materials.size()==6 and room.runtime.tick==-1,"reset test state")
+		if trigger=="auto": _contact(room)
 		room.stop()
 		room.queue_free()
 	await _frame()

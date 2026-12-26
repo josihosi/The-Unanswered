@@ -32,6 +32,15 @@ var materials := {}
 var wallet := 0
 const OWNER_HALF := Vector2(18,18)
 const MATERIAL_SCAN := 128
+const CONTACT_INTERVAL := 0.5
+
+# The fight and Try spell both require continuous reach. A decoy
+# redirects a monster without disabling its contact damage.
+static func contact_order(order: String) -> bool:
+	return order in ["","veil","lure"]
+
+static func contact_clock(previous: float, delta: float, distance: float, boss: bool) -> float:
+	return previous+delta if distance < (60.0 if boss else 30.0) else 0.0
 
 func hide_owner(value: bool) -> void:
 	concealed = value
@@ -50,6 +59,7 @@ func targetable(id: int) -> bool:
 func direct(id: int, order: String, direction: Vector2) -> void:
 	if not foes.has(id) or foes[id].boss: return
 	foes[id].radius = 8.0 if order=="shrink" else 16.0
+	if foes[id].order!=order: foes[id].contact_time = 0.0
 	foes[id].order = order
 	foes[id].direction = direction
 

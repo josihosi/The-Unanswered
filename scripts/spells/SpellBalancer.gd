@@ -156,7 +156,8 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 				distance = d
 				w.focus = f.pos
 				aim = w.caster.direction_to(f.pos)
-			if not denied and f.order in ["","veil","lure"] and d < f.radius+12 and contact.get(id,-1)<=clock:
+			# Normalized pressure per second for pricing, not the preview's hit clock.
+			if not denied and Arena.contact_order(f.order) and d < f.radius+12 and contact.get(id,-1)<=clock:
 				contact[id] = clock+60
 				var paid: float = runtime.absorb(4.0) if runtime else 4.0
 				if runtime and paid>0 and clock+1<LENGTH: runtime.hurt()

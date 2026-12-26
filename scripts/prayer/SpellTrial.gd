@@ -27,7 +27,6 @@ var _seed_value: int
 var _speed: float
 var _quiet: bool
 var _balls := []
-var _contacts := {}
 var _clock := 0
 var _next: Button
 var _status: Label
@@ -107,7 +106,6 @@ func restart() -> void:
 	world.before = world.caster
 	_clock = 0
 	_balls.clear()
-	_contacts.clear()
 	runtime = Runtime.new(_checked,world)
 	view = View.new()
 	field.add_child(view)
@@ -153,7 +151,6 @@ func stop() -> void:
 	set_physics_process(false)
 	if runtime!=null: runtime.stop()
 	_balls.clear()
-	_contacts.clear()
 
 func _exit_tree() -> void:
 	stop()
@@ -177,9 +174,11 @@ func _foes() -> void:
 		var step: Vector2 = heading*(0.50 if f.boss else 0.85)*(1.0-f.slow/100.0)
 		var pad := Vector2.ONE*float(f.radius)
 		f.pos = (f.pos+step).clamp(Arena.ARENA.position+pad,Arena.ARENA.end-pad).snapped(Vector2.ONE/256)
-		if f.order in ["","veil"] and world.caster.distance_to(f.pos)<f.radius+12 and _contacts.get(id,-1)<=_clock:
-			_contacts[id] = _clock+60
-			var loss := runtime.absorb(4.0)
+		if not Arena.contact_order(f.order): continue
+		f.contact_time = Arena.contact_clock(f.get("contact_time",0.0),1.0/60.0,world.caster.distance_to(f.pos),f.boss)
+		if f.contact_time>=Arena.CONTACT_INTERVAL:
+			f.contact_time = 0.0
+			var loss := runtime.absorb(f.damage)
 			world.hp -= loss
 			if loss>0 and world.hp>0: runtime.hurt()
 
