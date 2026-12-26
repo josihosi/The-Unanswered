@@ -145,9 +145,13 @@ func birth(b: Dictionary, root: Dictionary, outlines := []) -> void:
 	_bearings[b.id] = b.dir
 	note(b.id,"present")
 	if b.dir.dot(b.get("facing",Vector2.ZERO))>0.98: note(b.id,"facing")
-	if root.get("stride",0)>0:
-		if root.stride%3==0: note(b.id,"stride_3")
-		if root.stride%5==0: note(b.id,"stride_5")
+	# A common multiple proves neither cadence by itself. Attribute a
+	# counted step only to the rule that fired and its own descendants.
+	var interval: int = b.get("stride_interval",0)
+	if owner>=0: interval = _objects[b.parent].get("stride_interval",0)
+	if interval>0 and root.get("stride",0)>0 and root.stride%interval==0:
+		row.stride_interval = interval
+		note(b.id,"stride_"+str(interval))
 	if b.get("roll_source",false): note(b.id,"roll_source")
 	if b.get("aimed",false): note(b.id,"aim_site")
 	if b.frame<0 and b.frame==b.get("trigger_foe",0): note(b.id,"original_frame")

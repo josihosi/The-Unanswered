@@ -135,6 +135,59 @@ func _escape() -> bool:
 	t.check("move_to_safety" not in locked["$defs"].action.properties.hero.enum,"an explicit movement ban still applies")
 	return true
 
+func _walk_intervals() -> void:
+	# Step 15 is divisible by both intervals. An ordinary observed cast
+	# must be attributed to the condition of its own launch rule.
+	for interval in [3,5]:
+		var wanted := "every_third_step" if interval==3 else "every_fifth_step"
+		var other := "every_fifth_step" if interval==3 else "every_third_step"
+		var asked := R.clause("creation","wave","any",wanted)
+		var wrong := R.clause("creation","wave","any",other)
+		var actor := V.act("area","wear_on_hero",["slow"],"nothing",{"only_when":other})
+		var proposal := V.sketch(actor,[],{"trigger":"auto"})
+		var s := setup([asked],proposal,[1],"quick")
+		if not _test(s,"correct walking interval"): return
+		var w := World.new()
+		w.add(1,w.caster+Vector2.RIGHT*36,100000)
+		var rt := Runtime.new(s.review,w)
+		rt.monitor = Observer.new()
+		var launches := []
+		for tick in 48*15:
+			w.before = w.caster
+			w.caster.x += 1 if tick%200<100 else -1
+			rt.step()
+			for e in rt.events:
+				if e.kind=="cast": launches.append(e.stride)
+		var facts := rt.monitor.result()
+		t.check(rt.strides==15 and launches==([3,6,9,12,15] if interval==3 else [5,10,15]),
+			"real launch cadence "+str(interval)+" "+str(launches))
+		t.check(M.assess(R.read([asked]),facts,[1]).unconfirmed.is_empty() and
+			M.assess(R.read([wrong]),facts,[1]).unconfirmed==[1],"a shared multiple cannot certify a different cadence")
+		rt.stop()
+
+func _walk_lineage() -> void:
+	var actor := V.act("area","wear_on_hero",["slow"])
+	var plan := V.sketch(actor,[V.after("also_on_cast",actor.duplicate(true)),V.after("when_parent_appears",actor.duplicate(true),"first")])
+	var a := R.clause("creation","appear","any","every_third_step")
+	var b := R.clause("creation","appear","any","every_fifth_step")
+	var s := setup([a,b],plan,[1,2],"quick")
+	if not _test(s,"independent step branches"): return
+	var w := World.new()
+	w.add(1,w.caster+Vector2.RIGHT*20,50000)
+	var rt := Runtime.new(s.review,w)
+	rt.monitor = Observer.new()
+	for tick in 48*15:
+		w.before = w.caster
+		w.caster.x += 1 if tick%200<100 else -1
+		rt.step()
+	var seen := rt.monitor.result()
+	t.check(rt.strides==15 and not seen.episodes.is_empty() and seen.episodes.back().size()==3,
+		"the two independent parents and a child share the fifteenth stride")
+	for i in [1,2,3]:
+		var missing: Array = M.assess(R.read([a,b]),seen,[i,i]).unconfirmed
+		t.check(missing==([1] if i==2 else [2]),"only the actual child inherits the walking gate of part one "+str(i))
+	rt.stop()
+
 func _walking() -> bool:
 	for interval in [3,5]:
 		var clauses := R.read([R.clause("creation","wave","any","every_third_step" if interval==3 else "every_fifth_step")])
@@ -243,6 +296,8 @@ func _passenger() -> void:
 func run(runner) -> bool:
 	t = runner
 	_reach()
+	_walk_intervals()
+	_walk_lineage()
 	_passenger()
 	if not await _visits(): return false
 	if not await _segment(): return false

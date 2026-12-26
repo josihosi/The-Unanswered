@@ -250,9 +250,9 @@ func _pose(i: int, c: Dictionary) -> void:
 		var j := i
 		while j>0 and sketch.then[j-1].when!="also_on_cast": j = Actions.parent(sketch,j)
 		var origin: Dictionary = parts[j]
-		if origin.only_when in ["always","moving","still"]+PERIODS:
+		if origin.only_when in ["always","moving","still"]+PERIODS or Actions.Choices.STEPS.has(origin.only_when):
 			_assign(j,origin,"only_when",c.when)
-			if i!=j and a.only_when==c.when: _assign(i,a,"only_when","always")
+			if i!=j and Actions.Choices.STEPS.has(a.only_when): _assign(i,a,"only_when","always")
 			if "automatic" not in forbidden: _assign(0,sketch,"trigger","auto")
 	if c.when in PERIODS and i>0 and sketch.then[i-1].when!="also_on_cast" and a.only_when=="always":
 		_assign(i,a,"only_when",c.when)

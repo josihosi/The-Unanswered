@@ -374,6 +374,10 @@ static func _prepare(engine, root: Dictionary, r: Dictionary, e: Dictionary, tar
 						engine.planned_id(ctx.new.size()))
 					if engine.monitor:
 						b.cause = e.name
+						# The walking gate belongs to this accepted rule. Other
+						# actions can share the cast without sharing its condition.
+						if Choices.STEPS.has(r.get("condition","")):
+							b.stride_interval = Choices.STEPS[r.condition]
 						if e.has("peer"): b.peer = e.peer
 						engine.monitor.context(b,a,e,root,engine.world,ctx.get("selection",[]),at)
 					if def.has("hinge"): Dynamics.Geometry.close_blade(b,j)
