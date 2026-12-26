@@ -69,10 +69,25 @@ A local JSON file alone cannot authenticate its origin.
 
 On the action route, inspect the following records in sequence.
 
+* `WISH` records the first interpretation before design choices. Each
+  item cites the original word span with one-based inclusive indices.
+  Use the private, independently authored prompt to check those citations.
+  Compare the reading with the player’s words before considering later
+  choices. A missing action or a different subject here is a reading error.
 * `RESOLVED` gives the game’s normalized action list, parents, conditions,
   trigger, declared limits and priced profiles. Compare each revision with
   the independent criteria. A wrong actor or missing verb here is already
   a fidelity problem even if the rest of the run is flawless.
+* The `assigned` array gives each clause's intended part in reading order.
+  Zero records an unavailable part. `relations` shows game adjustments before
+  pricing. An amendment may be rolled back if it loses a demonstrated effect.
+  In that case, use the last successfully checked revision.
+* `COMPARISON` separates the model's judgments from the engine's measurements.
+  Neither a self-assessment nor a card is a combat result.
+* `EVIDENCE wish_payoffs` checks the original clauses in wave two, including
+  explicit negative controls, event order and actor identities. Read the
+  underlying trace for contradictions, omissions in the interpretation,
+  and effects that changed after the upgrade.
 * `CHECKED` includes the selected profile and the action evidence from paired
   trial fights. Look at any missing part and the reason before accepting a
   proposed trade. Effects seen only in trials remain unverified in the wave.

@@ -141,7 +141,8 @@ static func validate(d: Dictionary) -> Dictionary:
 		if not d.get(key) is String or d[key].length()!=64 or not d[key].is_valid_hex_number(false): return {}
 	if d.get("route") not in Log.KINDS or not d.get("requests") is int: return {}
 	if d.route.begins_with("live-"):
-		if not Log.Wire._model(d.get("model")) or d.requests<=0 or d.requests>16: return {}
+		var limit: int = C.MAX_DECISIONS*2 if d.route=="live-prayer" else 16
+		if not Log.Wire._model(d.get("model")) or d.requests<=0 or d.requests>limit: return {}
 	elif d.get("model")!="OFFLINE" or d.requests!=0: return {}
 	if not d.get("source") is Dictionary or not d.get("upgrades") is Array or not d.get("stats") is Dictionary: return {}
 	if d.upgrades.size()>1: return {}

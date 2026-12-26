@@ -146,7 +146,11 @@ a prayer or a command line. The only service destination is
 through `HTTPS_PROXY` with an HTTP host and port. TLS verification stays enabled.
 
 Open **Pray**, select **Enable Luna**, then **Send**. Enable alone sends nothing.
-The short design route takes three calls when it works on the first try.
+The short design route takes four calls when it works on the first try.
+Luna identifies your essential requests before designing anything. The
+game checks the proposed spell in twelve trial fights. Check any warning on
+the card and try the spell before binding. The game can verify a hit or
+a completed orbit, but only you can judge whether the shape looks right.
 One wish and its clarifications share a limit of 20 billable API calls. A new
 wish or a change to an issued offer starts another allowance. Your prayer, replies
 for the current draft, relevant spell details and recent combat totals go to

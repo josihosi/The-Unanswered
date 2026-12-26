@@ -33,20 +33,32 @@ Pause with **Esc**.
 * `scripts/prayer/` manages the audience, strict Responses function calls,
   cancellation, deadlines, stale replies and English/Russian offer cards.
   The game writes the displayed dialogue from validated information.
-* The usual route in `DesignTools.gd` is three decisions. `sketch_action`
+* The short route takes four decisions. Before any design tools appear,
+  `read_wish` records one to four essential actions in order, each tied to
+  a span of the actual request. The game preserves those words for the
+  conversation. Only bounded terms and word indices can enter diagnostics.
+  `sketch_action` assigns a part number to each phrase and
   describes one actor and up to three related actions. Each names its
   movement, recipient, trigger, conditions, effect on foes and effect on
   the hero. It also sets activation, exclusions, omissions and an animated
   figure. The game resolves defaults and prices complete options.
   `compose_action` chooses a legal profile and optional secondary artwork.
-  `offer` references a tested proposal and declares any further omissions.
-* The model can amend one resolved action before building. Some conflicting
+  `offer` references a tested proposal, compares it to the original phrases
+  in order and declares any further omissions. A model's own assessment
+  can add a caveat. It cannot override a failed measurement.
+* The model can amend a resolved action before or after testing. Some conflicting
   choices return a priced adjustment. It takes an explicit decision to
   accept that change, which the card discloses. A trial with missing evidence
   can prompt one new profile. The game keeps the earlier proposal if the
   change fails to improve the measured result. The separate `sketch` and
   `compose` route supports custom stages and links. `precision_cast` opens
   the detailed editor for channels, gates, shared damage and prior launches.
+* `WishBinding.gd` applies compatible relational constraints to the assigned
+  forms before pricing. Examples include the direction of a force, a full
+  turn before release, a player's continuous stay inside a field, and the
+  target of a handoff. Unsupported actions and missing measurements remain
+  visible on the offer. `WishMeasure.gd` compares the locked clauses directly
+  with observed events, independently of the action plan.
 * `ActionWitness.gd` records which spawned actor, target and event actually
   produced a consequence. `ActionProof.gd` checks the model's requested
   relationships against these observations. An attack that lands early
@@ -91,7 +103,10 @@ Pause with **Esc**.
   A forced enemy impact and a projectile reflection have separate triggers.
   Some forms can grow or gain speed from earned events within the current wave.
   A short player backtrack retraces walked positions without rolling back state.
-* `SpriteLayout.gd` fits geometric parts to sockets. `SpellComposer.gd`
+* `SpriteLayout.gd` fits geometric parts to sockets. `SpriteEmphasis.gd`
+  adjusts the relative dimensions and movement of the defining feature.
+  Each pose must pass the raster checks, including any fallback placement.
+  `SpellComposer.gd`
   derives valid paths, references, recipients and finite execution limits
   from each group. Neither reads player words or selects named recipes.
   A group commits together or returns a diagnostic without changing the draft.
@@ -202,8 +217,9 @@ production adapter to negotiate one branching web, request one change, bind an
 offer, choose an upgrade and exercise it in wave two. It stops at a combined
 16-request ceiling. For an independent prayer, use `tools/verify-live.sh --live-prayer`
 instead. Type one fictional wish and one optional revision on separate lines.
-Leave the second line empty for a single wish with a 12-request ceiling. A
-revision shares the 16-request ceiling. The test pilot can accept up to two
+Leave the second line empty for one wish with the normal 20-request ceiling.
+An explicit revision starts a separate allowance of up to 20 requests.
+The test pilot can accept up to two
 editable suggestions in response to distinct clarification questions. In the
 game, each message waits for the player to press Send.
 
