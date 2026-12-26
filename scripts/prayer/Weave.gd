@@ -628,8 +628,16 @@ static func compact(name: String,feedback: Dictionary) -> Dictionary:
 				if feedback.simulation.has(key): result.simulation[key] = feedback.simulation[key]
 		if feedback.has("action_check") and not feedback.action_check.unverified.is_empty(): result.unverified = feedback.action_check.unverified
 		if feedback.has("wish_check"):
-			result.absent_in_trials = feedback.wish_check.items.filter(func(item):return item.state!="seen").map(func(item):
-				return {"part":item.part,"missing":item.missing})
+			var items: Array = feedback.wish_check.items
+			result.absent_in_trials = []
+			for i in items.size():
+				var item: Dictionary = items[i]
+				if item.state=="seen": continue
+				if item.has("part"):
+					result.absent_in_trials.append({"part":item.part,"missing":item.missing})
+				else:
+					# Keep the original 1-based in_order index when no actor was observed.
+					result.absent_in_trials.append({"requirement":i+1,"state":item.state,"missing":item.missing})
 		result.next = "Compare one real trial to the original prayer. Ticks are relative to cast. Check order, who acts and who is affected, even when no checks failed."
 	else:
 		keys += ["actors","profiles"]

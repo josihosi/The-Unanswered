@@ -83,7 +83,27 @@ static func correction(index: int, replacement: Dictionary, drawing := 1, when :
 	replacement.erase("last_word")
 	return ["change_part",{"drawing":drawing,"part":index,"replacement":replacement,"when":when,"parent":parent}]
 
+func _trial_feedback() -> void:
+	# A substitute can drop a clause between two requirements on the same actor.
+	var wish := R.read([R.clause("foe","take_damage"),R.clause("foe","burn"),R.clause("foe","slow")])
+	var proof := {"episodes":[[[1,-1,["present","damage"]]]]}
+	var check := Measure.assess(wish,proof,[1,0,1])
+	var expected := [{"requirement":2,"state":"unassigned","missing":["unassigned"]},{"part":1,"missing":["slow"]}]
+	var session := Session.new()
+	session._transcript.append({"name":"illustrate","feedback":{"ok":true,"wish_check":check}})
+	t.check(session._history()[0].feedback.absent_in_trials==expected,"preserve original requirement position and observed part")
+	session._transcript.append({"name":"change_part","feedback":{"ok":false,"code":"UNCHANGED"}})
+	t.check(session._history()[0].feedback.absent_in_trials==expected,"rebuilding accepted history preserves the gap")
+	t.check(check.unconfirmed==[2,3] and not check.items[1].has("part"),"reporting cannot bind or confirm an omitted requirement")
+	session.free()
+	var extras := R.read([R.clause("creation","appearance_only"),R.clause("player","gain_energy"),R.clause("foe","burn")])
+	var gaps: Array = W.compact("illustrate",{"wish_check":Measure.assess(extras,{},[1,0,2])}).absent_in_trials
+	t.check(gaps==[{"requirement":1,"state":"visual","missing":["recognition"]},
+		{"requirement":2,"state":"unavailable","missing":["gain_energy"]},
+		{"requirement":3,"state":"unseen","missing":["present","fire_tick"]}],"never invent a witnessed actor for an unobserved requirement")
+
 func _protocol() -> void:
+	_trial_feedback()
 	var initial := idea(part("shot","ahead_of_me",["poison"]))
 	var source := "A venom arrow across the floor"
 	var state := W.start(initial,source,Compiler.blank(),{},0,{})
