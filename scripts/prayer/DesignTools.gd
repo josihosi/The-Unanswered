@@ -156,8 +156,21 @@ static func _composition(handle: int, wire: bool, avoid := []) -> Dictionary:
 		var pulses: Dictionary = full.properties.connections.items.properties.pulse
 		defs.pulse = pulses.items
 		pulses.items = {"$ref":"#/$defs/pulse"}
+		# Hoist deep records out of the indented anyOf lists that the
+		# service can echo. Reuse each intact tagged variant including its
+		# restrictions. Nothing is inferred from its name or merged here.
+		for group in ["form","contact","options","appearance"]:
+			var variants: Array = defs[group].anyOf
+			for i in variants.size():
+				var record: Dictionary = variants[i]
+				if record.properties.size()<3: continue
+				var tag: Dictionary = record.properties.kind
+				var key: String = "as_"+tag.get("const",group+"_"+str(i+1))
+				defs[key] = record
+				variants[i] = {"$ref":"#/$defs/"+key}
 		full["$defs"] = defs
 		var choices := {"contour":C._enum(Layout.SHAPES),"pigment":C._enum(C.PALETTES),
+			"path":motion.path,"event":C._enum(events),"condition":C._enum(Options.Choices.FOE+Options.Choices.GENERAL),
 			"contact_effect":C._enum(allowed),"affinity":C._enum(ELEMENTS),
 			"count":C._enum([1,2,3]),"pace":motion.speed,"pose":Options.cue().pose,
 			"signal_time":Options.signal_shape(avoid).when,"visual":C._enum(Options.PATTERNS),
