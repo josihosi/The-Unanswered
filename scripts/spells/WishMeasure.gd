@@ -65,6 +65,7 @@ static func _action(c: Dictionary) -> String:
 	return action
 
 static func _tests(c: Dictionary,action: String) -> Array:
+	if c.has("observations"): return c.observations.duplicate()
 	var tests := [action]
 	if c.has("turn"): tests.append(c.turn)
 	for check in CARRIERS.get(c.get("via","any"),[]):
@@ -168,7 +169,7 @@ static func _rejects(c: Dictionary,witness: Dictionary) -> Dictionary:
 	elif c.subject=="foe" and c.reference=="hero" and c.action in ["be_pushed","be_pulled"]:
 		counter = "toward_hero" if c.action=="be_pushed" else "away_from_hero"
 	var size := "lost_oversize" if c.extent=="bigger" else "lost_undersize" if c.extent=="smaller" else ""
-	var same: bool = c.when=="after_previous" and c.subject=="foe" and c.reference=="original_victim"
+	var same: bool = (c.when=="after_previous" and c.subject=="foe" and c.reference=="original_victim") or "same_recipient_later" in c.get("observations",[])
 	if same or counter!="" or c.reference in CONTROLS or c.when=="after_full_turn" or size!="":
 		for episode in witness.get("episodes",[]):
 			for row in episode:
@@ -201,7 +202,7 @@ static func _variety(witness: Dictionary, needs: Array) -> Dictionary:
 	return forms
 
 static func _one(c: Dictionary, witness: Dictionary, previous: Dictionary, hits: Dictionary, part: int, linked := false) -> Dictionary:
-	var verb := _action(c)
+	var verb: String = c.observations[0] if c.has("observations") else _action(c)
 	if c.action in ["appearance_only","multicolor"]: return {"state":"visual","observed":[],"missing":["recognition"]}
 	if verb=="" or c.action in UNSUPPORTED or c.when in UNSUPPORTED or c.extent in UNSUPPORTED:
 		return {"state":"unavailable","observed":[],"missing":[c.when if c.when in UNSUPPORTED else c.extent if c.extent in UNSUPPORTED else c.action]}
@@ -220,6 +221,7 @@ static func _one(c: Dictionary, witness: Dictionary, previous: Dictionary, hits:
 			if part>0 and row[0]!=part: continue
 			var missing := []
 			var observed := []
+			if c.get("parent_part",0)>0 and (row[1]<0 or episode[row[1]][0]!=c.parent_part): missing.append("previous_actor")
 			var fact := _find(verb,row,witness)
 			for test in needs:
 				var got := _find(test,row,witness)
@@ -230,7 +232,7 @@ static func _one(c: Dictionary, witness: Dictionary, previous: Dictionary, hits:
 				else: missing.append("distinct_periodic_branches")
 			if c.when=="after_previous" and not _order(row,i,episode,previous.get(n,{}),fact): missing.append("later_in_same_lineage")
 			if c.when=="after_landing" and linked and not previous.get(n,{}).has(row[1]): missing.append("previous_actor")
-			if c.when in ["after_full_turn","after_handoffs"]:
+			if c.when in ["after_full_turn","after_handoffs"] and not c.has("observations"):
 				var cause := "full_turn" if c.when=="after_full_turn" else "handoff"
 				if linked and not previous.get(n,{}).has(row[1]): missing.append("previous_actor")
 				if row[1]<0 or cause not in episode[row[1]][2]: missing.append("parent_"+cause)
@@ -318,7 +320,7 @@ static func assess(wish: Dictionary,witness: Dictionary, assigned := []) -> Dict
 		var requirement: Dictionary = c
 		# Ordering an effect after a circuit or a transfer implies the
 		# predecessor finished. Seeing it start is insufficient.
-		if i>0 and c.when=="after_previous":
+		if i>0 and c.when=="after_previous" and not c.has("observations"):
 			var earlier: Dictionary = wish.essential[i-1]
 			if earlier.action in ["land","rise"]: requirement = c.merged({"when":"after_landing"},true)
 			elif earlier.action=="circle": requirement = c.merged({"when":"after_full_turn"},true)

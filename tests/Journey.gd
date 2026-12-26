@@ -497,12 +497,7 @@ func _negotiate_open() -> bool:
 		# Exercise the same priced action route as a new prayer. This
 		# offline fixture never runs on a connected turn.
 		# Defer the UI test class until Godot has installed its autoloads.
-		var fixture = load("res://tests/ActionFlow.gd")
-		var pulse: Dictionary = fixture.act("projectile","fly",["hurt","slow"])
-		var reading = load("res://tests/WishFlow.gd")
-		var clauses := [reading.clause("creation","fly","any","any","smaller",1,5),reading.clause("foe","slow","any","on_hit","any",7)]
-		pulse.traits = ["smaller"]
-		session.provider.script_calls = reading.flow(reading.read(clauses),fixture.sketch(pulse),["met","met"],"far")
+		session.provider.script_calls = load("res://tests/Weaving.gd").example()
 	if not await _send(custom_wish): return false
 	if live and not session.provider.capabilities().verified: return false
 	if not live and not session.provider.handled: return false

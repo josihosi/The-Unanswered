@@ -11,7 +11,11 @@ func remaining(maximum: int) -> int:
 	if request_limit<=0: return maximum
 	return clampi(request_limit-requests,0,maximum)
 
-# The live author always reads the request before seeing build tools.
+# New prayers start on the cited action page. Advanced edits of an
+# existing offer retain their detailed reading and original graph.
+func starts_direct() -> bool:
+	return true
+
 func needs_reading() -> bool:
 	return true
 
