@@ -7,6 +7,7 @@ signal focus_requested(place: String)
 # function arguments, correlation IDs or raw envelopes enter this signal.
 signal decision_complete(operation: String, outcome: String)
 
+const Waves := preload("res://scripts/WaveManager.gd")
 const Adapter := preload("res://scripts/prayer/ModelAdapter.gd")
 const Luna := preload("res://scripts/prayer/LunaAdapter.gd")
 const C := preload("res://scripts/spells/SpellContract.gd")
@@ -254,6 +255,17 @@ func _previous_launch(compact: bool) -> Dictionary:
 		for key in ["bodies","payloads","rules","channels"]: info[key] = previous.effective[key]
 	return info
 
+# Read the same roster that spawns enemies. A useful specialist may be
+# dormant next wave even if its condition did work in the test arena.
+static func wave_limits(d: Dictionary, wave: int) -> Array:
+	var limits := []
+	var boss := Waves._find_boss_def(wave)
+	if boss.is_empty() and d.rules.any(func(r):return r.get("condition")=="boss"):
+		limits.append("no_boss")
+	if boss.get("ability")!="shoot" and d.rules.any(func(r):return r.event=="catch"):
+		limits.append("no_shots")
+	return limits
+
 func _snapshot() -> Dictionary:
 	var current := {}
 	if book.equipped!=null:
@@ -263,7 +275,8 @@ func _snapshot() -> Dictionary:
 	return {"wish":initial,"latest":latest,"mode":mode,"clarification_axis":axis,"language":_language,
 		"editing":_plan if _page=="design" else draft,"equipped":current,"previous_launch":_previous_launch(_page=="design"),
 		"last_wave":book.last_wave,
-		"next_wave":_next_wave,"boss":_next_wave%5==0,"rules":C.RULES,"decision_limit":turn_limit,
+		"next_wave":_next_wave,"boss":_next_wave in Waves.BOSS_WAVES,
+		"incoming_enemy_shots":Waves._find_boss_def(_next_wave).get("ability")=="shoot","rules":C.RULES,"decision_limit":turn_limit,
 		"pending_change":_pending_change if mode in ["reply","continue"] else "",
 		"answered_axes":_answered.duplicate(),"previous_answers":_answers.duplicate()}
 
@@ -559,6 +572,11 @@ func _balanced(proof: Dictionary) -> void:
 			"damage":proof.damage,"avoided":proof.avoided,"heal":proof.healing}
 		if call.name in Design.REVIEW:
 			edit.feedback.simulation.observed_events = proof.cues.keys()
+			var inactive := wave_limits(edit.draft,_next_wave)
+			if not inactive.is_empty():
+				edit.feedback.inactive_next_wave = inactive
+				edit.feedback.advice = "These conditions cannot fire next wave. Keep explicitly requested specialties. For a general wish, add an independent payoff on ordinary enemies or a barrier. A strong enemy does not need to be a boss."
+				if not _plan.has("behavior"): edit.plan.retry_fit = true
 			var uncertain := Evidence.unobserved(edit.draft,proof)
 			if not uncertain.is_empty():
 				edit.feedback.simulation.not_confirmed = uncertain
@@ -607,7 +625,7 @@ func _balanced(proof: Dictionary) -> void:
 	for lock in gaps:
 		if lock.rule not in checked.missing and [lock.part,lock.rule] not in checked.not_confirmed:
 			checked.not_confirmed.append([lock.part,lock.rule])
-	checked.limits = Design.Intent.limits(edit.spell.data.effective,checked.missing)
+	checked.limits = Design.Intent.limits(edit.spell.data.effective,checked.missing)+wave_limits(edit.spell.data.effective,_next_wave)
 	checked.unmatched = Design.Intent.missing(edit.spell.data.effective,_requirements,proof)
 	var unverified: Array = checked.not_confirmed.filter(func(m):return m[1] in _requirements.get("essentials",[]))
 	var caveats: Array = checked.missing + unverified.map(func(m):return m[1])

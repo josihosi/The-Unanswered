@@ -383,6 +383,10 @@ static func caution(report: Dictionary, detailed := false) -> String:
 			subject = "%s %d · %s"%[source,absi(item[0]),subject]
 		if not unconfirmed.has(subject): unconfirmed.append(subject)
 	var parts := PackedStringArray()
+	if "no_boss" in limits:
+		parts.append(say("Boss-only effects won’t trigger next wave.","В следующей волне нет босса, эффекты против него не сработают."))
+	if "no_shots" in limits:
+		parts.append(say("No enemy shots to catch next wave.","В следующей волне нет вражеских выстрелов для перехвата."))
 	if "near_wall" in limits:
 		parts.append(say("A wall within 96 px can wake this magic. It cannot change terrain or sense darkness.",
 			"Эта магия чувствует стену в радиусе 96 пкс. Она не меняет местность и не распознаёт тьму."))

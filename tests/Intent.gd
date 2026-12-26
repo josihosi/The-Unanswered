@@ -151,6 +151,26 @@ func _retain() -> bool:
 	Ui.language = "en"
 	return true
 
+func _threats() -> bool:
+	var ward := V.piece("field","follow_owner",{"kind":"intercept","shots":2},{"aim":"radial"})
+	var pulse := B.pulse(["slow"],[B.guard("boss","hit")])
+	var boss := X.compose(pulse)
+	var catch := X.compose(ward)
+	if not boss.ok or not catch.ok:
+		t.check(false,"specialist prerequisites")
+		return false
+	t.check(Session.wave_limits(boss.draft,2)==["no_boss"] and Session.wave_limits(boss.draft,5).is_empty() and
+		Session.wave_limits(catch.draft,5)==["no_shots"] and Session.wave_limits(catch.draft,10).is_empty(),
+		"actual roster controls availability, including bosses without shots")
+	await _new_visit(6)
+	speaker.script_calls = V.steps(V.sketch(),V.behavior(ward))
+	await _submit("Catch enemy projectiles for me.")
+	if not await _await_offer("specialty warning"): return false
+	t.check("no_shots" in s.current_offer().report.limits and "No enemy shots" in _labels() and
+		not speaker.context.incoming_enemy_shots and s.current_offer().report.blocked>0,
+		"a real practice interception does not imply hostile shots in the next wave")
+	return true
+
 func _bindings() -> bool:
 	var sk := V.sketch()
 	for invalid in [[{"rule":"script","part":1}],[{"rule":"return","part":0}],
@@ -226,7 +246,7 @@ func run(runner):
 	Ui.language = "en"
 	_targets()
 	if not await _correct() or not await _limits() or not await _retain(): return false
-	if not await _bindings(): return false
+	if not await _bindings() or not await _threats(): return false
 	shop.continue_btn.pressed.emit()
 	await _frame()
 	return game.game_state=="fight"

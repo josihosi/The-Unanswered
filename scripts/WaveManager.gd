@@ -251,7 +251,7 @@ func _spawn_boss(pos: Vector2, def: Dictionary) -> void:
 	enemy.global_position = pos
 	enemy.enroll()
 
-func _find_boss_def(w: int) -> Dictionary:
+static func _find_boss_def(w: int) -> Dictionary:
 	for d in BOSS_DEFS:
 		if int(d["wave"]) == w:
 			return d

@@ -48,7 +48,7 @@ func sample(fight) -> void:
 	var hero: Vector2 = fight.world.caster
 	var aim: Vector2 = fight.world.aim
 	var focus: Vector2 = fight.world.focus
-	directions.append(Contract.fingerprint([last,aim.x,aim.y,focus if focus.is_finite() else null]))
+	directions.append(Contract.fingerprint([last,aim.x,aim.y,[focus.x,focus.y] if focus.is_finite() else null]))
 	var points := [last,roundi(hero.x*1000),roundi(hero.y*1000)]
 	for b in fight.bodies.values():
 		points.append([b.id,b.type,roundi(b.pos.x*1000),roundi(b.pos.y*1000)])
