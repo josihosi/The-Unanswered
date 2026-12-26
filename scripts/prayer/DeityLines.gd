@@ -193,7 +193,7 @@ static func _actions(d: Dictionary, slot := 0, body := 0) -> PackedStringArray:
 			if not verbs.has(e.kind): continue
 			var verb: String = verbs[e.kind]
 			if e.kind=="slow" and p.element=="water": verb = say("soak and slow foes","намочить и замедлить врагов")
-			if e.kind=="damage" and p.element=="storm": verb = say("shock foes","бить врагов током")
+			if e.kind=="damage" and p.element=="storm": verb = say("deal electric damage","наносить урон током")
 			if e.kind=="burn" and p.element=="venom": verb = say("poison foes over time","отравлять врагов")
 			if e.kind=="push":
 				match key[1]:
@@ -279,6 +279,7 @@ static func brief(s: Dictionary) -> String:
 		if actions.size()>1:
 			description += ", ".join(actions.slice(0,mini(2,actions.size()-1)))+say(" and "," и ")
 		description += last+"."
+		if actions.size()>3: description += say(" +%d more in Details."," Ещё %d в описании.")%(actions.size()-3)
 	if s.bounds.arrivals>0:
 		description += say(" A pulse travels along the threads."," Импульс бежит по нитям.")
 		for r in s.effective.rules:

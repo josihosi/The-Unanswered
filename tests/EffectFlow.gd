@@ -231,6 +231,7 @@ func run(runner):
 	var arena := A.new(t)
 	if not await _glow(arena): return false
 	if not await _distinct(arena): return false
+	if not await _volley(arena): return false
 	if not await _hit(arena): return false
 	if not await _transfer(arena): return false
 	if not await _opening(arena): return false
@@ -272,6 +273,50 @@ func _glow(arena) -> bool:
 		print("MOTION MARK ",gate," target=",recipient.serial," marked_ticks=",trail.size()," changes_at=26")
 		await arena.finish()
 		t.check(view.cues.is_empty(),"clear target-bound glows on teardown")
+	return true
+
+func _volley(arena) -> bool:
+	var plan := W.idea(W.part("shot","straight_at_enemy",["damage"]))
+	for effect in ["slow","poison","electric_hit"]:
+		plan.then.append(W.after("independent_cast",W.part("shot","straight_at_enemy",[effect])))
+	var calls := W.calls(plan,"quick")
+	for i in 3: calls[1][1].later_actors_art[i].palette = ["rose","jade","amber"][i]
+	if not await arena.begin("effect/root-volley",{"compact":calls}): return false
+	arena.unit(1,Vector2(218,0))
+	var text := preload("res://scripts/prayer/DeityLines.gd").brief(arena.rt.spell)
+	t.check("+1 more" in text and "shock foes" not in text,"the fourth verb is disclosed "+text)
+	var shown := 0
+	var view = arena.wm.spell_view
+	for tick in 38:
+		view.reduced = tick%2==0
+		await arena.step()
+		var bodies: Array = arena.rt.bodies.values()
+		if bodies.size()!=4: continue
+		var centers := []
+		for b in bodies:
+			var image: Dictionary = view.frames[b.id]
+			t.check(image.at==b.pos and b.pos==bodies[0].pos and image.angle==b.dir.angle() and image.has("portrait"),
+				"one real flight, one aim and a separate tab")
+			var at: Vector2 = image.get("portrait",image.at)
+			for center in centers: t.check(center.distance_to(at)>20,"grouped tabs do not occlude one another")
+			centers.append(at)
+			var native: Dictionary = view.frame_for(b)
+			t.check(image.sockets==native.sockets and image.at==native.at,"sockets stay with the collider")
+		if tick==0:
+			for field in ["born","parent","root","origin","dir","type","def"]:
+				var alternate: Dictionary = bodies[1].duplicate()
+				match field:
+					"type","def": alternate[field] = bodies[0][field]
+					"dir": alternate.dir = alternate.dir.rotated(0.5)
+					"origin": alternate.origin += Vector2.ONE
+					_: alternate[field] += 1
+				t.check(not view._coincident([bodies[0],alternate]),"separate copies and crossing trajectories "+field)
+		shown += 1
+	var hits: Array = arena.events("hit")
+	t.check(shown>8 and hits.size()==4 and hits.all(func(e):return e.tick==hits[0].tick and e.target==hits[0].target)
+		and arena.events("shock").size()==1 and arena.events("stun").is_empty(),"four payments keep timing, no invented stun")
+	print("SHARED roots=4 normal_and_reduced_frames=",shown," hits=",hits.size())
+	await arena.finish()
 	return true
 
 func _distinct(arena) -> bool:

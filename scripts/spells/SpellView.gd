@@ -245,15 +245,15 @@ func _shared_points() -> void:
 	for b in game.bodies.values():
 		var path: String = b.def.get("path",{}).get("kind","")
 		var helper: bool = b.def.kind=="actor" and path=="follow"
-		var bolt: bool = b.def.kind=="shot" and path=="line" and b.parent>0 and not game.rules(b.type,"contact").is_empty()
+		var bolt: bool = b.def.kind=="shot" and path=="line" and not game.rules(b.type,"contact").is_empty()
 		if not helper and not bolt: continue
 		# Same cast and creation instant. Independent shots must also
 		# share the launcher and direction, not just cross in flight.
-		var key := Vector3i(b.root,b.born,0 if helper else b.parent)
+		var key := Vector3i(b.root,b.born,-1 if helper else b.parent)
 		if not groups.has(key): groups[key] = []
 		groups[key].append(b)
 	for members in groups.values():
-		if members.size()<2 or members.size()>3: continue
+		if members.size()<2 or members.size()>4: continue
 		var first: Dictionary = members.front()
 		var helpers: bool = first.def.kind=="actor"
 		if helpers:
@@ -270,9 +270,10 @@ func _shared_points() -> void:
 			else:
 				# Show a combined volley as a centre shot and attached
 				# tabs, never as a fan of independent trajectories.
-				var side: int = [0,-1,1][i]
-				image.portrait = image.at+first.dir.orthogonal()*side*24.0
+				var offset: Vector2 = -first.dir if i==3 else first.dir.orthogonal()*[0,-1,1][i]
+				image.portrait = image.at+offset*24.0
 				image.side = minf(28 if not i else 19,image.extent)
+				image.tether = image.at+offset*minf(12.0,frames[first.id].side*0.42)
 
 static func _coincident(members: Array) -> bool:
 	var first: Dictionary = members.front()
@@ -281,6 +282,7 @@ static func _coincident(members: Array) -> bool:
 	for b in members:
 		if b.type in types or b.def.art in designs or b.def.path!=first.def.path: return false
 		if not b.pos.is_equal_approx(first.pos) or not b.dir.is_equal_approx(first.dir): return false
+		if b.def.kind=="shot" and (b.born!=first.born or b.parent!=first.parent or b.root!=first.root or not b.origin.is_equal_approx(first.origin)): return false
 		types.append(b.type)
 		designs.append(b.def.art)
 	return true
@@ -289,9 +291,10 @@ func _pixels(layer: Node2D, image: Dictionary, tint: Color) -> void:
 	var side: float = image.get("side",image.extent)
 	var center: Vector2 = image.get("portrait",image.at)
 	if center!=image.at:
-		layer.draw_line(image.at,center,Color(INK,tint.a),4)
-		layer.draw_line(image.at,center,Color(image.color,tint.a),2)
-		layer.draw_circle(image.at,2.0,Color(FRIEND,tint.a))
+		var tether: Vector2 = image.get("tether",image.at)
+		layer.draw_line(tether,center,Color(INK,tint.a),4)
+		layer.draw_line(tether,center,Color(image.color,tint.a),2)
+		if tether==image.at: layer.draw_circle(image.at,2.0,Color(FRIEND,tint.a))
 	layer.draw_set_transform(center.round(),image.angle,Vector2(image.flip,1))
 	layer.draw_texture_rect(image.texture, Rect2(Vector2.ONE*(-side/2),Vector2.ONE*side),false,tint)
 	layer.draw_set_transform(Vector2.ZERO)
