@@ -21,7 +21,7 @@ const TARGETS := {"nearest":"nearest","largest_in_size":"largest","most_hp":"str
 	"away_from_enemy":"away","all_sides":"radial","along_parent":"forward","two_enemies_together":"between_foes",
 	"closing_enemy":"same_foe","only_struck_enemy":"same_foe","different_enemy":"another_foe"}
 const DIRECTIONS := {"push_along_aim":"along_aim","push_away_from_me":"away_from_owner","fling_randomly":"scatter"}
-const CONTACTS := {"push_along_aim":"push","push_away_from_me":"push","fling_randomly":"push","hurt":"damage","knock_away":"push","pull_here":"pull","ignite":"burn","slow":"slow",
+const CONTACTS := {"push_along_aim":"push","push_away_from_me":"push","fling_randomly":"push","hurt":"damage","knock_away":"push","pull_here":"pull","ignite":"burn","poison":"burn","slow":"slow",
 	"stun":"stun","scare_away":"fear","fear_this_object":"fear","panic":"panic","fight_for_me":"charm","shrink":"shrink",
 	"transform":"transfigure","carry_enemy":"capture","chase_this_actor":"lure","catch_shots":"intercept","steal_life_on_return":"drain"}
 const HERO := {"nothing":"","protect":"barrier","repair_shield_with_loot":"refill_barrier","heal":"restore","heal_inside":"sanctuary",
@@ -44,7 +44,7 @@ const TIMINGS := ["quick","far","lasting","wide"]
 const AUTOMATIC := "natural"
 
 static func step_schema(avoid := []) -> Dictionary:
-	var contacts := CONTACTS.keys().filter(func(k):return ("damage" not in avoid or k not in ["hurt","ignite","fight_for_me","steal_life_on_return"]) and ("heal" not in avoid or k!="steal_life_on_return") and ("random" not in avoid or k!="fling_randomly"))
+	var contacts := CONTACTS.keys().filter(func(k):return ("damage" not in avoid or k not in ["hurt","ignite","poison","fight_for_me","steal_life_on_return"]) and ("heal" not in avoid or k!="steal_life_on_return") and ("random" not in avoid or k!="fling_randomly"))
 	var hero := HERO.keys().filter(func(k):return ("movement" not in avoid or HERO[k] not in ["dash","recoil","glide","steer","grapple","backtrack","exchange"]) and ("heal" not in avoid or k not in ["heal","heal_inside"]))
 	return C._object({"actor":C._enum(FORMS.keys().filter(func(k):return k!="familiar" or "companion" not in avoid)),
 		"motion":C._enum([AUTOMATIC]+PATHS.keys()),"toward":C._enum([AUTOMATIC]+TARGETS.keys()),
@@ -195,6 +195,10 @@ static func _hero(which: String, shared := false) -> Dictionary:
 	return {"kind":k,"distance":120}
 
 static func _contact(a: Dictionary, r: Dictionary, events: Array, i: int, impact: int, element: String) -> Dictionary:
+	if "poison" in a.foes and "ignite" in a.foes:
+		return _problem(i,"TWO_STATUSES","Choose one timed damage source per contact. Put another on a separate reaction.")
+	if "poison" in a.foes: element = "venom"
+	elif "ignite" in a.foes and element=="venom": element = "ember"
 	if a.foes.is_empty() or a.foes.all(func(k):return k=="chase_this_actor"):
 		if "pierce" in a.traits or "repeat_on_contact" in a.traits:
 			return _problem(i,"CONTACT_NEEDED","Specify the actual effect under foes to repeat it. A sensor can instead trigger first_touch once.")

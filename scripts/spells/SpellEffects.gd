@@ -171,8 +171,12 @@ static func apply(engine, root: Dictionary, e: Dictionary, target: int, payload:
 			body.pierced = first
 		if not body.is_empty():
 			body.paid_hits = body.get("paid_hits",0)+1
+			if engine.monitor and body.def.get("shape",{}).get("kind")=="disk" and body.def.kind=="zone":
+				var radius: float = body.get("earned_radius",body.def.shape.radius)
+				if impact_site.distance_to(body.pos)<=radius+engine.world.foes.get(-target,{}).get("radius",0.0):
+					engine.monitor.note(e.source,"disk_contact")
 			if body.get("landed",false) and engine.tick==body.born+body.airtime:
-				engine.observe(-payload,"landing_hit")
+				engine.observe(-payload,"landing_hit",body.id)
 			if body.has("rank") and (body.get("lock",0)==target or body.get("selected",0)==target):
 				engine.observe(body.type,"largest_hit" if body.rank.has("selected_radius") else "ranked_hit",body.id)
 			receipt.hit_number = body.paid_hits
@@ -324,6 +328,7 @@ static func _apply_status(engine, root: Dictionary, e: Dictionary, target: int, 
 				state.next = engine.tick + effect.interval
 				state.amount = effect.amount
 				state.remaining = effect.ticks
+				state.venom = engine.d.payloads[payload-1].element=="venom"
 				state.gap = effect.interval
 				state.payload = payload
 				state.event = e
@@ -367,7 +372,9 @@ static func periodic(engine) -> void:
 		var loss := _pay(engine, engine.roots[state.root], state.target, state.amount,
 			engine.packet, e, state.payload, false, true)
 		if engine.stopped or loss.is_empty(): continue
-		if loss.applied>0: engine.observe(-state.payload,"burn",e.source)
+		if loss.applied>0:
+			engine.observe(-state.payload,"burn",e.source)
+			engine.observe(-state.payload,"venom_tick" if state.get("venom",false) else "fire_tick",e.source)
 		e.loss = loss.applied
 		engine.publish(e)
 
@@ -447,8 +454,9 @@ static func release(engine, id: int, normal: bool) -> void:
 		var at: Vector2 = engine.pos(state.id) if live else state.pos
 		if engine.bodies.has(state.id): engine.bodies[state.id].carried = 0
 		var ok: bool = engine.world.hold(id, false, at)
+		if ok and engine.world.foes.has(id): state.pos = engine.world.foes[id].pos
 		if normal and live and ok:
-			engine.publish(engine.event(engine.bodies[state.id], "release", -id, at))
+			engine.publish(engine.event(engine.bodies[state.id], "release", -id, state.pos))
 	engine.record("release", {"id": state.id, "target": id, "normal": normal, "pos": state.pos})
 
 # Temporary allegiance retains the same health, serial and reward path.

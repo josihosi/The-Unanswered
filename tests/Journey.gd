@@ -509,7 +509,7 @@ func _negotiate_open() -> bool:
 		if not live:
 			var reading = load("res://tests/WishFlow.gd")
 			var clauses := [reading.clause("creation","fly","any","automatic","smaller"),reading.clause("foe","slow","any","on_hit","any",7,10)]
-			session.provider.script_calls = [["read_wish",reading.read(clauses)],
+			session.provider.script_calls = [["read_wish",reading.packet_for(reading.read(clauses))],
 				["adjust_cast",{"proposal":2,"trigger":"auto","cadence":"adaptive"}],reading.offer(["met","met"],4)]
 		if not await _send(custom_change): return false
 		var altered: Dictionary = session.current_offer().spell.data

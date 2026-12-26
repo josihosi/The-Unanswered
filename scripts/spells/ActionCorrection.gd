@@ -141,7 +141,7 @@ static func compact(original: Dictionary, problem: Dictionary, protected: Array)
 		if item.only_when in Plan.Choices.PERIOD: continue
 		if item.hero=="pull_me_to_hit_enemy" or item.toward in ["only_struck_enemy","different_enemy","closing_enemy"]: continue
 		if item.foes.is_empty() and item.hero=="nothing": continue
-		if "damage" in protected and item.foes.any(func(k):return k in ["ignite","hurt","fight_for_me","steal_life_on_return"]): continue
+		if "damage" in protected and item.foes.any(func(k):return k in ["ignite","poison","hurt","fight_for_me","steal_life_on_return"]): continue
 		var score: int = 3*problem.get("assigned",[]).count(i+1)+int(i==0)+int(item.hero!="nothing" or item.foes!=["hurt"])
 		if score>best:
 			best = score

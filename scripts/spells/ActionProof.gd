@@ -46,6 +46,8 @@ static func _required(contract: Dictionary, a: Dictionary, i: int) -> Array:
 	required.append_array(PATH_PROOF.get(a.motion,[]))
 	for name in a.foes:
 		match name:
+			"poison": required.append("venom_tick")
+			"ignite": required.append("fire_tick")
 			"steal_life_on_return": required.append_array(["damage","return","heal"])
 			"carry_enemy": required.append("hold")
 			"fear_this_object": required.append_array(["fear","fled_object"])

@@ -21,6 +21,7 @@ var parts := []
 var facts := []
 var assignment := []
 var sketch := {}
+var forbidden := []
 
 static func indices(count: int) -> Dictionary:
 	return C._list(C._integer(0,4),count,count)
@@ -41,7 +42,99 @@ func _trait(i: int, modifier: String, remove := []) -> void:
 	if modifier!="" and modifier not in list: list.append(modifier)
 	if list.size()<=3: _assign(i,parts[i],"traits",list)
 
+# The interpretation and the sketch describe the same events. When the
+# author binds an event to a part, lower the event to its physical operation.
+# A binding to zero leaves it unavailable. Keep independent effects, never
+# turn a cosmetic request into damage and never read a player's words here.
+const IMPULSES := ["push_away_from_me","push_along_aim","knock_away","fling_randomly","pull_here"]
+const BEHAVIOURS := ["fear_this_object","scare_away","chase_this_actor","panic","fight_for_me"]
+const RAMPS := ["grow_as_it_flies","grow_after_hit","grow_when_blocking","grow_after_collecting","extend_until_miss"]
+const AXIAL := ["fly","seek","natural","place_at_target","stay_here","wear_on_hero","follow_behind"]
+
+func _requires(i: int, source: String, effect: String) -> bool:
+	for n in facts.size():
+		if assignment[n]==i+1 and facts[n].subject==source and facts[n].action==effect: return true
+	return false
+
+func _apply_foe(i: int, effect: String, replace: Array) -> void:
+	var a: Dictionary = parts[i]
+	var selected: Array = a.foes.filter(func(v):return v not in replace or v==effect)
+	if effect not in selected: selected.push_front(effect)
+	if selected.size()>2: return
+	_assign(i,a,"foes",selected)
+
+func _lower_event(i: int, c: Dictionary) -> void:
+	var a: Dictionary = parts[i]
+	if c.subject=="foe":
+		match c.action:
+			"be_pushed":
+				var axis := "push_away_from_me"
+				if c.reference=="created_object": axis = "knock_away"
+				if c.reference in DIRECTIONS:
+					axis = "push_along_aim"
+					_assign(i,a,"toward",DIRECTIONS[c.reference])
+				if c.extent=="random" and "random" not in forbidden: axis = "fling_randomly"
+				_apply_foe(i,axis,IMPULSES+([] if _requires(i,"foe","flee") else BEHAVIOURS))
+			"flee":
+				var source := "fear_this_object" if c.reference=="created_object" else "scare_away"
+				_apply_foe(i,source,BEHAVIOURS+([] if _requires(i,"foe","be_pushed") else IMPULSES))
+			"pursue":
+				if c.reference in ["created_object","any"]:
+					if a.actor not in ["familiar","area"]: _assign(i,a,"actor","area")
+					if a.motion=="natural": _assign(i,a,"motion","stay_here")
+					_apply_foe(i,"chase_this_actor",BEHAVIOURS+IMPULSES)
+					if a.foes==["chase_this_actor"]: _trait(i,"",["pierce","repeat_on_contact"])
+			"stop": _apply_foe(i,"stun",["slow","shrink","transform"]+BEHAVIOURS)
+			"poison","burn":
+				if "damage" not in forbidden:
+					_apply_foe(i,"poison" if c.action=="poison" else "ignite",["poison","ignite"]+([] if _requires(i,"foe","take_damage") else ["hurt"]))
+			"captured":
+				if "companion" not in forbidden:
+					_assign(i,a,"actor","familiar")
+					_assign(i,a,"foes",["carry_enemy"])
+					_trait(i,"",["pierce","repeat_on_contact"])
+	elif c.subject=="player":
+		if c.action=="heal" and c.when=="inside" and "heal" not in forbidden:
+			_assign(i,a,"actor","area")
+			_assign(i,a,"hero","heal_inside")
+		if c.action=="guard" and a.actor in ["area","familiar"] and a.hero=="nothing" and "catch_shots" not in a.foes:
+			_assign(i,a,"hero","protect")
+	elif c.subject in ["creation","offspring"]:
+		if c.action=="collect" and not a.hero in ["collect_loot","repair_shield_with_loot"]:
+			_assign(i,a,"hero","collect_loot")
+		if c.action in ["swing","thrust","extend"] or c.when=="hit_streak_until_miss":
+			if a.actor not in ["sweep","thrust"] or c.action in ["swing","thrust"]:
+				_assign(i,a,"actor","sweep" if c.action=="swing" else "thrust")
+			_assign(i,a,"motion","natural")
+			_trait(i,"",["pierce","repeat_on_contact","single_file","parallel_row"])
+			if c.action=="extend" or c.when=="hit_streak_until_miss":
+				_assign(i,a,"copies",1)
+				_trait(i,"extend_until_miss" if c.when=="hit_streak_until_miss" else "grow_after_hit",RAMPS)
+		if c.action=="wave":
+			_assign(i,a,"actor","expanding_ring")
+			if a.motion in AXIAL: _assign(i,a,"motion","stay_here")
+		if c.action in ["land","rise"]:
+			if a.actor not in MOVERS: _assign(i,a,"actor","projectile")
+			if c.action=="rise": _assign(i,a,"motion","rise_from_below")
+			elif a.motion not in ["arc_to_target","drop_from_above"]: _assign(i,a,"motion","arc_to_target")
+			if a.toward not in ["cursor","nearest","largest_in_size","most_hp"]: _assign(i,a,"toward","nearest")
+			_trait(i,"",["in_front","pierce"])
+		if c.action=="vulnerable" and "companion" not in forbidden:
+			_assign(i,a,"actor","familiar")
+			_trait(i,"destructible")
+		if c.action=="appear" and c.reference in ["placed_in_front","placed_behind"] and a.actor in MOVERS and a.motion in AXIAL:
+			if c.reference=="placed_in_front":
+				_assign(i,a,"motion","place_ahead")
+				_assign(i,a,"toward","movement")
+			else:
+				_assign(i,a,"motion","stay_here")
+				_assign(i,a,"toward","against_movement")
+				_trait(i,"in_front")
+		if c.action not in ["grow","shrink","extend"] and c.extent in ["bigger","smaller"] and not _requires(i,c.subject,"grow"):
+			_trait(i,"",["grow_as_it_flies","grow_after_hit"])
+
 func _pose(i: int, c: Dictionary) -> void:
+	_lower_event(i,c)
 	var a: Dictionary = parts[i]
 	var mobile: bool = a.actor in MOVERS
 	if c.action=="flee" and c.subject=="foe":
@@ -59,7 +152,7 @@ func _pose(i: int, c: Dictionary) -> void:
 	if c.when=="inside" and c.action=="heal" and a.actor=="area" and a.hero=="heal" and a.motion not in ["arc_to_target","drop_from_above","rise_from_below"]:
 		_assign(i,a,"hero","heal_inside")
 	if c.subject in ["creation","offspring"]:
-		if c.extent in COUNTS and mobile and a.motion not in ["arena_center","place_at_target"]:
+		if c.extent in COUNTS and c.action not in ["pass_on","collect"] and mobile and a.motion not in ["arena_center","place_at_target"]:
 			_assign(i,a,"copies",COUNTS[c.extent])
 		if c.extent in ["bigger","smaller"] and c.action not in ["grow","shrink"]:
 			_trait(i,"larger" if c.extent=="bigger" else "smaller",["larger","smaller"])
@@ -106,7 +199,14 @@ func _edge(i: int, n: int, c: Dictionary) -> void:
 		var previous: Dictionary = facts[n-1]
 		if previous.action=="circle": trigger = "after_full_turn"
 		if previous.action=="pass_on": trigger = "after_handoffs"
-	if trigger=="after_full_turn" and parent.motion in ORBITS:
+	if trigger=="if_survives" and "companion" not in forbidden:
+		_assign(p,parent,"actor","familiar")
+		_trait(p,"destructible")
+		_assign(i,incoming,"when","on_timeout")
+		if a.motion in ["ride_parent","orbit_parent"]: _assign(i,a,"motion","natural")
+	elif trigger=="after_landing" and parent.motion in ["arc_to_target","drop_from_above","rise_from_below"]:
+		_assign(i,incoming,"when","on_landing")
+	elif trigger=="after_full_turn" and parent.motion in ORBITS:
 		_assign(i,incoming,"when","after_full_turn")
 		# Delay a duplicated contact on the satellite until its payload.
 		# Keep any separately requested action on the orbiting object.
@@ -135,6 +235,7 @@ func propose(original: Dictionary,wish: Dictionary, assigned: Array) -> Dictiona
 	sketch = original.duplicate(true)
 	parts = Actions.steps(sketch)
 	facts = wish.essential
+	forbidden = wish.avoid+original.avoid
 	assignment = assigned.duplicate()
 	var gates := []
 	var times := []

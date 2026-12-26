@@ -181,6 +181,7 @@ static func _actions(d: Dictionary, slot := 0, body := 0) -> PackedStringArray:
 		for e in p.effects:
 			if not verbs.has(e.kind): continue
 			var verb: String = verbs[e.kind]
+			if e.kind=="burn" and p.element=="venom": verb = say("poison foes over time","отравлять врагов")
 			if e.kind=="push":
 				match key[1]:
 					"along_aim": verb = say("push in the launch direction","толкать по направлению запуска")
@@ -517,6 +518,7 @@ static func _tradeoff(item: Dictionary) -> String:
 	if phrase=="" and item.extent!="any": phrase = say("the exact scale or count","точный размер или количество")
 	if phrase=="":
 		match item.action:
+			"poison": phrase = say("poison over time","постепенное отравление")
 			"burn": phrase = say("burning over time","постепенное горение")
 			"take_damage": phrase = say("damage to the intended target","урон нужной цели")
 			"guard","catch": phrase = say("protection from the requested threat","защиту от указанной угрозы")
@@ -700,7 +702,7 @@ static func _effect(p: Dictionary, e: Dictionary) -> String:
 		"shrink": return say("Half size and speed, no attacks for %s","Вдвое меньше и медленнее, без атак на %s")%Ui.seconds(e.duration)
 		"transfigure": return say("Take the striking form’s appearance, stay still and harmless for %s","Облик ударившей формы, неподвижность и безвредность на %s")%Ui.seconds(e.duration)
 		"charm": return say("Join your side for %s, up to one 6 HP strike","Союзник на %s, один удар до 6 HP")%Ui.seconds(e.duration)
-		"burn": return term(kind)+" %d × %d / "%[e.ticks,e.amount]+Ui.seconds(e.interval)
+		"burn": return (say("Poison","Яд") if p.element=="venom" else term(kind))+" %d × %d / "%[e.ticks,e.amount]+Ui.seconds(e.interval)
 		"streak": return term(kind)+" × %d"%e.threshold
 		"mark","consume": return term(kind)+"  %d"%e.amount
 		"heal": return say("Heal up to %d HP","Восстановить до %d HP") % e.amount

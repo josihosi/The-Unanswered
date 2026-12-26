@@ -128,7 +128,10 @@ func birth(b: Dictionary, root: Dictionary) -> void:
 	if b.get("aimed",false): note(b.id,"aim_site")
 	if b.frame<0 and b.frame==b.get("trigger_foe",0): note(b.id,"original_frame")
 	if owner>=0:
-		if b.get("cause","") in ["expire","destroyed"] and _form(b.def)!=_objects[b.parent].form:
+		var prior: Dictionary = _objects[b.parent]
+		if b.get("cause","")=="expire" and prior.facts.has("has_hp") and prior.facts.has("expired") and not prior.facts.has("destroyed"):
+			note(b.id,"survived_source")
+		if b.get("cause","") in ["expire","destroyed"] and (_form(b.def)!=prior.form or (prior.art!=b.def.get("art",1) and prior.path!=b.def.get("path",{}).get("kind",""))):
 			note(b.id,"replacement")
 		note(b.id,"child")
 		note(b.parent,"emitted")
@@ -145,6 +148,8 @@ func birth(b: Dictionary, root: Dictionary) -> void:
 		if mode=="seeded": note(b.id,"branch_"+str(root.slot))
 	note(b.id,b.get("cause","cast")+"_source")
 	row.form = _form(b.def)
+	row.art = b.def.get("art",1)
+	row.path = b.def.get("path",{}).get("kind","")
 	note(b.id,"form_"+row.form)
 	if b.has("trigger_foe"): note(b.id,"has_subject")
 	if b.def.has("layout"): note(b.id,b.def.layout)
@@ -227,6 +232,12 @@ func event(kind: String, data: Dictionary) -> void:
 	if not _objects.has(id): return
 	if kind in ["fled","push","pull"]: _recipient(id,"foe",data.pos-data.origin)
 	elif kind in ["dash","recoil","glide","grapple","backtrack","steer","exchange"]: _recipient(id,"player",data.pos-data.from)
+	if kind=="handoff" and _objects[id].facts.has("handoff"): note(id,"many_handoffs")
+	if kind=="grow" and data.has("reach") and data.level>1: note(id,"stacked_reach")
+	if kind=="retrieve":
+		var entry: Dictionary = _objects[id]
+		if not entry.has("materials"): entry.materials = {}
+		entry.materials[data.serial] = true
 	match kind:
 		"fled":
 			if data.pos.distance_to(data.at)>data.origin.distance_to(data.at):
@@ -299,6 +310,10 @@ func result() -> Dictionary:
 		var episode := []
 		for row in rows:
 			var keys: Array = row.facts.keys()
+			if row.has("materials"):
+				var size: int = row.materials.size()
+				if size in [1,2,3]: keys.append("materials_"+["","one","two","three"][size])
+				if size>1: keys.append("materials_several")
 			if row.has("targets"):
 				var count: int = row.targets.size()
 				if count in [1,2,3]: keys.append("targets_"+["","one","two","three"][count])

@@ -395,7 +395,7 @@ func _state() -> void:
 			"mark","streak","burn":
 				if state.value:
 					var offset: int = rows.get(state.target,0)
-					_pips(at+Vector2(0,-24-offset*13),state.value,WARM if state.kind=="burn" else FRIEND)
+					_pips(at+Vector2(0,-24-offset*13),state.value,Color("99e562") if state.get("venom",false) else WARM if state.kind=="burn" else FRIEND)
 					rows[state.target] = offset+1
 			"slow":
 				for i in 2: draw_line(at+Vector2(-9,17+i*4),at+Vector2(9,17+i*4),FRIEND,2)

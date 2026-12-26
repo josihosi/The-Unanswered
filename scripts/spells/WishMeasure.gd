@@ -3,16 +3,17 @@ extends RefCounted
 ## choices enter this check. Only the earlier locked reading and observations
 ## from the actual combat resolver. Never use total damage as a proxy.
 const FOE := {
-	"take_damage":"damage","burn":"burn","slow":"slow","stop":"stun","flee":"fled_object|fled_hero",
+	"take_damage":"damage","burn":"fire_tick","poison":"venom_tick","panic":"panic","mark":"mark","captured":"hold","slow":"slow","stop":"stun","flee":"fled_object|fled_hero",
 	"be_pushed":"outward|along_aim|scatter","be_pulled":"inward|converge",
 	"shrink":"shrink","become_ally":"charm","change_form":"transfigure","move":"outward|inward|fled_object|fled_hero|panic|lure",
 	"follow":"lure","pursue":"lure","swap":"exchange","release":"release"}
-const PLAYER := {"heal":"heal","guard":"absorb|catch","collect":"retrieve|reclaim","swap":"exchange",
+const PLAYER := {"heal":"heal","guard":"absorb|catch","collect":"retrieve|reclaim","swap":"exchange","hide":"divert",
 	"move":"glide|dash|recoil|steer|grapple|backtrack","be_pulled":"grapple","be_pushed":"recoil","return":"backtrack"}
-const OBJECT := {"appear":"present","fly":"travel","move":"travel","stay":"stationary","circle":"orbit_arc",
+const OBJECT := {"appear":"present","fly":"travel","move":"travel","stay":"stationary","extend":"reach_on_hit|hit_streak","land":"land","rise":"rise","wave":"ring_expanded",
+	"rebound":"rebound|reflection","vulnerable":"has_hp","helper":"form_familiar","circle":"orbit_arc",
 	"follow":"follow_motion","pursue":"pursue|homing","return":"return","pass_on":"handoff","carry":"hold",
 	"release":"release","emit":"emitted","burst":"paid","swing":"form_sweep|form_closing_pair","thrust":"form_thrust",
-	"guard":"absorb|catch","catch":"catch","collect":"retrieve|reclaim","take_damage":"wound","become_ally":"ally",
+	"guard":"absorb|catch","catch":"catch","collect":"retrieve","take_damage":"wound","become_ally":"ally",
 	"grow":"grow|ring_expanded|widen_running|narrow_running","shrink":"widen_running|narrow_running",
 	"change_form":"replacement","vanish":"destroyed|expired","swap":"exchange","heal":"heal"}
 const CAUSES := {"automatic":"auto_cast","on_command":"invoke_cast","when_hurt":"hurt_cast","inside":"sanctuary","on_collect":"reclaim_source|grow_on_retrieve|refill",
@@ -20,7 +21,7 @@ const CAUSES := {"automatic":"auto_cast","on_command":"invoke_cast","when_hurt":
 	"on_block":"absorb_source|phase_source|grow_on_absorb|grow_on_catch","on_kill":"death_source",
 	"in_flight":"travel","after_landing":"land_source|landing_hit","after_full_turn":"lap_source",
 	"after_handoffs":"hit_source","after_delay":"timer_source|delay_30|delay_60","on_release":"release_source",
-	"on_expiry":"expire_source","on_return":"return_source|return_heal","when_destroyed":"destroyed_source",
+	"on_expiry":"expire_source","if_survives":"survived_source","nearby_death":"arena_death_source","on_return":"return_source|return_heal","when_destroyed":"destroyed_source",
 	"on_wall":"wall_source|wall_gain|reflection","on_miss":"miss_source|miss_reset"}
 const UNSUPPORTED := ["other","gain_energy","warn","after_drop","every_few_kills","permanent"]
 const PATH := {"arena_middle":"midpoint","cast_site":"cast_site","aim_point":"cursor|aim_site","along_motion":"movement",
@@ -63,12 +64,13 @@ static func _tests(c: Dictionary,action: String) -> Array:
 	var tests := [action]
 	if c.subject=="offspring": tests.append("child")
 	if c.action=="pass_on": tests.append("attach")
-	if c.action=="pursue": tests.append("travel")
+	if c.action=="pursue" and c.subject in BODY: tests.append("travel")
 	if c.action=="burst": tests.append("form_area|form_expanding_ring|form_surrounding_ring|copies_2|copies_3")
 	if c.action=="fly": tests.append("form_projectile|form_familiar")
 	if c.action=="circle" and c.reference=="nearest_foe": tests.append("nearest_frame")
 	elif c.reference=="nearest_foe":
 		tests.append("nearest_hit" if c.subject=="foe" else "nearest_pick|nearest_frame|nearest_hit")
+	if c.reference=="placed_in_front": tests.append("ahead")
 	if c.reference=="parent": tests.append("parent_frame" if c.action in MOTION else "child")
 	if c.reference=="hero" and c.subject in BODY:
 		if c.action in ["follow","circle","stay"]: tests.append("hero_frame|follows_hero")
@@ -83,16 +85,20 @@ static func _tests(c: Dictionary,action: String) -> Array:
 		if c.subject in ["foe","player"] and axis in OPPOSITE and (c.action in DIRECTIONAL or c.action in MOTION):
 			axis = c.subject+"_"+axis
 		tests.append(axis)
-	if CAUSES.has(c.when): tests.append(CAUSES[c.when])
+	if c.when=="inside" and c.subject=="foe": tests.append("disk_contact")
+	elif c.action=="collect" and c.when=="on_collect": tests.append("retrieve")
+	elif CAUSES.has(c.when): tests.append(CAUSES[c.when])
 	if c.when=="in_danger": tests.append("alarm_source|surrounded_source|guard_injured|guard_half_hp|guard_crowded|guard_foe_near|hurt_cast")
 	if c.when in PERIODS: tests.append("guard_"+c.when)
 	if c.when in ["while_running","while_still"] and c.action not in ["grow","shrink"]:
 		tests.append("guard_moving" if c.when=="while_running" else "guard_still")
-	if c.when=="inside": tests.append("guard_inside")
+	if c.when=="inside" and c.subject=="player": tests.append("guard_inside")
 	if c.when=="hit_streak_until_miss": tests.append("miss_reset")
 	if c.reference in CONTROLS: tests.append("guard_behind" if c.reference==CONTROLS[0] else "guard_ahead")
 	if c.extent in CENSUS:
-		if c.subject in BODY: tests.append(CENSUS[c.extent])
+		if c.action=="pass_on" and c.extent!="one": tests.append("targets_"+c.extent)
+		elif c.action=="collect": tests.append("materials_"+c.extent)
+		elif c.subject in BODY: tests.append(CENSUS[c.extent])
 		elif c.subject=="foe": tests.append("targets_"+c.extent)
 		else: tests.append("once" if c.extent=="one" else "multiple_payments")
 	match c.extent:
@@ -101,7 +107,10 @@ static func _tests(c: Dictionary,action: String) -> Array:
 		"full_circle": tests.append("full_turn")
 		"random": tests.append("seeded_selection|roll_source|scatter")
 		"one_second": tests.append("delay_60" if c.when=="after_delay" else "lived_second" if c.subject in BODY else "effect_second")
-		"repeated": tests.append("repeat|several_ticks|sites_3|sites_5|multiple_payments")
+		"repeated":
+			if c.action=="pass_on": tests.append("many_handoffs")
+			elif c.action=="extend": tests.append("stacked_reach")
+			else: tests.append("repeat|several_ticks|sites_3|sites_5|multiple_payments")
 	return tests
 
 static func _find(test: String, row: Array, witness: Dictionary) -> String:

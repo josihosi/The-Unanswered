@@ -14,29 +14,43 @@ static func clause(subject: String, action: String, reference := "any", when := 
 static func read(terms: Array, avoid := [], outline := "free") -> Dictionary:
 	return {"essential":terms,"avoid":avoid,"outline":outline}
 
+# Fixtures also exercise the real, strict event format on the wire.
+static func packet_for(terms: Dictionary) -> Dictionary:
+	var packet: Dictionary = terms.duplicate(true)
+	for term in packet.essential:
+		term.event = Reading.EVENTS.find_key(term.subject+"."+term.action)
+		term.erase("subject")
+		term.erase("action")
+	return packet
+
 static func offer(comparison: Array, id := 2) -> Array:
 	return ["offer",V.V.offer(id).merged({"comparison":comparison})]
 
 static func flow(terms: Dictionary, idea: Dictionary, judgments: Array, profile := "lasting",assigned := []) -> Array:
 	var indexes: Array = assigned if not assigned.is_empty() else terms.essential.map(func(_c):return 1)
-	return [["read_wish",terms],["sketch_action",idea.merged({"bind_parts":indexes})],["compose_action",V.selection(profile,idea.then.size())],offer(judgments)]
+	return [["read_wish",packet_for(terms)],["sketch_action",idea.merged({"bind_parts":indexes})],["compose_action",V.selection(profile,idea.then.size())],offer(judgments)]
 
 func _language() -> void:
 	var source := "Rise\tup,  then свет becomes quiet!"
 	var first := clause("creation","move","up","any","any",1,2)
 	var second := clause("offspring","appear","any","after_previous","any",4)
 	var terms := read([first,second])
-	var original := Reading.accept(terms,source)
+	var original := Reading.accept(packet_for(terms),source)
 	t.check(original.get("quotes",[])==["Rise up,","свет becomes quiet!"],"spans preserve player words and punctuation")
 	t.check(original.facts.is_read_only() and original.facts.essential[1].is_read_only(),"immutable reading")
 	first.first_word = 5
-	t.check(Reading.accept(terms,source).get("code")=="CITATION" and original.facts.essential[0].first_word==1,"invalid range cannot modify earlier facts")
+	t.check(Reading.accept(packet_for(terms),source).get("code")=="CITATION" and original.facts.essential[0].first_word==1,"invalid range cannot modify earlier facts")
 	first.first_word = 1
 	for invalid in [read([]),read([first.merged({"subject":"method"},true)]),terms.merged({"label":"injected"}),read([first.merged({"last_word":9},true)])]:
-		t.check(Reading.accept(invalid,source).has("code"),"only exact spans and closed terms")
+		t.check(Reading.accept(packet_for(invalid),source).has("code"),"only exact spans and closed terms")
 	var packet := {"context":{"indexed_words":Reading.numbered(source)},"design":true,"word_count":6,"history":[]}
 	var native := Wire.request(packet,["read_wish","decline"])
 	t.check(native.tools.size()==2 and native.tools[0].parameters.properties.essential.items.properties.first_word.maximum==6 and native.tools[0].strict,"indexed reading before design choices")
+	t.check(native.tools[0].parameters.properties.essential.items.properties.has("event") and not native.tools[0].parameters.properties.essential.items.properties.has("subject"),"illegal subject and verb products are absent")
+	for need in [clause("creation","appear","any","any","random"),clause("foe","poison"),clause("player","evade")]:
+		var exclusion: String = "random" if need.extent=="random" else "damage" if need.subject=="foe" else "movement"
+		t.check(Reading.accept(packet_for(read([need],[exclusion])),source).get("code")=="OPPOSITE","positive and negative commitments conflict "+exclusion)
+	t.check(Reading.accept(packet_for(read([clause("creation","fly","any","after_previous")])),source).get("code")=="NO_PREVIOUS","ordering requires a predecessor")
 	packet.term_count = 2
 	packet.handle = 2
 	native = Wire.request(packet,["offer"])

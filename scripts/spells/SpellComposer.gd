@@ -105,8 +105,13 @@ func _payload(effects: Array, element: String, uses: int) -> int:
 				list.append({"kind":name,"duration":Options.INFLUENCE[name][clampi(uses-2,0,2)]})
 			"hold": list.append({"kind":"hold","duration":30})
 			"burn":
-				_d.channels.append({"scope":"victim","type":"status","cap":1,"life":37,"stack":"target","loss":"time"})
-				list.append({"kind":"burn","channel":_d.channels.size(),"ticks":3,"interval":12,"amount":2 if uses<=3 else 1})
+				# Burn is the shared periodic damage channel. Venom uses a
+				# longer schedule and pays for every possible dose.
+				var venom := element=="venom"
+				var ticks := 4 if venom else 3
+				var gap := 15 if venom else 12
+				_d.channels.append({"scope":"victim","type":"status","cap":1,"life":ticks*gap+1,"stack":"target","loss":"time"})
+				list.append({"kind":"burn","channel":_d.channels.size(),"ticks":ticks,"interval":gap,"amount":2 if uses<=3 else 1})
 	if seen.has("push") and seen.has("pull"):
 		_fail("IMPULSE_CONFLICT","effects","Choose push or pull on one contact. Put an opposite force on a later reaction.")
 		return 0
@@ -556,7 +561,7 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 	var node := {"id":id,"slot":_slot,"last":last,"origin_end":origin_end,"count":calls*part.copies,"field":_part,
 		"impulse":"push" in effects or "pull" in effects,
 		"contact":part.contact.kind,"damaging":"damage" in effects or "burn" in effects or part.contact.kind=="drain",
-		"tail":36 if "burn" in effects else 0}
+		"tail":(60 if part.contact.get("element","")=="venom" else 36) if "burn" in effects else 0}
 	if extra.has("push_direction"):
 		if "push" not in effects:
 			_fail("FORCE_AXIS","options","Select push for this direction. Pull always pulls toward the actor.")
