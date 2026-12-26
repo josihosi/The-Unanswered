@@ -3,7 +3,7 @@ extends RefCounted
 ## All times are 60 Hz ticks. All distances are arena pixels.
 
 const VERSION := "forge-4"
-const RULES := "ledger-11"
+const RULES := "ledger-12"
 # The version above expires old combat approvals. Keep random streams for
 # unchanged graphs stable across balance, logging and renderer revisions.
 const DRAW_DOMAIN := "ledger-5"
@@ -446,6 +446,10 @@ static func freeze(value: Variant) -> Variant:
 
 static func fingerprint(value: Variant) -> String:
 	return JSON.stringify(value, "", true).sha256_text()
+
+static func damage_units(base: int, scale: int, extra: int, spent: int) -> int:
+	@warning_ignore("integer_division")
+	return maxi(1,base*(scale+extra*spent)/100) if base>0 else 0
 
 static func ceil_div(n: int, d: int) -> int:
 	@warning_ignore("integer_division")

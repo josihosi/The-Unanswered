@@ -35,39 +35,39 @@ static func assign(b: Dictionary, extra: Dictionary) -> Dictionary:
 		b.utility = {"kind":key}.merged(extra[key])
 	return {}
 
-static func price(total: Dictionary, u: Dictionary, count: int) -> void:
+static func price(total: Dictionary, u: Dictionary, count: int, paid: int) -> void:
 	match u.kind:
 		"veil","lure":
 			total.veils += count
 			total.statuses += u.limit*count
 			total.requests += count
 			total.control += u.ticks*u.limit*count
-			total.power += count*(1+u.limit*C.ceil_div(u.ticks,C.WEIGHTS.stun))
+			total.power += paid*(1+u.limit*C.ceil_div(u.ticks,C.WEIGHTS.stun))
 		"barrier","refill_barrier","guard_helper":
 			var pool: int = u.hp+u.get("limit",0)*REFILL
 			total.barrier += pool*count
-			total.power += pool*count*2
+			total.power += pool*paid*2
 			if u.kind=="refill_barrier":
 				total.collectors += count
 				total.retrievals += count*u.limit
-				total.power += count*u.limit*(3+C.ceil_div(u.radius,80))
+				total.power += paid*u.limit*(3+C.ceil_div(u.radius,80))
 		"restore","sanctuary","mend":
 			total.heal10 += 10*u.hp*count
-			total.power += C.WEIGHTS.heal*u.hp*count
+			total.power += C.WEIGHTS.heal*u.hp*paid
 		"dash","recoil","glide","steer","grapple","backtrack","evade":
 			if u.kind=="evade": total.requests += count*STEPS
 			total.travel += u.distance*count
 			# At the base rate a dash adds at most 35 px/s on average.
 			# Repeated travel can otherwise outrun an entire pack unaided.
-			total.power += count*C.ceil_div(u.distance*2,5)
+			total.power += paid*C.ceil_div(u.distance*2,5)
 		"exchange":
 			total.swaps += count
 			total.requests += count
-			total.power += count*(4+C.ceil_div(u.reach,12))
+			total.power += paid*(4+C.ceil_div(u.reach,12))
 		"retrieve":
 			total.collectors += count
 			total.retrievals += count*u.limit
-			total.power += count*u.limit*(3+C.ceil_div(u.radius,80))
+			total.power += paid*u.limit*(3+C.ceil_div(u.radius,80))
 
 const HALO := 84
 const STAY := 12

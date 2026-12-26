@@ -5,6 +5,9 @@ const Utility := preload("res://scripts/spells/SpellUtility.gd")
 ## per-rule reservations even when a selected action later loses its target.
 const C := preload("res://scripts/spells/SpellContract.gd")
 const Graph := preload("res://scripts/spells/SpellGraph.gd")
+const Delivery := preload("res://scripts/spells/SpellDelivery.gd")
+var delivery := Delivery.new()
+var reachable := {}
 var definition: Dictionary
 var graph: Dictionary
 var last := 0
@@ -19,12 +22,13 @@ static func _over(key: String, actual: int, allowed: int, rule := 0) -> Dictiona
 
 static func payload(p: Dictionary, cap := 80) -> Dictionary:
 	var result := {"damage": 0, "power": 0, "slow": 0, "forced": 0, "control": 0, "heal10": 0,
-		"applications": 1 + p.neighbors, "statuses": 0, "tail": 0, "payments": 0}
+		"applications": 1 + p.neighbors, "statuses": 0, "tail": 0, "payments": 0, "rounding": 0}
 	var stacks: int = Graph.named(p.effects, "consume").get("amount", 0)
 	for e in p.effects:
 		match e.kind:
 			"damage":
-				var hp := C.ceil_div(e.amount * (p.scale + p.extra * stacks), 100)
+				var hp := C.damage_units(e.amount,p.scale,p.extra,stacks)
+				result.rounding = C.ceil_div(e.amount*(p.scale+p.extra*stacks),100)-hp
 				result.damage += hp
 				result.heal10 += mini(cap, floori(hp * p.leech / 10.0))
 			"slow":
@@ -61,7 +65,7 @@ func _visit(source: int, when: String, time: int, generation: int, trail: Array,
 		var level := Graph.named(r.tests, "generation")
 		if not level.is_empty() and generation > level.max: continue
 		var gen: int = generation + int(not level.is_empty())
-		var token: int = id + generation * 100
+		var token: int = id + generation * Delivery.STRIDE
 		if token in trail:
 			error = {"code": "CYCLE", "rule": id}
 			return
@@ -76,6 +80,7 @@ func _visit(source: int, when: String, time: int, generation: int, trail: Array,
 			error = {"code": "DEPTH", "rule": id}
 			return
 		reached[id] = true
+		delivery.edge(token,trail)
 		last = maxi(last, due)
 		var key := Vector4i(token, height, anchors, trail.size())
 		if _latest.get(key, -1) >= due: continue
@@ -136,6 +141,7 @@ func price(d: Dictionary, links: Dictionary, cooldown: int, upgrades: int, final
 	if not error.is_empty(): return error
 	if last > C.MAX_HORIZON: return _over("horizon", last, C.MAX_HORIZON)
 	if final and reached.size() < d.rules.size(): return {"code": "UNREACHABLE_RULE"}
+	reachable = delivery.count(d)
 	if graph.choice.is_empty(): return _price(d,cooldown,upgrades,0)
 	# Charge the strongest complete alternative, including its descendants.
 	# For overlap, take componentwise maxima across choices so different
@@ -161,14 +167,14 @@ func price(d: Dictionary, links: Dictionary, cooldown: int, upgrades: int, final
 	return worst
 
 func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionary:
-	var total := {"power": 0, "damage": 0, "slow": 0, "control": 0, "forced": 0, "blocked": 0,
+	var total := {"power": 0, "damage": 0, "slow": 0, "control": 0, "forced": 0, "blocked": 0, "reserved_damage": 0,
 		"last": last, "rate": C.RATE + mini(10, upgrades), "rules": [], "uses": {}, "costs": []}
 	for key in C.ROOT: total[key] = 0
 	for key in C.AGGREGATE: total[key] = 0
 	for key in Utility.LIMITS: total[key] = 0
 	var counts := {}
 	var routes := {}
-	var live_types := {}
+	var launches := {}
 	var readers := {}
 	var writers := {}
 	var action_flags := {}
@@ -178,12 +184,8 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 		for a in r.actions:
 			if a.has("body"):
 				counts[a.body] = mini(65, counts.get(a.body, 0) + r.quota * a.get("count", 1))
-				# Find ranked aim before pricing any receiving rule. A later
-				# homing leg can acquire by rank even after a radial launch.
-				if a.body>0 and a.body<=d.bodies.size():
-					var order: String = d.bodies[a.body-1].get("guidance",{}).get("order","nearest")
-					if a.get("heading") in ["strongest","largest","smallest"] or order in ["strongest","weakest","largest","smallest"]:
-						live_types[a.body] = true
+				var reach: Vector2i = reachable.get(i+1,Vector2i(r.quota,0))
+				launches[a.body] = launches.get(a.body,0)+reach.x*a.get("count",1)
 			if a.kind == "transfer":
 				routes[r.source] = routes.get(r.source, 0) + r.quota
 			if a.kind == "turn": action_flags[r.source] = true
@@ -202,8 +204,11 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 			quota = mini(quota, r.repeat * selects)
 		if r.source > 0 and counts.has(r.source):
 			quota = mini(quota, counts[r.source] * per_source)
+		var path_count: Vector2i = reachable.get(id,Vector2i(quota,0))
+		var priced := mini(quota,path_count.x)
+		var ranked := mini(priced,path_count.y)
 		var initial: int = total.power
-		var usage := {"quota": quota, "each": r.each, "selects": selects,
+		var usage := {"quota": quota, "priced": priced, "ranked": ranked, "pierces": 0, "each": r.each, "selects": selects,
 			"created": 0, "applications": 0, "power": 0}
 		total.executions += quota
 		var peak := C.ceil_div(quota, r.repeat) if r.event == "timer" else quota
@@ -216,7 +221,7 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 			total.adjacency += quota*2*C.ROOT.links
 		if r.get("condition","") in ["crowded","isolated","foe_near","approaching","retreating"]: total.requests += 1
 		if r.event=="meet":
-			total.power += 2*quota
+			total.power += 2*priced
 			total.requests += quota
 		if r.event in ["contact", "enter", "exit", "cross", "stay", "coverage","meet"]:
 			total.encounters += quota
@@ -225,7 +230,7 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 			var ceiling: int = Graph.named(r.tests, "shot").max_hp
 			total.catches += quota
 			total.blocked += quota * ceiling
-			total.power += quota * ceiling
+			total.power += priced * ceiling
 		var source_kind: String = source.get("kind", "")
 		if source_kind == "actor" and r.event in ["timer", "contact", "return"]: total.actions += quota
 		for a in r.actions:
@@ -234,33 +239,34 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 					var b: Dictionary = d.bodies[a.body-1]
 					var count: int = quota * a.get("count", 1)
 					usage.created += count
-					if b.has("utility"): Utility.price(total,b.utility,count)
+					var paid: int = priced*a.get("count",1)
+					if b.has("utility"): Utility.price(total,b.utility,count,paid)
 					# Charge each overlapping copy for the maximum improvement,
 					# even if the required event never happens in this wave.
-					if b.has("ramp"): total.power += count*b.ramp.levels*2
-					if b.has("orbit_shift") or b.has("curve") or b.has("band"): total.power += 2*count
+					if b.has("ramp"): total.power += paid*b.ramp.levels*2
+					if b.has("orbit_shift") or b.has("curve") or b.has("band"): total.power += 2*paid
 					if b.has("flight") or b.has("at_site"):
-						total.power += 3*count
+						total.power += 3*paid
 						if b.has("at_site") and a.heading!="aim": total.requests += peak
-					if b.has("layout"): total.power += count
-					if b.has("pair_center"): total.power += 3*count
-					if b.get("region")=="outside": total.power += 2*count
-					if b.has("at_center"): total.power += 3*count
+					if b.has("layout"): total.power += paid
+					if b.has("pair_center"): total.power += 3*paid
+					if b.get("region")=="outside": total.power += 2*paid
+					if b.has("at_center"): total.power += 3*paid
 					if b.has("axis_site"):
-						total.power += 3*count
+						total.power += 3*paid
 						total.requests += peak
-					if b.has("recoverable"): total.power += count
+					if b.has("recoverable"): total.power += paid
 					var listeners: Dictionary = graph.children.get(a.body,{})
 					if listeners.has("alarm") or listeners.has("surrounded"):
 						# One shared bounded neighborhood query per live source per tick.
 						total.requests += count
-						total.power += 2*count
+						total.power += 2*paid
 					if b.has("vitality"):
 						total.vitality += count*b.vitality
 						# A projectile that finishes a companion can be worth
 						# up to 16 damage even if the companion has 1 HP left.
-						total.power += count*(b.vitality+15)
-					if b.kind in ["point", "link", "actor", "zone"]: total.power += count
+						total.power += paid*(b.vitality+15)
+					if b.kind in ["point", "link", "actor", "zone"]: total.power += paid
 					if b.kind == "link":
 						total.links += count
 						total.link_creations += count
@@ -277,7 +283,7 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 					var pieces := 4 if path.get("kind") in ["spiral", "orbit"] else 1
 					if b.has("walls"):
 						pieces = 2
-						total.power += count*(1+b.walls.bounces+int(b.walls.gain>0))
+						total.power += paid*(1+b.walls.bounces+int(b.walls.gain>0))
 					if shape.get("kind") == "strip": pieces = shape.points
 					total.pieces += count * pieces
 					if path.get("kind") in ["seek", "sortie", "rebound"] or Options.guided(b): total.requests += count
@@ -296,17 +302,24 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 					if not Graph.named(p.effects,"charm").is_empty(): total.requests += quota
 					var price_info := payload(p, d.channels[p.bank-1].cap if p.bank and p.bank<=d.channels.size() else 80)
 					usage.applications += quota * price_info.applications
-					for key in ["damage", "power", "slow", "forced", "control", "statuses", "applications", "heal10"]:
+					total.reserved_damage += quota*(price_info.damage+price_info.rounding)
+					total.damage += priced*price_info.damage
+					total.power += priced*price_info.power
+					for key in ["slow", "forced", "control", "statuses", "applications", "heal10"]:
 						total[key] += quota * price_info[key]
 					total.queued += quota * price_info.payments
-					if r.select.get("radius", 0) > 300: total.power += quota
-					if r.select.get("order") in ["strongest","largest","smallest"] or live_types.has(r.source): total.power += quota
+					if r.select.get("radius", 0) > 300: total.power += priced
+					total.power += ranked
 					var m: String = source.get("path", {}).get("kind", "")
-					if r.event == "contact" and (m in ["seek", "sortie", "rebound", "return"] or Options.guided(source) or Options.returns(source) \
+					if r.event in Delivery.SENSORS and (m in ["seek", "sortie", "rebound", "return"] or Options.guided(source) or Options.returns(source) \
 							or source.get("path", {}).get("approach", 0) > 0 or action_flags.has(r.source)):
-						total.power += quota
-					if source_kind == "shot" and r.event == "contact":
-						shots_by_type[r.source] = shots_by_type.get(r.source, 0) + quota
+						total.power += priced
+					if source_kind == "shot" and r.event in Delivery.SENSORS:
+						var free: int = maxi(0,launches.get(r.source,0)-shots_by_type.get(r.source,0))
+						var extra := maxi(0,priced-free)
+						shots_by_type[r.source] = shots_by_type.get(r.source,0)+priced
+						usage.pierces += extra
+						total.power += extra
 					if p.share: total.adjacency += quota * 32
 				"travel":
 					var members: int = r.select.get("body", r.source)
@@ -331,8 +344,6 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 			if total[key] > C.ROOT[key]: return _over(key, total[key], C.ROOT[key], id)
 		for key in Utility.LIMITS:
 			if total[key]>Utility.LIMITS[key]: return _over(key,total[key],Utility.LIMITS[key],id)
-	for type in shots_by_type:
-		total.power += maxi(0, shots_by_type[type] - counts.get(type, 0))
 	total.costs.sort_custom(func(a, b): return a[1] > b[1] or (a[1] == b[1] and a[0] < b[0]))
 	@warning_ignore("integer_division")
 	var allowance: int = total.rate * cooldown / 60
@@ -342,7 +353,7 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 	if total.power > allowance:
 		var err := _over("power", total.power, allowance, d.rules.size())
 		err.min_cooldown = total.min_cooldown
-		err.contributors = total.costs.slice(0, 3)
+		err.contributors = total.costs
 		return err
 	var bottleneck := _fit(total, cooldown)
 	@warning_ignore("integer_division")
