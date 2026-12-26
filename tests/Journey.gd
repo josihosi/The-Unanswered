@@ -482,7 +482,12 @@ func _negotiate_open() -> bool:
 	# No checking player words or expecting a particular kind of weapon.
 	# This tests transport→verified card→equip→cast. A human must judge fit.
 	if not live:
-		session.provider.script_calls = Samples.frost()
+		# Exercise the same priced action route as a new prayer. This
+		# offline fixture never runs on a connected turn.
+		# Defer the UI test class until Godot has installed its autoloads.
+		var fixture = load("res://tests/ActionFlow.gd")
+		var pulse: Dictionary = fixture.act("projectile","fly",["hurt","slow"])
+		session.provider.script_calls = fixture.calls(fixture.sketch(pulse))
 	if not await _send(custom_wish): return false
 	if live and not session.provider.capabilities().verified: return false
 	if not live and not session.provider.handled: return false

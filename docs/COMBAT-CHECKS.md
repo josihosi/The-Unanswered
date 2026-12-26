@@ -67,14 +67,36 @@ positions, and world aim including cursor distance. Older receipts require
 their original checkout. Preserve the original live log for provenance.
 A local JSON file alone cannot authenticate its origin.
 
-The `CHECKED` lines identify game-applied constraints, incompatible bindings
-and remaining gaps by part. Compare the sketch's requested interactions and
+On the action route, inspect the following records in sequence.
+
+* `RESOLVED` gives the game’s normalized action list, parents, conditions,
+  trigger, declared limits and priced profiles. Compare each revision with
+  the independent criteria. A wrong actor or missing verb here is already
+  a fidelity problem even if the rest of the run is flawless.
+* `CHECKED` includes the selected profile and the action evidence from paired
+  trial fights. Look at any missing part and the reason before accepting a
+  proposed trade. Effects seen only in trials remain unverified in the wave.
+* `EVIDENCE causal_payoffs` applies the same checks to the equipped spell in
+  the actual wave. The guard mask records whether a condition passed (1),
+  failed (2) or did both (3). Check reversed movements and unverified parts.
+  Success here only covers the declared actions. A missing request cannot be
+  detected by a checker that never saw it.
+
+The other routes use the available binding and event checks. Compare
+the sketch's requested interactions and
 signature against `unverified_in_wave`, the checked graph and observed hits.
 For target choices, check foe serials and HP at acquisition. For flight, check
 the landing location, timing and the source of the follow-up. For walls or
 close-up attacks, inspect the actual displacement. These diagnostics cannot
 tell whether Luna understood the original prayer. Evaluate that separately
 against the criteria recorded before the live run.
+
+The following focused tests run without a provider. They exercise synthetic
+decisions, the real editor, measured fights and negative controls.
+
+```bash
+tools/test.sh -- ActionFlow ActionCorrections ActionProbes SpatialActions Directions Relations Movement
+```
 
 Use the same source revision and Godot Standard 4.7.2. The offline replayer
 validates the file, recompiles the design, runs the paired trials, generates

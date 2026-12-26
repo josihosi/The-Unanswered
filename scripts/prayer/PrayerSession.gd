@@ -556,11 +556,11 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 			"steps":feedback.resolved.duplicate(true),"cannot_do":_plan.actions.cannot_do.duplicate(),
 			"excluded":_plan.avoid.duplicate(),"profiles":_plan.profiles.duplicate(),
 			"adjusted_by":_plan.actions.get("adjusted_by","")})
-	if result.ok and reply.name in ["compose","compose_action","retune_action"]:
+	if result.ok and reply.name in Design.REVIEW:
 		# Expose only closed, game-generated operations. Keep the raw
 		# request, provider output, user text and credentials private.
 		constraints_checked.emit({"proposal":revision,"applied":feedback.get("bound",[]).duplicate(true),
-			"profile":_plan.get("profile",""),
+			"profile":_plan.get("profile",""),"trigger":_plan.get("trigger",""),
 			"conflict":feedback.get("binding_conflict",{}).get("reason",""),
 			"missing":_checked_gaps.get("missing",[]).duplicate(),"unmatched":_checked_gaps.get("unmatched",[]).duplicate(true),
 			"actions":feedback.get("action_check",{}).duplicate(true)})

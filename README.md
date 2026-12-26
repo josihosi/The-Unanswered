@@ -33,14 +33,26 @@ Pause with **Esc**.
 * `scripts/prayer/` manages the audience, strict Responses function calls,
   cancellation, deadlines, stale replies and English/Russian offer cards.
   The game writes the displayed dialogue from validated information.
-* The usual route in `DesignTools.gd` is three decisions. `sketch` identifies
-  up to four constraints on particular parts, two defining interactions,
-  six other essentials and three exclusions. It sets activation, recharge
-  and an animated figure. `compose` references that drawing and supplies a
-  main body, relative reactions and optional links.
-  `offer` references a tested proposal and declares any omissions. A timing
-  change can reuse the whole design. `precision_cast` opens the detailed
-  editor for custom channels, gates, shared damage and previous launches.
+* The usual route in `DesignTools.gd` is three decisions. `sketch_action`
+  describes one actor and up to three related actions. Each names its
+  movement, recipient, trigger, conditions, effect on foes and effect on
+  the hero. It also sets activation, exclusions, omissions and an animated
+  figure. The game resolves defaults and prices complete options.
+  `compose_action` chooses a legal profile and optional secondary artwork.
+  `offer` references a tested proposal and declares any further omissions.
+* The model can amend one resolved action before building. Some conflicting
+  choices return a priced adjustment. It takes an explicit decision to
+  accept that change, which the card discloses. A trial with missing evidence
+  can prompt one new profile. The game keeps the earlier proposal if the
+  change fails to improve the measured result. The separate `sketch` and
+  `compose` route supports custom stages and links. `precision_cast` opens
+  the detailed editor for channels, gates, shared damage and prior launches.
+* `ActionWitness.gd` records which spawned actor, target and event actually
+  produced a consequence. `ActionProof.gd` checks the model's requested
+  relationships against these observations. An attack that lands early
+  cannot satisfy a promised effect on return. A paid hit from a different
+  cast cannot fill a gap. Trial coverage is finite. A human reviewer still
+  needs to compare the model's interpretation with the original wish.
 * `refine` changes up to four fields together. The game exposes only the part
   numbers on that proposal. A single field from the preceding correction can
   be undone while keeping the other edits. Every change goes through the full

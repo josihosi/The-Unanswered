@@ -22,6 +22,9 @@ record "${base[@]}" --fixed-fps 30 >"$temporary/record.log" 2>&1 || { cat "$temp
 grep '^END .* PASS' "$temporary/record.log"
 grep '^CAPTURE ' "$temporary/record.log"
 grep '^OFFLINE .*api_requests=0' "$temporary/record.log"
+grep '^RESOLVED ' "$temporary/record.log"
+grep '^CHECKED .*"verified_parts":\[1\]' "$temporary/record.log"
+grep '^EVIDENCE causal_payoffs=.*"unverified":\[\].*"verified_parts":\[1\]' "$temporary/record.log"
 test -s "$receipt"
 if record "${base[@]}" >"$temporary/duplicate.log" 2>&1; then exit 1; fi
 grep '^BLOCKED .*requests=0' "$temporary/duplicate.log"

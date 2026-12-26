@@ -39,8 +39,10 @@ own answer or select **Suggest a reply**. You can edit that suggestion before
 pressing **Send**. Your draft stays available while you switch shop tabs.
 
 A partial offer lists requested features that changed or were left out.
-An unconfirmed effect exists in the design but didn’t happen during the short
-combat trials. You can ask for a change before accepting.
+An unconfirmed effect appears in the design, but the short combat trials
+couldn't verify the whole interaction. For example, a projectile might hit
+on its way out while you asked for a hit on the way back. Try it or ask
+for a change before accepting.
 When the deity asks which part to keep, describe the most important action.
 The same wish keeps its earlier restrictions through follow-up questions
 and redraws. **Options → New** starts a separate wish.
@@ -81,6 +83,10 @@ healthiest or weakest foe when pursuit starts. With a target lock, the spell
 passes through bystanders. A short ring marks the foe it picks.
 Follow-up attacks can be restricted to the original enemy or sent to a
 different one. A relay pauses on each recipient before seeking another.
+You can also ask for a response when an enemy approaches, a burst where two
+moving forms meet, or a bonus on every third cast. Tell the deity which
+object should move and where. A push away from the spell's center can send
+an enemy toward you. A push away from you uses your position instead.
 
 Utility spells can be useful without dealing damage. A barrier pays the remaining
 incoming damage after dodge and armor until its capacity runs out or its source
@@ -89,6 +95,9 @@ six physics ticks and leaves you vulnerable. Exchanges skip bosses. Collectors
 take existing loose crystals, and each crystal can pay out only once.
 Backtracking retraces up to one second of your recent walk. You can still be hit.
 Your health, crystals and the passage of time stay in the present.
+Steering lets you turn during a glide. A grapple pulls you toward the
+enemy you actually hit and stops if it disappears. Intercepting a shot
+requires an enemy that fires. A barrier also works against contact damage.
 
 Recoil pushes you opposite the launch direction. A glide carries you for
 0.8 seconds. A rechargeable barrier can use actual crystal pickups to recover
