@@ -14,7 +14,7 @@ const PATHS := {"fly":"straight","place_ahead":"fixed","seek":"homing","seek_and
 	"arc_to_target":"lob","drop_from_above":"fall","rise_from_below":"rise","place_at_target":"target_site","arena_center":"midpoint","bounce_between_foes":"homing_bounce","pass_between_foes":"relay",
 	"orbit_hero":"orbit","figure_eight":"figure_eight","ellipse":"ellipse","widen_when_running":"widen_on_move","tighten_when_running":"tighten_on_move",
 	"spiral_out":"spiral","stay_here":"fixed","wear_on_hero":"follow_owner","follow_behind":"follow_behind","visit_defeat_sites":"survey","fetch_nearby_loot":"fetch",
-	"ride_parent":"fixed","orbit_parent":"orbit","stick_to_foe":"fixed","orbit_foe":"orbit",
+	"ride_parent":"fixed","orbit_parent":"orbit","stick_to_foe":"fixed","orbit_foe":"orbit","fly_into_orbit":"approach_orbit",
 	"leave_until_recovered":"fixed","fly_pause_return":"straight","bounce_off_walls":"straight"}
 const TARGETS := {"nearest":"nearest","largest_in_size":"largest","most_hp":"strongest","up":"up","down":"down",
 	"left":"left","right":"right","cursor":"cursor","facing":"movement","movement":"movement","against_movement":"backward",
@@ -37,7 +37,7 @@ const WHEN := {"also_on_cast":"on_cast","when_parent_appears":"on_spawn","first_
 const MODES := {"together":"","cycle_between_casts":"sequence","switch_A_B":"manual","random_per_cast":"seeded"}
 const TRAITS := ["pierce","repeat_on_contact","destructible","grow_as_it_flies","grow_after_hit","grow_when_blocking",
 	"grow_after_collecting","extend_until_miss","faster_after_return","gain_speed_on_wall","in_front","parallel_row",
-	"single_file","smaller","larger","divide_power","delay_half_second","delay_one_second"]
+	"single_file","smaller","larger","divide_power","delay_half_second","delay_one_second","three_contacts"]
 const LIMITS := ["appearance_only","custom_audio","terrain","world_time","new_controls","persistent_inventory",
 	"unlimited_duration","outside_actor","unsupported_condition","unsupported_action","reduced_count","approximate_motion","slower_recharge"]
 const TIMINGS := ["quick","far","lasting","wide"]
@@ -164,7 +164,7 @@ static func _resolve(a: Dictionary, timing: String, events: Array, i: int) -> Di
 		if a.actor=="linked_pair": target = "facing"
 		elif a.hero=="pull_me_to_hit_enemy": target = "only_struck_enemy"
 		elif path=="arena_center": target = "all_sides"
-		elif path in ["seek","boomerang","seek_and_return","fly","fly_pause_return","arc_to_target","drop_from_above","rise_from_below","place_at_target","stick_to_foe","orbit_foe","bounce_off_walls","place_ahead","pass_between_foes","bounce_between_foes"] or a.actor in ["sweep","thrust","closing_pair"] or "in_front" in a.traits:
+		elif path in ["seek","boomerang","seek_and_return","fly","fly_pause_return","arc_to_target","drop_from_above","rise_from_below","place_at_target","stick_to_foe","orbit_foe","fly_into_orbit","bounce_off_walls","place_ahead","pass_between_foes","bounce_between_foes"] or a.actor in ["sweep","thrust","closing_pair"] or "in_front" in a.traits:
 			target = "nearest"
 		elif a.hero in ["dash_toward","glide_toward","move_opposite"]: target = "cursor"
 		else: target = "all_sides"
@@ -176,6 +176,8 @@ static func _resolve(a: Dictionary, timing: String, events: Array, i: int) -> Di
 		return _problem(i,"TURN_CONFLICT","Homing turns toward a foe. For a fixed bearing choose fly, for pursuit choose nearest.")
 	if path in ["arc_to_target","drop_from_above","rise_from_below","place_at_target"] and target not in ["cursor","nearest","largest_in_size","most_hp","only_struck_enemy","different_enemy"]:
 		return _problem(i,"SITE_AIM","Choose cursor or a foe as the destination. For a fixed heading choose fly or place_ahead.")
+	if path=="fly_into_orbit" and (timing!="on_cast" or target not in ["nearest","largest_in_size","most_hp"] or a.copies!=1 or "in_front" in a.traits):
+		return _problem(i,"APPROACH_ORBIT","Launch one object on cast from the player toward a foe. For a satellite created directly on a target use orbit_foe.")
 	if path=="fetch_nearby_loot" and (a.actor!="familiar" or a.hero!="collect_loot"):
 		return _problem(i,"PHYSICAL_COLLECTOR","Use a familiar with hero collect_loot for physical gathering. For an area pickup, choose a different motion.")
 	if path=="visit_defeat_sites" and a.actor not in ["area","familiar","projectile"]:
@@ -226,7 +228,7 @@ static func _contact(a: Dictionary, r: Dictionary, events: Array, i: int, impact
 	var minimum := 1
 	if r.path in ["pass_between_foes","bounce_between_foes"] or r.target=="two_enemies_together" or "pierce" in a.traits or repeat or "on_second_hit" in events:
 		minimum = 2
-	if "on_third_hit" in events: minimum = 3
+	if "on_third_hit" in events or "three_contacts" in a.traits: minimum = 3
 	if minimum>1 and r.target=="only_struck_enemy" and not repeat:
 		return _problem(i,"SINGLE_TARGET","Use repeat_on_contact to affect the same target again, or remove only_struck_enemy.")
 	if repeat and "pierce" in a.traits:
@@ -244,6 +246,8 @@ static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, elem
 	var when: String = "on_cast" if i==0 else WHEN[plan.then[i-1].when]
 	var r := _resolve(a,when,events,i)
 	if r.has("code"): return r
+	if "three_contacts" in a.traits and r.path not in ["bounce_between_foes","pass_between_foes"]:
+		return _problem(i,"CHAIN_PATH","Use three_contacts only with pass_between_foes or bounce_between_foes.")
 	var contact := _contact(a,r,events,i,{"quick":1,"wide":3,"far":2,"lasting":2}[profile],element)
 	if contact.has("code"): return contact
 	var form := {"kind":FORMS[a.actor]}
@@ -255,7 +259,7 @@ static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, elem
 	if "smaller" in a.traits: size = "small"
 	if "larger" in a.traits and "smaller" in a.traits: return _problem(i,"SIZE","Choose one relative scale.")
 	var duration: String = {"quick":"brief","wide":"medium","far":"medium","lasting":"lasting"}[profile]
-	if r.path in ["fly_pause_return","figure_eight","ellipse","visit_defeat_sites","fetch_nearby_loot"] or "on_lap" in events or "on_reclaim" in events or "leave_until_recovered"==r.path: duration = "lasting"
+	if r.path in ["fly_pause_return","figure_eight","ellipse","visit_defeat_sites","fetch_nearby_loot","fly_into_orbit"] or "on_lap" in events or "on_reclaim" in events or "leave_until_recovered"==r.path: duration = "lasting"
 	var options := []
 	if "smaller" in a.traits or "larger" in a.traits:
 		options.append({"kind":"art_extent","percent":70 if "smaller" in a.traits else 135})
@@ -302,7 +306,7 @@ static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, elem
 			options.append({"kind":"then","age":60,"motion":"return"})
 		"orbit_parent","ride_parent": options.append({"kind":"attach","to":"source"})
 		"leave_until_recovered": options.append({"kind":"attach","to":"until_pickup"})
-		"stick_to_foe","orbit_foe":
+		"stick_to_foe","orbit_foe","fly_into_orbit":
 			options.append({"kind":"attach","to":"victim_only" if r.target=="only_struck_enemy" and "repeat_on_contact" in a.traits else "victim"})
 		"seek","seek_and_return":
 			if r.target=="only_struck_enemy" and when not in ["enemy_closing","group_closing"]: options.append({"kind":"attach","to":"launch_from_owner"})

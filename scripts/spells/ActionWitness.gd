@@ -42,10 +42,11 @@ func context(b: Dictionary,a: Dictionary,e: Dictionary,root: Dictionary,arena,se
 	# moving the spatial cursor, or consuming a draw.
 	var candidate: int = b.frame if b.frame<0 and b.frame!=-2000000000 else selection.front() if not selection.is_empty() else 0
 	if candidate<0 and arena.targetable(-candidate):
-		var distance: float = arena.foes[-candidate].pos.distance_squared_to(at)
+		var origin: Vector2 = e.pos if a.get("at","")=="target" else at
+		var distance: float = arena.foes[-candidate].pos.distance_squared_to(origin)
 		b.nearest_seen = candidate
 		for key in arena.foes:
-			if arena.targetable(key) and arena.foes[key].pos.distance_squared_to(at)<distance-0.001:
+			if arena.targetable(key) and arena.foes[key].pos.distance_squared_to(origin)<distance-0.001:
 				b.erase("nearest_seen")
 				break
 	match a.get("heading",""):
@@ -214,7 +215,7 @@ func movement(b: Dictionary, mode: String, age: int) -> void:
 	var facts: Dictionary = _objects[b.id].facts
 	if b.has("site_from") and b.pos.distance_to(b.origin)<0.1: note(b.id,"stationary")
 	if b.def.has("at_center") and mode=="fixed" and b.frame==0 and b.pos.distance_to(Planar.ARENA.get_center())<0.01: note(b.id,"midpoint")
-	if mode=="orbit":
+	if mode=="orbit" and not b.approach:
 		if b.def.has("curve"):
 			var q: Vector2 = (b.pos-b.center)/float(b.def.path.radius)
 			if b.def.curve=="figure_eight":

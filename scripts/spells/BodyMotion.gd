@@ -229,6 +229,8 @@ static func _path(engine, b: Dictionary, m: Dictionary, age: int) -> void:
 					b.approach = false
 					b.angle_at = engine.tick
 					b.base = dir.angle()
+					if engine.monitor and b.frame<0 and b.frame!=engine.OWNER and b.origin.distance_to(b.pos)>16:
+						engine.monitor.note(b.id,"approached_orbit")
 					engine.record("orbit", {"id": b.id, "pos": b.pos, "anchor": b.frame})
 			else:
 				var start_radius: float = b.get("orbit_radius",m.radius)
@@ -379,7 +381,7 @@ static func move(engine, b: Dictionary) -> void:
 # Accumulate signed angle around the actual moving anchor. Cancellation,
 # a lost reference and an early touch cannot produce a completed circuit.
 static func _lap(engine, b: Dictionary) -> void:
-	if b.get("ended_lap",false) or b.def.has("curve") or b.def.path.approach: return
+	if b.get("ended_lap",false) or b.def.has("curve") or b.approach: return
 	if b.cutoff or b.detached or b.discontinuous or (b.frame and b.frame!=engine.OWNER and not engine.exists(b.frame)):
 		b.ended_lap = true
 		return

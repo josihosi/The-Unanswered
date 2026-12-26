@@ -145,8 +145,52 @@ func _gather() -> bool:
 	rt.stop()
 	return true
 
+func _approach() -> bool:
+	var travel := R.clause("creation","circle","nearest_foe","any","full_circle")
+	travel.via = "flying_shot"
+	var wish := R.read([travel,R.clause("offspring","burst","original_victim","after_full_turn")])
+	var body := V.act("projectile","orbit_foe")
+	var burst := V.act("area","stick_to_foe",["slow"],"nothing",{"toward":"only_struck_enemy"})
+	var flow := R.flow(wish,V.sketch(body,[V.after("after_full_turn",burst)]),["met","met"],"far",[1,2])
+	for lost in [false,true]:
+		var a := A.new(t)
+		if not await a.begin("repair/orbit-"+str(lost),{"compact":flow}): return false
+		a.rt.monitor = Observer.new()
+		var near = a.unit(1,Vector2.RIGHT*360)
+		var far = a.unit(2,Vector2.RIGHT*452)
+		await a.step()
+		var shot = a.targets(1).front()
+		t.check(shot.pos==a.origin and shot.approach and shot.frame==-near.serial,"the shot begins at the player and keeps the actual nearest identity")
+		for tick in 18: await a.step()
+		t.check(shot.pos.x>a.origin.x+190 and not a.events("lap").size() and not a.events("hit").size(),"the approach is real movement and contributes no arc")
+		if lost: near.take_hit(200)
+		for tick in 34: await a.step()
+		t.check(a.events("hit").is_empty(),"no premature burst even after approach")
+		await a.finish()
+		var evidence := M.assess(wish,a.rt.monitor.result(),[1,2])
+		if not lost:
+			t.check(a.events("orbit").size()==1 and a.events("lap").size()==1 and a.events("lap")[0].tick-a.events("orbit")[0].tick>=65 and a.events("lap")[0].degrees>=360,"full turn after arrival")
+			t.check(evidence.unconfirmed.is_empty() and a.events("hit").size()==1 and a.events("hit")[0].target==near.serial and a.events("hit")[0].target!=far.serial,"burst restricted to the living reference "+str(evidence))
+		else:
+			t.check(a.events("lap").is_empty() and a.events("hit").is_empty() and not evidence.unconfirmed.is_empty(),"no replacement target or circuit after losing the reference")
+	return true
+
+func _chain() -> bool:
+	var wish := R.read([R.clause("creation","pass_on","new_victim","any","repeated")])
+	var flow := R.flow(wish,V.sketch(V.act("projectile","seek",["slow"])),["met"],"quick")
+	var a := A.new(t)
+	if not await a.begin("repair/three",{"compact":flow}): return false
+	a.rt.monitor = Observer.new()
+	for i in 3: a.unit(i,Vector2.RIGHT*(32+i*42))
+	await a.finish()
+	var proof := M.assess(wish,a.rt.monitor.result(),[1])
+	t.check(a.events("handoff").size()==2 and a.events("hit").size()==3 and proof.unconfirmed.is_empty(),"repeated transfer uses three distinct living recipients even on the quick profile "+str(proof))
+	return true
+
 func run(runner) -> bool:
 	t = runner
+	if not await _approach(): return false
+	if not await _chain(): return false
 	if not await _gather(): return false
 	if not await _bonus(): return false
 	return await _active_leaves()

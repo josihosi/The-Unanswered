@@ -103,7 +103,12 @@ static func _producer(r: Dictionary, d: Dictionary) -> String:
 			if b.path.kind=="fixed" and other.path.kind=="fixed": return "MEETING_MOTION"
 		if r.event=="visited" and (not b.has("visits") or r.each>b.visits or r.repeat!=1): return "VISIT_PARENT"
 		if r.event=="reclaim" and (not b.has("recoverable") or r.delay or r.repeat!=1): return "RECLAIM_TIME"
-		if r.event=="lap" and (mode!="orbit" or b.has("curve") or b.path.approach or b.life*absi(b.path.angular)<21600 or r.repeat!=1 or r.each!=1): return "NO_LAP"
+		if r.event=="lap":
+			if mode!="orbit" or b.has("curve") or r.repeat!=1 or r.each!=1: return "NO_LAP"
+			# Reserve time for the full selection radius before the turn.
+			# A moving or lost foe still cannot grant a partial circuit.
+			var travel := C.ceil_div(480*60,b.path.approach) if b.path.approach else 0
+			if (b.life-travel)*absi(b.path.angular)<21600: return "NO_LAP"
 		if r.event=="land" and not b.has("flight"): return "NO_FLIGHT"
 		if r.event=="wall" and not b.has("walls"): return "NO_WALL"
 		if r.event=="slam": return "RECEIPT_EVENT"

@@ -48,8 +48,8 @@ static func _path(form: Dictionary, size: String, life: int, hits: int) -> Dicti
 		"return": return {"kind":"return","speed":speed,"age":floori(life*0.36)}
 		"seek_return": return {"kind":"sortie","speed":speed,"turn":540,"reach":360,
 			"out":floori(life*0.35),"back":floori(life*0.55)}
-		"orbit","reverse_orbit","figure_eight","ellipse","widen_on_move","tighten_on_move":
-			return {"kind":"orbit","radius":RADII[size],"angular":-angular if form.path=="reverse_orbit" else angular,"approach":0}
+		"orbit","reverse_orbit","figure_eight","ellipse","widen_on_move","tighten_on_move","approach_orbit":
+			return {"kind":"orbit","radius":RADII[size],"angular":-angular if form.path=="reverse_orbit" else angular,"approach":720 if form.path=="approach_orbit" else 0}
 		"spiral": return {"kind":"spiral","radius":6,"angular":angular,
 			"growth":{"slow":72,"normal":120,"fast":174}[form.speed]}
 	return {}
@@ -536,6 +536,11 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 			action.frame = "world" if to=="ground" else to
 			action.at = "impact" if to=="ground" else to
 			if form.kind=="trail": action.exclude = false
+	if path=="approach_orbit":
+		if when!="on_cast" or action.frame!="target" or part.copies!=1 or action.offset!=0:
+			_fail("APPROACH_ORBIT","aim","Use one orbit on cast, attached to a victim, without an offset.")
+			return
+		action.at = "owner"
 	if part.aim in ["same_foe","another_foe"]:
 		if event not in ["contact","hit","slam","release","alarm","surrounded","lap"] or action.kind!="create" or body.kind not in ["zone","actor","shot","blade"]:
 			_fail("FOLLOWUP_TARGET","aim","Use same_foe or another_foe on a hit or touch reaction. At cast choose nearest or strongest.")

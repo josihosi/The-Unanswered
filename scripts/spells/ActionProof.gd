@@ -13,14 +13,14 @@ const PATH_PROOF := {"fly":["forward"],"place_ahead":["world_frame","ahead"],"se
 	"boomerang":["turn","return"],"fly_pause_return":["still_phase","return"],"arc_to_target":["lob","land"],
 	"drop_from_above":["fall","land"],"rise_from_below":["rise","land"],"arena_center":["world_frame","stationary","midpoint"],"place_at_target":["world_frame","placed","stationary"],"bounce_between_foes":["rebound","distinct"],
 	"pass_between_foes":["attach","handoff"],"bounce_off_walls":["reflection"],"spiral_out":["spiral"],
-	"figure_eight":["left_lobe","right_lobe","cross_center"],"ellipse":["long_axis","short_axis"],"orbit_hero":["hero_frame","orbit_arc"],"orbit_parent":["parent_frame","orbit_arc"],"orbit_foe":["foe_frame","orbit_arc"],
+	"figure_eight":["left_lobe","right_lobe","cross_center"],"ellipse":["long_axis","short_axis"],"orbit_hero":["hero_frame","orbit_arc"],"orbit_parent":["parent_frame","orbit_arc"],"orbit_foe":["foe_frame","orbit_arc"],"fly_into_orbit":["foe_frame","approached_orbit","orbit_arc"],
 	"ride_parent":["parent_frame","follow_motion"],"wear_on_hero":["hero_frame","follow_motion"],
 	"widen_when_running":["widen_running"],"tighten_when_running":["narrow_running"],"follow_behind":["follow_motion"],
 	"fetch_nearby_loot":["fetched"],"visit_defeat_sites":["remember","visited"],"stick_to_foe":["foe_frame"],"leave_until_recovered":["world_frame","reclaim"],"stay_here":["world_frame"]}
 const TRAIT_PROOF := {"pierce":"pierce","repeat_on_contact":"repeat","destructible":"wound","grow_as_it_flies":"distance_gain",
 	"grow_after_hit":"grow_on_hit","grow_when_blocking":"grow_on_absorb","grow_after_collecting":"grow_on_retrieve",
 	"extend_until_miss":"hit_streak","gain_speed_on_wall":"wall_gain","parallel_row":"row","single_file":"column",
-	"delay_one_second":"delay_60","delay_half_second":"delay_30"}
+	"three_contacts":"targets_three","delay_one_second":"delay_60","delay_half_second":"delay_30"}
 const GAPS := {"appearance_only":"shape","custom_audio":"effect","terrain":"effect","world_time":"timing","new_controls":"timing",
 	"persistent_inventory":"history","unlimited_duration":"timing","outside_actor":"target","unsupported_condition":"timing",
 	"unsupported_action":"effect","reduced_count":"scale","approximate_motion":"motion","slower_recharge":"timing"}

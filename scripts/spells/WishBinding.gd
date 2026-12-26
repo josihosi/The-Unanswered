@@ -7,7 +7,7 @@ const Actions := preload("res://scripts/spells/ActionPlan.gd")
 const C := preload("res://scripts/spells/SpellContract.gd")
 const SOURCE := ["first_touch","each_paid_hit","last_hit","second_hit","third_hit","on_release","after_full_turn","on_enemy_slam","when_enemy_closes","when_three_close"]
 const PERIODS := ["every_second_cast","every_third_cast","every_fourth_cast"]
-const ORBITS := ["orbit_hero","orbit_foe","orbit_parent","tighten_when_running","widen_when_running"]
+const ORBITS := ["orbit_hero","orbit_foe","fly_into_orbit","orbit_parent","tighten_when_running","widen_when_running"]
 const DIRECTIONS := {"up":"up","left":"left","right":"right","down":"down","along_motion":"movement","against_motion":"against_movement","aim_point":"cursor"}
 const SWITCH := {"on_wall":"on_wall","on_expiry":"on_timeout","on_return":"on_return","after_landing":"on_landing","on_release":"on_release",
 	"on_collect":"on_pickup","after_full_turn":"after_full_turn","after_handoffs":"last_hit","when_destroyed":"on_destroyed"}
@@ -206,9 +206,10 @@ func _pose(i: int, c: Dictionary) -> void:
 			_assign(i,a,"copies",COUNTS[c.extent])
 		if c.extent in ["bigger","smaller"] and c.action not in ["grow","shrink"]:
 			_trait(i,"larger" if c.extent=="bigger" else "smaller",["larger","smaller"])
-		if c.action=="circle" and mobile and a.motion in ORBITS+["natural","seek","follow_behind"]:
+		if c.action=="circle" and mobile and a.motion in ORBITS+["natural","seek","follow_behind","fly"]:
 			if c.reference=="nearest_foe":
-				_assign(i,a,"motion","orbit_foe")
+				var approach: bool = i==0 and a.copies==1 and (c.get("via")=="flying_shot" or _requires(i,"creation","fly") or a.motion=="fly_into_orbit")
+				_assign(i,a,"motion","fly_into_orbit" if approach else "orbit_foe")
 				_assign(i,a,"toward","nearest")
 			elif c.reference=="parent" and i>0:
 				_assign(i,a,"motion","orbit_parent")
@@ -216,6 +217,7 @@ func _pose(i: int, c: Dictionary) -> void:
 				_assign(i,a,"motion","orbit_hero")
 		if c.action=="pass_on" and a.actor in ["projectile","familiar"] and a.motion in RELAY and not a.foes.is_empty():
 			_assign(i,a,"motion","pass_between_foes")
+			if c.extent in ["three","repeated"]: _trait(i,"three_contacts")
 			_assign(i,a,"toward","nearest")
 			_trait(i,"",["repeat_on_contact","pierce"])
 		if c.action in ["grow","shrink"] and c.when in ["while_running","while_still"] and a.motion in ["orbit_hero","widen_when_running","tighten_when_running"]:

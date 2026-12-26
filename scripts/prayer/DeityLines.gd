@@ -212,6 +212,7 @@ static func _distinctive(b: Dictionary) -> String:
 	if b.has("band"): return say(" The ring keeps a steady radius."," Радиус кольца сохраняется.")
 	if b.has("hinge"): return say(" The blades close inward."," Клинки смыкаются.")
 	if b.has("pair_center"): return say(" The field targets the chosen pair."," Поле выбирает пару врагов.")
+	if b.get("path",{}).get("approach",0)>0 and b.path.kind=="orbit": return say(" Flies to the orbit first."," Сначала летит к орбите.")
 	if b.has("handoff"): return say(" Seeks a new foe after each hit."," После попадания ищет новую цель.")
 	if b.has("fetch"): return say(" It must reach each drop."," Оно должно добраться до каждого кристалла.")
 	if b.has("visits"): return say(" It follows you and detours to up to two fallen foes."," Оно следует за тобой, посещая до двух мест гибели врагов.")
