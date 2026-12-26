@@ -149,6 +149,7 @@ func run(runner) -> bool:
 	_weapon()
 	_mobile()
 	_attachment()
+	_danger()
 	_emitters()
 	_bearings()
 	_landing()
@@ -320,6 +321,32 @@ func _weapon() -> void:
 		t.check((one>0)==forward and (two<0)!=forward and (one==0 or two==0),"physical side of the strike "+str([path,one,two]))
 		_take(path,p,rt,[one,two])
 	_compare()
+
+func _danger() -> void:
+	for gate in ["always","foe_near_hero","three_foes_near_hero"]:
+		var actor := V.part("disk","on_hero",["absorb_hits"],{"only_when":gate})
+		var p := W.start(V.idea(actor,[],{"start":"automatic"}),"Defensive ward",V.Compiler.blank(),{},0,{})
+		t.check(p.ok and not p.plan.has("alternative"),"price a real conditional barrier")
+		if not p.ok: continue
+		var shown: Dictionary = W.compact("weave",p.feedback).actors[0]
+		t.check(shown.has("activation")==(gate=="always") and shown.get("only_when","always")==gate,"show the difference between a timer and a threat check")
+		var result := W.illustrate(V.art(1,"lasting"),p.plan,p.draft,1,{})
+		if not result.ok:
+			t.check(false,"draw a real conditional barrier")
+			continue
+		var samples := []
+		for count in [0,1,3]:
+			var w := World.new()
+			w.add(40,w.caster+Vector2(200,0),100)
+			for i in count: w.add(10+i,w.caster+Vector2(80,22*i),100)
+			var rt := Runtime.new(result.review,w)
+			rt.step(false)
+			var cost := rt.absorb(9.0)
+			var protected: bool = gate=="always" or (count>=1 if gate=="foe_near_hero" else count>=3)
+			t.check(cost==(1.0 if protected else 9.0) and not rt.fault,"before-hit mitigation with actual distances "+gate+"/"+str(count))
+			samples.append(9.0-cost)
+			rt.stop()
+		print("DANGER ",gate," absorbed @0,1,3=",samples)
 
 func _attachment() -> void:
 	for kind in ["living_helper","shot"]:

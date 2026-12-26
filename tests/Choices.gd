@@ -44,6 +44,7 @@ func _bounds(t) -> void:
 		return
 	var spell = plan.review
 	var brief := Lines.brief(spell.data)
+	t.check("can repeat" in brief,"the player sees the risk of a random streak")
 	t.check("A · deal damage" in brief and "C · set foes alight" in brief and "D · push foes back" in brief and
 		"at once" not in brief,"brief separates alternate outcomes "+brief)
 	var quote: Dictionary = spell.data.bounds

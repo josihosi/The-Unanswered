@@ -169,9 +169,9 @@ static func schema(name: String, s: Dictionary, wire := false) -> Dictionary:
 			var edge := C._object(parent.merged({"actor_after":later}))
 			var span := {"first_word":{"$ref":"#/$defs/first_word"},"last_word":{"$ref":"#/$defs/last_word"}} if wire else _cite(end)
 			var result := C._object({
-				"start":_about(C._enum(START.keys().filter(func(k):return "automatic" not in avoid or k!="automatic")),"Hero = player. Automatic repeats. Health loss is incoming. Weapon damage is outgoing. Starts/stops fire only on a change of movement."),
+				"start":_about(C._enum(START.keys().filter(func(k):return "automatic" not in avoid or k!="automatic")),"Automatic repeats on a timer. To react to threats before injury, use automatic with only_when=foe_near_hero or three_foes_near_hero. Hero_loses_health fires AFTER taking damage. Weapon damage is outgoing. Starts/stops fire on a movement change."),
 				"first":first,"then":C._list(edge,3,0),
-				"group":_about(C._enum(GROUP.keys().filter(func(k):return "random" not in avoid or k!="random_one_each_cast")),"Together launches all roots. Alternate cycles in order, random can repeat, choose is a manual toggle. For these give 2–4 cast starts including part 1 (exactly 2 for manual). Attach each follow-up to its own start."),
+				"group":_about(C._enum(GROUP.keys().filter(func(k):return "random" not in avoid or k!="random_one_each_cast")),"Together launches all roots. Alternate shows each mode in turn. Random may show only one mode in a short fight. Choose is a manual toggle. For these give 2–4 cast starts including part 1 (exactly 2 for manual). Attach each follow-up to its own start."),
 				"avoid":_about(C._list(C._object(span.merged({"effect":C._enum(D.Evidence.AVOID)})),3,0),"Only explicit prohibitions. Otherwise []."),
 				"missing":_about(C._list(C._object(span.merged({"limit":C._enum(A.LIMITS)})),4,0),"Only a real limitation of the chosen design. Leave [] when supported.")})
 			if not initial:
@@ -581,6 +581,8 @@ static func _representation(score: Dictionary, proposed: Dictionary, sketch: Dic
 		feedback.next = "Use illustrate to choose the art and send this plan to trials. Change a part only for a material mismatch."
 	feedback.activation = START.find_key(state.trigger)
 	feedback.group = GROUP.find_key(state.actions.cast_parts)
+	if feedback.group=="random_one_each_cast":
+		feedback.mode = "One independent draw each time. A whole wave can repeat the same result. To guarantee variety over successive casts use alternate_on_successive_casts. Keep random if chance matters."
 	if feedback.group=="choose_A_or_B": feedback.mode = "The switch key (default E) toggles A/B. The selected mode persists. Changing to alternate removes player choice."
 	feedback.assigned = state.assigned
 	if not proposal.is_empty() and not state.transfers.is_empty():
@@ -594,6 +596,10 @@ static func _representation(score: Dictionary, proposed: Dictionary, sketch: Dic
 	if not state.transfers.is_empty(): feedback.transfers = state.transfers
 	feedback.missing = state.actions.cannot_do
 	feedback.actors = timeline(feedback.resolved)
+	if state.trigger=="auto":
+		for actor in feedback.actors:
+			if actor.begins=="cast" and not actor.has("only_when") and actor.get("support","none") in ["absorb_hits","heal_hero_at_birth"]:
+				actor.activation = "Every cooldown, even in safety. For nearby threats choose only_when=foe_near_hero. For low health use hero_at_most_half_hp."
 	var periods := []
 	for row in feedback.resolved:
 		if row["if"] in A.Choices.PERIOD: periods.append(row.part)
