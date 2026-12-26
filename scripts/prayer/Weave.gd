@@ -21,7 +21,11 @@ const PATH := {
 	"along_parent_path":["fly","along_parent"],"lie_along_parent_path":["stay_here","along_parent"],"ahead_of_me":["fly","movement"],"behind_me":["fly","against_movement"],"fan_out":["fly","all_sides"],
 	"chase_nearest_enemy":["seek","nearest"],"chase_largest_enemy":["seek","largest_in_size"],
 	"chase_smallest_enemy":["seek","smallest_in_size"],
-	"chase_strongest_enemy":["seek","most_hp"],"chase_then_return":["seek_and_return"],"chase_struck_enemy_then_return":["seek_and_return","only_struck_enemy"],"out_and_back":["boomerang"],
+	"chase_strongest_enemy":["seek","most_hp"],"chase_struck_enemy_then_return":["seek_and_return","only_struck_enemy"],
+	"chase_then_return":["seek_and_return"],"chase_then_return_to_launch":["seek_and_return","nearest","return_to_launch"],
+	"chase_hit_then_return_to_hero":["seek_and_return","nearest","turn_on_hit"],
+	"chase_hit_then_return_to_launch":["seek_and_return","nearest","turn_on_hit","return_to_launch"],
+	"out_and_back":["boomerang"],"out_and_back_to_launch":["boomerang","nearest","return_to_launch"],
 	"out_pause_return":["fly_pause_return"],"spiral_out":["spiral_out"],"arc_then_land":["arc_to_target"],
 	"rain_from_above":["drop_from_above"],"rise_from_below":["rise_from_below"],
 	"ricochet_on_foes":["bounce_between_foes"],"pause_on_each_foe_then_transfer":["pass_between_foes"],
@@ -63,7 +67,7 @@ const CAUSE := {"independent_cast":"also_on_cast","parent_born":"when_parent_app
 	"hits_wall":"on_wall","enemy_slams_wall":"on_enemy_slam","dash_blocked":"on_blocked_dash"}
 const MODS := ["smaller","larger","pierce","repeat_on_contact","destructible","grow_as_it_flies","grow_after_hit",
 	"grow_when_blocking","grow_after_collecting","extend_until_miss","faster_after_return","gain_speed_on_wall",
-	"parallel_row","single_file","delay_briefly","delay_half_second","delay_one_second","three_contacts","clockwise","counterclockwise","cross_only","divide_power"]
+	"parallel_row","single_file","delay_briefly","delay_half_second","delay_one_second","three_contacts","clockwise","counterclockwise","cross_only","turn_on_hit","divide_power"]
 const GATES := ["always","moving","still","injured","half_hp","healthy","crowded","foe_near","approaching","retreating",
 	"isolated","near_wall","ordinary","boss","wounded","ahead","behind","every_second_cast","every_third_cast",
 	"every_fourth_cast","every_third_step","every_fifth_step"]
@@ -169,7 +173,7 @@ static func _actor(part: Dictionary) -> Dictionary:
 	var path: Array = PATH[part.travel]
 	var a := {"actor":ACTOR[part.actor],"motion":path[0],"toward":path[1] if path.size()>1 else "natural",
 		"foes":[],"hero":"nothing","traits":[],"copies":part.copies,"only_when":part.only_when}
-	if path.size()>2: _add(a,path[2])
+	for trait_id in path.slice(2): _add(a,trait_id)
 	for tag in part.traits:
 		_add(a,tag)
 	for name in part.effects:
@@ -243,6 +247,7 @@ static func _claim(plan: Dictionary, raw: Dictionary, part: Dictionary, i: int) 
 	if part.motion in ["orbit_hero","wear_on_hero","follow_behind","tighten_when_running","widen_when_running"]: ref = "hero"
 	if part.motion in ["orbit_foe","fly_into_orbit","seek"] and part.toward in ["natural","nearest"]: ref = "nearest_foe"
 	if part.motion in ["orbit_parent","ride_parent"]: ref = "parent"
+	if step=="return": ref = "cast_site" if "return_to_launch" in part.traits else "hero"
 	if raw.travel in ["placed_ahead","placed_behind"]: ref = "placed_in_front" if raw.travel=="placed_ahead" else "placed_behind"
 	var when: String = CLOCK[plan.trigger] if not origin else TIMES.get(event,"any")
 	var amount: String = ["","one","two","three"][part.copies]

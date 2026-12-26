@@ -187,6 +187,10 @@ static func _alias(r: Dictionary, ref: String) -> String:
 
 static func _action(a: Dictionary, r: Dictionary, d: Dictionary, i: int, retired: Dictionary) -> String:
 	if a.kind in LIVE_SOURCE and retired.has("source"): return "RETIRED_REFERENCE"
+	if r.source>0 and r.source<=d.bodies.size() and d.bodies[r.source-1].has("home"):
+		if a.kind in ["depart","turn"]: return "RETURN_PATH"
+		if d.bodies[r.source-1].home.destination=="launch" and (a.kind=="settle" or (a.kind=="apply" and r.select.kind=="owner")):
+			return "RETURN_BANK"
 	if (a.kind == "travel" or a.get("heading") == "toward") and retired.has(_alias(r,"target")):
 		return "RETIRED_REFERENCE"
 	for key in REFS:

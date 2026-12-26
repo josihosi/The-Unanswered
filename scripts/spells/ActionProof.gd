@@ -17,7 +17,7 @@ const PATH_PROOF := {"fly":["forward"],"place_ahead":["world_frame","ahead"],"se
 	"ride_parent":["parent_frame","follow_motion"],"wear_on_hero":["hero_frame","follow_motion"],
 	"widen_when_running":["widen_running"],"tighten_when_running":["narrow_running"],"follow_behind":["follow_motion"],
 	"fetch_nearby_loot":["fetched"],"visit_defeat_sites":["remember","visited"],"stick_to_foe":["foe_frame"],"leave_until_recovered":["world_frame","reclaim"],"stay_here":["world_frame"]}
-const TRAIT_PROOF := {"cross_only":"link_crossed","pierce":"pierce","repeat_on_contact":"repeat","destructible":"wound","grow_as_it_flies":"distance_gain",
+const TRAIT_PROOF := {"turn_on_hit":"hit_turn","return_to_launch":"returned_launch","cross_only":"link_crossed","pierce":"pierce","repeat_on_contact":"repeat","destructible":"wound","grow_as_it_flies":"distance_gain",
 	"grow_after_hit":"grow_on_hit","grow_when_blocking":"grow_on_absorb","grow_after_collecting":"grow_on_retrieve",
 	"extend_until_miss":"hit_streak","gain_speed_on_wall":"wall_gain","parallel_row":"row","single_file":"column",
 	"clockwise":"clockwise","counterclockwise":"counterclockwise",
@@ -89,6 +89,8 @@ static func _required(contract: Dictionary, a: Dictionary, i: int) -> Array:
 		"along_parent": required.append("parent_direction")
 		"cursor":
 			if a.motion not in ["arc_to_target","drop_from_above","rise_from_below","place_at_target"]: required.append("cursor")
+	if a.motion in ["seek_and_return","boomerang","fly_pause_return"] and "return_to_launch" not in a.traits:
+		required.append("returned_hero")
 	for key in a.traits:
 		if key=="grow_when_blocking" and a.hero not in ["protect","repair_shield_with_loot"]:
 			required.append("grow_on_catch")

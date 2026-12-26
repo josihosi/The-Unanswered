@@ -365,7 +365,7 @@ static func stage(engine, contacts: Array) -> void:
 		if b.leg == "rest": continue
 		if b.has("wall_hit"): contacts.append(b.wall_hit)
 		if b.leg == "back":
-			var t := Grid.impact(b.before-engine.world.before,b.pos-engine.world.caster,16)
+			var t := Grid.impact(b.before-home_site(engine,b,true),b.pos-home_site(engine,b),16)
 			if t < INF:
 				contacts.append({"kind":"return", "time":Grid.time_key(t), "priority":9, "source":b.id,
 					"target":0, "body":b.id})

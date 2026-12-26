@@ -44,6 +44,9 @@ static func signal_shape(avoid := []) -> Dictionary:
 	return {"when":C._enum(moments),"pattern":C._enum(PATTERNS),"pose":C._enum(["action","impact"]),
 		"anchor":C._enum(ANCHORS),"requires":C._enum(["any"]+allowed)}
 
+static func home() -> Dictionary:
+	return {"destination":C._enum(["hero","launch"]),"turn":C._enum(["paid_hit","timed"])}
+
 static func walls() -> Dictionary:
 	return {"bounces":C._enum([0,1,2,3,4]),"gain":C._enum([0,15,30]),"reset":C._enum(["cast","hit"])}
 
@@ -60,7 +63,7 @@ static func schema(avoid := []) -> Dictionary:
 		"attach":{"to":C._enum(["ground","owner","source","victim","victim_only","launch_from_owner","until_pickup"])},
 		"then":phase(),
 		"guidance":guidance(),
-		"walls":walls(),
+		"walls":walls(),"home":home(),
 		"ramp":Progress.schema(),
 		"vitality":{"hp":C._enum(LIFE)},
 		"choice":{"mode":C._enum(Choices.MODES.filter(func(m):return m!="seeded" or "random" not in avoid))},
@@ -129,11 +132,16 @@ static func validate(record: Variant, base: Dictionary, key: String) -> Dictiona
 		return C._check(C._object(spec),record,key)
 	if not record is Dictionary or key!="bodies": return C._check(base,record,key)
 	var plain: Dictionary = record.duplicate()
-	for field in ["steps","cue","only_victim","walls","utility","vitality","guidance","ramp","handoff","recipient","orbit_shift","flight","layout","hinge","pair_center","recoverable","band","curve","push_direction","art_extent","at_site","at_center","axis_site","fear_center","visits","fetch"]: plain.erase(field)
+	for field in ["steps","home","cue","only_victim","walls","utility","vitality","guidance","ramp","handoff","recipient","orbit_shift","flight","layout","hinge","pair_center","recoverable","band","curve","push_direction","art_extent","at_site","at_center","axis_site","fear_center","visits","fetch"]: plain.erase(field)
 	var error := C._check(base,plain,key)
 	if not error.is_empty(): return error
 	error = Geometry.validate(record)
 	if not error.is_empty(): return error
+	if record.has("home"):
+		error = C._check(C._object(home()),record.home,"home")
+		if not error.is_empty(): return error
+		if plain.get("path",{}).get("kind") not in ["return","sortie"] or record.has("steps"):
+			return {"code":"RETURN_PATH","hint":"Use return or seek_return, without additional stages."}
 	if record.has("fetch"):
 		if not record.fetch is bool or not record.fetch or plain.kind!="actor" or plain.path.kind!="follow" or plain.shape.kind!="disk" or record.has("visits") or not record.get("utility") is Dictionary or record.utility.get("kind")!="retrieve":
 			return {"code":"PHYSICAL_COLLECTOR","hint":"Use a following companion with retrieve and no other destination."}

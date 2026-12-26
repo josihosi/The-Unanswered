@@ -38,7 +38,7 @@ const WHEN := {"also_on_cast":"on_cast","when_parent_appears":"on_spawn","first_
 const MODES := {"together":"","cycle_between_casts":"sequence","switch_A_B":"manual","random_per_cast":"seeded"}
 const TRAITS := ["pierce","repeat_on_contact","destructible","grow_as_it_flies","grow_after_hit","grow_when_blocking",
 	"grow_after_collecting","extend_until_miss","faster_after_return","gain_speed_on_wall","in_front","parallel_row",
-	"single_file","smaller","larger","divide_power","delay_briefly","delay_half_second","delay_one_second","three_contacts","clockwise","counterclockwise","cross_only"]
+	"single_file","smaller","larger","divide_power","delay_briefly","delay_half_second","delay_one_second","three_contacts","clockwise","counterclockwise","cross_only","turn_on_hit","return_to_launch"]
 const LIMITS := ["appearance_only","custom_audio","terrain","world_time","new_controls","persistent_inventory",
 	"unlimited_duration","outside_actor","unsupported_condition","unsupported_action","reduced_count","approximate_motion","slower_recharge"]
 const TIMINGS := ["quick","far","lasting","wide"]
@@ -265,6 +265,11 @@ static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, elem
 	var duration: String = {"quick":"brief","wide":"medium","far":"medium","lasting":"lasting"}[profile]
 	if r.path in ["fly_pause_return","figure_eight","ellipse","visit_defeat_sites","fetch_nearby_loot","fly_into_orbit"] or "on_lap" in events or "on_reclaim" in events or "leave_until_recovered"==r.path: duration = "lasting"
 	var options := []
+	if "turn_on_hit" in a.traits or "return_to_launch" in a.traits:
+		if r.path not in ["seek_and_return","boomerang"]:
+			return _problem(i,"RETURN_PATH","Turn on hit needs a return path. Choose the hero or the launch point as destination.")
+		options.append({"kind":"home","destination":"launch" if "return_to_launch" in a.traits else "hero",
+			"turn":"paid_hit" if "turn_on_hit" in a.traits else "timed"})
 	if "cross_only" in a.traits: options.append({"kind":"cross_only"})
 	if r.target in Composer.Options.Geometry.AXIAL:
 		options.append({"kind":"axis_site","where":r.target})

@@ -438,7 +438,10 @@ func event(kind: String, data: Dictionary) -> void:
 			if data.amount>0: note(id,kind)
 		"stage": note(id,"stage_"+data.motion)
 		"return":
-			note(id,"returned_hero")
+			if not data.has("destination"): note(id,"returned_hero")
+			elif data.hero.distance_to(data.origin)>16:
+				if data.pos.distance_to(data.origin)<0.1: note(id,"returned_launch")
+				if data.pos.distance_to(data.hero)<0.1: note(id,"returned_hero")
 			note(id,"return")
 		"rebound","attach","land","close","wound","destroyed","handoff","catch","converge","ally_hit",\
 			"turn","retrieve","exchange","backtrack","divert","steer","reclaim","pursue","reset_speed","grow","accelerate","miss_reset":

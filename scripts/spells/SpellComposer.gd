@@ -228,6 +228,14 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 		writer.track = _tracks
 	var body := _body(part,_drawing(look))
 	if not _problem.is_empty(): return
+	if extra.has("home"):
+		if extra.home.turn=="paid_hit" and part.contact.kind in ["passive","intercept"]:
+			_fail("RETURN_HIT","contact","This turn needs its own effect on an enemy. Use a timed return for a passive emitter.")
+			return
+		if extra.home.destination=="launch" and part.contact.kind=="drain":
+			_fail("RETURN_BANK","contact","Drain delivers life to the hero. Return to the hero or choose a different contact effect.")
+			return
+		body.home = extra.home
 	if extra.has("then"): body.steps = extra.then
 	if extra.has("guidance"): body.guidance = extra.guidance
 	elif Options.seeks(body) and part.aim in ["strongest","largest","smallest"] and extra.get("attach",{}).get("to")!="victim_only":

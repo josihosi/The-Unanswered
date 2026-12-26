@@ -90,6 +90,16 @@ static func legal_frame(engine, b: Dictionary, frame: int) -> bool:
 		frame = engine.bodies[frame].frame
 	return false
 
+# A launch point is immutable world space, even for a child born
+# far from the player. Keep the swept test, steering and final snap
+# in the same frame. The regular return follows the moving hero.
+static func to_launch(b: Dictionary) -> bool:
+	return b.def.get("home",{}).get("destination")=="launch"
+
+static func home_site(engine,b: Dictionary,previous := false) -> Vector2:
+	if to_launch(b): return b.origin
+	return engine.world.before if previous else engine.world.caster
+
 static func turn(engine, b: Dictionary, depart: bool, at: Vector2) -> void:
 	b.leg = "out" if depart else "back"
 	b.pass_id += 1
@@ -103,7 +113,7 @@ static func turn(engine, b: Dictionary, depart: bool, at: Vector2) -> void:
 		b.visited.clear()
 		b.retargets = 0
 		if b.def.path.kind == "sortie": _seek(engine, b, b.def.path, true)
-	else: b.dir = Motion.direction(engine.world.caster - b.pos, -b.dir)
+	else: b.dir = Motion.direction(home_site(engine,b) - b.pos, -b.dir)
 	b.inside.clear()
 	engine.record("depart" if depart else "turn", {"id": b.id, "pos": at, "pass": b.pass_id})
 	if not depart: engine.publish(engine.event(b, "turn", 0, at))
@@ -184,11 +194,11 @@ static func _path(engine, b: Dictionary, m: Dictionary, age: int) -> void:
 		b.pos += b.dir * b.detach_speed
 		return
 	if b.leg == "back":
-		b.dir = Motion.direction(engine.world.caster - b.pos, -b.dir)
-		b.pos = b.pos.move_toward(engine.world.caster, speed)
+		b.dir = Motion.direction(home_site(engine,b) - b.pos, -b.dir)
+		b.pos = b.pos.move_toward(home_site(engine,b), speed)
 		return
 	if b.leg == "rest":
-		b.pos = engine.world.caster
+		b.pos = home_site(engine,b)
 		return
 	var carry: Vector2 = b.center - b.old_center
 	if b.has("stage"):
@@ -309,6 +319,7 @@ static func _shift(engine, id: int, shifts: Dictionary) -> Vector2:
 		b.inside.clear()
 		delta = (left+right)*0.5
 	elif b.def.kind!="point" and b.leg!="back" and not b.approach and b.def.path.kind not in ["follow","playback"]:
+		if b.leg=="rest" and to_launch(b): return Vector2.ZERO
 		delta = _shift(engine,engine.OWNER if b.leg=="rest" else b.frame,shifts)
 	if delta.is_zero_approx(): return Vector2.ZERO
 	var prior: Vector2 = b.pos
@@ -426,6 +437,7 @@ static func sample(engine, b: Dictionary) -> void:
 	if b.def.track and not b.recorded:
 		var points: Array = engine.roots[b.root].tracks[b.def.track].points
 		points.append({"pos": b.pos, "dir": b.dir, "at": engine.tick-b.born, "fraction": 65536, "jump": false})
+	if b.leg=="out" and b.def.get("home",{}).get("turn")=="paid_hit": return
 	if b.def.path.kind == "sortie":
 		if b.leg == "back" and engine.tick-b.trip_at >= b.def.path.back:
 			engine.retire(b.id)

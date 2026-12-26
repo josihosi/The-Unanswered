@@ -380,10 +380,15 @@ func resolve(item: Dictionary) -> void:
 		if b.leg != "back": return
 		b.leg = "rest"
 		b.cutoff = true
-		b.pos = world.caster
-		b.bank_open = true
-		record("return", {"id": h, "pos": b.pos, "pass": b.pass_id})
-		publish(event(b, "return", OWNER, b.pos))
+		b.pos = Dynamics.home_site(self,b)
+		b.bank_open = not Dynamics.to_launch(b)
+		var arrival := {"id": h, "pos": b.pos, "pass": b.pass_id}
+		if b.def.has("home"):
+			arrival.origin = b.origin
+			arrival.hero = world.caster
+			arrival.destination = b.def.home.destination
+		record("return",arrival)
+		publish(event(b, "return", OWNER if b.bank_open else 0, b.pos))
 		return
 	if item.subject and not exists(item.subject): return
 	var e := event(b, item.event, item.subject, item.pos)
@@ -408,6 +413,11 @@ func resolve(item: Dictionary) -> void:
 	if item.event == "exit":
 		Effects.leave(self, b, item.subject)
 	if item.event == "contact" and not e.gate and item.subject < 0:
+		# Check the receipt before turning. A gated or immune touch, a
+		# delayed burn and a hit by another body cannot turn this one.
+		if b.leg=="out" and b.def.get("home",{}).get("turn")=="paid_hit" and b.get("paid_hits",0)>before_hits:
+			observe(b.type,"hit_turn",h)
+			Dynamics.turn(self,b,false,item.pos)
 		if b.def.get("path", {}).get("kind") == "rebound" and not b.visited.has(item.subject):
 			if b.def.has("handoff") and b.get("paid_hits",0)==before_hits: return
 			Dynamics.bounce(self, b, item.subject, item.pos)

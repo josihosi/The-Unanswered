@@ -87,7 +87,9 @@ const WORDS := {
 	"with_owner":["follows you","следует за тобой"],"with_subject":["follows the target","следует за целью"],
 	"anchored":["anchored","привязано"],
 	"clockwise":["clockwise orbit","по часовой стрелке"],"counterclockwise":["counterclockwise orbit","против часовой стрелки"],
-	"sortie":["sortie","вылазка"],"orbit":["orbit","орбита"],"spiral":["spiral","спираль"],
+	"hit_to_hero":["hit then return to you","удар и возврат к тебе"],
+	"hit_to_launch":["hit then return to launch","удар и возврат к месту запуска"],
+	"to_launch":["return to launch","к месту запуска"],"sortie":["sortie","вылазка"],"orbit":["orbit","орбита"],"spiral":["spiral","спираль"],
 	"rebound":["rebound","отскок"],"follow":["follow","следование"],"return":["return","возврат"],
 	"swing":["swing","замах"],"thrust":["thrust","выпад"],"playback":["replayed path","повтор пути"],
 	"disk":["disc","круг"],"annulus":["ring","кольцо"],"sector":["arc","дуга"],"strip":["trail","след"],
@@ -133,6 +135,10 @@ static func term(key: String) -> String:
 	return WORDS[key][int(Ui.language=="ru")]
 
 static func _motion(d: Dictionary, id: int) -> String:
+	if d.bodies[id-1].has("home"):
+		var home: Dictionary = d.bodies[id-1].home
+		if home.turn=="paid_hit": return "hit_to_"+home.destination
+		if home.destination=="launch": return "to_launch"
 	if d.bodies[id-1].has("flight"): return d.bodies[id-1].flight
 	if d.bodies[id-1].has("curve"): return d.bodies[id-1].curve
 	var path: String = d.bodies[id-1].get("path",{}).get("kind","fixed")

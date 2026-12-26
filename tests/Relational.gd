@@ -5,7 +5,47 @@ func run(runner) -> bool:
 	t = runner
 	_rank()
 	_edges()
+	_homes()
 	return true
+
+func _homes() -> void:
+	for destination in ["hero","launch"]:
+		var pick := _compile(V.part("shot","chase_hit_then_return_to_"+destination,["damage"]))
+		if pick.is_empty(): continue
+		for miss in [false,true]:
+			var w := World.new()
+			var original := w.caster
+			w.add(97,original+Vector2(184,0),500)
+			var rt := Runtime.new(pick.review,w)
+			rt.monitor = Monitor.new()
+			var hit := -1
+			var turn := -1
+			var returned := -1
+			var value := {}
+			var outward := 0.0
+			for tick in 176:
+				if tick and tick<72: w.caster.y += 1.65
+				if miss and tick==1: w.foes[97].pos += Vector2(0,650)
+				rt.step(tick==0)
+				for e in rt.events:
+					if e.kind=="hit": hit = tick
+					if e.kind=="turn":
+						turn = tick
+						outward = e.pos.distance_to(original)
+					if e.kind=="return":
+						returned = tick
+						value = {"launch":e.pos.distance_to(original),"hero":e.pos.distance_to(w.caster)}
+						t.check(e.origin==original and e.hero==w.caster,"both anchors preserved")
+			t.check(not rt.fault,"return ledger stayed bounded")
+			if miss:
+				t.check(hit==-1 and turn==-1 and returned==-1,"a miss must not silently use a timed return")
+				rt.stop()
+			else:
+				t.check(hit>0 and turn==hit and returned>turn and outward>120,"outbound hit causes the turn "+str([hit,turn,returned,outward]))
+				t.check(value.get(destination,INF)<0.01 and value.get("hero" if destination=="launch" else "launch",0)>55,
+					"moving player separates destinations "+str(value))
+				_take("home/"+destination,pick,rt,{"range":outward,"hit":hit,"arrival":returned,"distances":value})
+	_compare()
 
 func _edges() -> void:
 	for ways in ["starts","stops"]:
