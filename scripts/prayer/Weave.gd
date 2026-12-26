@@ -17,9 +17,9 @@ const ACTOR := {"shot":"projectile","living_helper":"familiar","disk":"area","wa
 const PATH := {
 	"own_gesture":["natural"],"straight_at_enemy":["fly","nearest"],"along_aim":["fly","cursor"],
 	"up":["fly","up"],"down":["fly","down"],"left":["fly","left"],"right":["fly","right"],
-	"along_parent_path":["fly","along_parent"],"ahead_of_me":["fly","movement"],"behind_me":["fly","against_movement"],"fan_out":["fly","all_sides"],
+	"along_parent_path":["fly","along_parent"],"lie_along_parent_path":["stay_here","along_parent"],"ahead_of_me":["fly","movement"],"behind_me":["fly","against_movement"],"fan_out":["fly","all_sides"],
 	"chase_nearest_enemy":["seek","nearest"],"chase_largest_enemy":["seek","largest_in_size"],
-	"chase_strongest_enemy":["seek","most_hp"],"chase_then_return":["seek_and_return"],"out_and_back":["boomerang"],
+	"chase_strongest_enemy":["seek","most_hp"],"chase_then_return":["seek_and_return"],"chase_struck_enemy_then_return":["seek_and_return","only_struck_enemy"],"out_and_back":["boomerang"],
 	"out_pause_return":["fly_pause_return"],"spiral_out":["spiral_out"],"arc_then_land":["arc_to_target"],
 	"rain_from_above":["drop_from_above"],"rise_from_below":["rise_from_below"],
 	"ricochet_on_foes":["bounce_between_foes"],"pause_on_each_foe_then_transfer":["pass_between_foes"],
@@ -240,6 +240,7 @@ static func _claim(plan: Dictionary, raw: Dictionary, part: Dictionary, i: int) 
 	var needs := D.Proof._required(plan,part,i).duplicate()
 	if part.copies==1: needs.append("copies_1")
 	if part.motion=="fly": needs.append("travel")
+	if part.motion=="follow_behind": needs.append("follows_hero")
 	if "knock_away" in part.foes: needs.append("object_push")
 	if "scare_away" in part.foes: needs.append("fled_hero")
 	if "carry_enemy" in part.foes: needs.append("carried_live")

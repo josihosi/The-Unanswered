@@ -153,8 +153,12 @@ static func _order(row: Array, index: int, episode: Array, prior: Dictionary, ke
 
 static func _rejects(c: Dictionary,witness: Dictionary) -> Dictionary:
 	var wrong := {}
+	var tests: Array = c.get("observations",[])
+	# In a direct request a single actor carries movement and effects.
+	# A reversed impulse on that actor still contradicts its instruction.
+	var impulse := tests.any(func(key):return key.trim_prefix("link_") in ["outward","inward","along_aim","owner_push","away_from_hero","object_push","scatter","dash","glide","recoil","evade","grapple"])
 	for entry in witness.get("reversed",[]):
-		if c.action in DIRECTIONAL or (c.subject=="player" and c.action=="move"):
+		if impulse or c.action in DIRECTIONAL or (c.subject=="player" and c.action=="move"):
 			wrong[int(entry.get_slice(".",0))] = "reversed_direction"
 	var axis: String = PATH.get(c.reference,"")
 	var counter := ""
@@ -170,12 +174,14 @@ static func _rejects(c: Dictionary,witness: Dictionary) -> Dictionary:
 		counter = "toward_hero" if c.action=="be_pushed" else "away_from_hero"
 	var size := "lost_oversize" if c.extent=="bigger" else "lost_undersize" if c.extent=="smaller" else ""
 	var same: bool = (c.when=="after_previous" and c.subject=="foe" and c.reference=="original_victim") or "same_recipient_later" in c.get("observations",[])
-	if same or counter!="" or c.reference in CONTROLS or c.when=="after_full_turn" or size!="":
+	var wrong_side := "front_contact" if "guard_behind" in tests else "rear_contact" if "guard_ahead" in tests else ""
+	if same or counter!="" or wrong_side!="" or c.reference in CONTROLS or c.when=="after_full_turn" or size!="":
 		for episode in witness.get("episodes",[]):
 			for row in episode:
 				if same and "foreign_followup" in row[2]: wrong[row[0]] = "foreign_followup"
 				if size!="" and size in row[2] and c.action not in ["grow","shrink"]: wrong[row[0]] = "size_at_contact"
 				if counter!="" and counter in row[2]: wrong[row[0]] = "opposite_trigger" if counter.ends_with("_cast") else "reversed_direction"
+				if wrong_side!="" and wrong_side in row[2]: wrong[row[0]] = "recipient_on_wrong_side"
 				if c.reference in CONTROLS and ("front_contact" if c.reference==CONTROLS[0] else "rear_contact") in row[2]:
 					# A global direction prohibition must hold on every recipient.
 					wrong[0] = "recipient_on_wrong_side"

@@ -1,0 +1,224 @@
+extends RefCounted
+## Contrast supplied typed decisions with their minimal opposites in the
+## same scenes. Measure world quantities first, then cross-check each
+## request against BOTH records. There is no language model in this test.
+const V := preload("res://tests/Weaving.gd")
+const W := preload("res://scripts/prayer/Weave.gd")
+const M := preload("res://scripts/spells/WishMeasure.gd")
+const World := preload("res://scripts/spells/Battlefield.gd")
+const Runtime := preload("res://scripts/spells/SpellRuntime.gd")
+const Monitor := preload("res://scripts/spells/ActionWitness.gd")
+var t
+var records := {}
+
+func _compile(first: Dictionary, then := [], profile := "lasting") -> Dictionary:
+	var p := W.start(V.idea(first,then),"Typed input",V.Compiler.blank(),{},0,{})
+	t.check(p.ok and not p.plan.has("alternative"),"direct without substitutions "+str(p.feedback.get("code","")))
+	if not p.ok or p.plan.has("alternative"): return {}
+	var test := W.illustrate(V.art(1+then.size(),profile),p.plan,p.draft,1,{})
+	t.check(test.ok,"price "+str(test.feedback.get("code","")))
+	if not test.ok: return {}
+	return {"review":test.review,"facts":p.reading.facts,"assigned":p.plan.assigned}
+
+func _take(tag: String, p: Dictionary, rt: RefCounted, sample: Variant) -> void:
+	var witness: Dictionary = rt.monitor.result()
+	rt.stop()
+	records[tag] = {"facts":p.facts,"assigned":p.assigned,"witness":witness}
+	print("CONTRAST ",tag," ",sample)
+
+func _compare() -> void:
+	t.check(records.size()==2,"both supplied counterparts compiled")
+	for expected in records:
+		var item: Dictionary = records[expected]
+		for actual in records:
+			var tested := M.assess(item.facts,records[actual].witness,item.assigned)
+			t.check(tested.unconfirmed.is_empty()==(actual==expected),
+				expected+" versus "+actual+" "+str(tested))
+	records.clear()
+
+func _spin() -> void:
+	for pivot in ["hero","foe"]:
+		for handed in ["clockwise","counterclockwise"]:
+			var p := _compile(V.part("living_helper","circle_hero_"+handed if pivot=="hero" else "circle_nearest_foe",["slow"],
+				{"traits":[] if pivot=="hero" else [handed]}))
+			if p.is_empty(): continue
+			var w := World.new()
+			var origin := w.caster
+			w.add(16,origin+Vector2(195,-28),500)
+			var rt := Runtime.new(p.review,w)
+			rt.monitor = Monitor.new()
+			var previous := Vector2.ZERO
+			var angle := 0.0
+			var radial := 0.0
+			for tick in 116:
+				w.caster += Vector2(-0.22,-0.41)
+				w.foes[16].pos += Vector2(0.1,0.5)
+				rt.step(tick==0)
+				for b in rt.bodies.values():
+					var r: Vector2 = b.pos-(w.caster if pivot=="hero" else w.foes[16].pos)
+					if previous.length()>1.0: angle += previous.angle_to(r)
+					radial = r.length()
+					previous = r
+				# A distinct mover steps into the orbit after launch. The
+				# nearer late arrival cannot steal the chosen pivot.
+				if tick==9: w.add(54,previous+(w.caster if pivot=="hero" else w.foes[16].pos),500)
+			t.check(angle*(1 if handed=="clockwise" else -1)>PI and radial>25 and w.foes[16].hp==500 and rt.stats.slow>0,
+				"signed angle, pivot and real second subject "+str([pivot,handed,angle,radial,rt.stats.slow]))
+			_take(pivot+"/"+handed,p,rt,{"degrees":snappedf(rad_to_deg(angle),0.1),"radius":radial,"slowed":rt.stats.slow})
+		_compare()
+
+func _force() -> void:
+	for effect in ["pull_toward_object","repel_from_object"]:
+		var p := _compile(V.part("disk","at_enemy",[effect]))
+		if p.is_empty(): continue
+		var w := World.new()
+		var anchor := w.caster+Vector2(-164,71)
+		w.add(2,anchor,500)
+		w.add(6,anchor+Vector2(-14,19),500)
+		var rt := Runtime.new(p.review,w)
+		rt.monitor = Monitor.new()
+		var prior: float = w.foes[6].pos.distance_to(anchor)
+		for tick in 15: rt.step(tick==0)
+		var change: float = w.foes[6].pos.distance_to(anchor)-prior
+		t.check(change*(1 if effect=="repel_from_object" else -1)>2 and rt.stats.damage==0,
+			"motion relative to contact center "+str([effect,change]))
+		_take(effect,p,rt,{"separation_change":change})
+		var bad: Dictionary = records[effect].witness.duplicate(true)
+		bad.reversed.append("1.reversed")
+		var conflict := M.assess(p.facts,bad,p.assigned)
+		t.check("reversed_direction" in conflict.items[0].missing,"another positive displacement cannot hide a reversal")
+	_compare()
+
+func _sequence() -> void:
+	var comparisons := []
+	for same in [true,false]:
+		for first in ["electric_hit","soak_and_slow"]:
+			var next := "soak_and_slow" if first=="electric_hit" else "electric_hit"
+			var timing := "then_same_foe" if same else "then_different_foe"
+			var p := _compile(V.part("shot","chase_nearest_enemy",[first]),
+				[V.after(timing,V.part("disk","stay_here",[next]))],"quick")
+			if p.is_empty(): continue
+			var w := World.new()
+			w.add(3,w.caster+Vector2(-50,72),160)
+			w.add(7,w.caster+Vector2(-55,152),160)
+			var rt := Runtime.new(p.review,w)
+			rt.monitor = Monitor.new()
+			var sequence := []
+			for tick in 76:
+				rt.step(tick==0)
+				for e in rt.events:
+					if e.kind in ["wet","shock"]: sequence.append([e.kind,e.target,e.tick])
+			t.check(sequence.size()==2 and sequence[0][1]==3 and sequence[1][1]==(3 if same else 7)
+				and sequence[0][0]==("shock" if first=="electric_hit" else "wet") and sequence[0][0]!=sequence[1][0]
+				and sequence[1][2]-sequence[0][2]>=18,"delay, actual recipient and sequence "+str([timing,first,sequence]))
+			_take(timing+"/"+first,p,rt,sequence)
+		comparisons.append(records.duplicate())
+		_compare()
+	for i in 2:
+		for item in comparisons[i].values():
+			for other in comparisons[1-i].values():
+				var compared := M.assess(item.facts,other.witness,item.assigned)
+				t.check(2 in compared.unconfirmed,"different recipients cannot prove one another "+str(compared))
+
+func _sides() -> void:
+	for side in ["behind","ahead"]:
+		var p := _compile(V.part("disk","on_hero",["slow"],{"only_when":side}))
+		if p.is_empty(): continue
+		var w := World.new()
+		w.heading = Vector2.UP
+		w.aim = Vector2.RIGHT
+		w.add(8,w.caster+Vector2(4,23))
+		w.add(4,w.caster+Vector2(4,-23))
+		var rt := Runtime.new(p.review,w)
+		rt.monitor = Monitor.new()
+		for tick in 7:
+			w.caster += 2.25*Vector2.UP
+			rt.step(tick==0)
+		t.check((w.foes[8].slow>0)==(side=="behind") and (w.foes[4].slow>0)==(side=="ahead"),
+			"recipient follows heading, not cursor or serial "+side)
+		_take(side,p,rt,{"behind":w.foes[8].slow,"ahead":w.foes[4].slow})
+	_compare()
+
+func run(runner) -> bool:
+	t = runner
+	_spin()
+	_force()
+	_sequence()
+	_sides()
+	_location()
+	_weapon()
+	_mobile()
+	return true
+
+func _location() -> void:
+	for site in ["between_hero_and_closest_enemy","past_closest_enemy_from_hero"]:
+		var p := _compile(V.part("line_between_posts",site,["slow"]))
+		if p.is_empty(): continue
+		var w := World.new()
+		var origin := w.caster
+		var direction := Vector2(-0.8,-0.6)
+		w.add(2,origin+280*Vector2.RIGHT)
+		w.add(9,origin+180*direction)
+		var rt := Runtime.new(p.review,w)
+		rt.monitor = Monitor.new()
+		rt.step(true)
+		var posts := rt.events.filter(func(e):return e.kind=="placed")
+		w.foes[9].pos += Vector2(127,-141)
+		w.foes[9].previous = w.foes[9].pos
+		w.add(15,origin+90*direction)
+		w.add(21,origin+200*direction)
+		for tick in 7: rt.step(false)
+		var near: bool = site.begins_with("between")
+		t.check(posts.size()==2 and (w.foes[15].slow>0)==near and (w.foes[21].slow>0)!=near,"new walk-in target at the right site")
+		if posts.size()==2:
+			var span: Vector2 = posts[0].pos-posts[1].pos
+			var distance: float = ((posts[0].pos+posts[1].pos)*0.5-origin).dot(direction)
+			t.check(absf(span.dot(direction))<0.02 and absf(distance-(90 if near else 200))<0.02,
+				"measured separation "+str(distance))
+			_take(site,p,rt,{"distance":distance,"slowed":15 if near else 21})
+		else: rt.stop()
+	_compare()
+
+func _weapon() -> void:
+	for path in ["ahead_of_me","behind_me"]:
+		var p := _compile(V.part("swing",path,["repel_from_hero"]))
+		if p.is_empty(): continue
+		var w := World.new()
+		w.heading = Vector2.DOWN
+		w.aim = Vector2.LEFT
+		w.add(2,w.caster+Vector2(0,71))
+		w.add(4,w.caster+Vector2(0,-71))
+		var a: float = w.foes[2].pos.y
+		var b: float = w.foes[4].pos.y
+		var rt := Runtime.new(p.review,w)
+		rt.monitor = Monitor.new()
+		for tick in 32:
+			w.caster += 0.5*w.heading
+			rt.step(tick==2)
+		var forward: bool = path=="ahead_of_me"
+		var one: float = w.foes[2].pos.y-a
+		var two: float = w.foes[4].pos.y-b
+		t.check((one>0)==forward and (two<0)!=forward and (one==0 or two==0),"physical side of the strike "+str([path,one,two]))
+		_take(path,p,rt,[one,two])
+	_compare()
+
+func _mobile() -> void:
+	for path in ["follow_behind_hero","chase_nearest_enemy"]:
+		var p := _compile(V.part("living_helper",path,["stop_enemy_on_contact"]))
+		if p.is_empty(): continue
+		var w := World.new()
+		w.heading = Vector2.RIGHT
+		w.add(1,w.caster+Vector2(114,0))
+		w.add(7,w.caster+Vector2(-143,0))
+		var rt := Runtime.new(p.review,w)
+		rt.monitor = Monitor.new()
+		var targets := []
+		for tick in 100:
+			w.caster += 0.55*w.heading
+			if not w.foes[7].stagger: w.foes[7].pos.x += 1.85
+			rt.step(tick==0)
+			for e in rt.events:
+				if e.kind=="stun" and e.target not in targets: targets.append(e.target)
+		t.check(not targets.is_empty() and targets.front()==(7 if path=="follow_behind_hero" else 1),"position and actual first contact "+str([path,targets]))
+		_take(path,p,rt,targets)
+	_compare()

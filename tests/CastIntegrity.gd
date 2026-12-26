@@ -68,12 +68,22 @@ func _hurt(t) -> bool:
 	return true
 
 func _hit_direction(t) -> bool:
+	for direct in [false,true]:
+		if not await _hit_trial(t,direct): return false
+	return true
+
+func _hit_trial(t,direct: bool) -> bool:
 	# Both fights take the same incoming damage and hit the same enemy.
 	# The spell itself also hurts that enemy. Only the ordinary shot counts.
 	for trigger in ["weapon_hit","hurt"]:
 		var a := A.new(t)
 		var pulse := Branch.pulse(["damage"])
-		if not await a.begin("paid/"+trigger,{"compact":V.steps(V.sketch(trigger),V.behavior(pulse))}): return false
+		var compact = V.steps(V.sketch(trigger),V.behavior(pulse))
+		if direct:
+			var weave = load("res://tests/Weaving.gd")
+			var start := "hero_weapon_damages_enemy" if trigger=="weapon_hit" else "hero_loses_health"
+			compact = weave.calls(weave.idea(weave.part("disk","on_hero",["damage"]),[],{"start":start}))
+		if not await a.begin(("weave/" if direct else "paid/")+trigger,{"compact":compact}): return false
 		a.game.player_stats.dodge = 0
 		var victim = a.unit(1,Vector2(42,0),180)
 		var target: int = victim.serial

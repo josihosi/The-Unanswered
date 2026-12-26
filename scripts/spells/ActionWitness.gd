@@ -210,6 +210,10 @@ func birth(b: Dictionary, root: Dictionary, outlines := []) -> void:
 	var placement: Vector2 = b.origin-root.origin
 	var projection: float = placement.dot(b.get("facing",Vector2.ZERO))
 	if absf(projection)>20: note(b.id,"placed_in_front" if projection>0 else "placed_behind")
+	# A planted object has no travel vector. Measure the actual cast-to-site
+	# offset, including short placements in a row, against the walk axis.
+	if placement.dot(b.dir)>20 and b.def.get("path",{}).get("kind")=="fixed":
+		_direction(b,placement)
 	if placement.dot(b.dir)>100:
 		_direction(b,placement)
 		note(b.id,"ahead")
@@ -283,6 +287,11 @@ func movement(b: Dictionary, mode: String, age: int) -> void:
 				var row: Dictionary = _objects[b.id]
 				row[key] = row.get(key,0.0)+absf(turn)
 				if row[key]>=0.28: note(b.id,key)
+	if b.def.kind=="blade":
+		# The tip traverses an arc. Its tangent is not the forward axis of a
+		# swing. Use the live reach vector near the middle of the strike.
+		var c: Dictionary = b.get("blade",b.def.shape)
+		if absi(2*(age-c.windup)-c.active)<=1: _direction(b,b.pos-b.center)
 	if age<3: return
 	if age==3 and b.frame==0 and b.pos.distance_to(b.origin)<0.1 and mode=="fixed": note(b.id,"stationary")
 	if age>=60: note(b.id,"lived_second")
@@ -312,7 +321,7 @@ func movement(b: Dictionary, mode: String, age: int) -> void:
 		var delta: Vector2 = b.pos-b.origin
 		if _objects[b.id].has("start") and not _objects[b.id].has("outgoing") and delta.length()>12:
 			_objects[b.id].outgoing = delta.normalized()
-		_direction(b,delta)
+		if b.def.kind!="blade": _direction(b,delta)
 		if delta.dot(_bearings[b.id])>=12: note(b.id,"forward")
 		if absf(delta.x)>=12: note(b.id,"left" if delta.x<0 else "right")
 		if absf(delta.y)>=12: note(b.id,"up" if delta.y<0 else "down")
