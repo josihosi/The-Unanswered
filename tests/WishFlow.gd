@@ -18,6 +18,7 @@ static func read(terms: Array, avoid := [], outline := "free") -> Dictionary:
 static func packet_for(terms: Dictionary) -> Dictionary:
 	var packet: Dictionary = terms.duplicate(true)
 	for term in packet.essential:
+		term.via = term.get("via","any")
 		term.event = Reading.EVENTS.find_key(term.subject+"."+term.action)
 		term.erase("subject")
 		term.erase("action")

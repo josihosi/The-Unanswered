@@ -39,7 +39,7 @@ static func _path(form: Dictionary, size: String, life: int, hits: int) -> Dicti
 	var angular: int = ROTATION[form.speed]
 	match form.path:
 		"fixed","follow_owner","target_site","midpoint": return {"kind":"fixed"}
-		"follow_behind","survey": return {"kind":"follow","speed":speed,"distance":RADII[size]}
+		"follow_behind","survey","fetch": return {"kind":"follow","speed":speed,"distance":RADII[size]}
 		"straight","lob","fall","rise": return {"kind":"line","speed":speed}
 		"homing": return {"kind":"seek","speed":speed,"turn":540,"reach":480}
 		"bounce","homing_bounce","relay":
@@ -257,6 +257,7 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 	if path=="target_site": body.at_site = true
 	if path=="midpoint": body.at_center = true
 	if path=="survey": body.visits = 2
+	if path=="fetch": body.fetch = true
 	if path in ["ellipse","figure_eight"]: body.curve = path
 	if form.kind=="band": body.band = true
 	if path in ["widen_on_move","tighten_on_move"]:
@@ -305,9 +306,9 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 			return
 		body.pair_center = true
 		action.heading = "nearest"
-	if path in ["follow_owner","follow_behind","survey","orbit","reverse_orbit","figure_eight","ellipse","widen_on_move","tighten_on_move","spiral"] or body.kind=="blade":
+	if path in ["follow_owner","follow_behind","survey","fetch","orbit","reverse_orbit","figure_eight","ellipse","widen_on_move","tighten_on_move","spiral"] or body.kind=="blade":
 		action.frame = "owner"
-	if path in ["follow_owner","follow_behind","survey"]: action.at = "owner"
+	if path in ["follow_owner","follow_behind","survey","fetch"]: action.at = "owner"
 	var source := 0
 	var event := "cast"
 	var opts := {}

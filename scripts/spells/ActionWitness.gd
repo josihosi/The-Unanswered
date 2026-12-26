@@ -178,6 +178,8 @@ func birth(b: Dictionary, root: Dictionary) -> void:
 	if b.frame==-2000000000: note(b.id,"hero_frame")
 	if b.frame==0: note(b.id,"world_frame")
 	var placement: Vector2 = b.origin-root.origin
+	var projection: float = placement.dot(b.get("facing",Vector2.ZERO))
+	if absf(projection)>20: note(b.id,"placed_in_front" if projection>0 else "placed_behind")
 	if placement.dot(b.dir)>100:
 		_direction(b,placement)
 		note(b.id,"ahead")
@@ -261,6 +263,7 @@ func event(kind: String, data: Dictionary) -> void:
 		var entry: Dictionary = _objects[id]
 		if not entry.has("materials"): entry.materials = {}
 		entry.materials[data.serial] = true
+		if data.has("carrier") and data.carrier.distance_to(data.from)<=14 and data.start.distance_to(data.from)>20: note(id,"fetched")
 	match kind:
 		"remember":
 			if not _objects[id].has("sites"): _objects[id].sites = {}

@@ -112,11 +112,14 @@ static func validate(record: Variant, base: Dictionary, key: String) -> Dictiona
 		return C._check(C._object(spec),record,key)
 	if not record is Dictionary or key!="bodies": return C._check(base,record,key)
 	var plain: Dictionary = record.duplicate()
-	for field in ["steps","cue","only_victim","walls","utility","vitality","guidance","ramp","handoff","recipient","orbit_shift","flight","layout","hinge","pair_center","recoverable","band","curve","push_direction","art_extent","at_site","at_center","fear_center","visits"]: plain.erase(field)
+	for field in ["steps","cue","only_victim","walls","utility","vitality","guidance","ramp","handoff","recipient","orbit_shift","flight","layout","hinge","pair_center","recoverable","band","curve","push_direction","art_extent","at_site","at_center","fear_center","visits","fetch"]: plain.erase(field)
 	var error := C._check(base,plain,key)
 	if not error.is_empty(): return error
 	error = Geometry.validate(record)
 	if not error.is_empty(): return error
+	if record.has("fetch"):
+		if not record.fetch is bool or not record.fetch or plain.kind!="actor" or plain.path.kind!="follow" or plain.shape.kind!="disk" or record.has("visits") or not record.get("utility") is Dictionary or record.utility.get("kind")!="retrieve":
+			return {"code":"PHYSICAL_COLLECTOR","hint":"Use a following companion with retrieve and no other destination."}
 	if record.has("visits") and (not record.visits is int or record.visits!=2 or plain.kind not in ["actor","shot","zone"] or plain.get("path",{}).get("kind","")!="follow" or plain.shape.kind!="disk"):
 		return {"code":"WAYPOINT","hint":"Visits require a following disk."}
 	if record.has("art_extent") and (not record.art_extent is int or record.art_extent not in [70,135]): return {"code":"ART_EXTENT"}

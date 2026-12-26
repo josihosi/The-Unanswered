@@ -33,6 +33,10 @@ const CENSUS := {"one":"copies_1","two":"copies_2","three":"copies_3","several":
 const DIRECTIONAL := ["be_pushed","be_pulled","flee"]
 const CONTROLS := ["only_behind_player","only_in_front"]
 const MOTION := ["move","fly","circle","pursue","follow","return"]
+const CARRIERS := {"flying_shot":["form_projectile","travel"],"melee_weapon":["form_thrust|form_sweep|form_closing_pair"],
+	"helper":["form_familiar"],"mobile_helper":["form_familiar","travel"],"planted_object":["stationary"],
+	"ground_field":["form_area","stationary"],"moving_area":["form_area|form_surrounding_ring|form_expanding_ring|form_trail","travel"],
+	"attached_to_hero":["hero_frame"],"trailing_path":["form_trail","strip_motion"],"connecting_line":["connected_pair"]}
 const BODY := ["creation","offspring"]
 const OPPOSITE := {"right":"left","left":"right","down":"up","up":"down",
 	"against_movement":"movement","movement":"against_movement"}
@@ -62,6 +66,9 @@ static func _action(c: Dictionary) -> String:
 
 static func _tests(c: Dictionary,action: String) -> Array:
 	var tests := [action]
+	for check in CARRIERS.get(c.get("via","any"),[]):
+		if check not in tests: tests.append(check)
+	if c.get("via")=="mobile_helper" and c.action=="collect": tests.append("fetched")
 	if c.subject=="offspring": tests.append("child")
 	if c.action in ["wall","bridge","blocked"]: tests.append("connected_pair")
 	if c.action=="pass_on": tests.append("attach")
@@ -72,7 +79,7 @@ static func _tests(c: Dictionary,action: String) -> Array:
 	if c.action=="circle" and c.reference=="nearest_foe": tests.append("nearest_frame")
 	elif c.reference=="nearest_foe":
 		tests.append("nearest_hit" if c.subject=="foe" else "nearest_pick|nearest_frame|nearest_hit")
-	if c.reference=="placed_in_front": tests.append("ahead")
+	if c.reference in ["placed_in_front","placed_behind"]: tests.append(c.reference)
 	if c.reference=="parent": tests.append("parent_frame" if c.action in MOTION else "child")
 	if c.reference=="hero" and c.subject in BODY:
 		if c.action in ["follow","circle","stay"]: tests.append("hero_frame|follows_hero")
@@ -105,8 +112,8 @@ static func _tests(c: Dictionary,action: String) -> Array:
 		elif c.subject=="foe": tests.append("targets_"+c.extent)
 		else: tests.append("once" if c.extent=="one" else "multiple_payments")
 	match c.extent:
-		"bigger": tests.append("oversize|grow|widen_running|narrow_running")
-		"smaller": tests.append("undersize|shrink|widen_running|narrow_running")
+		"bigger": tests.append("oversize|grow|widen_running|narrow_running" if c.action in ["grow","shrink"] else "oversize")
+		"smaller": tests.append("undersize|shrink|widen_running|narrow_running" if c.action in ["grow","shrink"] else "undersize")
 		"full_circle": tests.append("full_turn")
 		"random": tests.append("seeded_selection|roll_source|scatter")
 		"one_second": tests.append("delay_60" if c.when=="after_delay" else "lived_second" if c.subject in BODY else "effect_second")
@@ -220,6 +227,42 @@ static func _one(c: Dictionary, witness: Dictionary, previous: Dictionary, hits:
 			if score>best_score:
 				best = {"state":"seen" if missing.is_empty() else "unseen","part":row[0],"observed":observed,"missing":missing}
 				best_score = score
+	return best
+
+# An author needs a short concrete account of what actually moved, when
+# and to whom. Do not stitch together unrelated casts or serialize the
+# full balance trial, positions, unit IDs or the player's conversation.
+const EFFECTS := ["damage","stun","slow","fire_tick","venom_tick","owner_push","object_push","along_aim","inward","toward_hero",
+	"fled_object","fled_hero","panic","lure","charm","ally_hit","transfigure","shrink","hold","release","catch","absorb","heal",
+	"evade","dash","glide","steer","grapple","recoil","exchange","backtrack","retrieve","fetched","refill","divert","link_paid"]
+const PHASES := ["travel","hit_streak","miss_reset","distance_gain","grow","trigger_foe","attach","handoff","many_handoffs","rebound",
+	"orbit_arc","approached_orbit","full_turn","land","rise","reclaim","reflection","replacement","destroyed","emitted","remember",
+	"visited","ring_expanded","placed_behind","placed_in_front","connected_pair","stride_3","stride_5","widen_running","narrow_running","fragmented"]
+
+static func sample(witness: Dictionary) -> Array:
+	var best := []
+	var weight := -1
+	for episode in witness.get("episodes",[]):
+		var brief := {}
+		var score := 0
+		for row in episode:
+			if row.size()<6 or row[0]>5 or brief.has(row[0]): continue
+			var facts: Array = row[2]
+			var actor := ""
+			for fact in facts:
+				if fact.begins_with("form_"): actor = fact.trim_prefix("form_")
+			var moments := {}
+			for key in EFFECTS+PHASES:
+				if moments.size()==7: break
+				if row[5].has(key):
+					score += 4 if key in EFFECTS else 1
+					moments[key] = row[5][key]
+			var parent_id: int = episode[row[1]][0] if row[1]>=0 and row[1]<episode.size() else 0
+			brief[row[0]] = {"part":row[0],"actor":actor,"from":parent_id,"born":row[5].get("present",0),"first_ticks":moments}
+			score += 5
+		if score>weight:
+			weight = score
+			best = brief.values()
 	return best
 
 static func category(c: Dictionary) -> String:

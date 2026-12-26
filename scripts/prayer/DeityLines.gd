@@ -213,6 +213,7 @@ static func _distinctive(b: Dictionary) -> String:
 	if b.has("hinge"): return say(" The blades close inward."," Клинки смыкаются.")
 	if b.has("pair_center"): return say(" The field targets the chosen pair."," Поле выбирает пару врагов.")
 	if b.has("handoff"): return say(" Seeks a new foe after each hit."," После попадания ищет новую цель.")
+	if b.has("fetch"): return say(" It must reach each drop."," Оно должно добраться до каждого кристалла.")
 	if b.has("visits"): return say(" It follows you and detours to up to two fallen foes."," Оно следует за тобой, посещая до двух мест гибели врагов.")
 	if b.get("layout")=="span": return say(" Foes must touch the line between two posts. They can pass through."," Враг должен коснуться линии между столбами. Проход открыт.")
 	if b.has("layout"):
@@ -496,9 +497,12 @@ static func _tradeoff(item: Dictionary) -> String:
 	if item.when=="after_drop": return say("Dropping an item cannot trigger magic.","Брошенный предмет не вызывает магию.")
 	if item.when=="every_few_kills": return say("This won’t count defeats across casts.","Между заклинаниями победы не считаются.")
 	if item.extent=="permanent": return say("The effect is temporary.","Эффект временный.")
+	if item.action=="sound": return say("I can give you a visual cue, but no custom sound.","Я могу показать знак, но новый звук недоступен.")
 	if item.state=="unavailable": return say("Part of that change is beyond this magic.","Часть этого изменения недоступна этой магии.")
 	var phrase := ""
 	match item.reference:
+		"placed_in_front": phrase = say("placement in front of you","размещение впереди тебя")
+		"placed_behind": phrase = say("placement behind you","размещение позади тебя")
 		"only_behind_player": phrase = say("hitting only foes behind you","действие только на врагов позади")
 		"only_in_front": phrase = say("hitting only foes in front of you","действие только на врагов впереди")
 		"arena_middle": phrase = say("placement at arena center","размещение в центре арены")
@@ -509,20 +513,32 @@ static func _tradeoff(item: Dictionary) -> String:
 		"hero":
 			if item.action=="flee": phrase = say("flight from you","бегство от тебя")
 	match item.when:
-		"inside": phrase = say("healing only after staying inside","лечение только после пребывания внутри")
+		"inside": phrase = say("healing only after staying inside","лечение только после пребывания внутри") if item.action=="heal" else say("affecting foes inside the field","действие на врагов внутри поля")
 		"on_block": phrase = say("the response to blocking a hit","реакцию на блок удара")
 		"hit_streak_until_miss": phrase = say("growth that resets on a miss","сброс роста при промахе")
 		"after_full_turn": phrase = say("waiting for a full turn","ожидание полного оборота")
+		"if_survives": phrase = say("a change only if the creature survives","изменение только при выживании существа")
+		"after_arrival": phrase = say("waiting until the destination is reached","ожидание прибытия к цели")
+		"after_landing": phrase = say("waiting for a ground impact","ожидание удара о землю")
 		"after_handoffs": phrase = say("the effect on the last holder","действие на последнего носителя")
 		"after_previous": phrase = say("that exact sequence","точную последовательность")
 		"while_running","while_still": phrase = say("the change when you start or stop","смену при начале или остановке движения")
 		"every_third_step","every_fifth_step": phrase = say("the exact walking cadence","нужный ритм шагов")
 		"every_second_cast","every_third_cast","every_fourth_cast": phrase = say("the requested cast interval","нужный интервал заклинаний")
+	for gap in item.get("missing",[]):
+		if gap=="fetched": phrase = say("physically reaching the drops","движение к кристаллам")
+		if gap=="form_familiar": phrase = say("a separate helper","отдельного помощника")
+		if gap=="form_projectile": phrase = say("a flying projectile","летящий снаряд")
+		if gap=="stationary": phrase = say("staying where placed","остановку на месте появления")
+		if gap=="connected_pair": phrase = say("a connection between two anchors","соединение двух точек")
 	if item.extent=="full_circle": phrase = say("a complete orbit","полный оборот")
 	if item.extent=="one_second": phrase = say("a full second","полную секунду")
 	if phrase=="" and item.extent!="any": phrase = say("the exact scale or count","точный размер или количество")
 	if phrase=="":
 		match item.action:
+			"evade": phrase = say("a safer landing spot","безопасное место приземления")
+			"visit": phrase = say("a visit to a fallen foe","посещение места гибели врага")
+			"extend": phrase = say("a longer reach","увеличение дальности")
 			"poison": phrase = say("poison over time","постепенное отравление")
 			"burn": phrase = say("burning over time","постепенное горение")
 			"take_damage": phrase = say("damage to the intended target","урон нужной цели")
@@ -831,6 +847,7 @@ static func _body(d: Dictionary, id: int) -> String:
 	if b.has("at_site"): parts.append(say("fixed at the sampled aim point","остаётся в исходной точке прицела"))
 	if b.has("pair_center"): parts.append(say("only the chosen pair","только выбранная пара"))
 	if b.has("utility"): parts.append(_utility(b.utility))
+	if b.has("fetch"): parts.append(say("must approach within 14 px to collect","подбирает с расстояния 14 пкс"))
 	if b.has("recipient"):
 		parts.append(say("only the triggering foe","только исходная цель") if b.recipient=="same_foe" else
 			say("excludes the triggering foe","исключает исходную цель"))

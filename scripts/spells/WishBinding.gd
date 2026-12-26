@@ -63,9 +63,37 @@ func _apply_foe(i: int, effect: String, replace: Array) -> void:
 	if selected.size()>2: return
 	_assign(i,a,"foes",selected)
 
+func _medium(i: int, via: String) -> void:
+	var a: Dictionary = parts[i]
+	match via:
+		"flying_shot":
+			_assign(i,a,"actor","projectile")
+			if a.motion in ["stay_here","wear_on_hero","place_ahead","leave_until_recovered"]: _assign(i,a,"motion","natural")
+		"melee_weapon":
+			if a.actor not in ["sweep","thrust","closing_pair"]: _assign(i,a,"actor","sweep")
+			_assign(i,a,"motion","natural")
+		"helper","mobile_helper":
+			if "companion" in forbidden: return
+			_assign(i,a,"actor","familiar")
+			if via=="mobile_helper" and a.motion in ["stay_here","wear_on_hero","place_ahead","leave_until_recovered"]:
+				_assign(i,a,"motion","follow_behind")
+		"planted_object","ground_field":
+			if via=="ground_field" or a.actor not in ["area","familiar","linked_pair"]: _assign(i,a,"actor","area")
+			if a.actor!="linked_pair" and a.motion not in ["leave_until_recovered","place_ahead","place_at_target","arena_center","drop_from_above","arc_to_target","rise_from_below"]:
+				_assign(i,a,"motion","stay_here")
+		"moving_area":
+			if a.actor not in ["expanding_ring","surrounding_ring","trail"]: _assign(i,a,"actor","area")
+			if a.motion in ["natural","stay_here"]: _assign(i,a,"motion","wear_on_hero")
+		"attached_to_hero":
+			if a.actor in MOVERS and a.motion in AXIAL: _assign(i,a,"motion","wear_on_hero")
+		"trailing_path":
+			_assign(i,a,"actor","trail")
+			if a.motion in ["natural","stay_here"]: _assign(i,a,"motion","follow_behind")
+
 func _lower_event(i: int, c: Dictionary) -> void:
 	var a: Dictionary = parts[i]
-	if c.action in ["bridge","wall","blocked"]:
+	_medium(i,c.get("via","any"))
+	if c.action in ["bridge","wall","blocked"] or c.get("via")=="connecting_line":
 		_assign(i,a,"actor","linked_pair")
 		_assign(i,a,"copies",2)
 		_assign(i,a,"motion","natural")
@@ -78,6 +106,10 @@ func _lower_event(i: int, c: Dictionary) -> void:
 			_assign(i,a,"toward","facing")
 			_trait(i,"in_front")
 		if a.foes.is_empty(): _assign(i,a,"foes",["slow"])
+	if c.action=="collect" and c.subject in ["creation","player"] and c.get("via")=="mobile_helper" and a.actor=="familiar":
+		_assign(i,a,"hero","collect_loot")
+		_assign(i,a,"motion","fetch_nearby_loot")
+		_assign(i,a,"toward","natural")
 	if c.subject=="foe":
 		match c.action:
 			"be_pushed":
@@ -140,7 +172,7 @@ func _lower_event(i: int, c: Dictionary) -> void:
 		if c.action=="vulnerable" and "companion" not in forbidden:
 			_assign(i,a,"actor","familiar")
 			_trait(i,"destructible")
-		if c.action=="appear" and c.reference in ["placed_in_front","placed_behind"] and a.actor in MOVERS and a.motion in AXIAL:
+		if c.action in ["appear","stay","pursue"] and c.reference in ["placed_in_front","placed_behind"] and a.actor in MOVERS and a.motion in AXIAL:
 			if c.reference=="placed_in_front":
 				_assign(i,a,"motion","place_ahead")
 				_assign(i,a,"toward","facing")

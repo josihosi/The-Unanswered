@@ -122,7 +122,10 @@ static func start(engine, root: Dictionary, b: Dictionary) -> void:
 				engine.record("exchange",{"id":b.id,"target":id,"pos":engine.world.caster,"from":prior})
 		"retrieve":
 			b.capacity = u.limit
-			collect(engine,root,b)
+			if b.def.has("fetch"):
+				b.drop_serial = 0
+				b.next_scan = engine.tick+1
+			else: collect(engine,root,b)
 
 static func _depleted(b: Dictionary) -> bool:
 	return b.get("capacity",0)>0 and b.has("barrier") and b.barrier<b.def.utility.hp and not b.gone
@@ -142,20 +145,50 @@ static func collected(engine, serial: int) -> void:
 			_refill(engine,b,serial)
 			return
 
+# A mobile helper must actually reach the drop. It tracks one serial at
+# a time, with the same scan interval and payment path as a pickup field.
+# Holding a target reserves neither the crystal nor the credit.
+const PICKUP_RADIUS := 14
+
+static func seek_drop(engine, b: Dictionary, speed: float) -> bool:
+	if b.get("capacity",0)<=0: return false
+	if b.drop_serial and not engine.world.materials.has(b.drop_serial): b.drop_serial = 0
+	if not b.drop_serial and engine.tick>=b.next_scan:
+		b.next_scan = engine.tick+12
+		var picks: Array = engine.world.materials_in(b.pos,b.def.utility.radius,1)
+		if not picks.is_empty():
+			b.drop_serial = picks.front()
+			b.pickup_origin = b.pos
+	if not b.drop_serial: return false
+	var goal: Vector2 = engine.world.materials[b.drop_serial]
+	b.pos = b.pos.move_toward(goal,speed)
+	return true
+
 static func collect(engine, root: Dictionary, b: Dictionary) -> void:
 	if b.capacity<=0: return
 	var u: Dictionary = b.def.utility
 	if b.has("barrier") and not _depleted(b): return
-	var picks: Array = engine.world.materials_in(b.pos,u.radius,b.capacity)
+	var radius: int = u.radius
+	var picks: Array
+	if b.def.has("fetch"):
+		radius = PICKUP_RADIUS
+		if not b.drop_serial or not engine.world.materials.has(b.drop_serial) or b.pos.distance_squared_to(engine.world.materials[b.drop_serial])>radius*radius: return
+		picks = [b.drop_serial]
+	else: picks = engine.world.materials_in(b.pos,radius,b.capacity)
 	for serial in picks:
 		if b.capacity<=0 or not engine.world.valid(): return
 		if b.has("barrier") and not _depleted(b): return
 		if root.used.get("retrievals",0)>=engine.spell.bounds.retrievals: return
-		var payment: Dictionary = engine.world.claim_material(serial,b.pos,u.radius)
+		var payment: Dictionary = engine.world.claim_material(serial,b.pos,radius)
 		if payment.is_empty(): continue
 		if not engine.reserve(root,"retrievals"): return
 		engine.stats.retrieved += 1
-		engine.record("retrieve",{"id":b.id,"serial":serial,"from":payment.pos,"pos":engine.world.caster})
+		var receipt := {"id":b.id,"serial":serial,"from":payment.pos,"pos":engine.world.caster}
+		if b.def.has("fetch"):
+			receipt.carrier = b.pos
+			receipt.start = b.pickup_origin
+			b.drop_serial = 0
+		engine.record("retrieve",receipt)
 		if b.has("barrier"): _refill(engine,b,serial)
 		else: b.capacity -= 1
 

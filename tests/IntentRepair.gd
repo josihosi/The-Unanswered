@@ -49,6 +49,8 @@ func _bonus() -> bool:
 		for tick in a.rt.spell.cooldown-1: await a.step()
 	for i in a.span: await a.step()
 	await a.finish(total)
+	var sample := M.sample(a.rt.monitor.result())
+	t.check(sample.size()==2 and sample[0].part in [1,3] and sample[1].part==sample[0].part+1 and sample[1].from==sample[0].part and sample[1].born==sample[0].born,"the model sees one chronological cast, never a union of alternatives "+str(sample))
 	var evidence := M.assess(wish,a.rt.monitor.result(),[4])
 	t.check(bonuses.size()==2 and evidence.unconfirmed.is_empty(),"both distinct bonuses observed independently "+str([bonuses,evidence]))
 	var changed := _variant(period)
@@ -106,7 +108,45 @@ func _active_leaves() -> bool:
 	t.check(a.events("slow").size()==1 and a.rt.stats.damage==0,"only contact can produce the disclosed slowing")
 	return true
 
+func _gather() -> bool:
+	var clause := R.clause("creation","collect","any","on_collect","several")
+	clause.via = "mobile_helper"
+	var request := R.read([clause])
+	var field := V.sketch(V.act("area","leave_until_recovered",[],"collect_loot"))
+	var a := A.new(t)
+	if not await a.begin("repair/fetch",{"compact":R.flow(request,field,["met"],"far")}): return false
+	a.rt.monitor = Observer.new()
+	var bag := preload("res://tests/Utility.gd")
+	var wallet: int = a.game.player_stats.materials
+	var first = bag.drop(a,110)
+	var second = bag.drop(a,145)
+	var third = bag.drop(a,208)
+	var last = bag.drop(a,224)
+	for tick in 6: await a.step()
+	t.check(a.events("retrieve").is_empty() and a.targets(1)[0].drop_serial==first.serial,"no remote pickup by a physical collector")
+	t.check(first.claim(),"player can claim the targeted material first")
+	var order := [second.serial,third.serial]
+	await a.finish()
+	var picked := a.events("retrieve")
+	t.check(picked.size()==2 and picked.map(func(e):return e.serial)==order and picked.all(func(e):return e.from.distance_to(e.carrier)<=14),"retarget then physically reach each drop in order "+str(picked))
+	t.check(not first.claim() and not second.claim() and a.game.player_stats.materials==wallet+3 and a.game.material_positions.has(last.serial),"one payment per serial, no stolen or extra credit")
+	var proof: Dictionary = a.rt.monitor.result()
+	t.check(M.assess(request,proof,[1]).unconfirmed.is_empty(),"actual moving collector observed")
+	t.check(M.assess(R.read([clause.merged({"via":"ground_field"},true)]),proof,[1]).unconfirmed==[1],"pickup receipt alone cannot prove requested actor")
+	var raw := V.build(V.sketch(V.act("area","stay_here",[],"collect_loot")))
+	if not raw.ok: return false
+	var w := World.new()
+	var rt := Runtime.new(raw.review,w)
+	rt.monitor = Observer.new()
+	w.materials[1] = w.caster+Vector2.RIGHT*96
+	w.materials[2] = w.caster+Vector2.RIGHT*128
+	for k in 90: rt.step(k==0)
+	t.check(w.wallet==2 and M.assess(request,rt.monitor.result(),[1]).unconfirmed==[1],"a collecting field cannot stand in for a mobile helper")
+	rt.stop()
+	return true
+
 func run(runner) -> bool:
 	t = runner
+	if not await _gather(): return false
 	if not await _bonus(): return false
 	return await _active_leaves()

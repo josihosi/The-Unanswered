@@ -838,6 +838,7 @@ func _balanced(proof: Dictionary) -> void:
 				_retained = {}
 				edit.plan.observations = measured
 				edit.feedback.wish_check = measured
+				edit.feedback.example_cast = Measure.sample(proof.get("witness",{}))
 				if not measured.unconfirmed.is_empty():
 					edit.feedback.next = "These numbered phrases lack independent evidence. Correct a reachable gap with amend_action if possible. Otherwise offer a smaller design and identify each loss, even if action_check passed."
 		_feedback(call,edit)
@@ -865,7 +866,8 @@ func _balanced(proof: Dictionary) -> void:
 			if item.state=="seen" and judgment=="met": continue
 			var clause: Dictionary = _reading.facts.essential[i]
 			checked.tradeoffs.append({"subject":clause.subject,"action":clause.action,"when":clause.when,
-				"reference":clause.reference,"extent":clause.extent,"state":item.state,"judgment":judgment})
+				"reference":clause.reference,"extent":clause.extent,"state":item.state,"judgment":judgment,
+				"via":clause.get("via","any"),"missing":item.missing})
 			caveats.append(Measure.category(clause))
 	if _requirements.has("actions"):
 		var check := Design.Proof.assess(_requirements.actions,proof.witness)

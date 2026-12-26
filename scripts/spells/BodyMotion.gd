@@ -206,6 +206,7 @@ static func _path(engine, b: Dictionary, m: Dictionary, age: int) -> void:
 			if m.turn>0: _seek(engine, b, m)
 			b.pos += carry + b.dir * speed
 		"follow":
+			if b.def.has("fetch") and Utility.seek_drop(engine,b,speed): return
 			if b.def.has("visits") and not b.waypoints.is_empty():
 				var site: Dictionary = b.waypoints.front()
 				b.pos = b.pos.move_toward(site.pos,speed)

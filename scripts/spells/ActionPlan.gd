@@ -13,7 +13,7 @@ const STATIONARY := ["sweep","thrust","closing_pair","retrace","linked_pair"]
 const PATHS := {"fly":"straight","place_ahead":"fixed","seek":"homing","seek_and_return":"seek_return","boomerang":"return",
 	"arc_to_target":"lob","drop_from_above":"fall","rise_from_below":"rise","place_at_target":"target_site","arena_center":"midpoint","bounce_between_foes":"homing_bounce","pass_between_foes":"relay",
 	"orbit_hero":"orbit","figure_eight":"figure_eight","ellipse":"ellipse","widen_when_running":"widen_on_move","tighten_when_running":"tighten_on_move",
-	"spiral_out":"spiral","stay_here":"fixed","wear_on_hero":"follow_owner","follow_behind":"follow_behind","visit_defeat_sites":"survey",
+	"spiral_out":"spiral","stay_here":"fixed","wear_on_hero":"follow_owner","follow_behind":"follow_behind","visit_defeat_sites":"survey","fetch_nearby_loot":"fetch",
 	"ride_parent":"fixed","orbit_parent":"orbit","stick_to_foe":"fixed","orbit_foe":"orbit",
 	"leave_until_recovered":"fixed","fly_pause_return":"straight","bounce_off_walls":"straight"}
 const TARGETS := {"nearest":"nearest","largest_in_size":"largest","most_hp":"strongest","up":"up","down":"down",
@@ -176,6 +176,8 @@ static func _resolve(a: Dictionary, timing: String, events: Array, i: int) -> Di
 		return _problem(i,"TURN_CONFLICT","Homing turns toward a foe. For a fixed bearing choose fly, for pursuit choose nearest.")
 	if path in ["arc_to_target","drop_from_above","rise_from_below","place_at_target"] and target not in ["cursor","nearest","largest_in_size","most_hp","only_struck_enemy","different_enemy"]:
 		return _problem(i,"SITE_AIM","Choose cursor or a foe as the destination. For a fixed heading choose fly or place_ahead.")
+	if path=="fetch_nearby_loot" and (a.actor!="familiar" or a.hero!="collect_loot"):
+		return _problem(i,"PHYSICAL_COLLECTOR","Use a familiar with hero collect_loot for physical gathering. For an area pickup, choose a different motion.")
 	if path=="visit_defeat_sites" and a.actor not in ["area","familiar","projectile"]:
 		return _problem(i,"WAYPOINT","Use a moving disk or companion to reach the sites of nearby defeats.")
 	if path=="arena_center" and (a.actor not in ["area","expanding_ring","familiar","projectile","surrounding_ring"] or a.copies!=1 or target!="all_sides" or "in_front" in a.traits):
@@ -253,7 +255,7 @@ static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, elem
 	if "smaller" in a.traits: size = "small"
 	if "larger" in a.traits and "smaller" in a.traits: return _problem(i,"SIZE","Choose one relative scale.")
 	var duration: String = {"quick":"brief","wide":"medium","far":"medium","lasting":"lasting"}[profile]
-	if r.path in ["fly_pause_return","figure_eight","ellipse","visit_defeat_sites"] or "on_lap" in events or "on_reclaim" in events or "leave_until_recovered"==r.path: duration = "lasting"
+	if r.path in ["fly_pause_return","figure_eight","ellipse","visit_defeat_sites","fetch_nearby_loot"] or "on_lap" in events or "on_reclaim" in events or "leave_until_recovered"==r.path: duration = "lasting"
 	var options := []
 	if "smaller" in a.traits or "larger" in a.traits:
 		options.append({"kind":"art_extent","percent":70 if "smaller" in a.traits else 135})
@@ -261,7 +263,10 @@ static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, elem
 		options.append({"kind":"choice","mode":MODES[plan.cast_parts]})
 	if "divide_power" in a.traits and a.hero not in ["protect","heal","heal_inside","repair_shield_with_loot"]:
 		return _problem(i,"DIVIDE_POWER","Split barrier or healing only. For other actions reduce copies or repeats.")
-	if a.hero!="nothing": options.append(_hero(a.hero,"divide_power" in a.traits))
+	if a.hero!="nothing":
+		var power := _hero(a.hero,"divide_power" in a.traits)
+		if r.path=="fetch_nearby_loot": power.radius = 240
+		options.append(power)
 	if "fear_this_object" in a.foes:
 		if "scare_away" in a.foes: return _problem(i,"FEAR_ORIGIN","Use one fear source, the actor or the hero.")
 		options.append({"kind":"fear_center","reference":"object"})

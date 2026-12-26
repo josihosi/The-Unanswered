@@ -81,7 +81,7 @@ Choice on main treats on_cast parts as alternatives. Sequence cycles, seeded var
 	if "refine" in names:
 		result += "\nUse refine for small corrections including art, timing and targeting. Undo individual fields. Use open_composer for structural changes. A new sketch retains prior essentials and prohibitions."
 	if "offer" in names:
-		result += "\nCompare the actual evidence against each original phrase, including the subject, target, timing, order, quantity and exclusions. If a defining relationship can be fixed, amend before offering. If comparison is present, in reading order use met only when the evidence and the player’s words agree. A tested plan can still miss the request. Report every substitution or other gap in omissions. Never guarantee unseen outcomes."
+		result += "\nCheck each original phrase against the concrete outcome. example_cast is one real trial sequence with the first tick of each observed change (60 ticks/s). Check the requested actor, direction, recipient, timing, order, count and exclusions even when every mechanical test passed. A single sample cannot prove all branches. If a defining relationship can be fixed, amend before offering. If comparison is present, in reading order use met only when the evidence and the player’s words agree. A tested plan can still miss the request. Report every substitution or other gap in omissions. Never guarantee unseen outcomes."
 	if "retune_action" in names:
 		result += "\nUse retune_action if the missing action could work with more time or reach. Otherwise offer the checked part with omissions."
 	return result
@@ -107,7 +107,7 @@ static func _composition(handle: int, wire: bool, avoid := []) -> Dictionary:
 	if "damage" in avoid or "heal" in avoid: contacts.erase("drain")
 	if "companion" in avoid: contacts.erase("capture")
 	var motion := {"path":C._enum(["straight","homing","bounce","homing_bounce","relay","orbit","reverse_orbit","figure_eight","ellipse","widen_on_move","tighten_on_move","spiral",
-		"return","seek_return","fixed","follow_owner","follow_behind","lob","fall","rise","target_site","midpoint","survey"]),"speed":C._enum(["slow","normal","fast"])}
+		"return","seek_return","fixed","follow_owner","follow_behind","lob","fall","rise","target_site","midpoint","survey","fetch"]),"speed":C._enum(["slow","normal","fast"])}
 	var forms := {"projectile":motion,"companion":motion,"field":motion,"ring":motion,"band":motion,"trail":motion,
 		"sweep":{},"closing_sweep":{},"thrust":{},"pin":{},"retrace":{},"span":{}}
 	if "companion" in avoid: forms.erase("companion")
