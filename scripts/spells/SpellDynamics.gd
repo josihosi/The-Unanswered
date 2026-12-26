@@ -152,6 +152,7 @@ static func _sense(engine, b: Dictionary, contacts: Array, groups: Dictionary) -
 	if b.def.kind == "point": return
 	var shape: Dictionary = b.def.shape
 	if shape.kind == "sector":
+		shape = b.get("blade",shape)
 		var age: int = engine.tick - b.born - shape.windup
 		if age < 1 or age > shape.active: return
 		var impacts := Motion.melee(engine.world, b.old_center,b.center,b,shape,b.def.path.kind,

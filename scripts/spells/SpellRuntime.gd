@@ -574,6 +574,7 @@ func retire(id: int) -> void:
 	var b: Dictionary = bodies[id]
 	var root: Dictionary = roots[b.root]
 	b.gone = true
+	if b.def.has("ramp"): Progress.settle_swing(self,b)
 	if b.carried: Effects.release(self, -b.carried, false)
 	if b.def.kind == "link": Links.remove(root, b)
 	for edge in root.incident.get(id, []).duplicate(): retire(edge)

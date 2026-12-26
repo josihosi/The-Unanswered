@@ -71,7 +71,7 @@ static func _composition(handle: int, wire: bool, avoid := []) -> Dictionary:
 		"drain":{"hits":C._enum([1,2,3]),"element":C._enum(ELEMENTS)},"passive":{}}
 	if "damage" in avoid or "heal" in avoid: contacts.erase("drain")
 	if "companion" in avoid: contacts.erase("capture")
-	var motion := {"path":C._enum(["straight","homing","bounce","homing_bounce","relay","orbit","reverse_orbit","spiral",
+	var motion := {"path":C._enum(["straight","homing","bounce","homing_bounce","relay","orbit","reverse_orbit","widen_on_move","tighten_on_move","spiral",
 		"return","seek_return","fixed","follow_owner","follow_behind"]),"speed":C._enum(["slow","normal","fast"])}
 	var forms := {"projectile":motion,"companion":motion,"field":motion,"ring":motion,"trail":motion,
 		"sweep":{},"thrust":{},"pin":{},"retrace":{}}

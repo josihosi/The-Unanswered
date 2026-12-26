@@ -129,6 +129,8 @@ func frame_for(b: Dictionary) -> Dictionary:
 		angle = b.dir.angle() if b.def.kind != "blade" else (b.pos-b.center).angle()
 	elif b.dir.x < -0.01: flip = -1.0
 	var scale_factor: float = art.scale/100.0
+	if b.has("earned_radius") and b.def.kind in ["actor","shot"]:
+		scale_factor *= clampf(b.earned_radius/float(b.def.shape.radius),1,3)
 	var at: Vector2 = b.pos
 	# Lift a familiar's portrait out from behind its owner. Only the drawing
 	# and its sockets move. The foot, field and contacts remain at b.pos.
@@ -226,7 +228,7 @@ func _shape(b: Dictionary) -> void:
 	var remaining: float = (b.end-game.tick)/float(b.def.life)
 	match s.kind:
 		"disk":
-			if b.def.kind != "zone" and game.rules(b.type,"catch").is_empty(): return
+			if b.def.kind != "zone" and game.rules(b.type,"catch").is_empty() and not b.has("earned_radius"): return
 			var pair := false
 			for edge in game.roots[b.root].incident.get(b.id,[]):
 				var link: Dictionary = game.bodies[edge]
@@ -251,6 +253,7 @@ func _shape(b: Dictionary) -> void:
 				if i%2 and b.trail[i-1]!=b.trail[i]:
 					draw_circle(b.trail[i-1],minf(3,s.width),Color.WHITE)
 		"sector":
+			s = b.get("blade",s)
 			var active: bool = game.tick-b.born > s.windup and game.tick-b.born <= s.windup+s.active
 			var angle := deg_to_rad(s.angle)
 			draw_arc(b.center,s.reach,b.base-angle/2,b.base+angle/2,32,Color(color,0.35),2)

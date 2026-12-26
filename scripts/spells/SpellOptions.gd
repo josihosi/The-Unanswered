@@ -103,7 +103,7 @@ static func validate(record: Variant, base: Dictionary, key: String) -> Dictiona
 		return C._check(C._object(spec),record,key)
 	if not record is Dictionary or key!="bodies": return C._check(base,record,key)
 	var plain: Dictionary = record.duplicate()
-	for field in ["steps","cue","only_victim","walls","utility","vitality","guidance","ramp","handoff","recipient"]: plain.erase(field)
+	for field in ["steps","cue","only_victim","walls","utility","vitality","guidance","ramp","handoff","recipient","orbit_shift"]: plain.erase(field)
 	var error := C._check(base,plain,key)
 	if not error.is_empty(): return error
 	if record.has("only_victim"):
@@ -149,6 +149,10 @@ static func validate(record: Variant, base: Dictionary, key: String) -> Dictiona
 		if not error.is_empty(): return error
 		if record.ramp.on=="return" and not returns(record):
 			return {"code":"NO_RETURN","hint":"A return ramp needs a return, seek_return or final return step."}
+	if record.has("orbit_shift"):
+		if record.orbit_shift not in ["out","in"] or plain.get("path",{}).get("kind")!="orbit" or \
+				plain.path.approach or plain.path.radius<36 or plain.path.radius>120 or absi(plain.path.angular)>360:
+			return {"code":"ORBIT_SHIFT","hint":"A variable orbit needs 36-120 px radius, up to 360 degrees per second, and no approach."}
 	if record.has("handoff"):
 		if not record.handoff is int or record.handoff!=12 or plain.kind not in ["shot","actor"] or \
 				plain.path.kind!="rebound" or plain.path.turn==0 or plain.path.legs<2 or \

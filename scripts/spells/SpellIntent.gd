@@ -6,7 +6,7 @@ const C := preload("res://scripts/spells/SpellContract.gd")
 const Options := preload("res://scripts/spells/SpellOptions.gd")
 const CARRIERS := ["any","player","companion","projectile","field","melee"]
 const TRIGGERS := ["any","cast","hurt","contact","hit","chance_hit","delay","periodic","return","expiry","defeat","destroyed",
-	"block","enemy_wall","body_wall","approaching","retreating","still","moving"]
+	"block","enemy_wall","body_wall","approaching","retreating","still","moving","distance","hit_streak"]
 const ACTIONS := ["move_player","backtrack","exchange","barrier","heal","retrieve","intercept","damage",
 	"burn","slow","stun","capture","push","pull","panic","fear","charm","spawn_companion","create_field",
 	"leave_trail","fire_projectile","melee","orbit","home","return","grow","accelerate","link",
@@ -35,7 +35,10 @@ const TIPS := {
 	"create_field":"Create a disk field or ring with a contact or utility. Fixed stays where created.",
 	"leave_trail":"A moving trail senses along its path. To leave separate pools use timed drops of fixed fields.",
 	"fire_projectile":"Use a projectile with contact effects and an appropriate launch direction.",
-	"grow":"Ramp radius on a field with touch, repeat or intercept. Specify the actual event that enlarges it.",
+	"grow":"Ramp radius on a disk field, moving projectile or companion. Use reach for a sweep or thrust. Pick the event which enlarges it.",
+	"distance_gain":"For gradual growth while travelling, choose moving projectile or companion and ramp on distance. It gains one level per 72 px of actual flight.",
+	"hit_streak":"Use a single sweep or thrust with ramp on hit_streak, stat reach. It extends on success and resets on miss.",
+	"moving_orbit":"Choose widen_on_move or tighten_on_move to change the same orbit as the player moves and stops. Avoid separate conditional casts.",
 	"accelerate":"Ramp speed on a moving form for gains across casts. Wall gain is per flight.",
 	"home":"Homing pursues foes. Follow_owner never pursues them.",
 	"homing":"Homing pursues a foe. Use guidance for highest or lowest HP or a locked target.",
@@ -145,7 +148,11 @@ static func _supports(d: Dictionary, id: int, need: Dictionary, proof: Dictionar
 		"leave_trail": applies = b.get("shape",{}).get("kind")=="strip"
 		"fire_projectile": applies = b.kind=="shot"
 		"melee": applies = b.kind=="blade"
-		"orbit": applies = path=="orbit"
+		"orbit":
+			applies = path=="orbit"
+			if b.has("orbit_shift") and need.when in ["still","moving"]:
+				triggers.append(need.when)
+				witness = "moving_orbit"
 		"home":
 			applies = Options.seeks(b)
 			witness = "homing"
@@ -154,9 +161,11 @@ static func _supports(d: Dictionary, id: int, need: Dictionary, proof: Dictionar
 			witness = "return"
 		"link": applies = b.kind=="link"
 		"grow","accelerate":
-			applies = b.has("ramp") and b.ramp.stat==("radius" if verb=="grow" else "speed")
+			applies = b.has("ramp") and (b.ramp.stat in ["radius","reach"] if verb=="grow" else b.ramp.stat=="speed")
 			if applies:
 				triggers.append(CAUSES.get(b.ramp.on,b.ramp.on))
+				if b.ramp.on=="distance": triggers.append("moving")
+				if b.ramp.on=="hit_streak": triggers.append("hit")
 				witness = verb
 		"barrier","move_player","exchange","backtrack","retrieve","heal":
 			applies = (u in ["dash","exchange","backtrack"]) if verb=="move_player" else (u==("restore" if verb=="heal" else verb))

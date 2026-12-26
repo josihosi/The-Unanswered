@@ -193,14 +193,31 @@ static func _path(engine, b: Dictionary, m: Dictionary, age: int) -> void:
 					b.base = dir.angle()
 					engine.record("orbit", {"id": b.id, "pos": b.pos, "anchor": b.frame})
 			else:
-				var count := Motion.substeps(m, b.def.life)
+				var start_radius: float = b.get("orbit_radius",m.radius)
+				var shifts: bool = b.def.has("orbit_shift")
+				var shape := m
+				if shifts:
+					# Smooth radial displacement of the same instance. Bound
+					# the chord error using the largest endpoint of this tick.
+					var next: float = m.radius
+					if engine.still_ticks==0:
+						next = m.radius+48 if b.def.orbit_shift=="out" else maxf(24,m.radius-48)
+					b.orbit_radius = move_toward(start_radius,next,3.0)
+					if b.orbit_radius!=start_radius and b.orbit_radius==next:
+						engine.record("orbit_shift",{"id":b.id,"radius":next,"pos":b.pos,"value":int(engine.still_ticks==0)})
+						if engine.still_ticks==0: b.reached_outer = true
+						elif b.get("reached_outer",false): engine.observe(b.type,"moving_orbit")
+					shape = m.duplicate()
+					shape.radius = maxf(start_radius,b.orbit_radius)
+				var count := Motion.substeps(shape, b.def.life)
 				for i in range(1, count+1):
 					var t := i / float(count)
 					var point: Vector2 = b.old_center.lerp(b.center, t)
-					var out := Motion.curve(point, b.base, m, engine.tick - b.angle_at - 1.0 + t)
+					if shifts: shape.radius = lerpf(start_radius,b.orbit_radius,t)
+					var out := Motion.curve(point, b.base, shape, engine.tick - b.angle_at - 1.0 + t)
 					_piece(b, Motion.quantize(out), (i-1.0)/count, t)
 		"swing", "thrust":
-			var c: Dictionary = b.def.shape
+			var c: Dictionary = b.get("blade",b.def.shape)
 			var progress := clampf((age - c.windup)/float(c.active), 0.0, 1.0)
 			b.pos = Motion.pose(b.center, b.base, m.kind, c, progress)
 		"playback":

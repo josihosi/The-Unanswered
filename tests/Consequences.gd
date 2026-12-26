@@ -143,7 +143,86 @@ func _progress(a: A) -> bool:
 		await t.process_frame
 	return true
 
+func _flight(t) -> bool:
+	var ball := V.piece("projectile","straight",V.touch(1,["damage"]),{"aim":"radial","options":[ramp("distance","radius",3)]})
+	var still := V.piece("field","fixed",V.touch(1,["damage"]),{"options":ball.options})
+	t.check(X.compose(still).feedback.code=="TRAVEL_GAIN","stationary objects cannot earn travel")
+	for gains in [false,true]:
+		var a := A.new(t)
+		var part := ball if gains else ball.merged({"options":[]},true)
+		if not await a.begin("R02/flight-"+str(gains),X.request(part)): return false
+		a.unit(1,Vector2(235,45))
+		a.unit(2,Vector2(235,76))
+		for tick in 48: await a.step()
+		var levels := a.events("grow")
+		t.check(levels.size()==(3 if gains else 0) and a.units[1].hp==(88 if gains else 100) and a.units[2].hp==100,
+			"flight radius reaches an off-axis foe only after earning distance "+str([levels,a.units[1].hp]))
+		if gains and levels.size()==3:
+			t.check(levels[0].radius==19 and levels[0].travel>=72 and levels[2].radius==39 and levels[2].travel>=216
+				and a.rt.evidence.has("1.distance_gain"),"measure actual path thresholds and capped collider")
+		await a.finish()
+		await t.process_frame
+	return true
+
+func _streak(t) -> void:
+	var spear := V.piece("thrust","",V.touch(1,["damage"]),{"aim":"radial","size":"small","options":[ramp("hit_streak","reach",3)]})
+	var c := X.compose(spear)
+	if not c.ok:
+		t.check(false,"valid reach streak "+str(c.feedback))
+		return
+	t.check(X.compose(spear.merged({"copies":2},true)).feedback.code=="STREAK_SINGLE","one swing settles one streak")
+	var w := World.new()
+	var rt := Runtime.new(c.review,w)
+	w.add(1,w.caster+Vector2.RIGHT*56,1000)
+	var distances := [56,88,180,88]
+	var amounts := []
+	var tips := []
+	var resets := 0
+	for distance in distances:
+		var at: Vector2 = w.caster+Vector2.RIGHT*distance
+		w.foes[1].pos = at
+		w.foes[1].previous = at
+		var before: float = rt.stats.damage
+		var length := 0.0
+		for j in rt.spell.cooldown:
+			rt.step(j==0)
+			for event in rt.events:
+				if event.kind=="miss_reset": resets += 1
+			for body in rt.bodies.values():
+				length = maxf(length,body.pos.distance_to(w.caster))
+		tips.append(roundi(length))
+		amounts.append(roundi(rt.stats.damage-before))
+	t.check(tips==[64,76,88,64] and amounts==[12,12,0,0] and resets==1 and rt.fault=="",
+		"streak extends the measured tip and its contacts, a miss resets both "+str([tips,amounts,resets]))
+	rt.stop()
+	t.check(rt.gains.is_empty(),"streak cannot survive teardown")
+
+func _orbit(t) -> void:
+	for mode in ["widen_on_move","tighten_on_move","orbit"]:
+		var p := V.piece("companion",mode,V.touch(2,["slow"]),{"aim":"radial"})
+		var c := X.compose(p)
+		if not c.ok:
+			t.check(false,"orbit "+str(c.feedback))
+			continue
+		var w := World.new()
+		var rt := Runtime.new(c.review,w)
+		var distances := []
+		var ids := {}
+		for j in 64:
+			if j>9 and j<40: w.caster.x += 0.5
+			rt.step(j==0)
+			for b in rt.bodies.values():
+				ids[b.id] = true
+				if j in [6,36,60]: distances.append(roundi(b.pos.distance_to(w.caster)))
+		var expected: int = {"widen_on_move":124,"tighten_on_move":28,"orbit":76}[mode]
+		t.check(rt.stats.casts==1 and ids.size()==1 and distances==[76,expected,76] and rt.fault=="" and
+			rt.evidence.has("1.moving_orbit")== (mode!="orbit"),"same instance changes orbit and returns "+str([mode,distances]))
+		rt.stop()
+
 func run(t):
+	_streak(t)
+	_orbit(t)
+	if not await _flight(t): return false
 	var a := A.new(t)
 	if not await _wall(a): return false
 	if not await _barrier(A.new(t)): return false

@@ -48,8 +48,8 @@ static func _path(form: Dictionary, size: String, life: int, hits: int) -> Dicti
 		"return": return {"kind":"return","speed":speed,"age":floori(life*0.36)}
 		"seek_return": return {"kind":"sortie","speed":speed,"turn":540,"reach":360,
 			"out":floori(life*0.35),"back":floori(life*0.55)}
-		"orbit","reverse_orbit":
-			return {"kind":"orbit","radius":RADII[size],"angular":angular if form.path=="orbit" else -angular,"approach":0}
+		"orbit","reverse_orbit","widen_on_move","tighten_on_move":
+			return {"kind":"orbit","radius":RADII[size],"angular":-angular if form.path=="reverse_orbit" else angular,"approach":0}
 		"spiral": return {"kind":"spiral","radius":6,"angular":angular,
 			"growth":{"slow":72,"normal":120,"fast":174}[form.speed]}
 	return {}
@@ -217,7 +217,12 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 	elif Options.seeks(body) and part.aim=="strongest" and extra.get("attach",{}).get("to")!="victim_only":
 		body.guidance = {"order":"strongest","contact":"any"}
 	if extra.has("walls"): body.walls = extra.walls
-	if extra.has("ramp"): body.ramp = extra.ramp
+	if extra.has("ramp"):
+		body.ramp = extra.ramp.duplicate()
+		if body.kind=="blade" and body.ramp.stat=="radius": body.ramp.stat = "reach"
+		if body.ramp.stat=="reach" and (when!="on_cast" or part.copies!=1 or extra.has("delay")):
+			_fail("STREAK_SINGLE","options","Use one sweep or thrust at cast, without a delay. Its next attack inherits the earned reach.")
+			return
 	if extra.has("vitality"): body.vitality = extra.vitality.hp
 	if extra.has("cue"): body.cue = extra.cue
 	_d.bodies.append(body)
@@ -229,6 +234,8 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 	if body.has("utility"): _used[id] = true
 	if body.has("vitality"): _used[id] = true
 	var path: String = form.get("path","")
+	if path in ["widen_on_move","tighten_on_move"]:
+		body.orbit_shift = "out" if path=="widen_on_move" else "in"
 	if path=="relay":
 		if form.kind not in ["projectile","companion"] or part.contact.kind not in ["touch","repeat"] or part.contact.hits<2:
 			_fail("RELAY","contact","Relay between foes using a projectile or companion with touch and 2-4 hits. It pauses on each recipient.")
@@ -247,7 +254,7 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 		action.offset = extra.placement.offset
 		if part.copies>1:
 			action.spread = {"circle":0,"wide":120,"normal":action.spread}[extra.placement.spacing]
-	if path in ["follow_owner","follow_behind","orbit","reverse_orbit","spiral"] or body.kind=="blade":
+	if path in ["follow_owner","follow_behind","orbit","reverse_orbit","widen_on_move","tighten_on_move","spiral"] or body.kind=="blade":
 		action.frame = "owner"
 	if path in ["follow_owner","follow_behind"]: action.at = "owner"
 	var source := 0

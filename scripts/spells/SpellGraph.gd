@@ -180,6 +180,9 @@ static func _action(a: Dictionary, r: Dictionary, d: Dictionary, i: int, retired
 			if a.kind!="create" or r.event not in ["contact","hit","slam"]: return "FOLLOWUP_TARGET"
 			if a.exclude!=(b.recipient=="another_foe") or (a.exclude and a.frame=="subject"): return "FOLLOWUP_FRAME"
 		if a.kind == "create":
+			if b.get("ramp",{}).get("stat")=="reach" and \
+					(a.count!=1 or r.source not in [0,100] or r.event!="cast" or r.repeat!=1 or r.quota!=1 or r.delay):
+				return "STREAK_SINGLE"
 			if a.spread and (a.spread < 5 or a.count < 2): return "FAN"
 			if b.has("walls") and a.frame!="world": return "WALL_FRAME"
 			if b.get("only_victim",false) and a.frame not in ["subject","target"]: return "VICTIM_LOCK"
@@ -271,7 +274,7 @@ static func check(d: Dictionary, final: bool, upgraded: bool) -> Dictionary:
 			var impact := false
 			for rule in children.get(i+1,{}).get("contact",[]):
 				if d.rules[rule-1].actions.any(func(a):return a.kind=="apply"): impact = true
-			if (ramp.on=="hit" and not impact) or (ramp.on=="catch" and not catcher):
+			if (ramp.on in ["hit","hit_streak"] and not impact) or (ramp.on=="catch" and not catcher):
 				return {"code":"RAMP_EVENT","body":i+1,"hint":"Use hit with contact effects or catch with intercept on the same form."}
 			if ramp.stat=="radius" and not catcher and not impact:
 				return {"code":"UNUSED_RADIUS","body":i+1,"hint":"Use touch, repeat or intercept so the larger field has a consequence."}

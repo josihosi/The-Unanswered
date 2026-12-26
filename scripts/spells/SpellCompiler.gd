@@ -167,6 +167,7 @@ static func _upgrade(d: Dictionary, change: Dictionary) -> bool:
 		return body.life <= 360
 	if field in ["radius", "reach"] and body.get("shape", {}).has(field):
 		body.shape[field] += 8
+		if body.has("ramp") and not Options.Progress.within_cap(body): return false
 		return body.shape[field] <= (180 if field == "radius" else 144)
 	return false
 

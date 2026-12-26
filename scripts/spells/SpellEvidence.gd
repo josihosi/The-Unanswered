@@ -4,7 +4,8 @@ extends RefCounted
 ## what actually happened. A paid hit on one payload cannot prove another.
 const Options := preload("res://scripts/spells/SpellOptions.gd")
 const MOTION := ["homing","enemy_bounce","wall_bounce","orbit","spiral","return","dwell","retrace",
-	"moving_field","trail","follow_owner","follow_source","follow_victim","dash","backtrack","exchange","accelerate","grow"]
+	"moving_field","trail","follow_owner","follow_source","follow_victim","dash","backtrack","exchange","accelerate","grow",
+	"distance_gain","hit_streak","moving_orbit"]
 const EFFECT := ["damage","slow","burn","stun","push","pull","capture","fear","panic","charm",
 	"barrier","intercept","heal","retrieve","companion","destructible","split","pierce","chain",
 	"link","pulse","manual_modes","sequence","random","conditional","defeat","destroyed","wall_impact","slam","mark","share"]
@@ -46,7 +47,11 @@ static func features(d: Dictionary) -> Dictionary:
 			tags["heal" if u=="restore" else u] = true
 			_has(tags,u in ["dash","backtrack","exchange"],"movement")
 		_has(tags,Options.seeks(b),"homing")
-		if b.has("ramp"): tags["grow" if b.ramp.stat=="radius" else "accelerate"] = true
+		if b.has("ramp"):
+			tags["accelerate" if b.ramp.stat=="speed" else "grow"] = true
+			_has(tags,b.ramp.on=="distance","distance_gain")
+			_has(tags,b.ramp.on=="hit_streak","hit_streak")
+		if b.has("orbit_shift"): tags.moving_orbit = true
 		_has(tags,m=="rebound","enemy_bounce")
 		if b.has("recipient"): tags[b.recipient] = true
 		_has(tags,b.has("handoff"),"handoff")
@@ -122,8 +127,11 @@ static func unobserved(d: Dictionary, proof: Dictionary) -> Array:
 		if b.has("recipient"): _check(out,seen,i+1,b.recipient,b.recipient)
 		if b.has("handoff"): _check(out,seen,i+1,"handoff","handoff")
 		if b.has("ramp"):
-			var change := "grow" if b.ramp.stat=="radius" else "accelerate"
+			var change := "accelerate" if b.ramp.stat=="speed" else "grow"
 			_check(out,seen,i+1,change,change)
+			if b.ramp.on=="distance": _check(out,seen,i+1,"distance_gain","distance_gain")
+			if b.ramp.on=="hit_streak": _check(out,seen,i+1,"hit_streak","hit_streak")
+		if b.has("orbit_shift"): _check(out,seen,i+1,"moving_orbit","moving_orbit")
 		if b.get("path",{}).get("kind")=="rebound": _check(out,seen,i+1,"rebound","enemy_bounce")
 		if b.has("utility"):
 			var u: String = b.utility.kind

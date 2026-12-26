@@ -292,7 +292,10 @@ static func _feature(key: String) -> String:
 		"other_effect":["a requested ability","запрошенная способность"],"homing":["homing","наведение"],
 		"wall_bounce":["wall rebound","отскок от стены"],"enemy_bounce":["enemy rebound","отскок от врага"],
 		"slam":["pushing a foe into a wall","удар врага о стену"],
-		"grow":["a growing field","растущее поле"],"accelerate":["gaining speed","ускорение"],
+		"grow":["growth","увеличение"],"accelerate":["gaining speed","ускорение"],
+		"hit_streak":["longer reach on a hit streak","увеличение дальности при серии попаданий"],
+		"distance_gain":["gains during flight","усиление в полёте"],
+		"moving_orbit":["orbit changes with movement","смена орбиты при движении"],
 		"wall_impact":["a wall impact","удар о стену"],"victim_only":["one locked target","одна закреплённая цель"],
 		"same_foe":["hitting the original foe again","удар по той же цели"],
 		"another_foe":["hitting a different foe","удар по другому врагу"],
@@ -588,11 +591,20 @@ static func _body(d: Dictionary, id: int) -> String:
 	if b.has("handoff"):
 		parts.append(say("rests 0.2s then passes to a new foe","через 0,2 с передаётся новому врагу"))
 	if b.has("ramp"):
-		var change := say("+18 px radius","радиус +18 пкс") if b.ramp.stat=="radius" else say("+15% base speed","скорость +15% от базовой")
+		var change := say("+15% base speed","скорость +15% от базовой")
+		if b.ramp.stat=="radius":
+			change = say("+%d px radius","радиус +%d пкс")%(18 if b.kind=="zone" else 10)
+		if b.ramp.stat=="reach": change = say("+12 px reach next strike","дальность следующего удара +12 пкс")
 		var cause: String = {"absorb":say("each absorbed hit","поглощения удара"),
+			"hit_streak":say("a successful strike","удачного удара"),"distance":say("72 px of travel","каждых 72 пкс пути"),
 			"catch":say("each interception","перехвата"),"return":say("each return","возвращения"),
 			"retrieve":say("each pickup","подбора"),"hit":say("each hit","попадания")}[b.ramp.on]
-		parts.append(change+say(" after %s, up to %d times per wave"," после %s, до %d раз за волну")%[cause,b.ramp.levels])
+		if b.ramp.stat=="reach": cause = say("a successful strike","удачного удара")
+		parts.append(change+say(" after %s, up to %d levels"," после %s, до %d уровней")%[cause,b.ramp.levels])
+		if b.ramp.on=="hit_streak": parts.append(say("a miss resets reach","промах сбрасывает дальность"))
+		if b.ramp.on=="distance": parts.append(say("starts fresh each flight","заново при запуске"))
+	if b.has("orbit_shift"):
+		parts.append(say("widens as you move","расширяется при движении") if b.orbit_shift=="out" else say("narrows as you move","сужается при движении"))
 	if b.has("vitality"): parts.append(say("%d HP · vulnerable to contact and shots ≤ 16","%d HP · уязвим при контакте и для выстрелов ≤ 16")%b.vitality)
 	if b.kind=="link":
 		parts.append(say("span ≤ %d px, width %d px","длина ≤ %d пкс, ширина %d пкс") % [b.span,b.width])

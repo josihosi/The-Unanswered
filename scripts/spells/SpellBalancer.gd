@@ -118,6 +118,7 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 		var reach := 128.0 if layout=="returns" else 26.0
 		w.caster = ORIGIN + Vector2(reach*sin(age*2.25),24*sin(age*1.3))
 		if setting=="still": w.caster = ORIGIN
+		if setting=="stop_start" and clock%90>=45: w.caster = w.before
 		if setting in ["near_wall","slam"]: w.caster = Vector2(Arena.ARENA.end.x-64,w.caster.y)
 		path = w.caster
 		if runtime and (spell.data.bounds.travel or spell.data.bounds.swaps):
@@ -195,7 +196,8 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 				if e.kind == "payment" and e.target==1 and layout=="boss":
 					boss_damage += e.amount
 					boss_hits += 1
-				if e.kind in ["arrival","spawn","hit","threshold","recovery","catch","slow","stun","push","pull","stage","turn","return","release","rebound","wall","slam","reset_speed","grow","accelerate","absorb","dash","backtrack","blocked","exchange","retrieve","ally_hit","fear","panic","charm","wound","destroyed"]:
+				if e.kind in ["arrival","spawn","hit","threshold","recovery","catch","slow","stun","push","pull","stage","turn","return","release","rebound","wall","slam","reset_speed","grow","accelerate","absorb","dash","backtrack","blocked","exchange","retrieve","ally_hit","fear","panic","charm","wound","destroyed",
+						"handoff","follow_hit","miss_reset","orbit_shift","refill"]:
 					cues[e.kind] = cues.get(e.kind,0)+1
 				if e.kind == "spawn":
 					appearance[e.type] = appearance.get(e.type,0)+1
@@ -247,6 +249,8 @@ func evaluate(spell: Compiler.Compiled) -> Dictionary:
 		var warnings := 0
 		var setting: String = {"lone":"healthy","line":"still","pack":"near_wall"}.get(layout,"")
 		if not spell.data.effective.rules.any(func(r):return r.get("condition","")==setting): setting = ""
+		if layout=="returns" and spell.data.effective.bodies.any(func(b):return b.has("orbit_shift")):
+			setting = "stop_start"
 		if layout=="pack" and spell.data.effective.rules.any(func(r):return r.event=="slam"): setting = "slam"
 		for seed_value in SEEDS:
 			if token.requested(): return {"ok":false,"code":"CANCELLED"}
