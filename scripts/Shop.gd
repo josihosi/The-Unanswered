@@ -350,7 +350,11 @@ func _focus(place: String) -> void:
 	else: prayer.focus_place(place)
 
 func _input(event: InputEvent) -> void:
-	if not visible or not GameManager.visit_open or not event is InputEventKey or not event.pressed or event.echo: return
+	if not visible or not GameManager.visit_open or not event is InputEventKey or not event.pressed: return
+	if trial==null and _current_tab=="pray" and prayer.read_key(event):
+		get_viewport().set_input_as_handled()
+		return
+	if event.echo: return
 	if trial!=null:
 		if trial.handle(event): get_viewport().set_input_as_handled()
 		return

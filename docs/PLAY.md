@@ -149,7 +149,10 @@ visible HP bar and can be destroyed by ordinary enemies or incoming shots of
 up to 16 damage. Reaching the end of its lifetime is a separate trigger.
 
 Read the card for the trigger, cooldown, effects and any parts left out. Select
-**Details** for the timeline, limits and comparison. An upper damage limit
+**Details** for the timeline, limits and comparison. On a long card, use
+**Page Up**, **Page Down**, **Home** or **End** to read the conversation,
+then **Tab** to reach the buttons. These keys keep their usual editing
+functions while typing. An upper damage limit
 assumes successful hits. A spell can still miss. By default, the game picks
 an affordable recharge between 1.5 and 6 seconds for a new simple design.
 If a conditional effect never appeared in trial fights, the card warns you.

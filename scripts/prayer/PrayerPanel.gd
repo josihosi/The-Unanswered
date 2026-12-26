@@ -82,6 +82,9 @@ func open() -> void:
 	_scroll.size_flags_vertical = SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
+	_scroll.focus_mode = FOCUS_CLICK
+	_scroll.tooltip_text = Ui.lang("Read with Page Up and Page Down","Прокрутка клавишами Page Up и Page Down")
+	if "accessibility_name" in _scroll: _scroll.accessibility_name = _scroll.tooltip_text
 	page.add_child(_scroll)
 	var inset := MarginContainer.new()
 	inset.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -348,8 +351,38 @@ func _scroll_latest(ref: WeakRef) -> void:
 	if ref.get_ref()==null or ref.get_ref()!=audience or expanded or session.phase=="closed": return
 	if session.book.settled:
 		_scroll.scroll_vertical = 0
+		return
+	var card := audience.get_node_or_null("SpellCard") as PanelContainer
+	if card and confirm_id=="" and card.size.y>_scroll.size.y:
+		# Never auto-focus an off-screen Accept on a long account. Start
+		# at the spell and its trigger. Tab reaches the card's buttons.
+		if is_instance_valid(_focus_fallback) and _focus_fallback.has_focus():
+			_scroll.grab_focus()
+		_scroll.scroll_vertical += roundi(card.global_position.y-_scroll.global_position.y)-3
 	else:
 		_scroll.scroll_vertical = int(_scroll.get_v_scroll_bar().max_value)
+
+func read_key(event: InputEventKey) -> bool:
+	if not is_visible_in_tree() or not is_instance_valid(_scroll) or event.is_command_or_control_pressed() or event.alt_pressed or event.shift_pressed: return false
+	var focus := get_viewport().gui_get_focus_owner()
+	if focus==null or (focus!=_scroll and not _scroll.is_ancestor_of(focus)): return false
+	var bar := _scroll.get_v_scroll_bar()
+	if not bar.visible: return false
+	var offset := _scroll.scroll_vertical
+	var page := maxi(1,roundi(bar.page)-Ui.font(34))
+	match event.keycode:
+		KEY_PAGEUP: offset -= page
+		KEY_PAGEDOWN: offset += page
+		KEY_HOME: offset = 0
+		KEY_END: offset = ceili(bar.max_value)
+		KEY_UP,KEY_DOWN:
+			if focus!=_scroll: return false
+			offset += Ui.font(28)*(1 if event.keycode==KEY_DOWN else -1)
+		_: return false
+	# Scrolling a button out of view must never leave it ready to bind.
+	if focus!=_scroll: _scroll.grab_focus()
+	_scroll.scroll_vertical = offset
+	return true
 
 func _offer() -> void:
 	var o := session.current_offer()

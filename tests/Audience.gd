@@ -67,7 +67,22 @@ func _await_offer(label: String) -> bool:
 		return false
 	await _frame()
 	t.check(book.open and not book.settled and s.current_offer().report.samples==12,label+" issued verified offer")
-	t.check(t.root.gui_get_focus_owner()==surface.find_child("Bind",true,false),label+" focus returns to card")
+	var clip: Rect2 = prayer._scroll.get_global_rect()
+	var tall: bool = surface.get_node("SpellCard").size.y>clip.size.y
+	var focus = t.root.gui_get_focus_owner()
+	t.check(focus==(prayer._scroll if tall else surface.find_child("Bind",true,false)),label+" focus returns to visible card")
+	var cadence := Lines.cadence(s.current_offer().spell.data)
+	var visible := false
+	for line in surface.get_node("SpellCard").find_children("*","Label",true,false):
+		if line.text==cadence: visible = clip.encloses(line.get_global_rect())
+	t.check(visible,label+" trigger in reading window")
+	if tall:
+		await _key(KEY_END)
+		await _key(KEY_TAB)
+		for i in 5:
+			if t.root.gui_get_focus_owner()==surface.find_child("Bind",true,false): break
+			await _key(KEY_TAB)
+		t.check(t.root.gui_get_focus_owner()==surface.find_child("Bind",true,false),label+" reach actions with keyboard")
 	t.check(not prayer.expanded and Lines.limits(s.current_offer().spell.data) not in _labels()
 		and Lines.cadence(s.current_offer().spell.data) in _labels(),label+" concise offer hides simulation details")
 	_layout(label)
@@ -168,6 +183,25 @@ func _offer_and_counter() -> bool:
 	_layout("details")
 	t.check(prayer.expanded and Lines.limits(first.spell.data) in _labels() and speaker.requests==before,
 		"detailed price, preview and timeline are local and on demand")
+	var window: ScrollContainer = prayer._scroll
+	var rules: Label = surface.find_children("*","Label",true,false).back()
+	var start := window.scroll_vertical
+	await _key(KEY_PAGEDOWN)
+	t.check(window.scroll_vertical>start and window.has_focus(),"page through details without activating the hidden selection")
+	await _key(KEY_END)
+	t.check(window.get_global_rect().encloses(rules.get_global_rect()),"last rule in view")
+	await _key(KEY_HOME)
+	t.check(window.scroll_vertical==0,"read earlier conversation")
+	await _key(KEY_DOWN)
+	t.check(window.scroll_vertical>0,"step the pane down")
+	await _key(KEY_PAGEUP)
+	t.check(window.scroll_vertical==0,"page up")
+	_field("edit this")
+	prayer.editor.set_caret_column(3)
+	await _key(KEY_END)
+	t.check(prayer.editor.get_caret_column()==9 and window.scroll_vertical==0 and prayer.editor.has_focus(),"editing keys stay in the editor")
+	_field("")
+	surface.find_child("Timeline",true,false).grab_focus()
 	await _key(KEY_ENTER)
 	t.check(not prayer.expanded and Lines.limits(first.spell.data) not in _labels(),"keyboard closes details")
 	var old: Dictionary = first.spell.data.source
