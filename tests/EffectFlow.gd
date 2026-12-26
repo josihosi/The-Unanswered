@@ -163,12 +163,71 @@ func run(runner):
 	t = runner
 	_limits()
 	var arena := A.new(t)
+	if not await _distinct(arena): return false
 	if not await _hit(arena): return false
 	if not await _transfer(arena): return false
 	if not await _thread(arena): return false
 	if not await _center(arena): return false
 	if not await _lifecycle(arena): return false
 	return await _travel(arena)
+
+func _distinct(arena) -> bool:
+	# Two different functions can share a world path. Keep their original
+	# contact point, arrow direction and healing radius.
+	var companion := W.part("living_helper","follow_behind_hero",[],{"traits":["destructible"]})
+	var source := W.part("living_helper","follow_behind_hero",["heal_nearby_other_helper"])
+	var offer := W.idea(source,[W.after("parent_born",companion)])
+	if not await arena.begin("effect/paired-care",{"compact":W.calls(offer,"lasting")}): return false
+	var enemy = arena.unit(1,Vector2(300,0))
+	var icons := 0
+	var doses := 0
+	for i in 32:
+		await arena.step()
+		var view = arena.wm.spell_view
+		if view.frames.size()!=2: continue
+		var pair: Array = view.frames.values()
+		if pair[0].at!=pair[1].at: continue
+		if i==0:
+			enemy.damage_timer = 0
+			enemy.damage = 4
+			arena.place(1,pair[0].at-arena.origin,false)
+		if i==2: arena.place(1,Vector2(360,0),false)
+		if pair[0].has("portrait") and pair[1].has("portrait") and pair[0].portrait.distance_to(pair[1].portrait)>=36:
+			icons += 1
+		for e in arena.rt.events:
+			if e.kind!="recovery" or e.amount<=0: continue
+			doses += 1
+			var cue: Array = view.cues.filter(func(c):return c.kind=="heal" and c.patient==e.helper and c.healer==e.id)
+			t.check(cue.size()==1 and cue[0].pos==e.recipient_at and e.after-e.before==e.amount and
+				view.frames[e.helper].at==e.recipient_at and view.frames[e.id].at==e.actor_at,
+				"real HP recovery at one unshifted shared point")
+	t.check(icons==32 and doses==1,"distinguish both participants through a real dose "+str([icons,doses]))
+	print("SHARED helpers=",icons," doses=",doses)
+	await arena.finish()
+	for separate in [false,true]:
+		var caster := W.part("living_helper","stay_here")
+		var bolts := [W.after("parent_born",W.part("shot","straight_at_enemy",["damage"]),"first"),
+			W.after("parent_born",W.part("shot","up" if separate else "straight_at_enemy",["slow"]),"first")]
+		var design := W.calls(W.idea(caster,bolts))
+		design[1][1].later_actors_art[1].palette = "rose"
+		if not await arena.begin("effect/coincident-"+str(separate),{"compact":design}): return false
+		var target = arena.unit(1,Vector2(220,0))
+		var pts := 0
+		var shown := 0
+		for tick in 45:
+			await arena.step()
+			var view = arena.wm.spell_view
+			if view.frames.size()!=3: continue
+			var a: Dictionary = view.frames[arena.targets(2)[0].id]
+			var b: Dictionary = view.frames[arena.targets(3)[0].id]
+			pts += 1
+			if a.has("portrait") and b.has("portrait") and a.at==b.at and a.portrait.distance_to(b.portrait)>20:
+				shown += 1
+		t.check(pts>8 and shown==(0 if separate else pts) and target.hp<100 and
+			arena.events("slow").size()==(0 if separate else 1),"a single combined volley keeps its actual direction and effects "+str([pts,shown]))
+		print("SHARED separate=",separate," frames=",pts," shown=",shown," slows=",arena.events("slow").size())
+		await arena.finish()
+	return true
 
 static func strike() -> Dictionary:
 	var plan := W.idea(W.part("living_helper","chase_nearest_enemy",["repel_from_object"]))

@@ -100,7 +100,8 @@ func consume() -> void:
 				_cue("rim",{"pos":e.from},10)
 			"visited","remember","overlap","threshold","release","grow","accelerate","slam": _cue("rim",e,15)
 			"recovery":
-				if e.amount > 0: _cue("heal",e,32,{"amount":e.amount})
+				if e.amount > 0:
+					_cue("heal",e,32,{"amount":e.amount,"healer":e.get("id",0),"patient":e.get("helper",0)})
 			"alarm","surrounded":
 				_animate(h,"action",18)
 				_cue("warning",e,28,{"bearing":e.pos.direction_to(e.at),"count":e.count})
@@ -122,6 +123,7 @@ func consume() -> void:
 		var image := frame_for(b)
 		frames[b.id] = image
 		if image.over_owner: close_frames.append(image)
+	if frames.size()>1: _shared_points()
 	if not close_frames.is_empty():
 		# The player draws at Z 2. One shared pass at Z 3 keeps companions
 		# visible at the same coordinates as their contacts and launches.
@@ -132,7 +134,8 @@ func consume() -> void:
 			contact_layer.draw.connect(_draw_contacts)
 		# Stacking several helpers must not paint over the player.
 		var opacity := 1.0-pow(0.44,1.0/close_frames.size())
-		for image in close_frames: image.tint.a = opacity
+		for image in close_frames:
+			image.tint.a = 0.68 if image.has("portrait") and close_frames.size()==2 else opacity
 		contact_layer.queue_redraw()
 	for cue in cues:
 		if not cue.has("follow"): continue
@@ -206,9 +209,62 @@ func _draw_contacts() -> void:
 	for image in close_frames:
 		_pixels(contact_layer,image,image.tint)
 
+# A small tethered portrait distinguishes different active roles that
+# occupy one point. Never write to a body or offset a collider, socket,
+# trail, impact, healing radius, or the authoritative frame position.
+func _shared_points() -> void:
+	var groups := {}
+	for b in game.bodies.values():
+		var path: String = b.def.get("path",{}).get("kind","")
+		var helper: bool = b.def.kind=="actor" and path=="follow"
+		var bolt: bool = b.def.kind=="shot" and path=="line" and b.parent>0 and not game.rules(b.type,"contact").is_empty()
+		if not helper and not bolt: continue
+		# Same cast and creation instant. Independent shots must also
+		# share the launcher and direction, not just cross in flight.
+		var key := Vector3i(b.root,b.born,0 if helper else b.parent)
+		if not groups.has(key): groups[key] = []
+		groups[key].append(b)
+	for members in groups.values():
+		if members.size()<2 or members.size()>3: continue
+		var first: Dictionary = members.front()
+		var helpers: bool = first.def.kind=="actor"
+		if helpers:
+			if members.size()!=2: continue
+			var healer: int = members.find_custom(func(b):return b.def.get("utility",{}).get("kind")=="mend")
+			if healer<0 or not members[1-healer].has("hp"): continue
+			if healer==1: members.reverse()
+		if not _coincident(members): continue
+		for i in members.size():
+			var image: Dictionary = frames[members[i].id]
+			if helpers:
+				image.portrait = image.at+Vector2(-19 if i==0 else 19,0)
+				image.side = minf(36,image.extent)
+			else:
+				# Show a combined volley as a centre shot and attached
+				# tabs, never as a fan of independent trajectories.
+				var side: int = [0,-1,1][i]
+				image.portrait = image.at+first.dir.orthogonal()*side*24.0
+				image.side = minf(28 if not i else 19,image.extent)
+
+static func _coincident(members: Array) -> bool:
+	var first: Dictionary = members.front()
+	var types := []
+	var designs := []
+	for b in members:
+		if b.type in types or b.def.art in designs or b.def.path!=first.def.path: return false
+		if not b.pos.is_equal_approx(first.pos) or not b.dir.is_equal_approx(first.dir): return false
+		types.append(b.type)
+		designs.append(b.def.art)
+	return true
+
 func _pixels(layer: Node2D, image: Dictionary, tint: Color) -> void:
-	var side: float = image.extent
-	layer.draw_set_transform(image.at.round(),image.angle,Vector2(image.flip,1))
+	var side: float = image.get("side",image.extent)
+	var center: Vector2 = image.get("portrait",image.at)
+	if center!=image.at:
+		layer.draw_line(image.at,center,Color(INK,tint.a),4)
+		layer.draw_line(image.at,center,Color(image.color,tint.a),2)
+		layer.draw_circle(image.at,2.0,Color(FRIEND,tint.a))
+	layer.draw_set_transform(center.round(),image.angle,Vector2(image.flip,1))
 	layer.draw_texture_rect(image.texture, Rect2(Vector2.ONE*(-side/2),Vector2.ONE*side),false,tint)
 	layer.draw_set_transform(Vector2.ZERO)
 
@@ -234,7 +290,7 @@ func _draw() -> void:
 	for b in game.bodies.values():
 		if frames.has(b.id): _sprite(b,frames[b.id])
 		if b.has("hp") and frames.has(b.id):
-			var corner: Vector2 = frames[b.id].at-Vector2(15,24)
+			var corner: Vector2 = frames[b.id].get("portrait",frames[b.id].at)-Vector2(15,24)
 			draw_rect(Rect2(corner,Vector2(30,5)),INK)
 			draw_rect(Rect2(corner+Vector2.ONE,Vector2(28.0*b.hp/b.def.vitality,3)),FRIEND)
 		if b.get("barrier",0.0)>0:
@@ -255,7 +311,7 @@ func _sprite(b: Dictionary, frame: Dictionary) -> void:
 	var tint: Color = frame.tint
 	if b.def.get("path",{}).get("kind") == "playback": tint *= Color(0.72,0.93,1,0.78)
 	if b.def.kind == "actor":
-		var foot := at + Vector2(0,side*0.42)
+		var foot: Vector2 = frame.get("portrait",at) + Vector2(0,frame.get("side",side)*0.42)
 		draw_line(foot+Vector2(-10,0),foot+Vector2(10,0),INK,5)
 		draw_line(foot+Vector2(-9,0),foot+Vector2(9,0),FRIEND,2)
 		draw_colored_polygon(PackedVector2Array([foot+Vector2(-4,3),foot+Vector2(4,3),foot+Vector2(0,7)]),FRIEND)
@@ -457,10 +513,31 @@ func _draw_cue(cue: Dictionary) -> void:
 		"burst":
 			draw_circle(at,cue.radius,Color(WARM,0.25*life))
 			draw_arc(at,cue.radius,0,TAU,40,Color(WARM,0.4+0.6*life),2)
-		"heal": _label(at+Vector2(-12,-30-(0 if reduced else 18*(1.0-life))),"+%.1f" % cue.amount,FRIEND)
+		"heal":
+			# A moving ally has an identity, even when several helpers
+			# share the same position. A zero dose never creates this cue.
+			if frames.has(cue.patient):
+				var recipient: Dictionary = frames[cue.patient]
+				at = recipient.get("portrait",recipient.at)
+				if frames.has(cue.healer) and life>0.4:
+					var source: Dictionary = frames[cue.healer]
+					var start: Vector2 = source.get("portrait",source.at)
+					draw_line(start,at,Color(FRIEND,life*0.65),2.0)
+					var mark: Vector2 = at if reduced else start.lerp(at,minf(1.0,(1-life)*3))
+					for axis in [Vector2.UP,Vector2.RIGHT]:
+						draw_line(mark-axis*5,mark+axis*5,Color(INK,life),5)
+						draw_line(mark-axis*4,mark+axis*4,Color(FRIEND,life),3)
+			_label(at+Vector2(-12,-30-(0 if reduced else 18*(1.0-life))),"+%.1f" % cue.amount,FRIEND)
 		"flash","rim":
 			var radius := 14.0 if reduced else 6.0+(1-life)*14
 			draw_arc(at,radius,0,TAU,16,Color(Color.WHITE,life),2)
+			if cue.kind=="flash" and cue.get("trigger")=="hit" and not reduced:
+				for i in 6:
+					var axis := Vector2.from_angle(TAU*i/6+0.22)
+					var tip := at+axis*(radius+life*(11 if i%2 else 17))
+					var edge := at+axis*radius
+					draw_line(edge,tip,Color(INK,life),4)
+					draw_line(edge,tip,Color(WARM,life),2)
 		"pull","push":
 			var dir: Vector2 = cue.from.direction_to(at)
 			var tip := at+dir*20
