@@ -43,6 +43,7 @@ static func build(engine, root: Dictionary, type: int, e: Dictionary, at: Vector
 		"updated": engine.tick, "frozen": false, "detached": false, "discontinuous": false}
 
 static func install(engine, root: Dictionary, b: Dictionary) -> void:
+	if engine.monitor: engine.monitor.birth(b,root)
 	root.members[b.id] = true
 	engine.bodies[b.id] = b
 	if b.def.kind == "link": Links.attach(root, b)
@@ -68,7 +69,7 @@ static func install(engine, root: Dictionary, b: Dictionary) -> void:
 		var first: Dictionary = parent.emissions.get(b.type,{})
 		if first.is_empty(): parent.emissions[b.type] = {"at":engine.tick,"pos":parent.pos}
 		elif engine.tick>first.at and parent.pos.distance_squared_to(first.pos)>=64:
-			engine.observe(b.type,"moving_emission")
+			engine.observe(b.type,"moving_emission",b.id)
 	if b.has("trigger_foe"):
 		engine.record("bind_target",{"id":b.id,"parent":b.parent,"target":-b.trigger_foe,"pos":b.pos})
 	if b.def.has("utility"): Utility.start(engine,root,b)
@@ -123,7 +124,7 @@ static func _seek(engine, b: Dictionary, m: Dictionary, immediate := false) -> v
 			if fixed: b.committed = b.lock
 			b.retargets += 1
 			if m.turn>0:
-				engine.observe(b.type,"homing")
+				engine.observe(b.type,"homing",b.id)
 				if not guidance.is_empty() or b.def.get("cue",{}).get("when")=="acquire":
 					engine.record("acquire",{"id":b.id,"pos":b.pos,"target":-b.lock,"at":engine.pos(b.lock)}.merged(b.get("rank",{})))
 				# A locked attack first commits to the selected target, then steers.
@@ -230,7 +231,7 @@ static func _path(engine, b: Dictionary, m: Dictionary, age: int) -> void:
 						if engine.still_ticks==0: b.reached_running = true
 						elif b.get("reached_running",false):
 							engine.observe(b.type,"moving_orbit")
-							engine.observe(b.type,"widen_running" if b.def.orbit_shift=="out" else "narrow_running")
+							engine.observe(b.type,"widen_running" if b.def.orbit_shift=="out" else "narrow_running",b.id)
 					shape = m.duplicate()
 					shape.radius = maxf(start_radius,b.orbit_radius)
 				var count := Motion.substeps(shape, b.def.life)
@@ -367,6 +368,7 @@ static func sample(engine, b: Dictionary) -> void:
 	if b.cutoff: delta = b.get("entry", b.pos).distance_to(b.before)
 	b.travelled += delta
 	var mode: String = b.def.path.kind
+	if engine.monitor: engine.monitor.movement(b,mode,engine.tick-b.born)
 	if mode=="orbit" and b.travelled>=24: engine.observe(b.type,"orbit_arc")
 	if (mode=="follow" or (mode=="fixed" and b.frame==engine.OWNER)) and b.travelled>=12:
 		engine.observe(b.type,"follow_motion")
@@ -473,6 +475,7 @@ static func reflect(engine, b: Dictionary, item: Dictionary) -> void:
 	else:
 		b.frozen = true
 		b.wall_end = true
+	if engine.monitor and active and wall_speed(b)>b.def.path.speed: engine.monitor.note(b.id,"wall_gain")
 	engine.record("wall",{"id":b.id,"pos":item.pos,"axes":item.axes,"ordinal":done+1,
 		"out":b.dir if active else Vector2.ZERO,"speed":wall_speed(b) if active else 0})
 	var signal_event: Dictionary = engine.event(b,"wall",0,item.pos)

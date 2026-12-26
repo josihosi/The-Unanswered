@@ -163,6 +163,7 @@ func _new_intent(plan := {}) -> void:
 
 func _lock_intent(plan: Dictionary) -> void:
 	_requirements = {"essentials":plan.get("essentials",[]).duplicate(),"avoid":plan.get("avoid",[]).duplicate()}
+	if plan.has("actions"): _requirements.actions = plan.actions.duplicate(true)
 	if not plan.get("interactions",[]).is_empty(): _requirements.interactions = plan.interactions.duplicate(true)
 	if not plan.get("signature",[]).is_empty(): _requirements.signature = plan.signature.duplicate(true)
 
@@ -269,12 +270,16 @@ static func wave_limits(d: Dictionary, wave: int) -> Array:
 
 func _snapshot() -> Dictionary:
 	var current := {}
+	var editing: Dictionary = _plan.duplicate(true) if _page=="design" else draft
+	if _page=="design":
+		for k in ["execution","profiles","retune","trial"]:
+			editing.erase(k)
 	if book.equipped!=null:
 		var equipped := book.equipped.data
 		current = {"trigger":equipped.trigger,"cooldown":equipped.cooldown,"upgrades":equipped.upgrades,
 			"power":equipped.bounds.power,"budget":equipped.bounds.budget}
 	return {"wish":initial,"latest":latest,"mode":mode,"clarification_axis":axis,"language":_language,
-		"editing":_plan if _page=="design" else draft,"equipped":current,"previous_launch":_previous_launch(_page=="design"),
+		"editing":editing,"equipped":current,"previous_launch":_previous_launch(_page=="design"),
 		"last_wave":book.last_wave,
 		"next_wave":_next_wave,"boss":_next_wave in Waves.BOSS_WAVES,
 		"incoming_enemy_shots":Waves._find_boss_def(_next_wave).get("ability")=="shoot","rules":C.RULES,"decision_limit":turn_limit,
@@ -391,7 +396,10 @@ func _next() -> void:
 		_fail("ALLOWANCE")
 		return
 	var available := _surface(turn_limit-decisions)
-	if _answered.size()>=C.schema("ask").properties.axis.enum.size(): available.names.erase("ask")
+	if _answered.size()>=C.schema("ask").properties.axis.enum.size() or \
+			("offer" in available.names and turn_limit-decisions<=2) or \
+			("compose_action" in available.names and (turn_limit-decisions<=3 or not _answered.is_empty())):
+		available.names.erase("ask")
 	round_index += 1
 	decisions += 1
 	_wish_calls += 1
@@ -402,6 +410,9 @@ func _next() -> void:
 	var request := {"context":_context,"history":_transcript.duplicate(true),"sections":_sections,
 		"design":_page=="design","handle":_plan.get("handle",0),"avoid":_requirements.get("avoid",[]),
 		"parts":1+_plan.get("behavior",{}).get("reactions",[]).size()}
+	if "compose_action" in _legal or "retune_action" in _legal:
+		request.parts = 1+_plan.actions.then.size()
+		request.profiles = _plan.profiles.duplicate()
 	provider.submit(_ticket.duplicate(),request,_legal.duplicate())
 	changed.emit()
 
@@ -436,7 +447,7 @@ func _complete(ticket: Dictionary, reply: Dictionary) -> void:
 		_page = reply.args.section
 		_feedback(reply,{"ok":true,"draft":draft,"feedback":{"ok":true,"section":_page}})
 		return
-	var prior_plan := _plan.merged(_requirements,true) if reply.name=="sketch" else _plan
+	var prior_plan := _plan.merged(_requirements,true) if reply.name in ["sketch","sketch_action"] else _plan
 	var result := Design.edit(draft,prior_plan,revision,reply.name,reply.args,book.history) if Design.DESCRIPTIONS.has(reply.name) \
 		else Compiler.edit(draft,reply.name,reply.args,book.history)
 	if result.ok and result.has("terminal"):
@@ -495,22 +506,27 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 			if reply.name=="precision_cast": _context.previous_launch = _previous_launch(false)
 			if result.has("plan"):
 				_plan = result.plan
-				if reply.name=="sketch": _lock_intent(_plan)
+				if reply.name in ["sketch","sketch_action"]: _lock_intent(_plan)
 				_page = "design"
 			_record_evidence(reply,feedback)
 	else:
 		repairs += 1
 		_limitation = feedback.get("code","")
+		if reply.name=="compose_action" and _limitation in ["NO_PAYOFF","OUTLIER","UNPAID_BANK"] and _plan.has("profiles"):
+			_plan.profiles.erase(reply.args.profile)
+			feedback.other_profiles = _plan.profiles.duplicate()
+			feedback.hint = "No confirmed payoff with that profile. Try a wider or longer one, or correct the unreachable trigger in sketch_action."
 		if not feedback.has("hint") and C.HINTS.has(feedback.get("code","")):
 			feedback.hint = C.HINTS[feedback.code]
 		if reply.name=="present" and feedback.get("code")!="INCOMPLETE": _page = "edit"
 	decision_complete.emit(reply.name,feedback.get("code","OK"))
-	if result.ok and reply.name=="compose":
+	if result.ok and reply.name in ["compose","compose_action","retune_action"]:
 		# Expose only closed, game-generated operations. Keep the raw
 		# request, provider output, user text and credentials private.
 		constraints_checked.emit({"proposal":revision,"applied":feedback.get("bound",[]).duplicate(true),
 			"conflict":feedback.get("binding_conflict",{}).get("reason",""),
-			"missing":_checked_gaps.get("missing",[]).duplicate(),"unmatched":_checked_gaps.get("unmatched",[]).duplicate(true)})
+			"missing":_checked_gaps.get("missing",[]).duplicate(),"unmatched":_checked_gaps.get("unmatched",[]).duplicate(true),
+			"actions":feedback.get("action_check",{}).duplicate(true)})
 	feedback.revision = revision
 	feedback.decisions_left = turn_limit-decisions
 	feedback.next_tools = _surface(feedback.decisions_left).names
@@ -528,12 +544,12 @@ func _record_evidence(reply: Dictionary, feedback: Dictionary) -> void:
 	# Keep only accepted reference edges. A new sketch starts a fresh proof.
 	var item := {"id":reply.id,"name":reply.name,"model":reply.get("model",""),"args":{},"feedback":{"ok":true}}
 	match reply.name:
-		"sketch":
+		"sketch","sketch_action":
 			_evidence = []
 			item.feedback.drawing = feedback.drawing
 			item.feedback.silhouette = feedback.silhouette
-		"compose","adjust_cast","refine":
-			var ref := "drawing" if reply.name=="compose" else "proposal"
+		"compose","compose_action","adjust_cast","refine","retune_action":
+			var ref := "drawing" if reply.name in ["compose","compose_action"] else "proposal"
 			item.args[ref] = reply.args[ref]
 			for key in ["drawing","rules","proposal"]: item.feedback[key] = feedback[key]
 		"set_cast","precision_cast":
@@ -623,9 +639,25 @@ func _balanced(proof: Dictionary) -> void:
 				edit.feedback.hints = Design.Intent.hints({"interactions":unmet})
 				edit.feedback.next = "The trials could not verify these interactions. Repair the missing part once if compose is available. Otherwise offer the tested version and disclose each limitation."
 				edit.plan.repair_once = not _plan.has("behavior")
+			if edit.plan.has("actions"):
+				var check := Design.Proof.assess(edit.plan.actions,proof.witness)
+				if call.name=="retune_action":
+					var old: Array = _plan.trial.unverified
+					if check.unverified.size()>=old.size() or check.unverified.any(func(m):return m not in old):
+						_feedback(call,{"ok":false,"feedback":{"ok":false,"code":"KEPT_PROPOSAL","proposal":_plan.handle,
+							"action_check":_plan.trial,"hint":"No improvement without a loss. Offer the retained proposal and disclose its limits."}})
+						return
+				edit.plan.trial = check
+				edit.feedback.action_check = check
+				if not check.unverified.is_empty():
+					edit.feedback.next = Design.Proof.advice(check.unverified)+" Disclose all remaining gaps."
+					edit.plan.retune = call.name=="compose_action" and not edit.plan.profiles.is_empty()
+				else:
+					edit.feedback.next = "Offer the measured action chain. Compare with the original wish and disclose differences."
 		_feedback(call,edit)
 		return
 	var checked := proof.duplicate(true)
+	checked.erase("witness")
 	checked.not_confirmed = Evidence.unobserved(edit.spell.data.effective,proof)
 	checked.missing = Evidence.difference(edit.spell.data.effective,_requirements).missing
 	var gaps := Design.Bindings.missing(edit.spell.data.effective,_requirements,proof)
@@ -636,6 +668,14 @@ func _balanced(proof: Dictionary) -> void:
 	checked.unmatched = Design.Intent.missing(edit.spell.data.effective,_requirements,proof)
 	var unverified: Array = checked.not_confirmed.filter(func(m):return m[1] in _requirements.get("essentials",[]))
 	var caveats: Array = checked.missing + unverified.map(func(m):return m[1])
+	if _requirements.has("actions"):
+		var check := Design.Proof.assess(_requirements.actions,proof.witness)
+		checked.action_check = check
+		for lack in check.unverified:
+			if lack not in checked.not_confirmed: checked.not_confirmed.append(lack)
+			caveats.append(lack[1])
+		for item in check.limitations:
+			if item not in checked.missing: checked.missing.append(item)
 	for lock in gaps:
 		if lock.rule not in caveats: caveats.append(lock.rule)
 	if not checked.unmatched.is_empty(): caveats.append("effect")

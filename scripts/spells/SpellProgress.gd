@@ -79,11 +79,11 @@ static func advance(engine, b: Dictionary) -> void:
 		b.blade = b.def.shape.duplicate()
 		b.blade.reach += REACH_STEP*level
 		engine.record("grow",{"id":b.id,"pos":b.pos,"level":level,"reach":b.blade.reach})
-		if ramp.on=="hit_streak": engine.observe(b.type,"hit_streak")
+		if ramp.on=="hit_streak": engine.observe(b.type,"hit_streak",b.id)
 	else:
 		b.earned_radius = b.def.shape.radius+step_size(b.def)*level
 		engine.record("grow",{"id":b.id,"pos":b.pos,"level":level,"radius":b.earned_radius,"travel":b.travelled})
 		for event in ["absorb","catch","hit","retrieve"]:
-			if b.erase("earned_by_"+event): engine.observe(b.type,"grow_on_"+event)
-	if ramp.on=="distance": engine.observe(b.type,"distance_gain")
+			if b.erase("earned_by_"+event): engine.observe(b.type,"grow_on_"+event,b.id)
+	if ramp.on=="distance": engine.observe(b.type,"distance_gain",b.id)
 	b.gain_level = level

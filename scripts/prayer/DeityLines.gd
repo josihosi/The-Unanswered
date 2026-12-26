@@ -206,6 +206,9 @@ static func _distinctive(b: Dictionary) -> String:
 	match b.get("ramp",{}).get("on",""):
 		"distance": return say(" Grows in flight."," Растёт в полёте.")
 		"hit_streak": return say(" Hits extend reach until a miss."," Попадания увеличивают дальность до промаха.")
+		"absorb": return say(" Expands after absorbing a hit."," Расширяется, поглощая удар.")
+		"catch": return say(" Expands after a catch."," Расширяется при перехвате.")
+		"block": return say(" Expands after absorbing a hit or catching a shot."," Расширяется после поглощения удара или перехвата выстрела.")
 	return ""
 
 static func brief(s: Dictionary) -> String:
@@ -308,7 +311,39 @@ static func replacement(old: Dictionary) -> String:
 	return text
 
 static func _feature(key: String) -> String:
+	if key.ends_with("_source"):
+		return say("activation ","срабатывание ")+term(key.trim_suffix("_source"))
 	var special := {
+		"appearance_only":["the full appearance","точный внешний вид"],"world_time":["a change to time of day","смену времени суток"],
+		"terrain":["changes to the arena floor","изменение арены"],"new_controls":["new controls","новое управление"],
+		"persistent_inventory":["new inventory items","новые предметы"],"unlimited_duration":["an unlimited duration","бесконечное действие"],
+		"outside_actor":["that exact target","точно такую цель"],"unsupported_condition":["the requested trigger","нужное условие"],
+		"unsupported_action":["the full effect","полный эффект"],"reduced_count":["the full number","полное количество"],
+		"approximate_motion":["the exact motion","точное движение"],
+		"same_lineage":["the full chain on one source","вся цепочка от одного источника"],
+		"condition_on_and_off":["both sides of the condition","оба состояния условия"],
+		"same_cast":["all effects within one cast","все эффекты за одно применение"],
+		"direction_reversed":["consistent direction","постоянство направления"],
+		"converge":["two foes touching","столкновение двух врагов"],
+		"outward":["pushing outward","толчок наружу"],"inward":["pulling inward","притяжение к центру"],
+		"grow_on_absorb":["growth from an absorbed hit","рост при поглощении удара"],
+		"grow_on_catch":["growth from intercepting a shot","рост при перехвате"],
+		"grow_on_hit":["growth after a hit","рост при попадании"],"grow_on_retrieve":["growth from pickups","рост при сборе"],
+		"wall_gain":["speed from rebounds","ускорение при отскоке"],"reflection":["reflection","отражение"],
+		"orbit_arc":["circling","вращение по орбите"],"strip_motion":["a moving trail","движущийся след"],
+		"ring_expanded":["ring expansion","расширение кольца"],"still_phase":["a pause","пауза"],
+		"widen_running":["a wider orbit while running","расширение на ходу"],"narrow_running":["a narrower orbit while running","сужение на ходу"],
+		"spawned":["appearing in battle","появление в бою"],"has_subject":["the original target","первоначальная цель"],
+		"follow_motion":["following","следование"],"world_frame":["a fixed location","закреплённая позиция"],
+		"foe_frame":["tracking a foe","следование за врагом"],"hero_frame":["moving with you","движение рядом с тобой"],
+		"parent_frame":["moving with the emitter","следование за источником"],"pursue":["pursuing the same foe","погоня за той же целью"],
+		"repeat":["a repeat hit","повторный удар"],"distinct":["hitting different foes","удары по разным врагам"],
+		"ranked_hit":["hitting the healthiest foe","попадание по самому здоровому врагу"],
+		"largest_hit":["hitting the biggest foe","попадание по самому крупному врагу"],"close":["closing blades","смыкание лезвий"],
+		"attach":["a handoff pause","пауза при передаче"],"has_hp":["durability","прочность"],"wound":["taking damage","получение урона"],
+		"divert":["diverting pursuit","отвлечение внимания"],"ally_hit":["an ally attack","удар союзника"],
+		"travel":["flight","полёт"],"forward":["forward flight","полёт вперёд"],
+		"later":["a delayed action","задержанное действие"],"row":["a row","шеренга"],
 		"spawn":["appearance in battle","появление в бою"],"custom_audio":["custom sound","свой звук"],
 		"permanent":["permanent effects","постоянные эффекты"],"freehand":["freehand drawing","рисование от руки"],
 		"world_change":["changing the world","изменение мира"],"inventory_change":["inventory changes","изменение инвентаря"],

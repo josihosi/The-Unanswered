@@ -110,7 +110,7 @@ static func advance(engine, b: Dictionary, age: int) -> void:
 	b.landed = true
 	if (b.def.flight=="lob" and b.get("rose",false)) or \
 			(b.def.flight=="fall" and b.pos.y>b.launch.y+20):
-		engine.observe(b.type,b.def.flight)
+		engine.observe(b.type,b.def.flight,b.id)
 	engine.record("land",{"id":b.id,"target":-b.selected,"pos":b.pos,"origin":b.launch,"duration":age})
 	engine.publish(engine.event(b,"land",0,b.pos))
 

@@ -16,6 +16,7 @@ const Choices := preload("res://scripts/spells/SpellChoices.gd")
 const Utility := preload("res://scripts/spells/SpellUtility.gd")
 const Evidence := preload("res://scripts/spells/SpellEvidence.gd")
 const Progress := preload("res://scripts/spells/SpellProgress.gd")
+const Witness := preload("res://scripts/spells/ActionWitness.gd")
 const OWNER := -2000000000
 const INVALID := 2000000000
 
@@ -27,6 +28,8 @@ var bodies := {}
 var queue := []
 var events := []
 var evidence := {}
+# Only the simulator and explicit verification harnesses collect episodes.
+var monitor: Witness
 var statuses := {}
 var controlled := {}
 var holds := {}
@@ -96,7 +99,8 @@ func pos(h: int) -> Vector2:
 	if h < 0: return world.foes[-h].pos
 	return bodies[h].pos
 
-func observe(handle: int, kind: String) -> void:
+func observe(handle: int, kind: String, instance := 0) -> void:
+	if monitor and instance: monitor.note(instance,kind)
 	evidence[str(handle)+"."+kind] = true
 
 func record(type: String, data := {}) -> void:
@@ -110,6 +114,7 @@ func record(type: String, data := {}) -> void:
 			if data.amount>0: observe(source,"heal")
 		else: observe(source,type)
 		if type=="wall" and data.speed>0: observe(source,"reflection")
+	if monitor: monitor.event(type,data)
 	data.kind = type
 	data.tick = tick
 	events.append(data)

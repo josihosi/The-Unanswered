@@ -315,6 +315,9 @@ static func _matches(d: Dictionary, lock: Dictionary, proof: Dictionary) -> bool
 				var other := _creator(d,id+1)
 				if r.event!="cast" or other.get("event")!="cast": return false
 				if r.get("condition")!="moving" or other.get("condition")!="still": return false
+				# Opposite dynamic orbits do not implement one consistent
+				# change. Both respond to later starts/stops in their lifetime.
+				if b.has("orbit_shift") and d.bodies[id].get("orbit_shift",b.orbit_shift)!=b.orbit_shift: return false
 				if not proof.is_empty() and not proof.seen.has(id+1): return false
 			_: return false
 	return witness=="" or proof.is_empty() or proof.evidence.has(str(id)+"."+witness)

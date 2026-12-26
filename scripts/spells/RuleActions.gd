@@ -64,9 +64,11 @@ static func _filters(engine, root: Dictionary, r: Dictionary, e: Dictionary, tar
 		var foe: int = e.subject if r.select.kind=="self" else target
 		# Later and overlapping deliveries retain the ordinal of the spell
 		# that launched them. Neither waiting nor a missed input is a cast.
-		if Choices.PERIOD.has(r.condition):
-			if (root.cast_ordinal+1)%Choices.PERIOD[r.condition]!=0: return false
-		elif not Choices.permits(engine,r.condition,foe,e.pos): return false
+		var passed: bool = (root.cast_ordinal+1)%Choices.PERIOD[r.condition]==0 if Choices.PERIOD.has(r.condition) else Choices.permits(engine,r.condition,foe,e.pos)
+		if engine.monitor:
+			for action in r.actions:
+				engine.monitor.condition(action.get("body",r.source),r.condition,passed)
+		if not passed: return false
 	if r.has("hit_number") and e.get("hit_number",0)!=r.hit_number: return false
 	for test in r.tests:
 		match test.kind:
@@ -364,6 +366,7 @@ static func _prepare(engine, root: Dictionary, r: Dictionary, e: Dictionary, tar
 					if def.has("layout"): center = Dynamics.Geometry.place(center,heading,j,n,def.layout)
 					var b := Dynamics.build(engine, root, a.body, e, center, dir, frame, gen,
 						engine.planned_id(ctx.new.size()))
+					if engine.monitor: b.cause = e.name
 					if def.has("hinge"): Dynamics.Geometry.close_blade(b,j)
 					if def.has("pair_center"): b.pair = ctx.pair
 					if def.has("layout"):

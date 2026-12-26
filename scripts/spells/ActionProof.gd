@@ -1,0 +1,139 @@
+extends RefCounted
+## Match observed episodes against the request, before presentation. Never
+## infer intent from the player's words, art, palette, name or total damage.
+## Each proof follows one actual lineage. Two siblings cannot lend their
+## receipts to each other. Different conditions can have separate witnesses.
+const Plan := preload("res://scripts/spells/ActionPlan.gd")
+const SOURCES := {"also_on_cast":"cast","when_parent_appears":"spawn","first_touch":"contact","each_paid_hit":"hit",
+	"chance_per_hit":"hit","second_hit":"hit","third_hit":"hit","last_hit":"hit","on_kill":"death","raise_kill_as_ally":"death",
+	"nearby_death":"arena_death","nearby_spawn":"arena_birth","after_half_second":"timer","three_times_along_path":"timer",
+	"five_times_along_path":"timer","on_timeout":"expire","on_destroyed":"destroyed","on_return":"return","on_release":"release",
+	"on_landing":"land","on_pickup":"reclaim","on_wall":"wall","on_enemy_slam":"slam","on_blocked_dash":"blocked"}
+const PATH_PROOF := {"fly":["forward"],"seek":["homing","travel"],"seek_and_return":["homing","turn","return"],
+	"boomerang":["turn","return"],"fly_pause_return":["still_phase","return"],"arc_to_target":["lob","land"],
+	"drop_from_above":["fall","land"],"bounce_between_foes":["rebound","distinct"],
+	"pass_between_foes":["attach","handoff"],"bounce_off_walls":["reflection"],"spiral_out":["spiral"],
+	"orbit_hero":["hero_frame","orbit_arc"],"orbit_parent":["parent_frame","orbit_arc"],"orbit_foe":["foe_frame","orbit_arc"],
+	"ride_parent":["parent_frame","follow_motion"],"wear_on_hero":["hero_frame","follow_motion"],
+	"widen_when_running":["widen_running"],"tighten_when_running":["narrow_running"],"follow_behind":["follow_motion"],
+	"stick_to_foe":["foe_frame"],"leave_until_recovered":["world_frame","reclaim"],"stay_here":["world_frame"]}
+const TRAIT_PROOF := {"pierce":"pierce","repeat_on_contact":"repeat","destructible":"wound","grow_as_it_flies":"distance_gain",
+	"grow_after_hit":"grow_on_hit","grow_when_blocking":"grow_on_absorb","grow_after_collecting":"grow_on_retrieve",
+	"extend_until_miss":"hit_streak","gain_speed_on_wall":"wall_gain","parallel_row":"row","single_file":"column",
+	"delay_one_second":"later","delay_half_second":"later"}
+const GAPS := {"appearance_only":"shape","custom_audio":"effect","terrain":"effect","world_time":"timing","new_controls":"timing",
+	"persistent_inventory":"history","unlimited_duration":"timing","outside_actor":"target","unsupported_condition":"timing",
+	"unsupported_action":"effect","reduced_count":"scale","approximate_motion":"motion"}
+
+static func _required(contract: Dictionary, a: Dictionary, i: int) -> Array:
+	var required := []
+	var when: String = "also_on_cast" if i==0 else contract.then[i-1].when
+	if when=="on_block":
+		var emitter: Dictionary = Plan.steps(contract)[Plan.parent(contract,i)]
+		required.append("absorb_source" if emitter.hero in ["protect","repair_shield_with_loot"] else "phase_source")
+	else: required.append(SOURCES[when]+"_source")
+	if when=="raise_kill_as_ally": required.append("ally")
+	if a.actor=="closing_pair": required.append("close")
+	if a.actor=="retrace": required.append("playback")
+	if a.actor=="trail": required.append("strip_motion")
+	if a.actor=="expanding_ring": required.append("ring_expanded")
+	required.append_array(PATH_PROOF.get(a.motion,[]))
+	for name in a.foes:
+		match name:
+			"steal_life_on_return": required.append_array(["damage","return","heal"])
+			"carry_enemy": required.append("hold")
+			"catch_shots": required.append("catch")
+			"knock_away": required.append("outward")
+			"pull_here": required.append("inward")
+			"fight_for_me": required.append_array(["charm","ally_hit"])
+			_: required.append(Plan.CONTACTS[name])
+	if a.hero!="nothing":
+		var u: String = Plan.HERO[a.hero]
+		if u=="refill_barrier": required.append_array(["retrieve","refill","absorb"])
+		else: required.append({"veil":"divert","restore":"heal","barrier":"absorb"}.get(u,u))
+	match a.toward:
+		"only_struck_enemy":
+			required.append("has_subject")
+			if not a.foes.is_empty():
+				required.append("same_foe")
+				if a.motion in ["seek","seek_and_return"]: required.append("pursue")
+		"different_enemy": required.append("another_foe")
+		"two_enemies_together":
+			if "pull_here" in a.foes: required.append("converge")
+			else: required.append("distinct")
+		"largest_in_size": required.append("largest_hit")
+		"most_hp": required.append("ranked_hit")
+		"up","down","right","left": required.append(a.toward)
+	for key in a.traits:
+		if key=="grow_when_blocking" and a.hero not in ["protect","repair_shield_with_loot"]:
+			required.append("grow_on_catch")
+			continue
+		if TRAIT_PROOF.has(key): required.append(TRAIT_PROOF[key])
+		# An earned speed increase belongs to a subsequent return cast.
+		if key=="faster_after_return": required.append_array(["return","accelerate"])
+	return required
+
+static func _issues(missing: Array, part: int, name: String) -> void:
+	var item := [part,name]
+	if item not in missing: missing.append(item)
+
+static func assess(contract: Dictionary, witness: Dictionary) -> Dictionary:
+	if contract.is_empty(): return {}
+	var all := Plan.steps(contract)
+	var missing := []
+	var needs := []
+	var closest := []
+	var tested := []
+	var reverse: Array = witness.get("reversed",[])
+	var together := []
+	for i in all.size():
+		var a: Dictionary = all[i]
+		var req := _required(contract,a,i)
+		needs.append(req)
+		closest.append(["spawned"]+req)
+		var cast_part: bool = i==0 or contract.then[i-1].when=="also_on_cast"
+		if cast_part and a.only_when=="always" and contract.cast_parts=="together": together.append(i+1)
+		if a.only_when!="always":
+			var covered: int = witness.get("gates",{}).get(str(i+1)+"."+a.only_when,0)
+			if covered!=3: _issues(missing,i+1,"condition_on_and_off")
+		for note in reverse:
+			if note.begins_with(str(i+1)+"."): _issues(missing,i+1,"direction_reversed")
+	var simultaneous := together.size()<2
+	for episode in witness.get("episodes",[]):
+		var eligible := []
+		var matched := []
+		for row in episode:
+			var id: int = row[0]
+			var i := id-1
+			if i<0 or i>=all.size():
+				eligible.append(false)
+				continue
+			var absent: Array = needs[i].filter(func(k):return k not in row[2])
+			if i>0 and contract.then[i-1].when!="also_on_cast":
+				var p: int = row[1]
+				if p<0 or p>=eligible.size() or not eligible[p] or episode[p][0]!=Plan.parent(contract,i)+1:
+					absent.append("same_lineage")
+			eligible.append(absent.is_empty())
+			if absent.size()<closest[i].size() or "spawned" in closest[i]: closest[i] = absent
+			if absent.is_empty() and id not in matched: matched.append(id)
+		if not simultaneous and together.all(func(id):return id in matched): simultaneous = true
+	for i in all.size():
+		if closest[i].is_empty(): tested.append(i+1)
+		for feature in closest[i]: _issues(missing,i+1,feature)
+	if not simultaneous: _issues(missing,1,"same_cast")
+	return {"verified_parts":tested,"unverified":missing,"limitations":contract.cannot_do.duplicate()}
+
+static func advice(issues: Array) -> String:
+	var messages := []
+	for item in issues:
+		var hint := ""
+		match item[1]:
+			"spawned","same_lineage": hint = "The cause and consequence must occur on one chain. Check the parent, lifetime and trigger."
+			"same_cast": hint = "These actions did not pay together in a single cast."
+			"direction_reversed","outward","inward": hint = "Check the center of force. Put an area on the hero to push away from the player."
+			"follow_motion","orbit_arc","return","pursue","travel","burn","repeat","reclaim": hint = "Allow more time to complete the motion or effect."
+			"condition_on_and_off": hint = "The condition was not tested in both states."
+			_: hint = "Try a longer or wider profile if it can help this action."
+		if hint not in messages: messages.append(hint)
+		if messages.size()>=2: break
+	return " ".join(messages)

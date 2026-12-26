@@ -1,0 +1,332 @@
+extends RefCounted
+## Relational authoring. Keep the actor, impulse reference, recipient, cause
+## and constraints together from the first decision. This module only knows
+## closed function arguments. It cannot inspect a prayer or choose a spell.
+const C := preload("res://scripts/spells/SpellContract.gd")
+const Composer := preload("res://scripts/spells/SpellComposer.gd")
+const Choices := preload("res://scripts/spells/SpellChoices.gd")
+const Evidence := preload("res://scripts/spells/SpellEvidence.gd")
+const Layout := preload("res://scripts/spells/SpriteLayout.gd")
+const FORMS := {"projectile":"projectile","familiar":"companion","area":"field","expanding_ring":"ring",
+	"trail":"trail","sweep":"sweep","thrust":"thrust","closing_pair":"closing_sweep","retrace":"retrace"}
+const STATIONARY := ["sweep","thrust","closing_pair","retrace"]
+const PATHS := {"fly":"straight","seek":"homing","seek_and_return":"seek_return","boomerang":"return",
+	"arc_to_target":"lob","drop_from_above":"fall","bounce_between_foes":"homing_bounce","pass_between_foes":"relay",
+	"orbit_hero":"orbit","widen_when_running":"widen_on_move","tighten_when_running":"tighten_on_move",
+	"spiral_out":"spiral","stay_here":"fixed","wear_on_hero":"follow_owner","follow_behind":"follow_behind",
+	"ride_parent":"fixed","orbit_parent":"orbit","stick_to_foe":"fixed","orbit_foe":"orbit",
+	"leave_until_recovered":"fixed","fly_pause_return":"straight","bounce_off_walls":"straight"}
+const TARGETS := {"nearest":"nearest","largest_in_size":"largest","most_hp":"strongest","up":"up","down":"down",
+	"left":"left","right":"right","cursor":"cursor","movement":"movement","against_movement":"backward",
+	"away_from_enemy":"away","all_sides":"radial","along_parent":"forward","two_enemies_together":"between_foes",
+	"only_struck_enemy":"same_foe","different_enemy":"another_foe"}
+const CONTACTS := {"hurt":"damage","knock_away":"push","pull_here":"pull","ignite":"burn","slow":"slow",
+	"stun":"stun","scare_away":"fear","panic":"panic","fight_for_me":"charm","shrink":"shrink",
+	"transform":"transfigure","carry_enemy":"capture","catch_shots":"intercept","steal_life_on_return":"drain"}
+const HERO := {"nothing":"","protect":"barrier","repair_shield_with_loot":"refill_barrier","heal":"restore",
+	"hide":"veil","collect_loot":"retrieve","dash_toward":"dash","move_opposite":"recoil","glide_toward":"glide",
+	"steer_with_input":"steer","pull_me_to_hit_enemy":"grapple","retrace_my_steps":"backtrack","swap_positions":"exchange"}
+const WHEN := {"also_on_cast":"on_cast","when_parent_appears":"on_spawn","first_touch":"on_touch","each_paid_hit":"on_hit",
+	"chance_per_hit":"sometimes_on_hit","second_hit":"on_second_hit","third_hit":"on_third_hit",
+	"last_hit":"on_last_hit","on_kill":"on_defeat","raise_kill_as_ally":"convert_defeat","nearby_death":"nearby_defeat",
+	"nearby_spawn":"nearby_birth","after_half_second":"after_half_second","three_times_along_path":"drop_three",
+	"five_times_along_path":"drop_five","on_timeout":"on_expiry","on_destroyed":"on_destroyed","on_return":"on_return",
+	"on_release":"on_release","on_block":"on_first_block","on_landing":"on_land","on_pickup":"on_reclaim",
+	"on_wall":"on_wall","on_enemy_slam":"on_slam","on_blocked_dash":"on_blocked"}
+const MODES := {"together":"","cycle_between_casts":"sequence","switch_A_B":"manual","random_per_cast":"seeded"}
+const TRAITS := ["pierce","repeat_on_contact","destructible","grow_as_it_flies","grow_after_hit","grow_when_blocking",
+	"grow_after_collecting","extend_until_miss","faster_after_return","gain_speed_on_wall","in_front","parallel_row",
+	"single_file","smaller","larger","delay_half_second","delay_one_second"]
+const LIMITS := ["appearance_only","custom_audio","terrain","world_time","new_controls","persistent_inventory",
+	"unlimited_duration","outside_actor","unsupported_condition","unsupported_action","reduced_count","approximate_motion"]
+const TIMINGS := ["quick","far","lasting","wide"]
+const AUTOMATIC := "natural"
+
+static func step_schema(avoid := []) -> Dictionary:
+	var contacts := CONTACTS.keys().filter(func(k):return ("damage" not in avoid or k not in ["hurt","ignite","fight_for_me","steal_life_on_return"]) and ("heal" not in avoid or k!="steal_life_on_return"))
+	var hero := HERO.keys().filter(func(k):return ("movement" not in avoid or HERO[k] not in ["dash","recoil","glide","steer","grapple","backtrack","exchange"]) and ("heal" not in avoid or k!="heal"))
+	return C._object({"actor":C._enum(FORMS.keys().filter(func(k):return k!="familiar" or "companion" not in avoid)),
+		"motion":C._enum([AUTOMATIC]+PATHS.keys()),"toward":C._enum([AUTOMATIC]+TARGETS.keys()),
+		"foes":C._list(C._enum(contacts),2,0),"hero":C._enum(hero),
+		"only_when":C._enum(["always"]+Choices.GENERAL+Choices.FOE),
+		"traits":C._list(C._enum(TRAITS),3,0),"copies":C._enum([1,2,3])})
+
+static func schema(timing: Dictionary, motif: Dictionary, wire: bool, avoid := []) -> Dictionary:
+	var modes := MODES.keys().filter(func(k):return k!="random_per_cast" or "random" not in avoid)
+	var step := step_schema(avoid)
+	var ref := {"$ref":"#/$defs/action"} if wire else step
+	var reaction := C._object({"parent":C._enum(["first","previous"]),
+		"when":C._enum(WHEN.keys().filter(func(k):return k!="chance_per_hit" or "random" not in avoid)),"action":ref})
+	var result := C._object({"first":ref,"then":C._list(reaction,3,0),"cast_parts":C._enum(modes),
+		"avoid":C._list(C._enum(Evidence.AVOID),3,0),"cannot_do":C._list(C._enum(LIMITS),4,0)}.merged(timing).merged({"figure":motif}))
+	if wire: result["$defs"] = {"action":step}
+	return result
+
+static func compose_schema(handle: int, motif: Dictionary, profiles: Array, count: int, wire: bool) -> Dictionary:
+	var fields := {"drawing":C._enum([handle]),"profile":C._enum(TIMINGS if profiles.is_empty() else profiles),
+		"element":C._enum(["neutral","ember","frost","venom","storm"])}
+	if count!=0:
+		var look := C._kind({"reuse":{},"tint":{"palette":C._enum(C.PALETTES)},
+			"accent":{"shape":C._enum(Layout.SHAPES),"palette":C._enum(["inherit"]+C.PALETTES)},
+			"figure":motif.properties})
+		if wire:
+			var defs := {}
+			look = C._compact(look,defs)
+			# The appearance itself contains no unbounded properties.
+			fields.appearances = C._list(look,count if count>0 else 3,maxi(count,0))
+			var full := C._object(fields)
+			if not defs.is_empty(): full["$defs"] = defs
+			return full
+		fields.appearances = C._list(look,count if count>0 else 3,maxi(count,0))
+	return C._object(fields)
+
+static func request(args: Dictionary) -> Dictionary:
+	return {"first":args.first.duplicate(true),"then":args.then.duplicate(true),
+		"cast_parts":args.cast_parts,"cannot_do":args.cannot_do.duplicate()}
+
+static func steps(plan: Dictionary) -> Array:
+	var all: Array = [plan.first]
+	for r in plan.then: all.append(r.action)
+	return all
+
+static func parent(plan: Dictionary, index: int) -> int:
+	return 0 if index==0 or plan.then[index-1].parent=="first" else index-1
+
+static func _triggers(plan: Dictionary, index: int) -> Array:
+	var events := []
+	for i in range(1,1+plan.then.size()):
+		if parent(plan,i)==index: events.append(WHEN[plan.then[i-1].when])
+	return events
+
+static func _problem(index: int, code: String, hint: String) -> Dictionary:
+	return {"code":code,"field":"first" if not index else "then[%d].action"%(index-1),"hint":hint}
+
+static func _resolve(a: Dictionary, timing: String, events: Array, i: int) -> Dictionary:
+	# Natural is an explicit delegation. Only fill fields left to the game.
+	# Incompatible explicit requests are returned to the author for repair.
+	var path: String = a.motion
+	var target: String = a.toward
+	var motions := []
+	if "on_land" in events: motions.append("arc_to_target")
+	if "on_return" in events or "steal_life_on_return" in a.foes or "faster_after_return" in a.traits: motions.append("seek_and_return")
+	if "gain_speed_on_wall" in a.traits or "on_wall" in events: motions.append("bounce_off_walls")
+	if "on_reclaim" in events: motions.append("leave_until_recovered")
+	if path==AUTOMATIC:
+		if a.actor in STATIONARY: path = ""
+		elif not motions.is_empty(): path = motions.front()
+		elif target=="two_enemies_together": path = "stay_here"
+		elif "grow_as_it_flies" in a.traits: path = "fly"
+		elif a.actor=="projectile": path = "seek" if target in [AUTOMATIC,"nearest","only_struck_enemy","different_enemy","largest_in_size","most_hp"] else "fly"
+		elif a.actor=="familiar":
+			path = "seek" if not a.foes.is_empty() and "catch_shots" not in a.foes else "follow_behind"
+		elif a.hero in ["protect","repair_shield_with_loot","steer_with_input","glide_toward","dash_toward","move_opposite"] or "catch_shots" in a.foes: path = "wear_on_hero"
+		elif a.actor=="trail" and timing=="on_cast": path = "wear_on_hero"
+		else: path = "stay_here"
+	elif a.actor in STATIONARY:
+		return _problem(i,"FIXED_GESTURE","The gesture already defines its path. Use motion natural for sweeps, thrusts, closing pairs and retrace. For sustained flight use a projectile.")
+	if target==AUTOMATIC:
+		if a.hero=="pull_me_to_hit_enemy": target = "only_struck_enemy"
+		elif path in ["seek","boomerang","seek_and_return","fly","fly_pause_return","arc_to_target","drop_from_above","stick_to_foe","orbit_foe","bounce_off_walls","pass_between_foes","bounce_between_foes"] or a.actor in ["sweep","thrust","closing_pair"] or "in_front" in a.traits:
+			target = "nearest"
+		elif a.hero in ["dash_toward","glide_toward","move_opposite"]: target = "cursor"
+		else: target = "all_sides"
+	if target in ["only_struck_enemy","different_enemy"] and timing not in ["on_touch","on_hit","on_last_hit","on_second_hit","on_third_hit","sometimes_on_hit","on_slam"]:
+		return _problem(i,"NO_TRIGGER_FOE","Use first_touch or each_paid_hit FROM the striking part to identify an enemy. For a target at cast use nearest.")
+	if a.hero=="pull_me_to_hit_enemy" and target!="only_struck_enemy":
+		return _problem(i,"NO_LATCH","Use a reaction on first_touch, toward only_struck_enemy to pull the hero to the foe.")
+	if target in ["up","down","left","right","cursor","movement","against_movement","away_from_enemy","along_parent"] and path in ["seek","seek_and_return","pass_between_foes","bounce_between_foes"]:
+		return _problem(i,"TURN_CONFLICT","Homing turns toward a foe. For a fixed bearing choose fly, for pursuit choose nearest.")
+	if path in ["ride_parent","orbit_parent"] and timing=="on_cast":
+		return _problem(i,"NO_PARENT","Use when_parent_appears with the parent actor as emitter. A separate cast has no parent.")
+	return {"path":path,"target":target}
+
+static func _hero(which: String) -> Dictionary:
+	var k: String = HERO[which]
+	match k:
+		"veil": return {"kind":k,"ticks":36,"limit":3}
+		"barrier": return {"kind":k,"hp":8}
+		"refill_barrier": return {"kind":k,"hp":8,"radius":160,"limit":2}
+		"restore": return {"kind":k,"hp":4}
+		"retrieve": return {"kind":k,"radius":160,"limit":2}
+		"exchange": return {"kind":k,"reach":240}
+	return {"kind":k,"distance":120}
+
+static func _contact(a: Dictionary, r: Dictionary, events: Array, i: int, impact: int, element: String) -> Dictionary:
+	if a.foes.is_empty():
+		if "pierce" in a.traits or "repeat_on_contact" in a.traits:
+			return _problem(i,"CONTACT_NEEDED","Specify the actual effect under foes to repeat it. A sensor can instead trigger first_touch once.")
+		if "grow_when_blocking" in a.traits and a.hero in ["protect","repair_shield_with_loot"]:
+			# A shield with no enemy payload needs a physical use for its
+			# expanded disk. The proposed reach is shown before acceptance.
+			return {"kind":"intercept","shots":2}
+		return {"kind":"passive"}
+	var effects := []
+	for e in a.foes:
+		if CONTACTS[e] not in effects: effects.append(CONTACTS[e])
+	for effect in ["intercept","capture","drain"]:
+		if effect not in effects: continue
+		if effects.size()!=1:
+			return _problem(i,"EXCLUSIVE_CONTACT","Catching a shot, carrying, or stealing life uses the whole contact. Put the other effect on a reaction, e.g. on_release.")
+		if effect=="intercept": return {"kind":"intercept","shots":2}
+		if effect=="capture": return {"kind":"capture"}
+		return {"kind":"drain","hits":1,"element":element}
+	var repeat: bool = "repeat_on_contact" in a.traits
+	var minimum := 1
+	if r.path in ["pass_between_foes","bounce_between_foes"] or r.target=="two_enemies_together" or "pierce" in a.traits or repeat or "on_second_hit" in events:
+		minimum = 2
+	if "on_third_hit" in events: minimum = 3
+	if minimum>1 and r.target=="only_struck_enemy" and not repeat:
+		return _problem(i,"SINGLE_TARGET","Use repeat_on_contact to affect the same target again, or remove only_struck_enemy.")
+	if repeat and "pierce" in a.traits:
+		return _problem(i,"HIT_POLICY","Choose either distinct piercing hits or repeating contact on the same actor.")
+	if "pierce" in a.traits and (a.actor!="projectile" or r.path in ["pass_between_foes","bounce_between_foes","arc_to_target","drop_from_above"]):
+		return _problem(i,"PIERCE_PATH","Piercing needs a travelling projectile. Bouncing already hits multiple enemies.")
+	var hits := minimum
+	if r.target=="two_enemies_together": hits = 2
+	elif repeat or minimum>1: hits = maxi(hits,impact)
+	elif a.copies==1 and r.target!="only_struck_enemy" and a.actor in ["area","expanding_ring","sweep","trail","thrust"] and not "on_hit" in events: hits = impact
+	return {"kind":"repeat" if repeat else "touch","element":element,"effects":effects,"hits":hits}
+
+static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, element: String) -> Dictionary:
+	var events := _triggers(plan,i)
+	var when: String = "on_cast" if i==0 else WHEN[plan.then[i-1].when]
+	var r := _resolve(a,when,events,i)
+	if r.has("code"): return r
+	var contact := _contact(a,r,events,i,{"quick":1,"wide":3,"far":2,"lasting":2}[profile],element)
+	if contact.has("code"): return contact
+	var form := {"kind":FORMS[a.actor]}
+	if r.path!="":
+		form.path = PATHS[r.path]
+		form.speed = "fast" if profile=="far" else "normal"
+	var size := "large" if profile=="wide" else "medium"
+	if "larger" in a.traits: size = "large"
+	if "smaller" in a.traits: size = "small"
+	if "larger" in a.traits and "smaller" in a.traits: return _problem(i,"SIZE","Choose one relative scale.")
+	var duration: String = {"quick":"brief","wide":"medium","far":"medium","lasting":"lasting"}[profile]
+	if "fly_pause_return"==r.path or "on_reclaim" in events or "leave_until_recovered"==r.path: duration = "lasting"
+	var options := []
+	if i==0 and plan.cast_parts!="together":
+		options.append({"kind":"choice","mode":MODES[plan.cast_parts]})
+	if a.hero!="nothing": options.append(_hero(a.hero))
+	if a.only_when!="always":
+		options.append({"kind":"only_if","test":a.only_when,"on":"hit" if a.only_when in Choices.FOE and contact.kind not in ["passive","intercept"] else "create"})
+	if "knock_away" in a.foes or "pull_here" in a.foes:
+		options.append({"kind":"force","distance":30 if profile!="quick" or r.target=="two_enemies_together" else 20})
+	if "destructible" in a.traits or "on_destroyed" in events:
+		options.append({"kind":"vitality","hp":16})
+	if "delay_half_second" in a.traits: options.append({"kind":"delay","ticks":30})
+	if "delay_one_second" in a.traits: options.append({"kind":"delay","ticks":60})
+	if "parallel_row" in a.traits or "single_file" in a.traits or "in_front" in a.traits:
+		if "parallel_row" in a.traits and "single_file" in a.traits: return _problem(i,"FORMATION","Choose one formation.")
+		var spacing := "row" if "parallel_row" in a.traits else ("column" if "single_file" in a.traits else "normal")
+		options.append({"kind":"placement","offset":60 if "in_front" in a.traits else 0,"spacing":spacing})
+	for trait_id in a.traits:
+		if trait_id in ["grow_as_it_flies","grow_after_hit","grow_when_blocking","grow_after_collecting","extend_until_miss","faster_after_return"]:
+			var growth := "absorb"
+			if contact.kind=="intercept": growth = "block" if a.hero in ["protect","repair_shield_with_loot"] else "catch"
+			var on: String = {"grow_as_it_flies":"distance","grow_after_hit":"hit","grow_when_blocking":growth,
+				"grow_after_collecting":"retrieve","extend_until_miss":"hit_streak","faster_after_return":"return"}[trait_id]
+			var stat := "reach" if on=="hit_streak" else ("speed" if on=="return" else "radius")
+			options.append({"kind":"ramp","on":on,"stat":stat,"levels":3})
+	match r.path:
+		"bounce_off_walls": options.append({"kind":"walls","bounces":2,"gain":15 if "gain_speed_on_wall" in a.traits else 0,"reset":"cast"})
+		"fly_pause_return":
+			options.append({"kind":"then","age":30,"motion":"dwell"})
+			options.append({"kind":"then","age":60,"motion":"return"})
+		"orbit_parent","ride_parent": options.append({"kind":"attach","to":"source"})
+		"leave_until_recovered": options.append({"kind":"attach","to":"until_pickup"})
+		"stick_to_foe","orbit_foe":
+			options.append({"kind":"attach","to":"victim_only" if r.target=="only_struck_enemy" and "repeat_on_contact" in a.traits else "victim"})
+		"seek","seek_and_return":
+			if r.target=="only_struck_enemy": options.append({"kind":"attach","to":"launch_from_owner"})
+			elif r.target in ["largest_in_size","most_hp"]: options.append({"kind":"guidance","order":TARGETS[r.target],"contact":"locked"})
+	if r.path!="bounce_off_walls" and ("on_wall" in events or "gain_speed_on_wall" in a.traits):
+		if r.path!="fly" or "gain_speed_on_wall" in a.traits:
+			return _problem(i,"WALL_MOTION","Use bounce_off_walls to keep going after a wall, or fly with on_wall to stop there.")
+		options.append({"kind":"walls","bounces":0,"gain":0,"reset":"cast"})
+	if a.actor=="closing_pair" and a.copies==3:
+		return _problem(i,"PAIR_COUNT","A closing pair is always two blades.")
+	return {"form":form,"aim":TARGETS[r.target],"copies":2 if a.actor=="closing_pair" else a.copies,
+		"size":size,"duration":duration,"contact":contact,"options":options}
+
+static func translate(plan: Dictionary, profile: String, element: String, art := []) -> Dictionary:
+	var all := steps(plan)
+	var result := {"reactions":[],"connections":[]}
+	for i in all.size():
+		var part := _part(plan,all[i],i,profile,element)
+		if part.has("code"): return part
+		if i==0: result.main = part
+		else:
+			var r: Dictionary = plan.then[i-1]
+			var look: Dictionary = art[i-1] if not art.is_empty() else {"kind":"reuse"}
+			result.reactions.append({"when":WHEN[r.when],"from":"main" if r.parent=="first" else "previous","part":part,"appearance":look})
+	var issue := contrast(result)
+	return result if issue.is_empty() else issue
+
+static func contrast(behavior: Dictionary) -> Dictionary:
+	# Alternatives and mutually exclusive guards must differ mechanically.
+	# Include descendants so two identical carriers may still emit different
+	# actions. Pose, palette and element alone cannot distinguish outcomes.
+	var parts: Array = [behavior.main]+behavior.reactions.map(func(r):return r.part)
+	var branches := []
+	var mode: bool = behavior.main.options.any(func(o):return o.kind=="choice")
+	var signs := {}
+	for i in parts.size():
+		var p: Dictionary = parts[i].duplicate(true)
+		var when: String = "on_cast" if i==0 else behavior.reactions[i-1].when
+		var guard := ""
+		for o in p.options:
+			if o.kind=="only_if" and o.on=="create": guard = o.test
+		if when=="on_cast" and guard in ["moving","still"] and p.form.get("path","") in ["widen_on_move","tighten_on_move"]:
+			signs[p.form.path] = true
+		if when=="on_cast":
+			p.options = p.options.filter(func(o):return o.kind not in ["only_if","choice","cue"] or (o.kind=="only_if" and o.on=="hit"))
+		else: p.options = p.options.filter(func(o):return o.kind!="cue")
+		p.contact.erase("element")
+		branches.append({"when":when,"guard":guard,"mechanics":[p]})
+	if signs.size()>1:
+		return {"code":"MIXED_ORBITS","hint":"The same form already changes radius when you start and stop. Use ONE variable orbit, always, with several copies if wanted. Two opposing guarded orbits reverse the direction on some casts."}
+	for i in range(parts.size()-1,0,-1):
+		if branches[i].when=="on_cast": continue
+		var parent_id: int = 0 if behavior.reactions[i-1].from=="main" else i-1
+		branches[parent_id].mechanics.append([branches[i].when,branches[i].mechanics])
+	for i in branches.size():
+		if branches[i].when!="on_cast": continue
+		for j in i:
+			if branches[j].when!="on_cast": continue
+			if not mode and (branches[i].guard=="" or branches[j].guard=="" or branches[i].guard==branches[j].guard): continue
+			if branches[i].mechanics==branches[j].mechanics:
+				return {"code":"SAME_BRANCH","parts":[j+1,i+1],"hint":"These alternatives do exactly the same thing. Change an action, its recipient or its path. Use together for simultaneous effects."}
+	return {}
+
+static func preview(plan: Dictionary, drawing: Dictionary, trigger: String, cadence: String, avoid: Array) -> Dictionary:
+	# One price pass per preset, never over subsets of the player's actions.
+	# Only parameters not named in the contract vary. A later action still
+	# needs a real drawing handle and an explicit execution choice.
+	var profiles := {}
+	var problem := {}
+	var known := []
+	for profile in TIMINGS:
+		var parts := translate(plan,profile,"neutral")
+		if parts.has("code"):
+			problem = parts
+			continue
+		if parts in known: continue
+		known.append(parts)
+		var built := Composer.new().build(parts,drawing,trigger,cadence)
+		if built.has("code"):
+			if problem.is_empty(): problem = built
+			continue
+		var conflicts: Array = Evidence.difference(built.draft,{"avoid":avoid}).conflicts
+		if not conflicts.is_empty():
+			return {"code":"FORBIDDEN_EFFECT","conflicts":conflicts,"hint":"Respect every explicit exclusion. Damage includes burning, stealing life and charmed enemies. Movement means moving the hero."}
+		var bodies := []
+		for p in [parts.main]+parts.reactions.map(func(r):return r.part):
+			bodies.append([p.size,p.duration,p.form.get("speed","gesture"),p.contact.get("hits",0)])
+		profiles[profile] = {"recharge_ticks":built.draft.cast.cooldown,"parts":bodies}
+	if profiles.is_empty(): return problem
+	var resolved := []
+	var example := translate(plan,profiles.keys().front(),"neutral")
+	for p in [example.main]+example.reactions.map(func(r):return r.part):
+		resolved.append([p.form.kind,p.form.get("path","gesture"),p.aim,p.contact.kind])
+	return {"profiles":profiles,"resolved":resolved}

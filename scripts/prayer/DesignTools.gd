@@ -11,12 +11,17 @@ const Evidence := preload("res://scripts/spells/SpellEvidence.gd")
 const Intent := preload("res://scripts/spells/SpellIntent.gd")
 const Bindings := preload("res://scripts/spells/SpellBindings.gd")
 const Refiner := preload("res://scripts/prayer/DesignRefiner.gd")
-const REVIEW := ["compose","adjust_cast","refine"]
+const Actions := preload("res://scripts/spells/ActionPlan.gd")
+const Proof := preload("res://scripts/spells/ActionProof.gd")
+const REVIEW := ["compose","compose_action","retune_action","adjust_cast","refine"]
 const CADENCES := ["adaptive","1s","2s","3s","4s","5s","6s"]
 const EFFECTS := ["damage","slow","push","pull","stun","burn","fear","panic","charm","shrink","transfigure"]
 const ELEMENTS := ["neutral","ember","frost","venom","storm"]
 const DESCRIPTIONS := {
-	"sketch":"Start with the physical trick that makes this idea distinctive. Lock its signature first. Part 1 is main, 2–4 are reactions in order. Prefer adaptive recharge. Draw the features a player could recognize without a label. Front faces right. Mirrored pairs go left and right.",
+	"sketch_action":"Start here. State the distinctive action, who does it and what happens next. Include every defining condition. Use natural for unstated movement, adaptive for recharge. Draw the first actor. The engine prices compatible combinations.",
+	"compose_action":"Use the drawing handle. Choose actual reach, speed, hit count and lifetime together via one returned profile. Set affinity and any child artwork in order. Affinity only colors an effect. This builds and fights with the design.",
+	"retune_action":"One chance to improve a missed interaction using another checked speed, reach or lifetime. Keep all actors and effects. If it loses a proven part the first proposal survives.",
+	"sketch":"Advanced editor for links, pulses, custom motion stages and exact timings. Prefer sketch_action for ordinary and multi-part wishes. Part 1 is main, 2–4 are reactions in order. Use adaptive recharge.",
 	"compose":"Complete behavior for this drawing. Main starts on cast. For each reaction choose its actual parent. on_spawn fires from each parent at birth. on_cast is independent of any parent. Use [] for absent lists. touch hits distinct foes, repeat can reapply. Choose effects explicitly. Connections join copies of one body.",
 	"offer":"Send this checked proposal to the player. List every requested feature omitted or changed in omissions. Use [] only for a faithful design. The game simulates it before the player can choose.",
 	"adjust_cast":"Change only trigger or recharge on this proposal. Copy unchanged choices. All artwork and behavior are preserved.",
@@ -31,12 +36,22 @@ For safe fantasy requests, propose a smaller playable version if needed. Retain 
 
 static func instructions(names: Array) -> String:
 	var result := INSTRUCTIONS
-	if "sketch" in names:
+	if "sketch_action" in names:
+		result += """
+Start with sketch_action. Keep the defining VERB even for an odd object. Decide what must happen to whom, where, what causes it, and what changes afterward. Express these relationships directly. Put unsupported requests in cannot_do and keep a meaningful playable version. Use sketch only for links or custom stages, precision_cast only for gates, sharing, custom channels or copying a prior spell.
+An actor is a visible thing. Its motion moves that thing. hero moves or protects the player. foes acts on enemies touching it. [] means no enemy effect. Avoid damage excludes enemy harm. Spells never hurt their owner. knock_away pushes from the actor, move_opposite propels YOU opposite aim. Only use scare_away to make enemies flee. Theirs and the actor's emotions differ.
+Use a separate action for each emitter and each thing emitted. also_on_cast is independent, when_parent_appears inherits the parent's position. first_touch triggers even without damage. each_paid_hit needs a foe effect. A follow-up toward only_struck_enemy keeps identity. A drop stays at its location with stay_here. orbit_parent circles an emitter. expanding_ring encloses all sides. orbit_hero moves a single thing. Sweep, thrust and closing_pair have natural motion. A familiar can carry_enemy, a disk area can protect or catch_shots. Protection works on ordinary hits. catch_shots alone needs incoming enemy shots.
+Together applies all parts in order of their events. Only use cycle, random or A/B if also_on_cast parts are alternatives. only_when approaching/retreating tests HERO movement. For an ambush use first_touch with always. every_third_cast tests a reaction, not random chance. Default auto. invoke uses a key. hurt triggers after the hero is injured.
+Draw a distinctive outline. Give long objects a long axis and working end. Give creatures a face and moving limbs. Use 1–2 large or huge identifying features. Front faces right. Mirrored pairs duplicate."""
+	elif "sketch" in names:
 		result += """
 Usually sketch → compose → offer. Imagine what someone watching should see happen. Identify the unusual verb, who or what changes, the cause, target, order, and how it ends. A bare object suggests a characteristic action. Keep that action even if scaled down. Separate the thing that emits from what it emits. Each active object deserves a visible part with its own role. An element is cosmetic unless you choose its physical effect.
 Draw the outline before decoration. Use long thin axes for long implements, upright or broad bodies for different profiles. Give 1–2 identifying features large or huge size. For creatures include face and articulated limbs or wings. For tools include working end and grip. Emphasize moving anatomy over sparkles. Only mirrored pairs duplicate.
 First choose the signature rules that enforce the wish on each part, or [] for ordinary effects. A rule can be a path, sequence, recipient or special interaction. They are executable commitments. Part 1 acts first. Parts 2–4 are its reactions in order. Each rule fixes one property. Distinguish sticking with a foe, moving to a different foe, transferring one object among many foes, and independent targets. Growth over distance differs from hitting more enemies. Use no more than one path and one timing rule per part.
 In interactions, specify 1-2 distinctive outcomes with their cause and acting form. A contact or hit effect on a single named carrier and an explicit emitter → child dependency can be enforced automatically. Prefer the payoff over generic casting or damage. Use companion for effects the companion itself causes, player only for the hero. Choose hit for a paid enemy hit, block when the owner is protected. Use any only where unstated. Essentials holds other defining properties and limitations. Avoid contains explicit prohibitions only. auto acts by itself, invoke uses a key, hurt requires actual damage. Prefer adaptive. Reserve precision_cast for gates, shared damage, custom channels or copying a prior cast."""
+	if "compose_action" in names:
+		result += """
+Choose from the priced profiles. Prefer reach and lasting contact for sustained actions, speed for travelling attacks, width for groups, quick for frequent casts. Each secondary appearance corresponds to one then action. Use a distinct figure or accent for a different object, reuse for the same object. Do not ask for preferences the player left open."""
 	if "compose" in names:
 		result += """
 Honor binding_rules and interactions first. Part 1 is main. Parts 2–4 are reactions in list order. Each binding overrides that one setting, so include the right form and contact and leave redundant options out. Include every required part. Link the payoff to its real cause. Avoid unrelated extra forms. Affinity and art alone do nothing.
@@ -55,6 +70,8 @@ For alternatives put choice on main. Each on_cast becomes an alternative. Sequen
 		result += "\nUse refine for small corrections including art, timing and targeting. Undo individual fields. Use open_composer for structural changes. A new sketch retains prior essentials and prohibitions."
 	if "offer" in names:
 		result += "\nCompare verified facts with the wish, including which form acts, on whom and when. Disclose all substitutions in omissions. Unseen outcomes are never guaranteed."
+	if "retune_action" in names:
+		result += "\nUse retune_action if the missing action could work with more time or reach. Otherwise offer the checked part with omissions."
 	return result
 
 static func _motif() -> Dictionary:
@@ -108,9 +125,12 @@ static func _composition(handle: int, wire: bool, avoid := []) -> Dictionary:
 		full["$defs"] = defs
 	return full
 
-static func schema(name: String, handle: int, wire := false, count := 4, avoid := []) -> Dictionary:
+static func schema(name: String, handle: int, wire := false, count := 4, avoid := [], profiles := []) -> Dictionary:
 	var timing := {"trigger":C._enum(["invoke","hurt"] if "automatic" in avoid else ["auto","invoke","hurt"]),"cadence":C._enum(CADENCES)}
 	match name:
+		"sketch_action": return Actions.schema(timing,_motif(),wire,avoid)
+		"compose_action": return Actions.compose_schema(handle,_motif(),profiles,count-1,wire)
+		"retune_action": return C._object({"proposal":C._enum([handle]),"profile":C._enum(Actions.TIMINGS if profiles.is_empty() else profiles)})
 		"sketch": return C._object({"signature":Bindings.schema(),"interactions":Intent.schema(),"essentials":C._list(C._enum(Evidence.FEATURES),6,0),
 			"avoid":C._list(C._enum(Evidence.AVOID),3,0)}.merged(timing).merged({"figure":_motif()}))
 		"compose": return _composition(handle,wire,avoid)
@@ -127,19 +147,20 @@ static func schema(name: String, handle: int, wire := false, count := 4, avoid :
 			return C._object(cast)
 	return {}
 
-static func check(name: String, handle: int, args: Variant) -> Dictionary:
+static func check(name: String, handle: int, args: Variant, plan := {}) -> Dictionary:
 	if not DESCRIPTIONS.has(name): return {"code":"UNKNOWN_TOOL"}
-	var error := C._check(schema(name,handle),args,"")
+	var count: int = 1+plan.get("actions",{}).get("then",[]).size() if name=="compose_action" else 4
+	var error := C._check(schema(name,handle,false,count,[],plan.get("profiles",[])),args,"")
 	if error.get("field") in ["drawing","proposal"]:
 		error.hint = "Use the current handle returned by the game."
 	return error
 
-static func tools(names: Array, sections: Array, handle: int, count := 4, answered := [], avoid := []) -> Array:
+static func tools(names: Array, sections: Array, handle: int, count := 4, answered := [], avoid := [], profiles := []) -> Array:
 	var result := []
 	for name in names:
 		if DESCRIPTIONS.has(name):
 			result.append({"type":"function","name":name,"strict":true,"description":DESCRIPTIONS[name],
-				"parameters":schema(name,handle,true,count,avoid)})
+				"parameters":schema(name,handle,true,count,avoid,profiles)})
 		elif name=="ask" and not answered.is_empty():
 			var axes: Array = C.schema(name).properties.axis.enum.filter(func(axis):return axis not in answered)
 			if not axes.is_empty():
@@ -150,6 +171,14 @@ static func tools(names: Array, sections: Array, handle: int, count := 4, answer
 
 static func surface(plan: Dictionary, changed: bool, left: int, error := "", revising := false) -> Dictionary:
 	var names := []
+	if plan.has("actions") and not plan.has("behavior"):
+		if left>=2 and not plan.profiles.is_empty(): names.append("compose_action")
+		if left>=3 and (error!="" or revising or plan.profiles.is_empty()): names.append("sketch_action")
+		return {"names":names+["ask","decline"],"sections":[]}
+	if changed and plan.has("actions") and plan.has("behavior") and not revising:
+		if plan.get("retune",false) and not plan.get("profiles",[]).is_empty() and error=="" and left>=2:
+			names.append("retune_action")
+		return {"names":names+["offer","decline"],"sections":[]}
 	if plan.has("behavior") and changed:
 		if not revising and error=="UNCHANGED": return {"names":["offer","ask","decline"],"sections":[]}
 		if plan.get("repair_once",false) and not revising:
@@ -175,6 +204,7 @@ static func surface(plan: Dictionary, changed: bool, left: int, error := "", rev
 			(revising and error=="FORBIDDEN_EFFECT"))
 		if restart: names.erase("compose")
 		if "compose" not in names and (restart or plan.is_empty() or plan.has("behavior")):
+			if plan.is_empty(): names.append("sketch_action")
 			names.append("sketch")
 	if left>=6 and plan.is_empty(): names.append("precision_cast")
 	names.append_array(["ask","decline"])
@@ -242,7 +272,7 @@ static func facts(d: Dictionary) -> Dictionary:
 	return {"forms":forms,"triggers":rules}
 
 static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: String, args: Variant, prior: Dictionary) -> Dictionary:
-	var error := check(name,plan.get("handle",0),args)
+	var error := check(name,plan.get("handle",0),args,plan)
 	if not error.is_empty():
 		if name=="precision_cast" and error.get("field")=="cooldown" and error.code=="OPTION":
 			return _reject({"code":"COOLDOWN_GRID"})
@@ -253,6 +283,41 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 		if fitted.has("code"): return _reject(fitted)
 		return Compiler.edit(draft,"draw_sprite",fitted.drawing,prior)
 	var handle := revision+1
+	if name=="sketch_action":
+		var contract := Actions.request(args)
+		var outline := {"figure":args.figure,"trigger":args.trigger,"cadence":args.cadence,"avoid":args.avoid,
+			"essentials":[],"interactions":[],"signature":[]}
+		var staged := edit(draft,plan,revision,"sketch",outline,prior)
+		if not staged.ok: return staged
+		var prices := Actions.preview(contract,staged.draft.drawings[0],args.trigger,args.cadence,staged.plan.avoid)
+		if prices.has("code"): return _reject(prices)
+		staged.plan.actions = contract
+		staged.plan.profiles = prices.profiles.keys()
+		staged.feedback = {"ok":true,"drawing":handle,"silhouette":staged.feedback.silhouette,
+			"profiles":prices.profiles,"resolved":prices.resolved,"units":"60 ticks/s. resolved [body,path,aim,contact]. profiles [size,lifetime,speed,maximum hits per copy]. Growing protective areas with no foe payload can intercept shots.",
+			"next":"Choose a profile in compose_action with this drawing. Preserve the actor roles."}
+		return staged
+	if name=="compose_action":
+		if not plan.has("actions") or plan.has("behavior"): return _reject({"code":"PHASE"})
+		var parts := Actions.translate(plan.actions,args.profile,args.element,args.get("appearances",[]))
+		if parts.has("code"): return _reject(parts)
+		# The ordinary schema, compiler and budget independently recheck
+		# the complete expansion, including any new child drawings.
+		var staged := edit(draft,plan,revision,"compose",parts.merged({"drawing":args.drawing}),prior)
+		if staged.ok:
+			staged.plan.profile = args.profile
+			staged.plan.profiles.erase(args.profile)
+			staged.plan.execution = args.duplicate(true)
+			staged.feedback.erase("compiled")
+			staged.feedback.cannot_do = plan.actions.cannot_do
+		return staged
+	if name=="retune_action":
+		if not plan.get("retune",false) or not args.profile in plan.get("profiles",[]): return _reject({"code":"PHASE"})
+		var revision_plan := plan.duplicate(true)
+		revision_plan.erase("behavior")
+		revision_plan.erase("retune")
+		var execution: Dictionary = plan.execution.merged({"drawing":args.proposal,"profile":args.profile},true)
+		return edit(draft,revision_plan,revision,"compose_action",execution,prior)
 	if name=="sketch":
 		var fitted := Layout.layout(args.figure)
 		if fitted.has("code"): return _reject(fitted)
@@ -289,6 +354,9 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 		var omissions := []
 		for id in args.omissions+plan.get("carry",[]):
 			if not id in omissions: omissions.append(id)
+		for limitation in plan.get("actions",{}).get("cannot_do",[]):
+			var category: String = Proof.GAPS[limitation]
+			if not category in omissions: omissions.append(category)
 		for key in difference.missing:
 			var category := Evidence.category(key)
 			if not category in omissions: omissions.append(category)
@@ -297,6 +365,7 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 			"fit":"direct" if omissions.is_empty() else "approximate","omissions":omissions}
 		return Compiler.edit(draft,"present",style,prior)
 	var state: Dictionary = plan.duplicate(true)
+	state.erase("retune")
 	if name=="open_composer" and state.has("behavior"):
 		state.full = true
 		return {"ok":true,"draft":draft,"plan":state,"feedback":{"ok":true,"drawing":state.handle,
@@ -312,6 +381,9 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 		applied.append_array(Bindings.enact(state.behavior,state))
 		var checked := check("compose",state.handle,state.behavior.merged({"drawing":state.handle}))
 		if not checked.is_empty(): return _reject(checked)
+		if state.get("signature",[]).any(func(s):return s.rule=="switch_with_movement"):
+			var conflict := Actions.contrast(state.behavior)
+			if not conflict.is_empty(): return _reject(conflict)
 		state.erase("previous")
 		state.erase("carry")
 	elif name=="adjust_cast" and state.has("behavior"):

@@ -5,7 +5,8 @@ const Runtime := preload("res://scripts/spells/SpellRuntime.gd")
 const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
 const Arena := preload("res://scripts/spells/Battlefield.gd")
 const C := preload("res://scripts/spells/SpellContract.gd")
-const VERSION := "walk-7.0"
+const Witness := preload("res://scripts/spells/ActionWitness.gd")
+const VERSION := "walk-8.0"
 const SEEDS := [19, 73]
 const LAYOUTS := ["lone", "pack", "line", "boss", "returns", "wounded"]
 const LENGTH := 720
@@ -63,6 +64,7 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 	var w := Arena.new()
 	w.run_seed = seed_value
 	var runtime := Runtime.new(spell,w) if spell != null else null
+	if runtime and spell.data.effective.bodies.size()<=4: runtime.monitor = Witness.new()
 	var n: int = {"lone":1,"pack":12,"line":7,"boss":5,"returns":4,"wounded":5}[layout]
 	var births := []
 	for i in n: births.append([0,i])
@@ -227,6 +229,7 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 			return {"code":"DRAIN"}
 		report.merge(runtime.stats)
 		report.evidence = runtime.evidence
+		if runtime.monitor: report.witness = runtime.monitor.result()
 		report.loss_timeline = loss_vector
 	else: report.gun_vector = gun_vector
 	return report
@@ -247,7 +250,7 @@ func evaluate(spell: Compiler.Compiled) -> Dictionary:
 		"damage":0.0,"avoided":0.0,"healing":0.0,"control":0,"slow":0.0,"displacement":0.0,
 		"casts":0,"gun_gain":0.0,"useful":0.0,"peak":0.0,"review":false,"max_denial":0,
 		"boss_hits":0,"boss_damage":0.0,"cues":{},"seen":{},"work":{},
-		"blocked":0.0,"travel":0.0,"swaps":0,"retrieved":0,"evidence":{}}
+		"blocked":0.0,"travel":0.0,"swaps":0,"retrieved":0,"evidence":{},"witness":{"episodes":[],"reversed":[],"gates":{}}}
 	for layout in LAYOUTS:
 		var warnings := 0
 		var setting: String = {"lone":"healthy","line":"still","pack":"near_wall"}.get(layout,"")
@@ -292,6 +295,7 @@ func evaluate(spell: Compiler.Compiled) -> Dictionary:
 				report[field] += result[field]
 			for field in ["blocked","travel","swaps","retrieved"]: report[field] += result.get(field,0)
 			report.evidence.merge(result.evidence)
+			if result.has("witness"): Witness.merge(report.witness,result.witness)
 			for field in ["cues","seen"]:
 				for k in result[field]: report[field][k] = report[field].get(k,0)+result[field][k]
 			for field in result:

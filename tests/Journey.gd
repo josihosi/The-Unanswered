@@ -253,6 +253,8 @@ func _wave() -> void:
 	var wave: int = game.wave
 	pilot.mixed = open_prayer and wave==2
 	var runtime = wm.magic
+	if runtime!=null and open_prayer and wave==2 and game.book.design.has("actions"):
+		runtime.monitor = preload("res://scripts/spells/ActionWitness.gd").new()
 	if runtime!=null and runtime.spell.id!=promise:
 		abort = "wrong binding"
 		return
@@ -349,6 +351,11 @@ func _wave() -> void:
 		_note("EVIDENCE branches=%s paid_or_observed=%s unconfirmed=%s"%[
 			JSON.stringify(slots),JSON.stringify(runtime.evidence.keys()),JSON.stringify(unobserved)])
 		var plan: Dictionary = game.book.design
+		if plan.has("actions") and runtime.monitor:
+			var observed: Dictionary = runtime.monitor.result()
+			var measured := preload("res://scripts/spells/ActionProof.gd").assess(plan.actions,observed)
+			_note("EVIDENCE causal_payoffs=%s guards=%s reversed=%s"%[JSON.stringify(measured),
+				JSON.stringify(observed.gates),JSON.stringify(observed.reversed)])
 		if not plan.get("signature",[]).is_empty():
 			var unproven := Evidence.Bindings.missing(runtime.spell.effective,plan,{"seen":spawned,"evidence":runtime.evidence})
 			_note("EVIDENCE requested_signature=%s unverified_in_wave=%s"%[JSON.stringify(plan.signature),JSON.stringify(unproven)])

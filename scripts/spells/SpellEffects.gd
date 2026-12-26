@@ -152,7 +152,7 @@ static func apply(engine, root: Dictionary, e: Dictionary, target: int, payload:
 			var effect := Graph.named(p.effects, kind)
 			if effect.is_empty(): continue
 			var result := _apply_status(engine, root, receipt, target, effect, origin, payload)
-			if result>0 and kind!="burn": engine.observe(-payload,kind)
+			if result>0 and kind!="burn": engine.observe(-payload,kind,e.source)
 			accepted = accepted or result > 0
 			threshold = threshold or result == 2
 	if accepted:
@@ -161,19 +161,19 @@ static func apply(engine, root: Dictionary, e: Dictionary, target: int, payload:
 		if not body.is_empty() and Evidence.piercing(body.def,engine.d.rules[rid-1]):
 			# A volley hitting different foes is not one piercing projectile.
 			var first: int = body.get("pierced",target)
-			if first!=target: engine.observe(body.type,"pierce")
+			if first!=target: engine.observe(body.type,"pierce",body.id)
 			body.pierced = first
 		if not body.is_empty():
 			body.paid_hits = body.get("paid_hits",0)+1
 			if body.get("landed",false) and engine.tick==body.born+body.airtime:
 				engine.observe(-payload,"landing_hit")
 			if body.has("rank") and (body.get("lock",0)==target or body.get("selected",0)==target):
-				engine.observe(body.type,"largest_hit" if body.rank.has("selected_radius") else "ranked_hit")
+				engine.observe(body.type,"largest_hit" if body.rank.has("selected_radius") else "ranked_hit",body.id)
 			receipt.hit_number = body.paid_hits
 			if body.has("trigger_foe"):
 				var same: bool = target==body.trigger_foe
 				if same==(body.def.recipient=="same_foe"):
-					engine.observe(body.type,body.def.recipient)
+					engine.observe(body.type,body.def.recipient,body.id)
 					if body.get("lock",0)==target and body.travelled>=24 and engine.tick-body.born>=5:
 						engine.observe(body.type,"pursuit_hit")
 						engine.record("pursue",{"id":body.id,"target":-target,"parent":body.parent,
@@ -185,7 +185,7 @@ static func apply(engine, root: Dictionary, e: Dictionary, target: int, payload:
 		if not body.is_empty() and engine.d.rules[rid-1].policy=="interval":
 			if not body.has("repeat_hits"): body.repeat_hits = {}
 			var repeat_key := Vector2i(payload,target)
-			if body.repeat_hits.has(repeat_key): engine.observe(body.type,"repeat")
+			if body.repeat_hits.has(repeat_key): engine.observe(body.type,"repeat",body.id)
 			body.repeat_hits[repeat_key] = true
 		if body.get("boost",0)>0 and body.def.walls.reset=="hit":
 			body.boost = 0
@@ -344,7 +344,7 @@ static func periodic(engine) -> void:
 		var loss := _pay(engine, engine.roots[state.root], state.target, state.amount,
 			engine.packet, e, state.payload, false, true)
 		if engine.stopped or loss.is_empty(): continue
-		if loss.applied>0: engine.observe(-state.payload,"burn")
+		if loss.applied>0: engine.observe(-state.payload,"burn",e.source)
 		e.loss = loss.applied
 		engine.publish(e)
 
