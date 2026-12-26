@@ -149,7 +149,64 @@ func run(runner) -> bool:
 	_weapon()
 	_mobile()
 	_emitters()
+	_bearings()
+	_landing()
 	return true
+
+func _bearings() -> void:
+	# Both shots can hit. Only actual travel away from the nearest foe
+	# proves the reverse bearing. Change the axis, not just the target id.
+	for axis in [Vector2(-0.6,0.8),Vector2(0.8,0.6)]:
+		for path in ["straight_at_enemy","straight_away_from_enemy"]:
+			var p := _compile(V.part("living_helper","stay_here"),[V.after("parent_born",V.part("shot",path,["slow"]))],"far")
+			if p.is_empty(): continue
+			var w := World.new()
+			w.add(27,w.caster+axis*91,500)
+			w.add(8,w.caster-axis*143,500)
+			var rt := Runtime.new(p.review,w)
+			rt.monitor = Monitor.new()
+			var travel := 0.0
+			var affected := []
+			for tick in 54:
+				rt.step(tick==0)
+				for foe in [8,27]:
+					if w.foes[foe].slow>0 and foe not in affected: affected.append(foe)
+				for b in rt.bodies.values():
+					if b.type==2: travel = (b.pos-b.origin).dot(axis)
+			var toward: bool = path=="straight_at_enemy"
+			t.check((travel>30 if toward else travel< -30) and affected==([27] if toward else [8]),
+				"measured child bearing and recipient "+str([path,axis,travel,rt.stats.slow]))
+			_take(path,p,rt,{"travel":travel,"recipient":affected})
+		_compare()
+
+func _landing() -> void:
+	for pair in [["rain_from_above","rain_at_aim"],["arc_then_land","arc_to_aim"],["rise_from_below","rise_at_aim"]]:
+		for path in pair:
+			var p := _compile(V.part("shot",path,["slow"],{"copies":3,"traits":["smaller"]}),[],"quick")
+			if p.is_empty(): continue
+			var w := World.new()
+			var target := w.caster+Vector2(-152,52)
+			var marker := w.caster+Vector2(201,-20)
+			w.focus = marker
+			w.add(17,target,500)
+			w.add(30,marker,500)
+			var rt := Runtime.new(p.review,w)
+			rt.monitor = Monitor.new()
+			var sites := []
+			for tick in 49:
+				if tick==2: w.focus = target
+				rt.step(tick==0)
+				for e in rt.events:
+					if e.kind=="land": sites.append(e)
+			var aim: bool = path==pair[1]
+			var goal := marker if aim else target
+			var accurate: bool = sites.size()==3
+			for i in sites.size():
+				accurate = accurate and sites[i].pos.distance_to(goal+16.0*(i-1)*Vector2.RIGHT)<0.01 and sites[i].target==(0 if aim else 17)
+			t.check(accurate and (w.foes[30].slow>0)==aim and (w.foes[17].slow>0)!=aim,
+				"landing at cast-time focus vs nearby enemy "+str([path,goal,sites,rt.stats.slow]))
+			_take(path,p,rt,{"sites":sites.map(func(s):return s.pos),"slowed":rt.stats.slow})
+		_compare()
 
 func _location() -> void:
 	for site in ["between_hero_and_closest_enemy","past_closest_enemy_from_hero"]:

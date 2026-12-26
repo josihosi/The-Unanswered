@@ -41,7 +41,7 @@ const EVENTS := {
 # Name the physical actor only when the prayer specified one. This keeps
 # an effect on the ammunition distinct from the same effect on its emitter.
 const VIA := ["any","flying_shot","melee_weapon","helper","mobile_helper","planted_object","ground_field","moving_area","attached_to_hero","trailing_path","connecting_line"]
-const FRAMES := ["any","hero","created_object","parent","nearest_foe","original_victim","new_victim","cast_site","arena_middle",
+const FRAMES := ["any","hero","created_object","parent","nearest_foe","away_from_nearest_foe","original_victim","new_victim","cast_site","arena_middle",
 	"between_hero_and_nearest","beyond_nearest",
 	"only_behind_player","only_in_front","placed_behind","placed_in_front","aim_point","along_motion","against_motion","up","down","left","right"]
 const TIMES := ["any","automatic","on_command","in_danger","when_hurt","when_my_weapon_hits","when_movement_starts","when_movement_stops","inside","on_collect","on_contact","on_hit","hit_streak_until_miss",

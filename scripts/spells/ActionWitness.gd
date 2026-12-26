@@ -137,6 +137,13 @@ func birth(b: Dictionary, root: Dictionary, outlines := []) -> void:
 		row.emitter = b.parent
 		row.different = not outlines.is_empty() and outlines[_objects[b.parent].actor-1][b.type-1]
 	if b.has("nearest_seen"): row.nearest = -b.nearest_seen
+	if b.def.has("flight") and b.selected==0:
+		# Compare the eventual landing with the cast-time focus, including
+		# reach and copy offset. A straight launch toward the cursor is
+		# insufficient and the player may move the cursor during flight.
+		var center: Vector2 = b.origin+(root.focus-b.origin).limit_length(480.0)
+		var room := Planar.ARENA.grow(-5)
+		row.expected_focus = (center+b.scatter).clamp(room.position,room.end)
 	if b.def.get("push_direction","")=="away_from_owner": row.hero_impulse = true
 	if b.has("last_holder"): row.holder = b.last_holder
 	if b.def.has("handoff"): row.legs = b.def.path.legs
@@ -468,7 +475,11 @@ func event(kind: String, data: Dictionary) -> void:
 				if data.pos.distance_to(data.origin)<0.1: note(id,"returned_launch")
 				if data.pos.distance_to(data.hero)<0.1: note(id,"returned_hero")
 			note(id,"return")
-		"rebound","attach","land","close","wound","destroyed","handoff","catch","converge","ally_hit",\
+		"land":
+			note(id,"land")
+			if data.target==0 and _objects[id].has("expected_focus") and data.pos.distance_to(_objects[id].expected_focus)<0.05:
+				note(id,"aim_landing")
+		"rebound","attach","close","wound","destroyed","handoff","catch","converge","ally_hit",\
 			"turn","retrieve","exchange","backtrack","divert","steer","reclaim","pursue","reset_speed","grow","accelerate","miss_reset":
 			note(id,kind)
 

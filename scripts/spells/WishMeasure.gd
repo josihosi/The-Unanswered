@@ -24,7 +24,7 @@ const CAUSES := {"automatic":"auto_cast","on_command":"invoke_cast","when_hurt":
 	"on_expiry":"expire_source","if_survives":"survived_source","nearby_death":"arena_death_source|remember","after_arrival":"visited_source","on_return":"return_source|return_heal","when_destroyed":"destroyed_source",
 	"on_wall":"wall_source|wall_gain|reflection","on_miss":"miss_source|miss_reset","every_third_step":"stride_3","every_fifth_step":"stride_5"}
 const UNSUPPORTED := ["other","gain_energy","warn","after_drop","every_few_kills","permanent"]
-const PATH := {"arena_middle":"midpoint","cast_site":"cast_site","aim_point":"cursor|aim_site","along_motion":"movement",
+const PATH := {"arena_middle":"midpoint","cast_site":"cast_site","aim_point":"cursor|aim_site|aim_landing","away_from_nearest_foe":"away_from_enemy","along_motion":"movement",
 	"against_motion":"against_movement","up":"up","down":"down","left":"left","right":"right",
 	"only_behind_player":"rear_contact","only_in_front":"front_contact","new_victim":"another_foe|handoff",
 	"original_victim":"same_foe|original_frame"}

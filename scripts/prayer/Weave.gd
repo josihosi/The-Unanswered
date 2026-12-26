@@ -17,7 +17,7 @@ const ACTOR := {"shot":"projectile","living_helper":"familiar","disk":"area",
 # The first component is a path, the second a target or reference frame.
 # Preserve first-class relationships even when visual assets are shared.
 const PATH := {
-	"own_gesture":["natural"],"straight_at_enemy":["fly","nearest"],"along_aim":["fly","cursor"],
+	"own_gesture":["natural"],"straight_at_enemy":["fly","nearest"],"straight_away_from_enemy":["fly","away_from_enemy"],"along_aim":["fly","cursor"],
 	"up":["fly","up"],"down":["fly","down"],"left":["fly","left"],"right":["fly","right"],
 	"along_parent_path":["fly","along_parent"],"lie_along_parent_path":["stay_here","along_parent"],"ahead_of_me":["fly","movement"],"behind_me":["fly","against_movement"],"fan_out":["fly","all_sides"],
 	"chase_nearest_enemy":["seek","nearest"],"chase_largest_enemy":["seek","largest_in_size"],
@@ -29,6 +29,7 @@ const PATH := {
 	"out_and_back_to_hero":["boomerang"],"out_and_back_to_launch":["boomerang","nearest","return_to_launch"],
 	"out_pause_return_to_hero":["fly_pause_return"],"spiral_out":["spiral_out"],"arc_then_land":["arc_to_target"],
 	"rain_from_above":["drop_from_above"],"rise_from_below":["rise_from_below"],
+	"arc_to_aim":["arc_to_target","cursor"],"rain_at_aim":["drop_from_above","cursor"],"rise_at_aim":["rise_from_below","cursor"],
 	"ricochet_on_foes":["bounce_between_foes"],"pause_on_each_foe_then_transfer":["pass_between_foes"],
 	"ricochet_off_walls":["bounce_off_walls"],"figure_eight":["figure_eight"],"ellipse":["ellipse"],
 	"circle_hero_clockwise":["orbit_hero","all_sides","clockwise"],
@@ -119,7 +120,7 @@ static func _part(end: int, cited: bool, avoid: Array, child: bool) -> Dictionar
 	var gates := GATES.keys().filter(func(k):return child or GATES[k] not in A.Choices.PERIOD)
 	var fields := _cite(end) if cited else {}
 	fields.actor = _about(C._enum(actors),"A living_helper can move and strike. A disk overlaps foes. Inside/outside test enemy centers within the circle or in the next 48 px beyond it. Ring_edge touches both sides of the rim.")
-	fields.travel = _about(C._enum(paths),"Chase pursues. Straight aims once. Largest/smallest compare collision radius, strongest compares current HP. Launch stays fixed, hero moves. Hit turns on effect, timed turns even on a miss. Use own_gesture for melee or default movement.")
+	fields.travel = _about(C._enum(paths),"Chase pursues. Straight fires toward or away from the nearest foe once. Fan_out spreads copies (one goes right). Arc, rain and rise track an enemy unless _at_aim or _to_aim fixes the landing on the player’s selected point. Largest/smallest compare collision radius, strongest compares current HP. Launch stays fixed, hero moves. Hit turns on effect, timed turns even on a miss. Use own_gesture for melee or default movement.")
 	fields.enemy_effects = _about(C._list(C._enum(impacts),2,0),"[] for a sensor or emitter. Stun stops foes. Transform_enemy changes the victim. Carry, drain or intercept each needs its own contact. Intercept catches bullets on a disk or helper.")
 	fields.support = _about(C._enum(["none"]+benefits),"Hero unless named otherwise. Nearby healing requires 0.2s inside a disk or helper halo. Supply a second living_helper with destructible to receive allied healing. Absorb_hits protects against ordinary hits.")
 	if child:
@@ -256,7 +257,7 @@ static func links(plan: Dictionary) -> Array:
 	return result
 
 const HEADING := {"up":"up","down":"down","left":"left","right":"right","against_movement":"against_motion","movement":"along_motion",
-	"cursor":"aim_point","only_struck_enemy":"original_victim","different_enemy":"new_victim","nearest":"nearest_foe",
+	"cursor":"aim_point","away_from_enemy":"away_from_nearest_foe","only_struck_enemy":"original_victim","different_enemy":"new_victim","nearest":"nearest_foe",
 	"between_hero_and_nearest":"between_hero_and_nearest","beyond_nearest":"beyond_nearest"}
 const PARTICIPANT := {"projectile":"flying_shot","familiar":"helper","area":"ground_field","trail":"trailing_path",
 	"linked_pair":"connecting_line","sweep":"melee_weapon","thrust":"melee_weapon","closing_pair":"melee_weapon"}
@@ -370,7 +371,13 @@ static func _claim(plan: Dictionary, raw: Dictionary, part: Dictionary, i: int) 
 	var amount: String = ["","one","two","three"][part.copies]
 	var needs := D.Proof._required(plan,part,i).duplicate()
 	if part.copies==1: needs.append("copies_1")
-	if part.motion=="fly": needs.append("travel")
+	if part.motion=="fly":
+		needs.append("travel")
+		if part.toward in ["nearest","away_from_enemy"]:
+			needs.append("nearest_pick")
+			if part.toward=="nearest": needs.append("enemy_direction")
+	if part.motion in ["arc_to_target","drop_from_above","rise_from_below"]:
+		needs.append("aim_landing" if part.toward=="cursor" else "nearest_pick" if part.toward in ["natural","nearest"] else "land")
 	if part.motion=="follow_behind": needs.append("follows_hero")
 	if "knock_away" in part.foes: needs.append("object_push")
 	if "scare_away" in part.foes: needs.append("fled_hero")
@@ -1028,7 +1035,7 @@ static func hint(feedback: Dictionary) -> String:
 		"EXCLUSIVE_CONTACT": return "Use carry_then_release, intercept_enemy_shots or drain_on_return alone. Trigger a second effect from a child, for instance on releases_foe."
 		"APPROACH_ORBIT": return "Use approach_then_circle_foe on cast without row or column. Otherwise choose circle_nearest_foe."
 		"NO_LAP": return "Use circle_hero_clockwise, circle_hero_counterclockwise, circle_nearest_foe, approach_then_circle_foe or orbit_parent. Let that actor finish its turn before the next actor strikes."
-		"NO_FLIGHT","FLIGHT_AIM": return "lands_on_ground needs arc_then_land or rain_from_above on its parent. For a foe collision use parent_touches_foe."
+		"NO_FLIGHT","FLIGHT_AIM","SITE_LAYOUT": return "at_aim places one stationary object. For up to three landings use rain_at_aim or arc_to_aim at a selected point, rain_from_above or arc_then_land at a foe. Trigger lands_on_ground on arrival."
 		"RELAY","BOUNCE_COUNT": return "Only a shot or living_helper with a contact effect can pass between enemies. To stay around another helper, choose orbit_parent and describe the loss of a transfer."
 		"NO_TRIGGER_FOE","FOLLOWUP_TARGET": return "At launch there is no earlier victim. Aim with chase_nearest_enemy. For a return after applying an effect choose chase_hit_then_return_to_hero or chase_hit_then_return_to_launch. Use then_same_foe only on a later part."
 		"REPLACEMENT": return "A single successor appears immediately at the previous actor. Choose stay_here or chase_nearest_enemy without delays. Apply any pause to the earlier actor."
