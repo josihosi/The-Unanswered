@@ -435,7 +435,7 @@ func run(runner):
 	prayer.connect_btn.grab_focus()
 	await _key(KEY_ENTER)
 	t.check(s.provider.enabled and t.root.gui_get_focus_owner()==prayer.editor,"keyboard opt-in")
-	t.check(prayer._menu.visible and not prayer.connect_btn.is_visible_in_tree(),"connection settings collapsed after opt-in")
+	t.check(prayer._menu.visible and prayer.connect_btn.is_visible_in_tree() and "calls left" in prayer.status.text,"connection and remaining calls visible after opt-in")
 	prayer._menu.pressed.emit()
 	await _frame()
 	t.check(prayer.connect_btn.is_visible_in_tree() and prayer.modes.new.is_visible_in_tree(),"editing controls on demand")

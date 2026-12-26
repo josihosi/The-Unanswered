@@ -84,12 +84,22 @@ func _negotiation() -> bool:
 	await _submit("A bow")
 	await Scripted.until(t,s,Session.WAIT)
 	speaker.script_calls = []
-	for i in C.MAX_DECISIONS: speaker.script_calls.append(["ask",{"axis":"target"}])
+	for i in C.MAX_DECISIONS: speaker.script_calls.append(["ask",{"axis":"target","extra":i}])
 	await _submit("Nearest")
 	await Scripted.until(t,s,Session.WAIT)
 	t.check(speaker.requests==C.MAX_DECISIONS and s.phase=="failed" and s.turn_limit==C.MAX_DECISIONS-1 and
 		not s.submit("Retry") and s.notice=="ALLOWANCE" and speaker.requests==C.MAX_DECISIONS,
-		"all clarifications share a single limit including invalid repeated decisions")
+		"all clarifications share one cap, including distinct failures")
+	await _new_visit(0)
+	speaker.script_calls = [["ask",{"axis":"target"}]]
+	await _submit("A bow")
+	await Scripted.until(t,s,Session.WAIT)
+	speaker.script_calls = []
+	for i in C.MAX_DECISIONS: speaker.script_calls.append(["ask",{"axis":"target"}])
+	await _submit("Nearest")
+	await Scripted.until(t,s,Session.WAIT)
+	t.check(speaker.requests==3 and s.calls_left()==17 and s.notice=="NO_PROGRESS" and s.cause=="REPEATED_REJECTION" and
+		"17 calls left" in prayer.status.text,"an identical invalid choice stops with 17 calls unspent "+str([speaker.requests,s.notice,prayer.status.text]))
 	await _new_visit(0)
 	speaker.script_calls = [["decline",{"reason":"scope"}]]
 	await _submit("Out of scope example")

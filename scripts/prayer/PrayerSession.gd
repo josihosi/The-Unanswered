@@ -329,6 +329,10 @@ func _snapshot() -> Dictionary:
 		"pending_change":_pending_change if mode in ["reply","continue"] else "",
 		"answered_axes":_answered.duplicate(),"previous_answers":_answers.duplicate()}
 
+func calls_left() -> int:
+	var new_edit := mode=="counter" and phase=="offered" and selected>=0
+	return provider.remaining(C.MAX_DECISIONS if new_edit else maxi(0,C.MAX_DECISIONS-_wish_calls))
+
 func awaiting_delivery() -> bool:
 	return mode=="continue" and phase=="failed" and _resume.get("delivery",false)
 
@@ -354,7 +358,7 @@ func _begin(raw: String, delivery: bool) -> bool:
 		changed.emit()
 		return false
 	var counter := mode=="counter" and selected>=0 and phase=="offered"
-	turn_limit = provider.remaining(C.MAX_DECISIONS if counter else maxi(0,C.MAX_DECISIONS-_wish_calls))
+	turn_limit = calls_left()
 	if turn_limit==0:
 		notice = "ALLOWANCE"
 		cause = "REQUEST_LIMIT"
@@ -907,6 +911,18 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 	feedback.revision = revision
 	feedback.decisions_left = turn_limit-decisions
 	feedback.next_tools = _surface(feedback.decisions_left).names
+	# Redirects that change the available tools are useful (e.g. an
+	# advanced editor). Otherwise a second identical failure with the
+	# same state and correction is a stopping point, not a reason to
+	# spend all remaining calls. No provider output is auto-accepted.
+	if not result.ok and not _transcript.is_empty() and reply.name in feedback.next_tools:
+		var last: Dictionary = _transcript.back()
+		if not last.feedback.ok and last.name==reply.name and last.args==reply.args and \
+				last.feedback.get("revision")==revision and last.feedback.get("code")==feedback.get("code") and \
+				last.feedback.get("next_tools",[])==feedback.next_tools:
+			cause = "REPEATED_REJECTION"
+			_fail("NO_PROGRESS")
+			return
 	if reply.name=="quote" and feedback.get("bounds") is Dictionary:
 		var b: Dictionary = feedback.bounds
 		feedback.bounds = {"power":b.power,"remaining":b.remaining,"budget":b.budget,"last":b.last,
@@ -1277,11 +1293,11 @@ func _fail(reason: String) -> void:
 		_new_intent()
 	if mode=="reply": axis = _previous_axis
 	notice = reason if reason in ["UNAVAILABLE","BUSY","TIMEOUT","BAD_RESPONSE","INCOMPATIBLE","REFUSED",
-		"ALLOWANCE","CANCELLED","UNAUTHORIZED","STALE"] else "BAD_RESPONSE"
+		"ALLOWANCE","CANCELLED","UNAUTHORIZED","STALE","NO_PROGRESS"] else "BAD_RESPONSE"
 	# A checked draft is not an offer. If delivery failed late, keep
 	# only its accepted handle chain for an explicit player follow-up.
 	# No automatic request, reissued allowance or inferred model verdict.
-	if reason in ["BAD_RESPONSE","TIMEOUT","UNAVAILABLE","BUSY"] and decisions<turn_limit:
+	if reason in ["BAD_RESPONSE","TIMEOUT","UNAVAILABLE","BUSY","NO_PROGRESS"] and decisions<turn_limit:
 		_restore_checked()
 		if _checked_handle():
 			_save_draft()
@@ -1289,7 +1305,7 @@ func _fail(reason: String) -> void:
 			_resume.requirements = _requirements
 			_resume.outstanding = _checked_gaps
 			_resume = _resume.duplicate(true)
-			notice = "DRAFT_SAVED"
+			notice = "RETRY_UNCHANGED" if reason=="NO_PROGRESS" else "DRAFT_SAVED"
 			mode = "continue"
 			axis = ""
 	if reason=="ALLOWANCE" and _limitation!="":

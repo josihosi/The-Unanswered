@@ -33,7 +33,6 @@ var _choice_widgets := []
 var _stripped := false
 var _focus_fallback: Button
 var _menu: Button
-var _toolbar: HBoxContainer
 var _messages := []
 var _scroll: ScrollContainer
 var _composer: HBoxContainer
@@ -66,7 +65,6 @@ func open() -> void:
 	page.size_flags_horizontal = SIZE_EXPAND_FILL
 	page.size_flags_vertical = SIZE_EXPAND_FILL
 	var top := Ui.row(page,10)
-	_toolbar = top
 	var title := Ui.label(top,Ui.lang("Luna","Луна"),30,AMBER)
 	title.size_flags_horizontal = SIZE_EXPAND_FILL
 	status = Ui.label(top,"",15,FAINT)
@@ -252,14 +250,14 @@ func _refresh() -> void:
 				if session.notice=="REFUSED": _messages.clear()
 		_phase = session.phase
 	status.text = Ui.word("scripted") if mock else ("" if details.configured else Ui.lang("Offline","Без сети"))
+	if details.enabled and not settled:
+		var meter := Ui.lang("%d calls left","Осталось %d выз.")%session.calls_left()
+		status.text = (status.text if mock else Ui.lang("Paid API","Платный API"))+" · "+meter
 	status.visible = status.text!=""
-	# Keep connection management and editing modes in one on-demand row.
-	var controls := action_row if details.enabled else _toolbar
-	if connect_btn.get_parent()!=controls: connect_btn.reparent(controls,false)
 	connect_btn.text = Ui.sentence("disconnect" if details.enabled else "connect")
 	if mock: connect_btn.text = Ui.lang("Disconnect","Отключить") if details.enabled else Ui.lang("Begin chat","Начать диалог")
-	connect_btn.visible = details.configured and not settled and not waiting()
-	connect_btn.disabled = not connect_btn.visible
+	connect_btn.visible = details.configured and not settled
+	connect_btn.disabled = not connect_btn.visible or waiting()
 	Ui.decor(connect_btn,"quiet" if details.enabled else "gold",15)
 	_disclosure.visible = details.configured and not details.enabled and not mock and not settled
 	_menu.visible = can_edit and (details.enabled or session.book.equipped!=null or session.selected>=0 or session.mode in ["continue","reply"])
@@ -269,10 +267,11 @@ func _refresh() -> void:
 	for id in modes:
 		modes[id].disabled = not can_edit or (id=="reshape" and session.book.equipped==null)
 		Ui.decor(modes[id],"selected" if id==session.mode else "quiet",15)
-	editor.editable = can_edit and not session.awaiting_delivery()
+	var exhausted: bool = can_edit and details.enabled and session.calls_left()==0
+	editor.editable = can_edit and not session.awaiting_delivery() and not exhausted
 	editor.placeholder_text = Ui.lang("Write a prayer…","Напиши молитву…") if session.mode=="new" else Ui.sentence(session.mode+"_context")
 	if waiting(): editor.placeholder_text = Ui.lang("Listening…","Слушаю…")
-	_composer.visible = not settled and confirm_id=="" and not session.awaiting_delivery()
+	_composer.visible = not settled and confirm_id=="" and not session.awaiting_delivery() and not exhausted
 	editor.visible = _composer.visible
 	send_btn.visible = _composer.visible
 	pass_btn.disabled = not can_edit
@@ -327,6 +326,11 @@ func _redraw_audience() -> void:
 				var restart := Ui.button(recovery,"StartOver",Ui.lang("New wish","Новая просьба"),_mode.bind("new"),"quiet",16)
 				_focus_fallback = restart if retry.disabled else retry
 			elif session.selected>=0: _offer()
+			elif session.calls_left()==0 and session.provider.enabled:
+				if session.provider.remaining(1)>0:
+					_focus_fallback = Ui.button(audience,"FreshWish",Ui.lang("New wish","Новая просьба"),_mode.bind("new"),"quiet",16)
+				else:
+					Ui.label(audience,Ui.lang("No calls left in this session.","В этой сессии не осталось вызовов."),16,Ui.WARN,true)
 			elif session.book.equipped!=null and session.mode!="reply":
 				Ui.label(audience,Ui.sentence("bound"),16,AMBER,true)
 				_card(session.book.equipped.data,false)
