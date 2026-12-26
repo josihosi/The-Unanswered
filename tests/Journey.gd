@@ -360,11 +360,13 @@ func _wave() -> void:
 		_note("EVIDENCE branches=%s paid_or_observed=%s unconfirmed=%s"%[
 			JSON.stringify(slots),JSON.stringify(runtime.evidence.keys()),JSON.stringify(unobserved)])
 		var plan: Dictionary = game.book.design
+		var trace: Dictionary = runtime.monitor.result() if runtime.monitor else {}
+		_note("EVIDENCE graph_coverage="+JSON.stringify(Evidence.coverage(runtime.spell.effective,spawned,trace)))
 		if plan.has("reading") and runtime.monitor:
-			var checked := preload("res://scripts/spells/WishMeasure.gd").assess(plan.reading,runtime.monitor.result(),plan.get("assigned",[]))
+			var checked := preload("res://scripts/spells/WishMeasure.gd").assess(plan.reading,trace,plan.get("assigned",[]))
 			_note("EVIDENCE wish_payoffs="+JSON.stringify(checked))
 		if plan.has("actions") and runtime.monitor:
-			var observed: Dictionary = runtime.monitor.result()
+			var observed: Dictionary = trace
 			var measured := preload("res://scripts/spells/ActionProof.gd").assess(plan.actions,observed)
 			_note("EVIDENCE causal_payoffs=%s guards=%s reversed=%s"%[JSON.stringify(measured),
 				JSON.stringify(observed.gates),JSON.stringify(observed.reversed)])

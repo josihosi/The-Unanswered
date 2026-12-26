@@ -293,8 +293,39 @@ func _step_child() -> void:
 	var with_alarm := D.Relations.new().propose(raw,wish,[2,2])
 	t.check(with_alarm.args.then[0].when=="when_enemy_closes","a separate explicit threat condition is retained")
 
+func _target_precondition() -> void:
+	var lead := V.act("projectile","fly",["hurt"],"nothing",{"toward":"nearest"})
+	var next := V.act("projectile","fly",["slow"],"nothing",{"toward":"nearest"})
+	var design := V.build(V.sketch(lead,[V.after("on_kill",next)]))
+	t.check(design.ok,"a target-dependent chain can be priced "+str(design.feedback.get("code","")))
+	if not design.ok: return
+	var graph: Dictionary = design.review.data.effective
+	var lines = preload("res://scripts/prayer/DeityLines.gd")
+	t.check("480" in lines._reaction(graph),"surface the actual search distance on a target-dependent child")
+	for far in [true,false]:
+		var w := World.new()
+		var rt := Runtime.new(design.review,w)
+		w.add(1,w.caster+Vector2.RIGHT*60,1)
+		w.add(2,w.caster+Vector2.RIGHT*(600 if far else 160),100)
+		rt.monitor = Observer.new()
+		var spawn := {}
+		var struck := []
+		for tick in 96:
+			rt.step(tick==0)
+			for event in rt.events:
+				if event.kind=="spawn": spawn[event.type] = true
+				if event.kind=="hit": struck.append(event.target)
+		var info := D.Evidence.coverage(graph,spawn,rt.monitor.result())
+		t.check(info.forms==2 and info.unseen==([2] if far else []) and info.range_px==480,
+			"final child checked independently of the first tested action "+str(info))
+		t.check(info.get("missed_search",[])==([2] if far else []) and struck==([1] if far else [1,2]),
+			"no remaining target vs a reachable follow-up "+str([info,struck]))
+		t.check(rt.fault=="","failed search is a missed opportunity, not a simulation failure")
+		rt.stop()
+
 func run(runner) -> bool:
 	t = runner
+	_target_precondition()
 	_step_child()
 	_priced_alternative()
 	_replacement()

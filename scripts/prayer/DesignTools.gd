@@ -44,7 +44,11 @@ For safe fantasy requests, propose a smaller playable version if needed. Retain 
 static func instructions(names: Array) -> String:
 	if "read_wish" in names: return Reading.GUIDANCE
 	var result := INSTRUCTIONS
-	if "accept_adjustment" in names:
+	if "accept_adjustment" in names and "advanced_tools" in names:
+		result += "\nIf losing the link would drop the main interaction, prefer advanced_tools graph. Keep the endpoints and use connections in compose. Only accept a smaller version when the key interaction survives."
+	elif "accept_adjustment" in names and "sketch_action" not in names:
+		result += "\nConsider the priced adjustment once. If the main interaction survives, accept_adjustment now and disclose every change. Otherwise decline."
+	elif "accept_adjustment" in names:
 		result += "\nA priced local change is available. Check it against the wish. If the defining action remains, accept_adjustment now, then compose_action and offer. Otherwise give a corrected sketch_action preserving the central request. Never repeat a rejected sketch."
 	elif "sketch_action" in names:
 		result += """

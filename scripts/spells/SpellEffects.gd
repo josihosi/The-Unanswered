@@ -171,6 +171,8 @@ static func apply(engine, root: Dictionary, e: Dictionary, target: int, payload:
 			body.pierced = first
 		if not body.is_empty():
 			body.paid_hits = body.get("paid_hits",0)+1
+			if engine.monitor and body.paid_hits==1 and body.def.kind=="shot" and body.def.shape.kind=="disk":
+				engine.monitor.disk_size(body,true)
 			if engine.monitor and body.def.get("shape",{}).get("kind")=="disk" and body.def.kind=="zone":
 				var radius: float = body.get("earned_radius",body.def.shape.radius)
 				if impact_site.distance_to(body.pos)<=radius+engine.world.foes.get(-target,{}).get("radius",0.0):

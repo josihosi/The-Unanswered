@@ -75,7 +75,7 @@ func _body(part: Dictionary, art: int) -> Dictionary:
 			"ring": shape = {"kind":"annulus","start":6,"end":{"small":80,"medium":128,"large":168}[tier],"width":12}
 			"trail": shape = {"kind":"strip","points":8,"width":{"small":6,"medium":12,"large":20}[tier]}
 			"field": shape = {"kind":"disk","radius":RADII[tier]}
-			"projectile","retrace": shape = {"kind":"disk","radius":{"small":5,"medium":9,"large":15}[tier]}
+			"projectile","retrace": shape = {"kind":"disk","radius":C.SHOT_RADII[tier]}
 			"companion": shape = {"kind":"disk","radius":{"small":9,"medium":15,"large":22}[tier]}
 	return {"kind":type,"life":life,"art":art,"shape":shape,"path":motion,"loss":"expire","track":0}
 

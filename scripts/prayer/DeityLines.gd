@@ -309,6 +309,8 @@ static func _reaction(d: Dictionary) -> String:
 			if not causes.has(r.event): continue
 			var event: String = causes[r.event]
 			if r.delay: event += say(" plus "," плюс ")+Ui.seconds(r.delay)
+			if a.heading in ["nearest","strongest","largest"]:
+				event += say(" if a valid foe is within %d px of launch"," при наличии подходящей цели в %d пикселях от точки запуска")%Contract.TARGET_RADIUS
 			var object := term(body.kind)
 			if body.get("shape",{}).get("kind")=="strip": object = say("Trail","След")
 			if body.get("shape",{}).get("kind")=="annulus": object = say("Ring","Кольцо")

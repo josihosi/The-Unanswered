@@ -3,6 +3,7 @@ extends RefCounted
 ## compiler checks structural support, and paired trials separately record
 ## what actually happened. A paid hit on one payload cannot prove another.
 const Options := preload("res://scripts/spells/SpellOptions.gd")
+const C := preload("res://scripts/spells/SpellContract.gd")
 const Bindings := preload("res://scripts/spells/SpellBindings.gd")
 const MOTION := ["homing","enemy_bounce","wall_bounce","orbit","spiral","return","dwell","retrace",
 	"moving_field","trail","follow_owner","follow_source","follow_victim","dash","recoil","glide","backtrack","exchange","accelerate","grow",
@@ -117,6 +118,27 @@ static func difference(d: Dictionary, intent: Dictionary) -> Dictionary:
 
 static func _check(out: Array, seen: Dictionary, id: int, kind: String, label: String) -> void:
 	if not seen.has(str(id)+"."+kind): out.append([id,label])
+
+# The composed graph may contain extra forms with their own prerequisites.
+# Keep this independent of action indices. A successful first action does
+# not prove its children appeared. A failed search is an observation, not
+# proof that the search was the only thing preventing a spawn.
+static func coverage(d: Dictionary, seen: Dictionary, witness: Dictionary) -> Dictionary:
+	var absent := []
+	var targeted := []
+	for i in d.bodies.size():
+		if not seen.has(i+1): absent.append(i+1)
+	for rule in d.rules:
+		for a in rule.actions:
+			if a.kind=="create" and a.heading in ["nearest","strongest","largest"] and a.body not in targeted:
+				targeted.append(a.body)
+	var info := {"forms":d.bodies.size(),"unseen":absent}
+	if not targeted.is_empty():
+		info.requires_foe = targeted
+		info.range_px = C.TARGET_RADIUS
+	if not witness.get("no_target",[]).is_empty(): info.missed_search = witness.no_target.duplicate()
+	if not witness.get("shot_radii",{}).is_empty(): info.shot_radii_px = witness.shot_radii.duplicate(true)
+	return info
 
 static func unobserved(d: Dictionary, proof: Dictionary) -> Array:
 	var seen: Dictionary = proof.get("evidence",{})

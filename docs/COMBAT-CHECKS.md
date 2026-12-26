@@ -76,14 +76,17 @@ On the action route, inspect the following records in sequence.
   or direction. Check all four independently against the private prompt.
   Compare the reading with the player’s words before considering later
   choices. A missing action or a different subject here is a reading error.
+  For each prohibited effect in `avoid`, check the separate word span in
+  `exclusions`. A valid span can still point at the wrong phrase.
 * `RESOLVED` gives the game’s normalized action list, parents, conditions,
   trigger, declared limits and priced profiles. Compare each revision with
   the independent criteria. A wrong actor or missing verb here is already
   a fidelity problem even if the rest of the run is flawless.
 * The `assigned` array gives each clause's intended part in reading order.
   Zero records an unavailable part. `relations` shows game adjustments before
-  pricing. An amendment may be rolled back if it loses a demonstrated effect.
-  In that case, use the last successfully checked revision.
+  pricing. A same-turn amendment has to preserve observed properties and
+  improve at least one. On a tie or loss, `KEPT_PROPOSAL` restores the
+  earlier offer number. A deliberate player revision starts a new comparison.
 * `COMPARISON` separates the model's judgments from the engine's measurements.
   Neither a self-assessment nor a card is a combat result. During authoring,
   `example_cast` summarizes a single trial cast with parent indices and first
@@ -103,6 +106,16 @@ On the action route, inspect the following records in sequence.
 * `CHECKED` includes the selected profile and the action evidence from paired
   trial fights. Look at any missing part and the reason before accepting a
   proposed trade. Effects seen only in trials remain unverified in the wave.
+* Compare trial `coverage` with `EVIDENCE graph_coverage` for the final
+  equipped graph. Form numbers start at one and include edited children.
+  `unseen` lists forms that never appeared. `requires_foe` identifies
+  targeted launches and `missed_search` records failed searches. A failed
+  search can coexist with a successful launch on a different cast.
+  `shot_radii_px` gives minimum and maximum collision radii at launch and
+  first contact. Later growth cannot establish a large starting projectile.
+  An orbit that requires an approach needs `approached_orbit` as well as
+  the angular extent. For a stationary lure, look for the foe's pursuit.
+  For item retrieval, count material serials separately from the carriers.
 * `EVIDENCE causal_payoffs` applies the same checks to the equipped spell in
   the actual wave. The guard mask records whether a condition passed (1),
   failed (2) or did both (3). Check reversed movements and unverified parts.

@@ -408,7 +408,9 @@ func _surface(left: int) -> Dictionary:
 	if _page=="design":
 		if not _adjustment.is_empty() and left>=3 and _plan.is_empty():
 			# Only the very next decision can adopt an uncommitted suggestion.
-			if not _reading.is_empty() and (repairs>=3 or left==3):
+			if _adjustment.get("connections",false) and left>=4:
+				return {"names":["advanced_tools","accept_adjustment","decline"],"sections":[]}
+			if not _reading.is_empty() and (repairs>=3 or left==3 or _adjustment.get("repeated",false)):
 				return {"names":["accept_adjustment","decline"],"sections":[]}
 			return {"names":["accept_adjustment","sketch_action","decline"],"sections":[]}
 		var revising := mode in ["reply","continue"] and accepted==0
@@ -624,9 +626,11 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 		# A failed amendment cannot delete a previously priced, tested
 		# alternative. Restore its original handles and reference chain.
 		_restore_checked()
+		var difference := feedback.get("difference",{}) as Dictionary
 		feedback = {"ok":false,"code":"KEPT_PROPOSAL","reason":feedback.get("code",""),
 			"proposal":_plan.handle,"wish_check":_plan.get("observations",{}),
 			"hint":"Use this retained proposal number. Offer the verified alternative with its original gaps."}
+		if not difference.is_empty(): feedback.difference = difference
 	if result.ok:
 		draft = result.draft
 		_limitation = ""
@@ -668,6 +672,23 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 				if not _adjustment.is_empty():
 					feedback.proposed = _adjustment.public_info
 					feedback.hint = "Use accept_adjustment if these changes preserve the main action. Otherwise revise sketch_action."
+			if not _reading.is_empty() and turn_limit-decisions>=3:
+				var last: Dictionary = _transcript.back() if not _transcript.is_empty() else {}
+				var repeated: bool = last.get("name","")==reply.name and not last.feedback.ok and last.args==reply.args
+				if not _adjustment.is_empty():
+					var connection: bool = _reading.facts.essential.any(func(c):return c.action in ["bridge","wall","blocked"] or c.via=="connecting_line")
+					_adjustment.connections = _adjustment.public_info.reason=="SINGLE_ACTION" and connection
+					_adjustment.repeated = repeated
+					if _adjustment.connections and turn_limit-decisions>=4:
+						feedback.hint = "A single form loses the link. Prefer advanced_tools graph and compose connections. Disclose any reduction."
+					elif repeated:
+						feedback.hint = "The identical sketch failed twice. Consider the priced changes and disclose any loss."
+				elif repeated:
+					# An unchanged rejected program has no state to edit and no
+					# priced alternative. Give the graph editor the remaining
+					# opportunity instead of buying the same failed call again.
+					_advanced = "graph"
+					feedback.hint = "The identical sketch failed twice. Use sketch then compose with these locked requirements."
 		if reply.name=="amend_action" and _plan.has("trial") and draft!=_start_draft:
 			feedback.proposal = _plan.handle
 			feedback.hint = "The tested proposal is intact. Offer that proposal now with honest limitations."
@@ -691,6 +712,7 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 		# Expose only closed, game-generated operations. Keep the raw
 		# request, provider output, user text and credentials private.
 		constraints_checked.emit({"proposal":revision,"applied":feedback.get("bound",[]).duplicate(true),
+			"coverage":feedback.get("coverage",{}).duplicate(true),
 			"profile":_plan.get("profile",""),"trigger":_plan.get("trigger",""),
 			"conflict":feedback.get("binding_conflict",{}).get("reason",""),
 			"missing":_checked_gaps.get("missing",[]).duplicate(),"unmatched":_checked_gaps.get("unmatched",[]).duplicate(true),
@@ -781,9 +803,9 @@ func _balanced(proof: Dictionary) -> void:
 				edit.feedback.next = "These outcomes were not observed. Positive numbers identify forms, negative numbers identify effect groups. Check fit and disclose limitations."
 			for key in ["control","displacement","slow","blocked","travel","swaps","retrieved"]:
 				if proof[key]>0: edit.feedback.simulation[key] = proof[key]
-			var unseen := []
-			for i in edit.draft.bodies.size():
-				if not proof.seen.has(i+1): unseen.append(i+1)
+			var graph := Evidence.coverage(edit.review.data.effective,proof.seen,proof.witness)
+			edit.feedback.coverage = graph
+			var unseen: Array = graph.unseen
 			if not unseen.is_empty():
 				edit.feedback.simulation.unobserved_conditional_forms = unseen
 				edit.feedback.next = "Some conditional forms did not appear in testing. Disclose the limitation and offer only the verified capability."
@@ -833,11 +855,14 @@ func _balanced(proof: Dictionary) -> void:
 				var measured := Measure.assess(_reading.facts,proof.get("witness",{}),edit.plan.get("assigned",[]))
 				var prior: Dictionary = (_retained.get("plan",_plan) as Dictionary).get("observations",{})
 				if not prior.is_empty() and (not _retained.is_empty() or call.name=="retune_action"):
-					for id in measured.unconfirmed:
-						if id not in prior.unconfirmed:
-							_feedback(call,{"ok":false,"feedback":{"ok":false,"code":"LOST_OBSERVATION",
-								"proposal":_plan.handle,"lost":id,"hint":"This lost a proven action. Offer the retained proposal and disclose its gaps."}})
-							return
+					# A retune already had to prove an additional action above.
+					# For a same-turn amendment demand a gain on the locked
+					# reading. A player's deliberate new turn is not a repair.
+					var delta := Measure.amendment(prior,measured)
+					if not delta.is_empty() and (call.name!="retune_action" or delta.code!="NO_GAIN"):
+						_feedback(call,{"ok":false,"feedback":{"ok":false,"code":delta.code,
+							"proposal":_plan.handle,"difference":delta,"hint":"Keep the earlier measured result. Disclose its remaining limits."}})
+						return
 				_retained = {}
 				edit.plan.observations = measured
 				edit.feedback.wish_check = measured
@@ -848,9 +873,14 @@ func _balanced(proof: Dictionary) -> void:
 						edit.feedback.next = advice+" Amend only a reachable mismatch. Preserve proven effects. Disclose all remaining gaps."
 					else:
 						edit.feedback.next = "Offer the tested version and declare remaining gaps. Mark visual recognition not_testable. Missing capabilities cannot be granted by comparison."
+			if not unseen.is_empty():
+				edit.feedback.next = "Some final forms never appeared. Check coverage.unseen, their triggers and targets. Disclose every unproven follow-up."
+				if unseen.any(func(id):return id in graph.get("missed_search",[])):
+					edit.feedback.next += " A search for another eligible enemy within %d px failed. Consider a direction independent of a target."%C.TARGET_RADIUS
 		_feedback(call,edit)
 		return
 	var checked := proof.duplicate(true)
+	checked.coverage = Evidence.coverage(edit.spell.data.effective,proof.seen,proof.witness)
 	checked.erase("witness")
 	checked.not_confirmed = Evidence.unobserved(edit.spell.data.effective,proof)
 	checked.missing = Evidence.difference(edit.spell.data.effective,_requirements).missing
@@ -862,6 +892,7 @@ func _balanced(proof: Dictionary) -> void:
 	checked.unmatched = Design.Intent.missing(edit.spell.data.effective,_requirements,proof)
 	var unverified: Array = checked.not_confirmed.filter(func(m):return m[1] in _requirements.get("essentials",[]))
 	var caveats: Array = checked.missing + unverified.map(func(m):return m[1])
+	if not checked.coverage.unseen.is_empty(): caveats.append("effect")
 	if not _reading.is_empty():
 		var reading_check := Measure.assess(_reading.facts,proof.get("witness",{}),_plan.get("assigned",[]))
 		checked.wish_check = reading_check

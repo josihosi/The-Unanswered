@@ -283,8 +283,10 @@ static func _heading(engine, root: Dictionary, ctx: Dictionary, a: Dictionary, a
 			if a.get("exclude",false) and ctx.e.subject:
 				skip = skip.duplicate()
 				skip[ctx.e.subject] = true
-			var targets: Array = engine.world.pick(at, 480, 2 if a.heading in ["strongest","largest"] else 1, a.heading, skip)
-			if targets.is_empty(): return Vector2.ZERO
+			var targets: Array = engine.world.pick(at, C.TARGET_RADIUS, 2 if a.heading in ["strongest","largest"] else 1, a.heading, skip)
+			if targets.is_empty():
+				if engine.monitor and a.has("body"): engine.monitor.no_target(a.body)
+				return Vector2.ZERO
 			ctx.selection = targets
 			aim = Motion.direction(engine.pos(targets[0])-at, aim)
 		"toward":

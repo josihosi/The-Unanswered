@@ -77,7 +77,9 @@ static func _tests(c: Dictionary,action: String) -> Array:
 	if c.action=="pursue" and c.subject in BODY: tests.append("travel")
 	if c.action=="burst": tests.append("form_area|form_expanding_ring|form_surrounding_ring|copies_2|copies_3")
 	if c.action=="fly": tests.append("form_projectile|form_familiar")
-	if c.action=="circle" and c.reference=="nearest_foe": tests.append("nearest_frame")
+	if c.action=="circle" and c.reference=="nearest_foe":
+		tests.append("nearest_frame")
+		if c.get("via")=="flying_shot": tests.append("approached_orbit")
 	elif c.reference=="nearest_foe":
 		tests.append("nearest_hit" if c.subject=="foe" else "nearest_pick|nearest_frame|nearest_hit")
 	if c.reference in ["placed_in_front","placed_behind"]: tests.append(c.reference)
@@ -156,9 +158,11 @@ static func _rejects(c: Dictionary,witness: Dictionary) -> Dictionary:
 		counter = c.subject+"_"+OPPOSITE[axis]
 	elif c.subject=="foe" and c.reference=="hero" and c.action in ["be_pushed","be_pulled"]:
 		counter = "toward_hero" if c.action=="be_pushed" else "away_from_hero"
-	if counter!="" or c.reference in CONTROLS or c.when=="after_full_turn":
+	var size := "lost_oversize" if c.extent=="bigger" else "lost_undersize" if c.extent=="smaller" else ""
+	if counter!="" or c.reference in CONTROLS or c.when=="after_full_turn" or size!="":
 		for episode in witness.get("episodes",[]):
 			for row in episode:
+				if size!="" and size in row[2] and c.action not in ["grow","shrink"]: wrong[row[0]] = "size_at_contact"
 				if counter!="" and counter in row[2]: wrong[row[0]] = "reversed_direction"
 				if c.reference in CONTROLS and ("front_contact" if c.reference==CONTROLS[0] else "rear_contact") in row[2]:
 					# A global direction prohibition must hold on every recipient.
@@ -273,6 +277,25 @@ static func category(c: Dictionary) -> String:
 	if c.when!="any" or c.extent=="permanent": return "delay"
 	if c.action in MOTION: return "movement"
 	return "effect"
+
+# Compare concrete observations within each clause, including a clause
+# that failed one of several checks. Do not trade a real observation for
+# another way to satisfy a disjunction (e.g. size at birth vs later growth).
+static func amendment(before: Dictionary, after: Dictionary) -> Dictionary:
+	if before.items.size()!=after.items.size(): return {"code":"READING_CHANGED"}
+	var gain := false
+	for i in before.items.size():
+		var prior: Dictionary = before.items[i]
+		var next: Dictionary = after.items[i]
+		if prior.state=="seen" and next.state!="seen":
+			return {"code":"LOST_OBSERVATION","clause":i+1}
+		for fact in prior.observed:
+			if fact not in next.observed:
+				return {"code":"LOST_OBSERVATION","clause":i+1,"property":fact}
+		if next.state=="seen" and prior.state!="seen": gain = true
+		for fact in next.observed:
+			if fact!="present" and fact not in prior.observed: gain = true
+	return {} if gain else {"code":"NO_GAIN"}
 
 static func assess(wish: Dictionary,witness: Dictionary, assigned := []) -> Dictionary:
 	if wish.is_empty(): return {}

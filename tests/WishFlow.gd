@@ -17,6 +17,7 @@ static func read(terms: Array, avoid := [], outline := "free") -> Dictionary:
 # Fixtures also exercise the real, strict event format on the wire.
 static func packet_for(terms: Dictionary) -> Dictionary:
 	var packet: Dictionary = terms.duplicate(true)
+	packet.avoid = packet.avoid.map(func(k):return {"effect":k,"first_word":1,"last_word":1} if k is String else k)
 	for term in packet.essential:
 		term.via = term.get("via","any")
 		term.event = Reading.EVENTS.find_key(term.subject+"."+term.action)
@@ -52,6 +53,14 @@ func _language() -> void:
 		var exclusion: String = "random" if need.extent=="random" else "damage" if need.subject=="foe" else "movement"
 		t.check(Reading.accept(packet_for(read([need],[exclusion])),source).get("code")=="OPPOSITE","positive and negative commitments conflict "+exclusion)
 	t.check(Reading.accept(packet_for(read([clause("creation","fly","any","after_previous")])),source).get("code")=="NO_PREVIOUS","ordering requires a predecessor")
+	var exclusion := {"effect":"damage","first_word":3,"last_word":4}
+	var neg := packet_for(read([clause("foe","slow")],[exclusion]))
+	var restricted := Reading.accept(neg,"Slow them without damage")
+	t.check(restricted.facts.avoid==["damage"] and restricted.facts.exclusions==[exclusion] and restricted.facts.exclusions[0].is_read_only(),"a ban preserves the cited indices")
+	for bad in [["damage"],[exclusion,exclusion],[exclusion.merged({"first_word":5},true)],[exclusion.merged({"last_word":2},true)]]:
+		t.check(Reading.accept(neg.merged({"avoid":bad},true),"Slow them without damage").has("code"),"reject ungrounded, repeated or invalid prohibitions")
+	var helper := clause("creation","appear").merged({"via":"mobile_helper"})
+	t.check(Reading.accept(packet_for(read([helper],["companion"])),source).get("code")=="OPPOSITE","a physical helper cannot be excluded and required")
 	packet.term_count = 2
 	packet.handle = 2
 	native = Wire.request(packet,["offer"])
@@ -59,6 +68,17 @@ func _language() -> void:
 	t.check(not Wire.request({"context":{},"history":[]},["offer"]).tools[0].parameters.properties.has("comparison"),"no schema cache pollution")
 
 func _measure() -> void:
+	var former := {"items":[{"state":"unseen","observed":["travel","oversize"]}]}
+	var smaller := {"items":[{"state":"seen","observed":["travel","grow"]}]}
+	var better := {"items":[{"state":"seen","observed":["travel","oversize","grow"]}]}
+	t.check(Measure.amendment(former,smaller).get("property")=="oversize","improving one portion cannot erase measured initial size")
+	t.check(Measure.amendment(former,former).get("code")=="NO_GAIN","ties do not consume a working proposal")
+	t.check(Measure.amendment(former,better).is_empty(),"a strict improvement can replace its predecessor")
+	var flying := read([clause("creation","circle","nearest_foe","any","full_circle").merged({"via":"flying_shot"})])
+	var proof := {"episodes":[[[1,-1,["form_projectile","nearest_frame","travel","orbit_arc","full_turn"]]]]}
+	t.check(Measure.assess(flying,proof).unconfirmed==[1],"movement in a completed orbit cannot prove the approach")
+	proof.episodes[0][0][2].append("approached_orbit")
+	t.check(Measure.assess(flying,proof).unconfirmed.is_empty(),"approach and circuit observed on one carrier")
 	var hit := clause("foe","slow")
 	var recoil := clause("player","be_pushed","any","after_previous")
 	var prior := [1,-1,["present","slow","paid"],-1,0,{"slow":7}]
@@ -197,6 +217,48 @@ func _rebind() -> bool:
 	t.check(Reading.correction(unknown,Measure.assess(unknown,{},[0]),1)=="","no futile amendment for unsupported effects")
 	return true
 
+func _same_turn() -> bool:
+	for partial in [false,true]:
+		await _new_visit(C.MAX_DECISIONS)
+		var original := V.act("projectile","fly",["slow"],"nothing",{"toward":"nearest","traits":["larger"]})
+		var revised := original.merged({"motion":"seek"},true)
+		var terms := read([clause("foe","slow")])
+		if partial:
+			terms = read([clause("creation","grow","any","any","bigger")])
+			revised = original.merged({"traits":["grow_as_it_flies"]},true)
+		var calls := flow(terms,V.sketch(original),["missing"] if partial else ["met"],"far")
+		calls.insert(3,["amend_action",{"drawing":2,"bind_parts":[1],"replace":{"kind":"first"},"action":revised}])
+		calls.insert(4,["compose_action",V.selection("far",0,3)])
+		speaker.script_calls = calls
+		await _submit("A large shot growing even larger" if partial else "A cold shot to slow a pursuer")
+		if not await _await_offer("keep the measured action"): return false
+		var report: Dictionary = s.current_offer().report
+		t.check(speaker.valid_request and speaker.handled and speaker.requests==6 and speaker.rejected.size()==1 and
+			speaker.rejected[0].get("reason")==("LOST_OBSERVATION" if partial else "NO_GAIN"),
+			"one bounded correction then the working handle "+str(speaker.rejected))
+		var measured: Dictionary = report.coverage.shot_radii_px[1]
+		t.check(measured.launch==[15.0,15.0] and measured.first_hit==[15.0,15.0],"real radius at launch and first contact retained")
+		t.check(report.wish_check.unconfirmed==([1] if partial else []),"partial stays partial when the amendment would trade away earlier proof")
+	return true
+
+func _repeated() -> bool:
+	await _new_visit(C.MAX_DECISIONS)
+	var emitter := V.act("area","wear_on_hero")
+	var sparks := V.act("projectile","fly",[],"nothing",{"copies":3,"toward":"all_sides"})
+	var plan := V.sketch(emitter,[V.after("also_on_cast",sparks)],{"avoid":["damage"]})
+	var words := read([clause("creation","emit"),clause("offspring","fly","parent","any","three")],
+		[{"effect":"damage","first_word":6,"last_word":7}])
+	var turns := flow(words,plan,["met","reduced"],"wide",[1,2])
+	turns.insert(2,turns[1].duplicate(true))
+	turns.insert(3,["accept_adjustment",{"adjustment":3}])
+	speaker.script_calls = turns
+	await _submit("Emit three flying lights with no damage")
+	if not await _await_offer("stop an identical rejected sketch"): return false
+	t.check(speaker.valid_request and speaker.handled and speaker.rejected.size()==2 and
+		speaker.rejected[1].next_tools==["accept_adjustment","decline"],"the same failed sketch cannot be bought a third time")
+	t.check(s.current_offer().quote.damage==0 and speaker.requests==6,"an explicit exclusion survives both failures and priced acceptance")
+	return true
+
 func _repair() -> bool:
 	await _new_visit(C.MAX_DECISIONS)
 	var requests := read([clause("foe","slow","any","any","any",1,3),clause("player","gain_energy","any","after_previous","any",4)])
@@ -258,5 +320,7 @@ func run(runner):
 	if not await _interrupted(): return false
 	if not await _retained_offer(): return false
 	if not await _rebind(): return false
+	if not await _same_turn(): return false
+	if not await _repeated(): return false
 	if not await _repair(): return false
 	return await _wave()

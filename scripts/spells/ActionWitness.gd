@@ -3,6 +3,9 @@ extends RefCounted
 ## attached to one spawned object, even when a delayed burn outlives it.
 ## The witness has no reference to the world after any callback returns.
 const Planar := preload("res://scripts/spells/Battlefield.gd")
+const C := preload("res://scripts/spells/SpellContract.gd")
+var _radii := {}
+var _no_target := {}
 var _casts := {}
 var _objects := {}
 var _bearings := {}
@@ -169,8 +172,11 @@ func birth(b: Dictionary, root: Dictionary, outlines := []) -> void:
 	if b.has("nearest_seen"):
 		note(b.id,"nearest_pick")
 		if b.frame==b.nearest_seen: note(b.id,"nearest_frame")
-	if b.def.get("art_extent",100)>100: note(b.id,"oversize")
-	if b.def.get("art_extent",100)<100: note(b.id,"undersize")
+	if b.def.kind=="shot" and b.def.shape.kind=="disk":
+		disk_size(b,false)
+	else:
+		if b.def.get("art_extent",100)>100: note(b.id,"oversize")
+		if b.def.get("art_extent",100)<100: note(b.id,"undersize")
 	if b.frame==0 and b.origin.distance_to(root.origin)<0.5: note(b.id,"cast_site")
 	if trigger!="": note(b.id,trigger+"_cast")
 	if mode!="" and root.slot>0:
@@ -198,6 +204,28 @@ func birth(b: Dictionary, root: Dictionary, outlines := []) -> void:
 			if absf(placement.y)>=100: note(b.id,"up" if placement.y<0 else "down")
 	if b.born>=root.born+30: note(b.id,"later")
 	if b.def.has("vitality"): note(b.id,"has_hp")
+
+# Small ranges of physical collider sizes for the same definition. Keep
+# the per-instance evidence separate so a later growth cannot prove size
+# at birth, or substitute the first hit of a different shot.
+static func _size(ranges: Dictionary, part: int, moment: String, radius: float) -> void:
+	if not ranges.has(part): ranges[part] = {}
+	var bounds: Array = ranges[part].get(moment,[radius,radius])
+	ranges[part][moment] = [minf(radius,bounds[0]),maxf(radius,bounds[1])]
+
+func disk_size(b: Dictionary, contact: bool) -> void:
+	if not _objects.has(b.id): return
+	var radius: float = b.get("earned_radius",b.def.shape.radius)
+	_size(_radii,b.type,"first_hit" if contact else "launch",radius)
+	var tag := "oversize" if radius>C.SHOT_RADII.medium else "undersize" if radius<C.SHOT_RADII.medium else ""
+	if contact:
+		var facts: Dictionary = _objects[b.id].facts
+		for required in ["oversize","undersize"]:
+			if facts.has(required): note(b.id,required+"_on_hit" if required==tag else "lost_"+required)
+	elif tag!="": note(b.id,tag)
+
+func no_target(part: int) -> void:
+	_no_target[part] = true
 
 func note(id: int, key: String) -> void:
 	if _objects.has(id):
@@ -406,9 +434,17 @@ func result() -> Dictionary:
 			var record := [row.actor,row.parent,keys,row.get("peer",-1),row.emission,row.at.duplicate()]
 			episode.append(record)
 		if episode not in casts: casts.append(episode)
-	return {"episodes":casts,"reversed":_flaws.keys(),"gates":_gates.duplicate()}
+	return {"episodes":casts,"reversed":_flaws.keys(),"gates":_gates.duplicate(),
+		"shot_radii":_radii.duplicate(true),"no_target":_no_target.keys()}
 
 static func merge(target: Dictionary, sample: Dictionary) -> void:
+	for id in sample.get("shot_radii",{}):
+		if not target.has("shot_radii"): target.shot_radii = {}
+		for moment in sample.shot_radii[id]:
+			for radius in sample.shot_radii[id][moment]: _size(target.shot_radii,id,moment,radius)
+	for id in sample.get("no_target",[]):
+		if not target.has("no_target"): target.no_target = []
+		if id not in target.no_target: target.no_target.append(id)
 	for episode in sample.episodes:
 		if episode not in target.episodes: target.episodes.append(episode)
 	for k in sample.reversed:
