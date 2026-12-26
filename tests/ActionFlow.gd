@@ -19,7 +19,10 @@ static func sketch(first: Dictionary, then := [], opts := {}) -> Dictionary:
 		"figure":V.sketch("invoke","diamond","bank","ice",[V.detail("edge","taper","front","extend")]).figure}.merged(opts,true)
 
 static func selection(profile: String, n := 0, drawing := 1) -> Dictionary:
-	var args := {"drawing":drawing,"profile":profile,"element":"frost"}
+	var effects := []
+	effects.resize(n+1)
+	effects.fill("none")
+	var args := {"drawing":drawing,"profile":profile,"element":"frost","flourishes":effects}
 	if n>0:
 		args.appearances = []
 		for i in n: args.appearances.append({"kind":"accent","shape":"crescent","palette":"jade"})
@@ -143,6 +146,41 @@ func _combat() -> bool:
 		"same victim reached in actual wave after a nearer foe appeared "+str(report))
 	return true
 
+func _relative_size() -> bool:
+	var maker := act("familiar","follow_behind",[],"nothing",{"traits":["larger"]})
+	var emitted := act("projectile","fly",["hurt"],"nothing",{"toward":"right","traits":["smaller"]})
+	var idea := sketch(maker,[after("when_parent_appears",emitted)])
+	idea.figure.details[0].role = "head"
+	var steps := calls(idea)
+	steps[1][1].appearances = [{"kind":"reuse"}]
+	steps[1][1].flourishes = ["ripples","confetti"]
+	var a := A.new(t)
+	if not await a.begin("actions/scale",{"compact":steps}): return false
+	var target = a.unit(1,Vector2.RIGHT*130)
+	await a.step()
+	var view = a.wm.spell_view
+	var big: Dictionary = view.frame_for(a.targets(1).front())
+	var little: Dictionary = view.frame_for(a.targets(2).front())
+	t.check(a.rt.spell.art.size()==1 and big.extent>1.8*little.extent and
+		big.sockets.emit.distance_to(big.at)>little.sockets.emit.distance_to(little.at),
+		"same drawing has distinct sizes and proportionate emission sockets")
+	t.check(view.cues.any(func(c):return c.kind=="ripples") and not view.cues.any(func(c):return c.kind=="confetti"),
+		"the emitter has its own visual event, no hit yet")
+	for tick in 20: await a.step()
+	t.check(target.hp<100 and view.cues.any(func(c):return c.kind=="confetti"),"second accent comes from a real combat event")
+	var original = a.rt.spell
+	var plain: Dictionary = original.source.duplicate(true)
+	for b in plain.bodies:
+		b.erase("art_extent")
+		b.erase("cue")
+	var same := Compiler.compile(plain,true)
+	t.check(same.has("spell") and original.mechanics==same.spell.data.mechanics and same.spell.data.draw_key==original.draw_key and
+		same.spell.data.bounds==original.bounds,"cosmetic changes alone do not alter power, seeds or game identity")
+	plain.bodies[0].art_extent = 1000
+	t.check(Compiler.compile(plain,true).get("code")=="ART_EXTENT","corrupt display size rejected independently of authoring")
+	await a.finish()
+	return true
+
 func run(runner):
 	t = runner
 	main = t.main
@@ -155,4 +193,5 @@ func run(runner):
 	_wire()
 	_separation()
 	if not await _panels(): return false
+	if not await _relative_size(): return false
 	return await _combat()

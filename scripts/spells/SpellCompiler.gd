@@ -270,6 +270,7 @@ static func compile(spec: Dictionary, final := true, prior := {}, upgrades := []
 	for body in bodies:
 		body.erase("art")
 		body.erase("cue")
+		body.erase("art_extent")
 	var mechanics := C.fingerprint([C.RULES, d.cast, cooldown, bodies, d.rules, d.payloads, d.channels, d.copy, copy_aim])
 	var draw_key := C.fingerprint([C.DRAW_DOMAIN, d.cast, cooldown, bodies, d.rules, d.payloads, d.channels, d.copy, copy_aim])
 	var topology := []

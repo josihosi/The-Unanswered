@@ -51,7 +51,7 @@ First choose the signature rules that enforce the wish on each part, or [] for o
 In interactions, specify 1-2 distinctive outcomes with their cause and acting form. A contact or hit effect on a single named carrier and an explicit emitter → child dependency can be enforced automatically. Prefer the payoff over generic casting or damage. Use companion for effects the companion itself causes, player only for the hero. Choose hit for a paid enemy hit, block when the owner is protected. Use any only where unstated. Essentials holds other defining properties and limitations. Avoid contains explicit prohibitions only. auto acts by itself, invoke uses a key, hurt requires actual damage. Prefer adaptive. Reserve precision_cast for gates, shared damage, custom channels or copying a prior cast."""
 	if "compose_action" in names:
 		result += """
-Choose from the priced profiles. Prefer reach and lasting contact for sustained actions, speed for travelling attacks, width for groups, quick for frequent casts. Each secondary appearance corresponds to one then action. Use a distinct figure or accent for a different object, reuse for the same object. Do not ask for preferences the player left open."""
+Choose from the priced profiles. Prefer reach and lasting contact for sustained actions, speed for travelling attacks, width for groups, quick for frequent casts. Flourishes are one entry per actor INCLUDING first. Use none unless the wish suggests a visible burst. It plays on hit, block, retrieval or otherwise birth. Each secondary appearance corresponds to one then action. Use a distinct figure or accent for a different object, reuse for the same object. Do not ask for preferences the player left open."""
 	if "compose" in names:
 		result += """
 Honor binding_rules and interactions first. Part 1 is main. Parts 2–4 are reactions in list order. Each binding overrides that one setting, so include the right form and contact and leave redundant options out. Include every required part. Link the payoff to its real cause. Avoid unrelated extra forms. Affinity and art alone do nothing.
@@ -299,7 +299,7 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 		return staged
 	if name=="compose_action":
 		if not plan.has("actions") or plan.has("behavior"): return _reject({"code":"PHASE"})
-		var parts := Actions.translate(plan.actions,args.profile,args.element,args.get("appearances",[]))
+		var parts := Actions.translate(plan.actions,args.profile,args.element,args.get("appearances",[]),args.flourishes)
 		if parts.has("code"): return _reject(parts)
 		# The ordinary schema, compiler and budget independently recheck
 		# the complete expansion, including any new child drawings.

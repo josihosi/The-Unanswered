@@ -65,7 +65,8 @@ static func schema(timing: Dictionary, motif: Dictionary, wire: bool, avoid := [
 
 static func compose_schema(handle: int, motif: Dictionary, profiles: Array, count: int, wire: bool) -> Dictionary:
 	var fields := {"drawing":C._enum([handle]),"profile":C._enum(TIMINGS if profiles.is_empty() else profiles),
-		"element":C._enum(["neutral","ember","frost","venom","storm"])}
+		"element":C._enum(["neutral","ember","frost","venom","storm"]),
+		"flourishes":C._list(C._enum(["none","rain","rays","confetti","ripples"]),count+1,count+1)}
 	if count!=0:
 		var look := C._kind({"reuse":{},"tint":{"palette":C._enum(C.PALETTES)},
 			"accent":{"shape":C._enum(Layout.SHAPES),"palette":C._enum(["inherit"]+C.PALETTES)},
@@ -211,6 +212,8 @@ static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, elem
 	var duration: String = {"quick":"brief","wide":"medium","far":"medium","lasting":"lasting"}[profile]
 	if r.path in ["fly_pause_return","figure_eight","ellipse"] or "on_reclaim" in events or "leave_until_recovered"==r.path: duration = "lasting"
 	var options := []
+	if "smaller" in a.traits or "larger" in a.traits:
+		options.append({"kind":"art_extent","percent":70 if "smaller" in a.traits else 135})
 	if i==0 and plan.cast_parts!="together":
 		options.append({"kind":"choice","mode":MODES[plan.cast_parts]})
 	if a.hero!="nothing": options.append(_hero(a.hero))
@@ -260,12 +263,27 @@ static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, elem
 	return {"form":form,"aim":TARGETS[r.target],"copies":2 if a.actor=="closing_pair" else a.copies,
 		"size":size,"duration":duration,"contact":contact,"options":options}
 
-static func translate(plan: Dictionary, profile: String, element: String, art := []) -> Dictionary:
+# A visual accent is tied to an engine event, never an invented hit.
+static func _flourish(part: Dictionary, input: Dictionary, pattern: String) -> Dictionary:
+	var at := "spawn"
+	if input.hero in ["protect","repair_shield_with_loot"]: at = "absorb"
+	elif input.hero=="collect_loot": at = "retrieve"
+	elif part.contact.kind=="intercept": at = "catch"
+	elif part.contact.kind!="passive": at = "hit"
+	return {"kind":"cue","when":at,"pose":"impact" if at in ["hit","catch","absorb"] else "action","pattern":pattern}
+
+static func translate(plan: Dictionary, profile: String, element: String, art := [], flourishes := []) -> Dictionary:
 	var all := steps(plan)
 	var result := {"reactions":[],"connections":[]}
 	for i in all.size():
 		var part := _part(plan,all[i],i,profile,element)
 		if part.has("code"): return part
+		if part.options.size()>6:
+			return _problem(i,"PART_OVERLOAD","This action needs too many modifiers. Move one effect to a separate reaction, or use fewer traits.")
+		if not flourishes.is_empty() and flourishes[i]!="none":
+			if part.options.size()==6:
+				return _problem(i,"FLOURISH_LIMIT","This part is full. Set its flourish to none, keeping its appearance and actions.")
+			part.options.append(_flourish(part,all[i],flourishes[i]))
 		if i==0: result.main = part
 		else:
 			var r: Dictionary = plan.then[i-1]
@@ -291,8 +309,8 @@ static func contrast(behavior: Dictionary) -> Dictionary:
 		if when=="on_cast" and guard in ["moving","still"] and p.form.get("path","") in ["widen_on_move","tighten_on_move"]:
 			signs[p.form.path] = true
 		if when=="on_cast":
-			p.options = p.options.filter(func(o):return o.kind not in ["only_if","choice","cue"] or (o.kind=="only_if" and o.on=="hit"))
-		else: p.options = p.options.filter(func(o):return o.kind!="cue")
+			p.options = p.options.filter(func(o):return o.kind not in ["only_if","choice","cue","art_extent"] or (o.kind=="only_if" and o.on=="hit"))
+		else: p.options = p.options.filter(func(o):return o.kind not in ["cue","art_extent"])
 		p.contact.erase("element")
 		branches.append({"when":when,"guard":guard,"mechanics":[p]})
 	if signs.size()>1:

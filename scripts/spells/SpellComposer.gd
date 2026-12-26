@@ -229,6 +229,7 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 			return
 	if extra.has("vitality"): body.vitality = extra.vitality.hp
 	if extra.has("cue"): body.cue = extra.cue
+	if extra.has("art_extent"): body.art_extent = extra.art_extent.percent
 	_d.bodies.append(body)
 	var id: int = _d.bodies.size()
 	var utility := Utility.assign(body,extra)

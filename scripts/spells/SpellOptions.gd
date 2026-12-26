@@ -37,6 +37,7 @@ static func schema(avoid := []) -> Dictionary:
 		"delay":{"ticks":C._enum(AGES)},
 		"placement":{"offset":C._enum([0,36,60,96,144,180]),"spacing":C._enum(["normal","wide","circle","row","column"])},
 		"push_direction":{"basis":C._enum(AXES.filter(func(k):return k!="scatter" or "random" not in avoid))},
+		"art_extent":{"percent":C._enum([70,135])},
 		"force":{"distance":C._enum([10,15,20,25,30])},
 		"attach":{"to":C._enum(["ground","owner","source","victim","victim_only","launch_from_owner","until_pickup"])},
 		"then":phase(),
@@ -108,11 +109,12 @@ static func validate(record: Variant, base: Dictionary, key: String) -> Dictiona
 		return C._check(C._object(spec),record,key)
 	if not record is Dictionary or key!="bodies": return C._check(base,record,key)
 	var plain: Dictionary = record.duplicate()
-	for field in ["steps","cue","only_victim","walls","utility","vitality","guidance","ramp","handoff","recipient","orbit_shift","flight","layout","hinge","pair_center","recoverable","band","curve","push_direction"]: plain.erase(field)
+	for field in ["steps","cue","only_victim","walls","utility","vitality","guidance","ramp","handoff","recipient","orbit_shift","flight","layout","hinge","pair_center","recoverable","band","curve","push_direction","art_extent"]: plain.erase(field)
 	var error := C._check(base,plain,key)
 	if not error.is_empty(): return error
 	error = Geometry.validate(record)
 	if not error.is_empty(): return error
+	if record.has("art_extent") and (not record.art_extent is int or record.art_extent not in [70,135]): return {"code":"ART_EXTENT"}
 	if record.has("push_direction") and (record.push_direction not in AXES or plain.kind in ["point","link"]):
 		return {"code":"FORCE_AXIS"}
 	if record.has("only_victim"):
