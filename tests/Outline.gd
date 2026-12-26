@@ -274,6 +274,46 @@ func _open_poses(t):
 	t.check(not tools.check("draw_figure",0,V.sketch("auto","rectangle","still","copper",action).figure).is_empty(),
 		"custom proportions still reject unknown values")
 
+func _authored_profiles(t, art: Dictionary) -> void:
+	# These earlier fixtures asked a finish to replace a different
+	# silhouette or asked for an upright body with a wide aspect.
+	# Keep each contradictory input as a negative control, then request
+	# the actual shape for the original pixel and animation tests.
+	var bodies := {"ring":"ring","curved_strip":"crescent","round_core":"ellipse"}
+	for key in Raster.Tiles.PARTS:
+		if key!="facets": bodies[key] = key
+	for key in ["upright"]+bodies.keys():
+		var prior: Dictionary = art[key].duplicate(true)
+		var kept := Layout.layout(art[key],key)
+		t.check(art[key]==prior and kept.has("drawing") and kept.drawing.parts[0].shape==prior.silhouette
+			and kept.silhouette.profile=="standard_fit" and not Raster.raster(kept.drawing).has("code"),
+			"conflicting emphasis leaves the actual body intact "+key)
+		if key=="upright": art[key].aspect = "upright"
+		else:
+			art[key].silhouette = bodies[key]
+			if key in ["round_core","ring"]: art[key].aspect = "round"
+	var handle := [V.detail("shaft","line","center","still","dark","large","up"),
+		V.detail("grip","rectangle","bottom","still","accent","normal","down")]
+	for shape in ["crescent","arc","ring"]:
+		var shaft: Dictionary = V.sketch("invoke",shape,"fly","rose",handle).figure
+		shaft.aspect = "tall"
+		var evidence := Layout.layout(shaft,"narrow_shaft")
+		var parts: Array = evidence.drawing.parts
+		t.check(parts[0].shape==shape and parts[0].h>parts[0].w and parts[1].turn==12 and parts[2].turn==4 and
+			evidence.silhouette.profile=="standard_fit","vertical grip leaves room for an opening "+shape)
+	for key in ["courses","open_bars","rimmed"]:
+		var panel: Dictionary = V.sketch("auto","trapezoid","still","ice",[V.detail("shell",key,"face","still","dark")]).figure
+		panel.aspect = "broad"
+		var assembly := Layout.layout(panel,key)
+		var parts: Array = assembly.drawing.parts
+		var pixels: PackedByteArray = Raster.raster(assembly.drawing).tracks.idle[0].pixels
+		t.check(assembly.silhouette.profile==key and parts[0].shape=="trapezoid" and parts[1].shape==key
+			and parts[1].w<parts[0].w and column(pixels,8)<column(pixels,16),key+" inside tapered shoulders")
+	var curve: Dictionary = V.sketch("invoke","wave","fly","jade").figure
+	var wave := Layout.layout(curve,"curved_strip")
+	t.check(wave.drawing.parts[0].shape=="wave" and wave.silhouette.profile=="curved_strip",
+		"a wavy stroke is already curved")
+
 func run(t):
 	_open_poses(t)
 	_seating(t)
@@ -283,6 +323,7 @@ func run(t):
 	_assembly(t)
 	var contours := {}
 	var art := figures().merged(surfaces())
+	_authored_profiles(t,art)
 	for key in art:
 		var result := Layout.layout(art[key],key)
 		if not result.has("drawing"):

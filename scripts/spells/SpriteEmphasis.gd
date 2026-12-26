@@ -75,9 +75,13 @@ static func _implement(art: Dictionary,sketch: Dictionary,key: String,step: int)
 		tip.pose = "extend"
 		art.parts.append(tip)
 		end = art.parts.size()-1
+	# A thin horizontal core cannot express an upright implement or
+	# preserve the opening of a curved one. Let the ordinary fit place
+	# the authored shaft instead of converting the body into a handle.
+	if sketch.aspect in ["tall","upright"] or root.shape in ["star","ring","arc","crescent","fork"]:
+		return false
 	_stroke(root)
 	_box(root,-2,0,20-step,3 if stem<0 else 4)
-	if root.shape in ["ellipse","diamond","star","ring","triangle","arc","crescent","fork"]: root.shape = "capsule"
 	if stem>0:
 		var s: Dictionary = art.parts[stem]
 		_stroke(s)
@@ -222,12 +226,12 @@ static func _panel(art: Dictionary, sketch: Dictionary, key: String, step: int) 
 	if key=="lobes":
 		if sketch.details.any(func(d):return d.place=="bottom"): dims.y = mini(15,dims.y)
 		if sketch.details.any(func(d):return d.place=="side_pair"): dims.x = mini(17,dims.x)
-	base.shape = key
+	# A finish can live on an inset or an edge. Never stamp its mask
+	# over the outer body simply because the author emphasized it.
+	if base.shape!=key and not sketch.details.any(func(d):return d.shape==key):
+		if key!="flared" or base.shape not in ["wedge","taper","plume","fringe"]: return false
 	var shift := 2 if key in ["open_bars","flared"] and _index(sketch,["crest","head"])>0 else 0
 	if key=="lobes" and sketch.details.any(func(d):return d.place=="bottom"): shift = -3
-	if key=="lobes" and sketch.silhouette in ["crescent","arc","ring"]:
-		# A lobed finish should not fill in a requested opening.
-		base.shape = sketch.silhouette
 	_box(base,0,shift,dims.x-2*step,dims.y-2*step)
 	var head := _index(sketch,["head"])
 	for id in sketch.details.size():
@@ -287,13 +291,15 @@ static func fit(art: Dictionary,sketch: Dictionary,key: String,step: int) -> boo
 	match key:
 		"narrow_shaft","broad_head","fringed_end": return _implement(art,sketch,key,step)
 		"beak","long_neck": return _animal(art,sketch,key,step)
-		"upright": _box(root,0,0,7,20-step)
+		"upright":
+			if sketch.aspect in ["wide","slender","broad"]: return false
+			_box(root,0,0,7,20-step)
 		"ring","curved_strip","round_core":
 			var span := 17-step
 			_box(root,0,0,span,span)
-			if key=="ring": root.shape = "ring"
-			if key=="curved_strip" and root.shape not in ["arc","crescent"]: root.shape = "crescent"
-			if key=="round_core" and root.shape not in ["lobes","ellipse"]: root.shape = "ellipse"
+			if key=="ring" and root.shape!="ring": return false
+			if key=="curved_strip" and root.shape not in ["arc","crescent","wave","curl"]: return false
+			if key=="round_core" and root.shape not in ["lobes","ellipse"]: return false
 			if key=="curved_strip" and sketch.aspect in ["slender","wide"]:
 				_box(root,0,0,23-step,10 if sketch.aspect=="slender" else 15)
 			if key=="ring":

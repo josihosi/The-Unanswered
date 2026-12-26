@@ -206,7 +206,7 @@ static func schema(name: String, s: Dictionary, wire := false) -> Dictionary:
 		"illustrate":
 			var props: Dictionary = D._motif().properties.duplicate(true)
 			props.silhouette.description = "Main contour. Arc is a dome, crescent opens right, triangle points up, wedge right. Wave is an S stroke, curl a spiral, cross a plus, frame an empty box. Lobes cluster, splayed has raised fingers, flared widens down, fringe has teeth."
-			props.emphasis = _about(C._enum(Terms.LOOKS),"Use free for your own layout. Others can reshape the contour. Use paired_wings with wings, legs with limbs, narrow_shaft only for long handles. Facets adds planes to a cut.")
+			props.emphasis = _about(C._enum(Terms.LOOKS),"Silhouette and aspect win. Free keeps your layout. Emphasize a matching detail or body shape. Use paired_wings with wings, legs with limbs, narrow_shaft with horizontal handles. Incompatible emphasis uses standard placement.")
 			props.motion.description = "Shots turn with travel. Helpers face right and flip. Walk and crawl follow distance, fly and bank follow time. On action, extend reaches outward and unfold opens a folded part to full width."
 			props.details.description = "Front is right. Inside positions are face markings, top and front extend beyond the body. Pairs mirror. Previous_tip mounts on the prior part's local right end, previous_center on its face. Both follow its turns and mirror. First attaches to the body. Chain up to 4. For explicit proportions choose thin_strip (17x3), wide_panel (16x8), or square (10x10) before rotation and fitting."
 			var style := A.compose_schema(handle,D._motif(),s.get("profiles",[]),count-1,wire)

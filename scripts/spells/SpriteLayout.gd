@@ -476,11 +476,12 @@ static func _landmarks(art: Dictionary, sketch: Dictionary, key: String, fit: in
 		if d.role=="tail" and d.place=="back" and d.size=="huge": large_tail = true
 		if d.role in ["head","crest","eye"]: crown = true
 	if key=="flared" and sketch.silhouette in ["wedge","taper","plume","fringe"]:
-		# A directional core flares along its chosen long axis. Do not
-		# substitute a downward flare for a horizontal tapered outline.
-		root.shape = sketch.silhouette
-		root.w = 21-fit
-		root.h = 14-fit
+		if sketch.aspect in ["tall","upright"]:
+			root.w = 14-fit
+			root.h = 21-fit
+		else:
+			root.w = 21-fit
+			root.h = 14-fit
 	if side_wings and root.x!=0:
 		# A frontal wing pair needs equal room on both sides. Move the
 		# torso back under the hinges and retain a side-facing head.
@@ -574,6 +575,51 @@ static func _landmarks(art: Dictionary, sketch: Dictionary, key: String, fit: in
 		if d.place=="top" and d.direction in ["up","rising","falling"] and d.role=="effect" and d.shape not in ["splayed","flared"]:
 			p.turn = _bearing(d,Vector2.UP)
 
+# A structural inlay belongs inside its authored contour. Keep room
+# for a rim and put smaller, identifying marks above the larger pattern.
+static func _finish(art: Dictionary, sketch: Dictionary, key: String) -> void:
+	var root: Dictionary = art.parts[0]
+	if key==root.shape or key not in ["courses","open_bars","rimmed"]: return
+	for i in sketch.details.size():
+		var d: Dictionary = sketch.details[i]
+		if d.shape!=key or d.role not in ["edge","shell"] or d.direction not in ["auto","up","right","left","down"]: continue
+		if d.place not in INSET and d.place not in ["center","face"]: continue
+		var p: Dictionary = art.parts[i+1]
+		if p.parent!=1 or mini(root.w,root.h)<12: continue
+		var offset: Vector2i = INSET.get(d.place,Vector2i.ZERO)
+		p.x = offset.x
+		p.y = offset.y
+		if d.direction=="auto": p.turn = 0
+		var swap: bool = d.direction in ["up","down"]
+		var w: int = root.w-4
+		var h: int = root.h-4
+		if d.size not in PROPORTIONS:
+			p.w = h if swap else w
+			p.h = w if swap else h
+		p.z = 1
+		for mark in art.parts:
+			if mark.role in ["ornament","eye"] and mark.z>=1: mark.z = maxi(2,mark.z)
+		return
+
+# Layout hints can move a joint. Restore the requested body axis and
+# recompute explicit bearings at the final sockets before every pose test.
+# Linked pieces are already expressed in their carrier's local coordinates.
+static func _respect_axes(art: Dictionary, sketch: Dictionary) -> void:
+	var root: Dictionary = art.parts[0]
+	var across: bool = sketch.aspect in ["wide","slender","broad"]
+	var upright: bool = sketch.aspect in ["tall","upright"]
+	if across or upright:
+		var sideways: bool = root.turn in [4,12]
+		if across!=sideways:
+			if root.w<=root.h: root.h = maxi(3,root.w-2)
+		elif root.h<=root.w: root.w = maxi(3,root.h-2)
+	for i in sketch.details.size():
+		var d: Dictionary = sketch.details[i]
+		var p: Dictionary = art.parts[i+1]
+		if d.direction=="auto" or d.place in LINKED or p.parent!=1 or p.shape!=d.shape: continue
+		var turn := _bearing(d,Vector2(p.x,p.y))
+		p.turn = turn if d.direction in ["in","out"] else posmod(turn-root.turn,16)
+
 # If just one limb clips during its gait, try adjusting that joint before
 # shrinking every authored detail. Recheck every frame under the same limits.
 static func _fit_pose(art: Dictionary, image: Dictionary) -> Dictionary:
@@ -621,10 +667,13 @@ static func layout(sketch: Dictionary, emphasis := "free") -> Dictionary:
 		if fit<2: _seat(art)
 		var ordinary := art.duplicate(true) if fit<2 else {}
 		if fit<2: _landmarks(art,sketch,emphasis if preferred else "free",fit)
+		if preferred and fit==0: _finish(art,sketch,emphasis)
+		_respect_axes(art,sketch)
 		var image := Raster.raster(art)
 		if fit==0: image = _fit_pose(art,image)
 		if image.has("code") and fit<2 and ordinary!=art:
 			art = ordinary
+			_respect_axes(art,sketch)
 			image = Raster.raster(art)
 		if image.get("code")=="JOINT_DEPTH":
 			return {"code":"LAYOUT","hint":"Use at most four linked details in a row. Start the next piece on the body."}
