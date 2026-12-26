@@ -22,7 +22,8 @@ const EVENTS := {
 	"hero_other_change":"player.other",
 	"object_appears":"creation.appear","object_stays_put":"creation.stay","object_moves":"creation.move",
 	"object_flies":"creation.fly","object_hits_ground":"creation.land","object_emerges_from_ground":"creation.rise",
-	"object_circles":"creation.circle","object_trails_behind":"creation.follow","object_chases":"creation.pursue",
+	"object_circles":"creation.circle","object_circles_clockwise":"creation.circle_clockwise",
+	"object_circles_counterclockwise":"creation.circle_counterclockwise","object_trails_behind":"creation.follow","object_chases":"creation.pursue",
 	"object_returns":"creation.return","one_object_passes_between_foes":"creation.pass_on",
 	"object_ricochets":"creation.rebound","object_gathers_loot":"creation.collect",
 	"object_carries_live_foe":"creation.carry","object_releases_captive":"creation.release",
@@ -125,6 +126,9 @@ static func accept(raw: Variant, source: String) -> Dictionary:
 		var event: String = EVENTS[item.event]
 		item.subject = event.get_slice(".",0)
 		item.action = event.get_slice(".",1)
+		if item.action.begins_with("circle_"):
+			item.turn = item.action.trim_prefix("circle_")
+			item.action = "circle"
 		item.erase("event")
 		var conflicts := []
 		if item.extent=="random": conflicts.append("random")
@@ -206,6 +210,7 @@ static func hints(wish: Dictionary) -> Array:
 		"emit":"Each visible child can come from a different emitter. Choose the actual parent's trigger.",
 		"change_form":"Use a distinct follow-up figure and a real change of behaviour. A palette change alone is insufficient."}
 	for c in wish.essential:
+		if c.has("turn"): tips.append("Keep the observed direction with the "+c.turn+" trait on this orbit.")
 		if c.action in ["captured","carry"]:
 			tips.append("Use one moving familiar with carry_enemy as the only contact. A fixed trap cannot transport a living captive. on_release triggers a child when that same foe is freed.")
 		if c.action=="collect" and c.get("via")=="mobile_helper":

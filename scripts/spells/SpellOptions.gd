@@ -35,6 +35,7 @@ static func walls() -> Dictionary:
 static func schema(avoid := []) -> Dictionary:
 	var variants := {
 		"delay":{"ticks":C._enum(AGES)},
+		"winding":{"turn":C._enum(["clockwise","counterclockwise"])},
 		"placement":{"offset":C._enum([0,36,60,96,144,180]),"spacing":C._enum(["normal","wide","circle","row","column"])},
 		"push_direction":{"basis":C._enum(AXES.filter(func(k):return k!="scatter" or "random" not in avoid))},
 		"art_extent":{"percent":C._enum([70,135])},

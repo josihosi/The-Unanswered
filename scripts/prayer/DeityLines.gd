@@ -86,6 +86,7 @@ const WORDS := {
 	"fixed":["stationary","покой"],"line":["straight","прямая"],"seek":["homing","наведение"],
 	"with_owner":["follows you","следует за тобой"],"with_subject":["follows the target","следует за целью"],
 	"anchored":["anchored","привязано"],
+	"clockwise":["clockwise orbit","по часовой стрелке"],"counterclockwise":["counterclockwise orbit","против часовой стрелки"],
 	"sortie":["sortie","вылазка"],"orbit":["orbit","орбита"],"spiral":["spiral","спираль"],
 	"rebound":["rebound","отскок"],"follow":["follow","следование"],"return":["return","возврат"],
 	"swing":["swing","замах"],"thrust":["thrust","выпад"],"playback":["replayed path","повтор пути"],
@@ -135,6 +136,7 @@ static func _motion(d: Dictionary, id: int) -> String:
 	if d.bodies[id-1].has("flight"): return d.bodies[id-1].flight
 	if d.bodies[id-1].has("curve"): return d.bodies[id-1].curve
 	var path: String = d.bodies[id-1].get("path",{}).get("kind","fixed")
+	if path=="orbit": return "clockwise" if d.bodies[id-1].path.angular>0 else "counterclockwise"
 	if path!="fixed": return path
 	# Fixed motion is relative to the reference frame, which can move.
 	var frames := {}
@@ -541,6 +543,8 @@ static func _tradeoff(item: Dictionary) -> String:
 		if gap=="form_familiar": phrase = say("a separate helper","отдельного помощника")
 		if gap=="form_projectile": phrase = say("a flying projectile","летящий снаряд")
 		if gap=="stationary": phrase = say("staying where placed","остановку на месте появления")
+		if gap=="opposite_trigger": phrase = say("the right hit to set this off","правильное попадание для запуска")
+		if gap in ["clockwise","counterclockwise"]: phrase = term(gap)
 		if gap=="connected_pair": phrase = say("a connection between two anchors","соединение двух точек")
 	if item.extent=="full_circle": phrase = say("a complete orbit","полный оборот")
 	if item.extent=="one_second": phrase = say("a full second","полную секунду")

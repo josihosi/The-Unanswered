@@ -257,6 +257,18 @@ func movement(b: Dictionary, mode: String, age: int) -> void:
 		if carrier.get("passenger",0)==-b.carried:
 			if not carrier.has("picked_up"): carrier.picked_up = b.pos
 			if b.pos.distance_to(carrier.picked_up)>=12: note(b.id,"carried_live")
+	if mode in ["orbit","spiral"] and not b.approach and not b.discontinuous and not b.detached and not b.cutoff and b.def.get("curve")!="figure_eight":
+		# Compare physical positions about the moving pivot. A travelling
+		# pivot or a mirrored sign in the authored graph proves nothing.
+		var incoming: Vector2 = b.before-b.old_center
+		var outgoing: Vector2 = b.pos-b.center
+		if incoming.length_squared()>1.0 and outgoing.length_squared()>1.0:
+			var turn := incoming.angle_to(outgoing)
+			if absf(turn)<PI*0.5 and absf(turn)>0.0001:
+				var key := "clockwise" if turn>0 else "counterclockwise"
+				var row: Dictionary = _objects[b.id]
+				row[key] = row.get(key,0.0)+absf(turn)
+				if row[key]>=0.28: note(b.id,key)
 	if age<3: return
 	if age==3 and b.frame==0 and b.pos.distance_to(b.origin)<0.1 and mode=="fixed": note(b.id,"stationary")
 	if age>=60: note(b.id,"lived_second")

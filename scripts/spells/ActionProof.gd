@@ -20,6 +20,7 @@ const PATH_PROOF := {"fly":["forward"],"place_ahead":["world_frame","ahead"],"se
 const TRAIT_PROOF := {"pierce":"pierce","repeat_on_contact":"repeat","destructible":"wound","grow_as_it_flies":"distance_gain",
 	"grow_after_hit":"grow_on_hit","grow_when_blocking":"grow_on_absorb","grow_after_collecting":"grow_on_retrieve",
 	"extend_until_miss":"hit_streak","gain_speed_on_wall":"wall_gain","parallel_row":"row","single_file":"column",
+	"clockwise":"clockwise","counterclockwise":"counterclockwise",
 	"three_contacts":"targets_three","delay_one_second":"delay_60","delay_half_second":"delay_30"}
 const GAPS := {"appearance_only":"shape","custom_audio":"effect","terrain":"effect","world_time":"timing","new_controls":"timing",
 	"persistent_inventory":"history","unlimited_duration":"timing","outside_actor":"target","unsupported_condition":"timing",

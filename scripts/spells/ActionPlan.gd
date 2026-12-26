@@ -37,7 +37,7 @@ const WHEN := {"also_on_cast":"on_cast","when_parent_appears":"on_spawn","first_
 const MODES := {"together":"","cycle_between_casts":"sequence","switch_A_B":"manual","random_per_cast":"seeded"}
 const TRAITS := ["pierce","repeat_on_contact","destructible","grow_as_it_flies","grow_after_hit","grow_when_blocking",
 	"grow_after_collecting","extend_until_miss","faster_after_return","gain_speed_on_wall","in_front","parallel_row",
-	"single_file","smaller","larger","divide_power","delay_half_second","delay_one_second","three_contacts"]
+	"single_file","smaller","larger","divide_power","delay_half_second","delay_one_second","three_contacts","clockwise","counterclockwise"]
 const LIMITS := ["appearance_only","custom_audio","terrain","world_time","new_controls","persistent_inventory",
 	"unlimited_duration","outside_actor","unsupported_condition","unsupported_action","reduced_count","approximate_motion","slower_recharge"]
 const TIMINGS := ["quick","far","lasting","wide"]
@@ -261,6 +261,10 @@ static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, elem
 	var duration: String = {"quick":"brief","wide":"medium","far":"medium","lasting":"lasting"}[profile]
 	if r.path in ["fly_pause_return","figure_eight","ellipse","visit_defeat_sites","fetch_nearby_loot","fly_into_orbit"] or "on_lap" in events or "on_reclaim" in events or "leave_until_recovered"==r.path: duration = "lasting"
 	var options := []
+	if "clockwise" in a.traits and "counterclockwise" in a.traits:
+		return _problem(i,"WINDING","Choose a single direction per actor.")
+	for turn in ["clockwise","counterclockwise"]:
+		if turn in a.traits: options.append({"kind":"winding","turn":turn})
 	if "smaller" in a.traits or "larger" in a.traits:
 		options.append({"kind":"art_extent","percent":70 if "smaller" in a.traits else 135})
 	if i==0 and plan.cast_parts!="together":

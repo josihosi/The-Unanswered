@@ -223,6 +223,7 @@ func _pose(i: int, c: Dictionary) -> void:
 		if c.extent in ["bigger","smaller"] and c.action not in ["grow","shrink"]:
 			_trait(i,"larger" if c.extent=="bigger" else "smaller",["larger","smaller"])
 		if c.action=="circle" and mobile and a.motion in ORBITS+["natural","seek","follow_behind","fly"]:
+			if c.has("turn"): _trait(i,c.turn,["clockwise","counterclockwise"])
 			if c.reference=="nearest_foe":
 				var approach: bool = i==0 and a.copies==1 and (c.get("via")=="flying_shot" or _requires(i,"creation","fly") or a.motion=="fly_into_orbit")
 				_assign(i,a,"motion","fly_into_orbit" if approach else "orbit_foe")

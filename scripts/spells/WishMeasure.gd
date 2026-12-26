@@ -66,6 +66,7 @@ static func _action(c: Dictionary) -> String:
 
 static func _tests(c: Dictionary,action: String) -> Array:
 	var tests := [action]
+	if c.has("turn"): tests.append(c.turn)
 	for check in CARRIERS.get(c.get("via","any"),[]):
 		if check not in tests: tests.append(check)
 	if c.get("via")=="mobile_helper" and c.action=="collect": tests.append("fetched")
@@ -154,7 +155,11 @@ static func _rejects(c: Dictionary,witness: Dictionary) -> Dictionary:
 			wrong[int(entry.get_slice(".",0))] = "reversed_direction"
 	var axis: String = PATH.get(c.reference,"")
 	var counter := ""
-	if c.subject in ["foe","player"] and axis in OPPOSITE and (c.action in DIRECTIONAL or c.action in MOTION):
+	if c.has("turn"):
+		counter = "clockwise" if c.turn=="counterclockwise" else "counterclockwise"
+	elif c.when in ["when_hurt","when_my_weapon_hits"]:
+		counter = "hurt_cast" if c.when=="when_my_weapon_hits" else "weapon_hit_cast"
+	elif c.subject in ["foe","player"] and axis in OPPOSITE and (c.action in DIRECTIONAL or c.action in MOTION):
 		counter = c.subject+"_"+OPPOSITE[axis]
 	elif c.subject=="foe" and c.reference=="hero" and c.action in ["be_pushed","be_pulled"]:
 		counter = "toward_hero" if c.action=="be_pushed" else "away_from_hero"
@@ -163,7 +168,7 @@ static func _rejects(c: Dictionary,witness: Dictionary) -> Dictionary:
 		for episode in witness.get("episodes",[]):
 			for row in episode:
 				if size!="" and size in row[2] and c.action not in ["grow","shrink"]: wrong[row[0]] = "size_at_contact"
-				if counter!="" and counter in row[2]: wrong[row[0]] = "reversed_direction"
+				if counter!="" and counter in row[2]: wrong[row[0]] = "opposite_trigger" if counter.ends_with("_cast") else "reversed_direction"
 				if c.reference in CONTROLS and ("front_contact" if c.reference==CONTROLS[0] else "rear_contact") in row[2]:
 					# A global direction prohibition must hold on every recipient.
 					wrong[0] = "recipient_on_wrong_side"

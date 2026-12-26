@@ -229,6 +229,12 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 	if extra.has("guidance"): body.guidance = extra.guidance
 	elif Options.seeks(body) and part.aim in ["strongest","largest"] and extra.get("attach",{}).get("to")!="victim_only":
 		body.guidance = {"order":part.aim,"contact":"any"}
+	if extra.has("winding"):
+		if body.get("path",{}).get("kind") not in ["orbit","spiral"] or form.path=="figure_eight":
+			_fail("WINDING","options","Use one direction on a circular, elliptical or spiral path.")
+			return
+		var rate := absi(body.path.angular)
+		body.path.angular = rate if extra.winding.turn=="clockwise" else -rate
 	if extra.has("walls"): body.walls = extra.walls
 	if extra.has("ramp"):
 		body.ramp = extra.ramp.duplicate()
