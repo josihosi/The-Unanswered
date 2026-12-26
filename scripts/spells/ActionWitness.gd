@@ -65,6 +65,23 @@ func _direction(b: Dictionary,delta: Vector2) -> void:
 	if b.relative=="movement" and dot< -0.7: note(b.id,"against_movement")
 	if b.relative=="enemy_direction" and dot< -0.7: note(b.id,"away_from_enemy")
 
+static func _form(def: Dictionary) -> String:
+	# Read the actual collider and path. A substitution in a later edit
+	# must not inherit another actor's proof merely by keeping its index.
+	var path: String = def.get("path",{}).get("kind","")
+	match def.kind:
+		"shot": return "retrace" if path=="playback" else "projectile"
+		"actor": return "familiar"
+		"zone":
+			match def.shape.kind:
+				"strip": return "trail"
+				"annulus": return "surrounding_ring" if def.shape.start==def.shape.end else "expanding_ring"
+				"disk": return "area"
+		"blade":
+			if def.has("hinge"): return "closing_pair"
+			return "sweep" if path=="swing" else "thrust"
+	return "other"
+
 func birth(b: Dictionary, root: Dictionary) -> void:
 	if not _casts.has(b.root): _casts[b.root] = []
 	var cluster: Array = _casts[b.root]
@@ -81,6 +98,7 @@ func birth(b: Dictionary, root: Dictionary) -> void:
 	cluster.append(row)
 	_bearings[b.id] = b.dir
 	note(b.id,b.get("cause","cast")+"_source")
+	note(b.id,"form_"+_form(b.def))
 	if b.has("trigger_foe"): note(b.id,"has_subject")
 	if b.def.has("layout"): note(b.id,b.def.layout)
 	if b.credit=="ally": note(b.id,"ally")

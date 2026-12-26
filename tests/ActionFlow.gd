@@ -85,14 +85,18 @@ func _separation() -> void:
 	var a := act("projectile","boomerang",["slow"])
 	var b := act("area","stay_here",["hurt"])
 	var chain := D.Actions.request(sketch(a,[after("on_return",b)]))
-	var correct := [[1,-1,["cast_source","slow","turn","return"]],[2,0,["return_source","world_frame","damage"]]]
+	var correct := [[1,-1,["cast_source","slow","turn","return","form_projectile"]],[2,0,["return_source","world_frame","damage","form_area"]]]
 	var observed := {"episodes":[correct]}
 	t.check(D.Proof.assess(chain,observed).unverified.is_empty(),"same return paid a consequence")
 	var split := correct.duplicate(true)
 	split[0][2].erase("slow")
-	split.append([1,-1,["cast_source","slow"]])
+	split.append([1,-1,["cast_source","slow","form_projectile"]])
 	t.check(not D.Proof.assess(chain,{"episodes":[split]}).unverified.is_empty(),"separate projectiles cannot share proof")
 	var wrong := correct.duplicate(true)
+	wrong[0][2][4] = "form_familiar"
+	t.check([1,"form_projectile"] in D.Proof.assess(chain,{"episodes":[wrong]}).unverified,
+		"identical direction and effect on a different kind of actor cannot pass")
+	wrong = correct.duplicate(true)
 	wrong[1][1] = -1
 	t.check([2,"same_lineage"] in D.Proof.assess(chain,{"episodes":[wrong]}).unverified,"another emitter cannot supply the return")
 	wrong = correct.duplicate(true)
@@ -104,19 +108,19 @@ func _separation() -> void:
 	t.check([1,"same_cast"] in D.Proof.assess(chain,separated).unverified,"distinct casts cannot pay simultaneous promises")
 	chain.cast_parts = "cycle_between_casts"
 	t.check(D.Proof.assess(chain,separated).unverified.is_empty(),"sequential casts permit different episodes")
-	var record := {"episodes":[[[1,-1,["cast_source","outward"]]]],"reversed":["1.reversed"]}
+	var record := {"episodes":[[[1,-1,["cast_source","outward","form_sweep"]]]],"reversed":["1.reversed"]}
 	var push := D.Actions.request(sketch(act("sweep","natural",["knock_away"])))
 	t.check([1,"direction_reversed"] in D.Proof.assess(push,record).unverified,"a single good contact cannot excuse reversed contacts")
 	var armor := act("area","natural",[],"protect")
 	var twin := D.Actions.request(sketch(a,[after("on_return",b),after("on_return",armor,"first")]))
-	var split_events := [[1,-1,correct[0][2],-1,0],[2,0,correct[1][2],-1,1],[3,0,["return_source","absorb"],-1,2]]
+	var split_events := [[1,-1,correct[0][2],-1,0],[2,0,correct[1][2],-1,1],[3,0,["return_source","absorb","form_area"],-1,2]]
 	var missed := D.Proof.assess(twin,{"episodes":[split_events]})
 	t.check([2,"same_event"] in missed.unverified and 2 not in missed.verified_parts,
 		"causes from separate events cannot complete one promised response")
 	split_events[2][4] = 1
 	t.check(D.Proof.assess(twin,{"episodes":[split_events]}).unverified.is_empty(),"same physical source and occurrence")
 	var outward := D.Actions.request(sketch(act("projectile","fly",["slow"],"nothing",{"copies":3,"toward":"against_movement"})))
-	var lone := {"episodes":[[[1,-1,["cast_source","forward","slow","movement"]]]]}
+	var lone := {"episodes":[[[1,-1,["cast_source","forward","slow","movement","form_projectile"]]]]}
 	var lack: Array = D.Proof.assess(outward,lone).unverified
 	t.check([1,"against_movement"] in lack and [1,"copies_3"] in lack,"a single forward hit cannot prove a backward fan")
 

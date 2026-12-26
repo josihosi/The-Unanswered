@@ -324,6 +324,8 @@ static func replacement(old: Dictionary) -> String:
 	return text
 
 static func _feature(key: String) -> String:
+	if key.begins_with("form_"):
+		return say("the requested type of spell","запрошенный вид заклинания")
 	if key.ends_with("_source"):
 		return say("activation ","срабатывание ")+term(key.trim_suffix("_source"))
 	var special := {

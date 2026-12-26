@@ -26,7 +26,7 @@ const GAPS := {"appearance_only":"shape","custom_audio":"effect","terrain":"effe
 	"unsupported_action":"effect","reduced_count":"scale","approximate_motion":"motion","slower_recharge":"timing"}
 
 static func _required(contract: Dictionary, a: Dictionary, i: int) -> Array:
-	var required := []
+	var required := ["form_"+a.actor]
 	var when: String = "also_on_cast" if i==0 else contract.then[i-1].when
 	if when=="on_block":
 		var emitter: Dictionary = Plan.steps(contract)[Plan.parent(contract,i)]
