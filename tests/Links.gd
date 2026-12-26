@@ -2,7 +2,59 @@ extends RefCounted
 const A := preload("res://tests/ArenaCase.gd")
 const F := preload("res://tests/Fixtures.gd")
 
+const Runtime := preload("res://scripts/spells/SpellRuntime.gd")
+const World := preload("res://scripts/spells/Battlefield.gd")
+const Trials := preload("res://scripts/spells/SpellBalancer.gd")
+
+func _followups(t) -> void:
+	for scenario in ["death","lethal","alive","later","detached","lost","two_routes"]:
+		var pair: bool = scenario=="two_routes"
+		var graph := F.network(pair)
+		var recipients := 2 if pair else 1
+		var event := "death" if scenario=="death" else "hit"
+		var wait := 6 if scenario in ["later","lost"] else 0
+		graph.payloads = [F.packet([F.damage(2)]),F.packet([F.damage(3)])]
+		graph.rules.append(F.rule(-1,event,{"kind":"connected","group":1,"hops":3,"limit":recipients},[F.apply(2,"impact")],recipients,{"delay":wait}))
+		var response := A.compile(graph)
+		t.check(response.ok,"connected quote "+scenario+" "+str(response.get("feedback",{})))
+		if not response.ok: continue
+		t.check(response.bounds.adjacency>=recipients*32,"connected scan priced")
+		var w := World.new()
+		w.add(1,w.caster+Vector2(45,0),5 if scenario=="alive" else 1)
+		w.add(2,w.caster+Vector2(100,0),10)
+		if pair: w.add(3,w.caster+Vector2(110,0),10)
+		var rt := Runtime.new(response.spell,w)
+		var payments := []
+		for tick in 32:
+			if tick==18 and scenario=="detached": rt.retire(rt.roots[1].edges.keys().front())
+			if tick==26 and scenario=="lost":
+				w.hit(2,10)
+				w.add(4,w.caster+Vector2(100,0),10)
+			if tick==26 and scenario=="later": w.foes[2].pos += Vector2(90,0)
+			rt.step(tick==0)
+			for e in rt.events:
+				if e.kind=="payment": payments.append([e.tick,e.target,e.amount])
+		var expected := [[24,1,2.0 if scenario=="alive" else 1.0]]
+		if scenario not in ["lost","detached"]: expected.append([24+wait,2,3.0])
+		if pair: expected.append([24,3,3.0])
+		t.check(payments==expected and rt.fault=="",scenario+" exact recipient, timing and amount "+str(payments))
+		t.check(rt.stats.kills==int(scenario!="alive") and rt.stats.peak_adjacency<=response.bounds.adjacency,scenario+" bounded and credited once")
+		rt.stop()
+		if scenario!="death": continue
+		var bad := graph.duplicate(true)
+		bad.rules.back().select = F.SUBJECT
+		t.check(A.compile(bad).feedback.code=="DEAD_SUBJECT","defeat never pays deceased recipient")
+		bad = graph.duplicate(true)
+		bad.rules[0].select = graph.rules.back().select
+		t.check(A.compile(bad).feedback.code=="LINK_ORIGIN","reject impossible cast-root traversal")
+		# Bypass the compiler only to exercise the independent trial guard.
+		var damaged: Dictionary = response.spell.data.duplicate(true)
+		damaged.effective.rules[0].select = graph.rules.back().select
+		var report := Trials.new().evaluate(A.Compiler.Compiled.new(damaged))
+		t.check(not report.ok and report.code=="LINK_ORIGIN","never issue a proof after a selector fault")
+
 func run(t):
+	_followups(t)
 	var a := A.new(t)
 	if not await a.begin("P16",F.lightning()): return false
 	a.unit(1,Vector2(50,0))

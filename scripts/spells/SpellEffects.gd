@@ -88,6 +88,7 @@ static func _pay(engine, root: Dictionary, id: int, amount: int, packet: int, e:
 			var death: Dictionary = engine.receipt(e,"death",-payload,-id)
 			death.defeat = id
 			death.pos = loss.position
+			death.subject_at = loss.position
 			death.encounter = 0
 			death.silhouette = loss.get("silhouette", "fast")
 			engine.publish(death)
@@ -130,6 +131,7 @@ static func apply(engine, root: Dictionary, e: Dictionary, target: int, payload:
 	if e.name not in ["contact", "cross", "enter", "stay", "exit", "coverage"]:
 		receipt.pos = engine.pos(target)
 	var impact_site: Vector2 = engine.pos(target)
+	receipt.subject_at = impact_site
 	var accepted := false
 	for i in allocations.size():
 		if engine.stopped or not engine.world.valid(): return
@@ -390,6 +392,7 @@ static func periodic(engine) -> void:
 		if not engine.world.targetable(state.target): continue
 		var e: Dictionary = state.event.duplicate()
 		e.pos = engine.pos(-state.target)
+		e.subject_at = e.pos
 		e.name = "tick"
 		engine.packet += 1
 		e.packet = engine.packet

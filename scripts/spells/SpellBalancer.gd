@@ -208,7 +208,8 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 				if runtime: runtime.weapon_hit(rc)
 		if runtime:
 			runtime.finish()
-			if runtime.stopped: return {"code":runtime.fault}
+			if runtime.stopped or runtime.fault!="": return {"code":runtime.fault if runtime.fault!="" else "RESOLVER"}
+			if runtime.world.dense: return {"code":"TARGET_LIMIT"}
 			for e in runtime.events:
 				if e.kind == "payment" and e.target==1 and layout=="boss":
 					boss_damage += e.amount

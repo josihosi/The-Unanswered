@@ -211,6 +211,9 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 		if r.delay or r.repeat > 1: total.queued += quota
 		if r.select.kind == "near":
 			total.requests += peak
+		if r.select.kind=="connected":
+			# A breadth-first selection visits each endpoint once.
+			total.adjacency += quota*2*C.ROOT.links
 		if r.get("condition","") in ["crowded","isolated","foe_near","approaching","retreating"]: total.requests += 1
 		if r.event=="meet":
 			total.power += 2*quota

@@ -45,6 +45,7 @@ static func _ref(engine, root: Dictionary, ctx: Dictionary, name: String) -> int
 
 static func _point(engine, root: Dictionary, ctx: Dictionary, name: String) -> Variant:
 	if ctx.points.has(name): return ctx.points[name]
+	if name=="subject" and ctx.e.has("linked") and ctx.e.has("subject_at") and not engine.exists(ctx.e.subject): return ctx.e.subject_at
 	if name.begins_with("slot"):
 		var key := int(name.right(1))
 		var value = read(engine, root, ctx.e, key, ctx.target, null)
@@ -99,6 +100,19 @@ static func _filters(engine, root: Dictionary, r: Dictionary, e: Dictionary, tar
 				if not engine.exists(target) or e.pos.distance_to(engine.pos(target)) > test.reach: return false
 	return true
 
+# Capture ordered, bounded recipients before cleanup removes the defeated
+# endpoint or a later event can attach new links. Never retain Nodes. Delays
+# keep this exact selection and test each recipient again at payment.
+static func snapshot_links(engine, root: Dictionary, rid: int, e: Dictionary) -> bool:
+	var q: Dictionary = engine.d.rules[rid-1].select
+	var start: int = e.subject if e.subject<0 else e.source
+	if start==0 or start==engine.OWNER: return false
+	var at: Vector2 = e.get("subject_at",e.pos) if e.subject<0 else e.pos
+	if not at.is_finite(): return false
+	if not e.has("linked"): e.linked = {}
+	e.linked[rid] = Links.connected(engine,root,start,q.group,q.hops,q.limit,at)
+	return true
+
 static func _select(engine, root: Dictionary, rid: int, r: Dictionary, e: Dictionary) -> Array:
 	var q: Dictionary = r.select
 	var result := []
@@ -116,7 +130,10 @@ static func _select(engine, root: Dictionary, rid: int, r: Dictionary, e: Dictio
 				if root.edges[id].def.relation == "pair": return [Links.other(root.edges[id], h)]
 			return []
 		"connected":
-			return Links.connected(engine, root, e.subject if e.subject < 0 else h, q.group, q.hops, q.limit)
+			if not e.get("linked",{}).has(rid):
+				engine.fail("LINK_ORIGIN")
+				return []
+			return e.linked[rid].filter(func(id):return engine.exists(id))
 		"endpoints":
 			if root.edges.has(h): return [root.edges[h].a, root.edges[h].b]
 			return []
@@ -235,7 +252,7 @@ static func schedule(engine, root: Dictionary, rid: int, e: Dictionary) -> void:
 			if waiting + root.per_source.get(token, 0) >= r.each*r.repeat: break
 			if root.per_rule.get(rid, 0) + root.per_rule.get(-rid, 0) >= engine.spell.bounds.rules[rid-1].quota: break
 			if (r.has("hit_number") and e.get("hit_number",0)!=r.hit_number): continue
-			if r.select.kind!="near" and e.name not in ["timer", "spawn", "distance", "phase", "return", "turn", "threshold", "release"] \
+			if r.select.kind not in ["near","connected"] and e.name not in ["timer", "spawn", "distance", "phase", "return", "turn", "threshold", "release"] \
 					and not _filters(engine, root, r, emission, e.subject): continue
 			root.per_source[key] = waiting+1
 			root.per_rule[-rid] = root.per_rule.get(-rid, 0)+1

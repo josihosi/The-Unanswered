@@ -118,8 +118,12 @@ func exists(h: int) -> bool:
 
 func pos(h: int) -> Vector2:
 	if h == OWNER: return world.caster
-	if h < 0: return world.foes[-h].pos
-	return bodies[h].pos
+	if h < 0 and world.foes.has(-h): return world.foes[-h].pos
+	if h > 0 and bodies.has(h): return bodies[h].pos
+	# Optional lookups use exists(). A required position that cannot be
+	# resolved invalidates the run and the trial, never a default origin.
+	fail("MISSING_POSITION")
+	return Vector2.INF
 
 func observe(handle: int, kind: String, instance := 0) -> void:
 	if monitor and instance: monitor.note(instance,kind)
@@ -659,7 +663,15 @@ func _scheduled(rid: int, age: int, source: Dictionary, type: int) -> void:
 	publish(e)
 
 func publish(e: Dictionary) -> void:
-	if stopped or rules(e.type, e.name).is_empty(): return
+	if stopped or not roots.has(e.root): return
+	var listeners := rules(e.type,e.name)
+	if listeners.is_empty(): return
+	for rid in listeners:
+		if d.rules[rid-1].select.kind!="connected" or e.get("required",rid)!=rid: continue
+		if not Actions.available(self,roots[e.root],rid,e.source): continue
+		if not Actions.snapshot_links(self,roots[e.root],rid,e):
+			fail("LINK_ORIGIN")
+			return
 	_todo.append({"kind": "emit", "root": e.root, "event": e})
 
 func dispatch(e: Dictionary) -> void:

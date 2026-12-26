@@ -51,18 +51,27 @@ static func neighbors(root: Dictionary, node: int, group: int, segments: bool) -
 	result.sort_custom(func(a,b): return absi(a.id) < absi(b.id))
 	return result
 
-static func connected(engine, root: Dictionary, start: int, group: int, hops: int, limit: int) -> Array:
+# For a lethal event the arena has removed the enemy already. Its
+# snapshotted location is a point, never a live handle or damage target.
+static func connected(engine, root: Dictionary, start: int, group: int, hops: int, limit: int, origin := Vector2.INF) -> Array:
+	if not origin.is_finite():
+		if not engine.exists(start):
+			engine.fail("LINK_ORIGIN")
+			return []
+		origin = engine.pos(start)
 	var result := []
 	var frontier := [start]
 	var seen := {start: true}
-	var origin: Vector2 = engine.pos(start)
 	for hop in hops:
 		var next := []
 		for member in frontier:
 			var adjacent := neighbors(root, member, group, false)
 			engine.inspections += adjacent.size()
+			var at: Vector2 = origin if member==start else engine.pos(member)
 			for entry in adjacent:
 				if seen.has(entry.id) or not engine.exists(entry.id): continue
+				var edge: Dictionary = root.edges[entry.via]
+				if at.distance_to(engine.pos(entry.id))>edge.def.span: continue
 				next.append(entry.id)
 				seen[entry.id] = true
 		next.sort_custom(func(a, b):
