@@ -39,7 +39,7 @@ const TRAITS := ["pierce","repeat_on_contact","destructible","grow_as_it_flies",
 	"grow_after_collecting","extend_until_miss","faster_after_return","gain_speed_on_wall","in_front","parallel_row",
 	"single_file","smaller","larger","delay_half_second","delay_one_second"]
 const LIMITS := ["appearance_only","custom_audio","terrain","world_time","new_controls","persistent_inventory",
-	"unlimited_duration","outside_actor","unsupported_condition","unsupported_action","reduced_count","approximate_motion"]
+	"unlimited_duration","outside_actor","unsupported_condition","unsupported_action","reduced_count","approximate_motion","slower_recharge"]
 const TIMINGS := ["quick","far","lasting","wide"]
 const AUTOMATIC := "natural"
 

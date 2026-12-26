@@ -13,11 +13,13 @@ const Bindings := preload("res://scripts/spells/SpellBindings.gd")
 const Refiner := preload("res://scripts/prayer/DesignRefiner.gd")
 const Actions := preload("res://scripts/spells/ActionPlan.gd")
 const Proof := preload("res://scripts/spells/ActionProof.gd")
+const Correction := preload("res://scripts/spells/ActionCorrection.gd")
 const REVIEW := ["compose","compose_action","retune_action","adjust_cast","refine"]
 const CADENCES := ["adaptive","1s","2s","3s","4s","5s","6s"]
 const EFFECTS := ["damage","slow","push","pull","stun","burn","fear","panic","charm","shrink","transfigure"]
 const ELEMENTS := ["neutral","ember","frost","venom","storm"]
 const DESCRIPTIONS := {
+	"accept_adjustment":"Accept precisely the listed changes to the last sketch. Keeps its art, actions, exclusions and adds the shown limitation. No behavior or offer yet. Choose sketch_action instead if the changes lose the main idea.",
 	"sketch_action":"Start here. State the distinctive action, who does it and what happens next. Include every defining condition. Use natural for unstated movement, adaptive for recharge. Draw the first actor. The engine prices compatible combinations.",
 	"compose_action":"Use the drawing handle. Choose actual reach, speed, hit count and lifetime together via one returned profile. Set affinity and any child artwork in order. Affinity only colors an effect. This builds and fights with the design.",
 	"retune_action":"One chance to improve a missed interaction using another checked speed, reach or lifetime. Keep all actors and effects. If it loses a proven part the first proposal survives.",
@@ -36,7 +38,9 @@ For safe fantasy requests, propose a smaller playable version if needed. Retain 
 
 static func instructions(names: Array) -> String:
 	var result := INSTRUCTIONS
-	if "sketch_action" in names:
+	if "accept_adjustment" in names:
+		result += "\nA priced local change is available. Check it against the wish. If the defining action remains, accept_adjustment now, then compose_action and offer. Otherwise give a corrected sketch_action preserving the central request. Never repeat a rejected sketch."
+	elif "sketch_action" in names:
 		result += """
 Start with sketch_action. Keep the defining VERB even for an odd object. Decide what must happen to whom, where, what causes it, and what changes afterward. Express these relationships directly. Put unsupported requests in cannot_do and keep a meaningful playable version. Use sketch only for links or custom stages, precision_cast only for gates, sharing, custom channels or copying a prior spell.
 An actor is a visible thing. Its motion moves that thing. hero moves or protects the player. foes acts on enemies touching it. [] means no enemy effect. Avoid damage excludes enemy harm. Spells never hurt their owner. knock_away repels from an actor, push_away_from_me repels from the hero. push_along_aim sends several foes one way. move_opposite propels YOU opposite aim. chase_this_actor diverts nearby foes to pursue a familiar or area. scare_away makes them flee. Theirs and the actor's emotions differ.
@@ -128,6 +132,7 @@ static func _composition(handle: int, wire: bool, avoid := []) -> Dictionary:
 static func schema(name: String, handle: int, wire := false, count := 4, avoid := [], profiles := []) -> Dictionary:
 	var timing := {"trigger":C._enum(["invoke","hurt"] if "automatic" in avoid else ["auto","invoke","hurt"]),"cadence":C._enum(CADENCES)}
 	match name:
+		"accept_adjustment": return C._object({"adjustment":C._enum([handle])})
 		"sketch_action": return Actions.schema(timing,_motif(),wire,avoid)
 		"compose_action": return Actions.compose_schema(handle,_motif(),profiles,count-1,wire)
 		"retune_action": return C._object({"proposal":C._enum([handle]),"profile":C._enum(Actions.TIMINGS if profiles.is_empty() else profiles)})
@@ -271,12 +276,27 @@ static func facts(d: Dictionary) -> Dictionary:
 		rules.append(summary)
 	return {"forms":forms,"triggers":rules}
 
+static func adjustment(draft: Dictionary, requirements: Dictionary, revision: int, number: int,
+		args: Dictionary, problem: Dictionary, prior: Dictionary) -> Dictionary:
+	# Suggestions have no authority to issue an offer or erase an exclusion.
+	# Only priced and fully validated changes reach the next decision.
+	if not check("sketch_action",0,args).is_empty(): return {}
+	var alternative := Correction.suggest(args,problem)
+	if alternative.is_empty(): return {}
+	var result := edit(draft,requirements,revision,"sketch_action",alternative.args,prior)
+	if not result.ok: return {}
+	result.plan.actions.adjusted_by = alternative.reason
+	result.feedback.adjustment = number
+	return {"number":number,"staged":result,"public_info":{"adjustment":number,"changes":alternative.changes,
+		"limitation":alternative.limitation,"available_profiles":result.plan.profiles.duplicate()}}
+
 static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: String, args: Variant, prior: Dictionary) -> Dictionary:
 	var error := check(name,plan.get("handle",0),args,plan)
 	if not error.is_empty():
 		if name=="precision_cast" and error.get("field")=="cooldown" and error.code=="OPTION":
 			return _reject({"code":"COOLDOWN_GRID"})
 		return _reject(error)
+	if name=="accept_adjustment": return _reject({"code":"PHASE"})
 	if name=="precision_cast": return Compiler.edit(draft,"set_cast",args,prior)
 	if name=="draw_figure":
 		var fitted := Layout.layout(args)

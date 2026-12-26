@@ -135,7 +135,8 @@ static func used_handles(history: Array, terminal: Dictionary) -> bool:
 		seen[item.id] = true
 		if not item.feedback.get("ok",false): continue
 		match item.name:
-			"sketch","sketch_action":
+			"sketch","sketch_action","accept_adjustment":
+				if item.name=="accept_adjustment" and (not item.args.get("adjustment",0) or item.args.adjustment!=item.feedback.get("adjustment")): return false
 				if not item.feedback.has("silhouette"): return false
 				sketch = item.feedback.get("drawing",0)
 				proposal = 0

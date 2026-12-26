@@ -316,6 +316,7 @@ static func _feature(key: String) -> String:
 	if key.ends_with("_source"):
 		return say("activation ","срабатывание ")+term(key.trim_suffix("_source"))
 	var special := {
+		"slower_recharge":["the shorter cooldown","короткую перезарядку"],
 		"appearance_only":["the full appearance","точный внешний вид"],"world_time":["a change to time of day","смену времени суток"],
 		"terrain":["changes to the arena floor","изменение арены"],"new_controls":["new controls","новое управление"],
 		"persistent_inventory":["new inventory items","новые предметы"],"unlimited_duration":["an unlimited duration","бесконечное действие"],
@@ -438,6 +439,20 @@ static func _interaction(need: Dictionary) -> String:
 	elif need.when!="any": phrases.append(_guard(need.when))
 	return " · ".join(phrases)
 
+static func change_note(reason: String) -> String:
+	match reason:
+		"UNUSED_BODY","NO_PARENT": return say("The next form comes from its parent when it appears.","Следующая форма появится из первой при её создании.")
+		"NO_FLIGHT": return say("It travels in an arc before the landing effect.","Сначала оно пролетит по дуге, затем сработает приземление.")
+		"RECLAIM_SITE": return say("It stays where you leave it until you return or it fades.","Оно останется на месте до твоего возвращения или исчезновения.")
+		"PAIR_CENTER": return say("The field stays between the two starting positions.","Поле останется посередине между двумя исходными позициями.")
+		"NO_DAMAGE": return say("Any nearby defeat can trigger it, including another weapon’s kill.","Оно сработает при гибели врага рядом, в том числе от другого оружия.")
+		"NO_TRIGGER_FOE","FOLLOWUP_TARGET","NEED_HITS": return say("Its response starts on first contact.","Ответ начнётся при первом касании.")
+		"FIXED_GESTURE": return say("It uses the weapon’s own stroke.","Оружие выполнит привычный удар.")
+		"TURN_CONFLICT": return say("It keeps its initial direction.","Оно сохранит начальное направление.")
+		"CHOICE_COUNT": return say("These steps form one cast.","Все этапы входят в одно заклинание.")
+		"OVER_POWER","OVER_OVERLAP": return say("I adjusted the time between casts.","Я изменил время между применениями.")
+	return ""
+
 static func caution(report: Dictionary, detailed := false) -> String:
 	var missing := PackedStringArray()
 	var limits: Array = report.get("limits",[])
@@ -453,6 +468,7 @@ static func caution(report: Dictionary, detailed := false) -> String:
 			subject = "%s %d · %s"%[source,absi(item[0]),subject]
 		if not unconfirmed.has(subject): unconfirmed.append(subject)
 	var parts := PackedStringArray()
+	if report.has("adjusted_by"): parts.append(change_note(report.adjusted_by))
 	if "no_boss" in limits:
 		parts.append(say("Boss-only effects won’t trigger next wave.","В следующей волне нет босса, эффекты против него не сработают."))
 	if "no_shots" in limits:

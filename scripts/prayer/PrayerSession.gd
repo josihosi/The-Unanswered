@@ -36,6 +36,7 @@ var offers := []
 var _offer_origins := []
 var _offer_plans := []
 var _plan := {}
+var _adjustment := {}
 var _limitation := ""
 var selected := -1
 var attempt := 0
@@ -169,6 +170,7 @@ func _lock_intent(plan: Dictionary) -> void:
 
 func _clear_turn() -> void:
 	_plan = {}
+	_adjustment = {}
 	_checked_gaps = {}
 	_limitation = ""
 	_context = {}
@@ -369,6 +371,9 @@ func _make_ticket() -> Dictionary:
 
 func _surface(left: int) -> Dictionary:
 	if _page=="design":
+		if not _adjustment.is_empty() and left>=3 and _plan.is_empty():
+			# Only the very next decision can adopt an uncommitted suggestion.
+			return {"names":["accept_adjustment","sketch_action","decline"],"sections":[]}
 		var revising := mode in ["reply","continue"] and accepted==0
 		# A no-op repair cannot invalidate a previously tested composition
 		# in the same wish. An unchanged prior card is still not an edit.
@@ -413,6 +418,7 @@ func _next() -> void:
 	if "compose_action" in _legal or "retune_action" in _legal:
 		request.parts = 1+_plan.actions.then.size()
 		request.profiles = _plan.profiles.duplicate()
+	if "accept_adjustment" in _legal: request.handle = _adjustment.number
 	provider.submit(_ticket.duplicate(),request,_legal.duplicate())
 	changed.emit()
 
@@ -438,6 +444,15 @@ func _complete(ticket: Dictionary, reply: Dictionary) -> void:
 		_fail("BAD_RESPONSE")
 		return
 	_used[reply.id] = true
+	var pending := _adjustment
+	_adjustment = {}
+	if reply.name=="accept_adjustment":
+		if pending.is_empty() or not Design.check(reply.name,pending.number,reply.args).is_empty():
+			_feedback(reply,{"ok":false,"feedback":{"ok":false,"code":"STALE_ADJUSTMENT",
+				"hint":"That change was not accepted. Start a corrected sketch_action."}})
+			return
+		_feedback(reply,pending.staged)
+		return
 	if reply.name=="browse":
 		var err := C.validate("browse",reply.args)
 		if err.is_empty() and reply.args.section not in _sections: err = {"code":"SECTION","allowed":_sections}
@@ -506,12 +521,26 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 			if reply.name=="precision_cast": _context.previous_launch = _previous_launch(false)
 			if result.has("plan"):
 				_plan = result.plan
-				if reply.name in ["sketch","sketch_action"]: _lock_intent(_plan)
+				if reply.name in ["sketch","sketch_action","accept_adjustment"]: _lock_intent(_plan)
 				_page = "design"
 			_record_evidence(reply,feedback)
 	else:
 		repairs += 1
 		_limitation = feedback.get("code","")
+		if reply.name=="sketch_action" and _plan.is_empty() and Design.check(reply.name,0,reply.args).is_empty():
+			# A rejected sketch cannot grant mechanics, change the drawing
+			# or lift a ban. Explicit exclusions survive corrections.
+			var protected: Array = _requirements.get("avoid",[]).duplicate()
+			for key in reply.args.avoid:
+				if key not in protected: protected.append(key)
+			if not protected.is_empty():
+				_requirements.avoid = protected
+				feedback.keep_excluded = protected.duplicate()
+			if turn_limit-decisions>=3:
+				_adjustment = Design.adjustment(draft,_requirements,revision,_wish_calls,reply.args,feedback,book.history)
+				if not _adjustment.is_empty():
+					feedback.proposed = _adjustment.public_info
+					feedback.hint = "Use accept_adjustment if these changes preserve the main action. Otherwise revise sketch_action."
 		if reply.name=="compose_action" and _limitation in ["NO_PAYOFF","OUTLIER","UNPAID_BANK"] and _plan.has("profiles"):
 			_plan.profiles.erase(reply.args.profile)
 			feedback.other_profiles = _plan.profiles.duplicate()
@@ -544,10 +573,13 @@ func _record_evidence(reply: Dictionary, feedback: Dictionary) -> void:
 	# Keep only accepted reference edges. A new sketch starts a fresh proof.
 	var item := {"id":reply.id,"name":reply.name,"model":reply.get("model",""),"args":{},"feedback":{"ok":true}}
 	match reply.name:
-		"sketch","sketch_action":
+		"sketch","sketch_action","accept_adjustment":
 			_evidence = []
 			item.feedback.drawing = feedback.drawing
 			item.feedback.silhouette = feedback.silhouette
+			if reply.name=="accept_adjustment":
+				item.args.adjustment = reply.args.adjustment
+				item.feedback.adjustment = feedback.adjustment
 		"compose","compose_action","adjust_cast","refine","retune_action":
 			var ref := "drawing" if reply.name in ["compose","compose_action"] else "proposal"
 			item.args[ref] = reply.args[ref]
@@ -671,6 +703,7 @@ func _balanced(proof: Dictionary) -> void:
 	if _requirements.has("actions"):
 		var check := Design.Proof.assess(_requirements.actions,proof.witness)
 		checked.action_check = check
+		if _requirements.actions.has("adjusted_by"): checked.adjusted_by = _requirements.actions.adjusted_by
 		for lack in check.unverified:
 			if lack not in checked.not_confirmed: checked.not_confirmed.append(lack)
 			caveats.append(lack[1])

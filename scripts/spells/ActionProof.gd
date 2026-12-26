@@ -23,7 +23,7 @@ const TRAIT_PROOF := {"pierce":"pierce","repeat_on_contact":"repeat","destructib
 	"delay_one_second":"later","delay_half_second":"later"}
 const GAPS := {"appearance_only":"shape","custom_audio":"effect","terrain":"effect","world_time":"timing","new_controls":"timing",
 	"persistent_inventory":"history","unlimited_duration":"timing","outside_actor":"target","unsupported_condition":"timing",
-	"unsupported_action":"effect","reduced_count":"scale","approximate_motion":"motion"}
+	"unsupported_action":"effect","reduced_count":"scale","approximate_motion":"motion","slower_recharge":"timing"}
 
 static func _required(contract: Dictionary, a: Dictionary, i: int) -> Array:
 	var required := []
