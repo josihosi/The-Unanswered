@@ -52,7 +52,45 @@ static func column(pixels: PackedByteArray, x: int) -> int:
 		if pixels[32*y+x]: total += 1
 	return total
 
+func _landmarks(t) -> void:
+	var feature := [V.detail("ornament","facets","center","still","glow","large")]
+	var silhouettes := {}
+	for shape in ["diamond","rectangle"]:
+		var base: Dictionary = V.sketch("invoke",shape,"fly","prism",feature).figure
+		var proposal := Layout.layout(base,"facets")
+		var atlas := Raster.raster(proposal.drawing)
+		var pixels: PackedByteArray = atlas.tracks.idle[0].pixels
+		silhouettes[shape] = pixels
+		t.check(proposal.drawing.parts[0].shape==shape and atlas.metrics.bounds[2]-atlas.metrics.bounds[0]>=20,
+			"keep the structural outline under a finish "+shape)
+		t.check(atlas.tracks.impact[1].pixels!=pixels,"real hit track keeps a separate key pose "+shape)
+	t.check(column(silhouettes.diamond,6)<column(silhouettes.diamond,16)/2 and
+		column(silhouettes.rectangle,6)==column(silhouettes.rectangle,16),"sloping shoulders versus squared shoulders")
+	var components := [V.detail("eye","ellipse","eye_pair","blink","dark","small"),
+		V.detail("head","ellipse","top","breathe","accent"),V.detail("wing","plume","upper_pair","flap","glow","large"),
+		V.detail("limb","capsule","feet_pair","stride","dark")]
+	var sketch: Dictionary = V.sketch("auto","capsule","fly","amber",components).figure
+	var prior := sketch.duplicate(true)
+	var outcome := Layout.layout(sketch,"paired_wings")
+	var art: Dictionary = outcome.drawing
+	var atlas := Raster.raster(art)
+	t.check(sketch==prior and art.parts[1].role=="head" and art.parts[2].role=="eye" and
+		art.parts[2].parent==2 and art.parts[2].mirror=="part","link eyes supplied before the face without editing the input")
+	t.check(art.parts[1].y<=-6 and art.parts[4].y>=6 and art.parts[3].x>=7 and art.parts[3].mirror=="part",
+		"room above head, behind wings and below feet")
+	t.check(atlas.tracks.fly[1].pixels!=atlas.tracks.fly[3].pixels and
+		atlas.tracks.idle[0].pixels!=atlas.tracks.idle[2].pixels,"wing stroke and blink survive placement")
+	var decal: Dictionary = V.sketch("auto","rectangle","fly","linen",[V.detail("ornament","star","center","still","glow","huge")]).figure
+	var stamp := Layout.layout(decal)
+	t.check(stamp.drawing.parts[1].h<=stamp.drawing.parts[0].h-4,"an oversized emblem leaves bare edges")
+	var shaft := [V.detail("grip","capsule","back","still","dark"),V.detail("edge","fork","front","extend","accent","large")]
+	var implement: Dictionary = V.sketch("auto","taper","bank","scarlet",shaft).figure
+	var tool := Raster.raster(Layout.layout(implement,"broad_head").drawing)
+	t.check(tool.tracks.action[1].sockets.emit[0]>tool.tracks.action[0].sockets.emit[0] and
+		tool.tracks.action[1].sockets.grip==tool.tracks.action[0].sockets.grip,"extend the active end on the action frame without moving the grip")
+
 func run(t):
+	_landmarks(t)
 	var contours := {}
 	var art := figures().merged(surfaces())
 	for key in art:

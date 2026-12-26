@@ -27,6 +27,31 @@ static func _implement(art: Dictionary,sketch: Dictionary,key: String,step: int)
 	var end := _index(sketch,["edge","jaw","head","appendage","crest","tail","ornament","effect"])
 	var stem := _index(sketch,["shaft"])
 	var grip := _index(sketch,["grip"])
+	# A hanging accent has a different axis from a grip and working end.
+	# Retain the broad core instead of flattening it to a handle.
+	if end>0 and stem<0 and grip<0 and sketch.details[end-1].place in ["top","bottom"]:
+		var side := 1 if sketch.details[end-1].place=="bottom" else -1
+		var fringe: Dictionary = art.parts[end]
+		var upright: bool = sketch.aspect in ["tall","upright"]
+		_box(root,0,-3*side,19-step if upright else 23-step,11-step if upright else 13-step)
+		if upright: root.turn = 4 if side>0 else 12
+		_stroke(fringe)
+		if key=="fringed_end": fringe.shape = "fringe"
+		fringe.z = -1
+		fringe.turn = 4 if side>0 else 12
+		_box(fringe,0,10*side,11-step,7 if upright else 16-step)
+		for i in sketch.details.size():
+			if i+1==end or sketch.details[i].place!=sketch.details[end-1].place: continue
+			var mark: Dictionary = art.parts[i+1]
+			_box(mark,0,10*side,9-step,3)
+			mark.turn = fringe.turn
+		if upright:
+			for p in art.parts.slice(1):
+				var offset := Vector2(p.x,p.y).rotated(-root.turn*PI/8.0)
+				p.x = roundi(offset.x)
+				p.y = roundi(offset.y)
+				p.turn = posmod(p.turn-root.turn,16)
+		return true
 	if end<0 and key!="narrow_shaft":
 		var tip: Dictionary = root.duplicate()
 		tip.role = "appendage"
@@ -57,8 +82,12 @@ static func _implement(art: Dictionary,sketch: Dictionary,key: String,step: int)
 		if key=="fringed_end": tip.shape = "fringe"
 		elif tip.shape=="wedge" and wide: tip.turn = 8
 		elif tip.shape=="triangle": tip.turn = 12 if wide else 4
-		var height := (11 if wide else 9)+n-step
-		_box(tip,(10 if wide else 11)-step,0,10-step,height)
+		var height := (13 if wide else 9)+n-step
+		var reach := 9 if tip.pose=="extend" else (10 if wide else 11)
+		_box(tip,reach-step,0,10-step,height)
+		if tip.pose=="extend":
+			tip.phase = 0
+			tip.travel = 2 if step==0 else 1
 		tip.z = 2
 		for socket in art.sockets:
 			if socket.name=="emit": socket.part = end+1
@@ -132,6 +161,39 @@ const SPANS := {"open_bars":Vector2i(21,19),"courses":Vector2i(24,17),"facets":V
 static func _panel(art: Dictionary, sketch: Dictionary, key: String, step: int) -> bool:
 	var base: Dictionary = art.parts[0]
 	_stroke(base)
+	# Facets can describe the finish on a solid. Preserve the requested
+	# outer cut and aspect. The explicit facets primitive remains a panel.
+	if key=="facets" and base.shape in ["diamond","rectangle","trapezoid"]:
+		var dims := Vector2i(22,22)
+		if sketch.aspect in ["wide","slender","broad"]: dims = Vector2i(26,17)
+		if sketch.aspect in ["tall","upright"]: dims = Vector2i(17,26)
+		_box(base,0,0,dims.x-2*step,dims.y-2*step)
+		for i in sketch.details.size():
+			var p: Dictionary = art.parts[i+1]
+			if p.shape!="facets": continue
+			if sketch.details[i].place=="center":
+				_box(p,0,0,7,6)
+				if base.shape=="diamond": p.shape = "diamond"
+			elif sketch.details[i].place in ["front","back"]:
+				_box(p,(7 if p.x>=0 else -7),0,6,9)
+		return true
+	if key=="flared" and sketch.aspect in ["wide","slender","broad"] and _index(sketch,["grip","shaft"])>0:
+		var end := _index(sketch,["edge","effect"])
+		if end>0 and sketch.details[end-1].shape=="flared":
+			# Keep an end-mounted flare facing out along the chosen axis.
+			_box(base,-1,0,16-step,8)
+			base.turn = 8
+			var flare: Dictionary = art.parts[end]
+			_stroke(flare)
+			flare.turn = 4
+			_box(flare,-8,0,15-step,14-step)
+			for i in sketch.details.size():
+				if i+1==end: continue
+				var p: Dictionary = art.parts[i+1]
+				p.x *= -1
+				p.y *= -1
+				p.turn = (p.turn+8)%16
+			return true
 	var dims: Vector2i = SPANS[key]
 	base.shape = key
 	var shift := 2 if key in ["open_bars","flared"] and _index(sketch,["crest","head"])>0 else 0

@@ -2,7 +2,7 @@ extends RefCounted
 ## Pixel art is independent of every gameplay radius and damage calculation.
 ## Frames store ink indices 1..4. Zero is transparent.
 const Contract := preload("res://scripts/spells/SpellContract.gd")
-const VERSION := "joint-8"
+const VERSION := "joint-9"
 const Tiles := preload("res://scripts/spells/ShapeInk.gd")
 const X := [1024, 946, 724, 392, 0, -392, -724, -946, -1024, -946, -724, -392, 0, 392, 724, 946]
 const WAVE := [0, 1, 0, -1]
@@ -16,7 +16,7 @@ const PALETTES := {
 	"jade": [Color("286557"), Color("47b68a"), Color("b0fb74"), Color("f7ffd1")],
 	"rose": [Color("82315c"), Color("dd4c93"), Color("ff90c5"), Color("fff0f6")],
 	"gold": [Color("835718"), Color("da991d"), Color("ffe358"), Color("ffffe6")],
-	"ash": [Color("383448"), Color("675e74"), Color("c6bfce"), Color("fbf9ff")],
+	"ash": [Color("292538"), Color("8f849f"), Color("d9d6e2"), Color("fbf9ff")],
 	"scarlet": [Color("711934"), Color("cc2931"), Color("ff6853"), Color("ffede0")],
 }
 static var _cache := {}
@@ -146,6 +146,17 @@ static func _pixels(art: Dictionary, track: String, frame: int) -> Dictionary:
 					pigment = Tiles.paint(shape,u,v,pigment)
 					if not pigment: continue
 				elif not _inside(shape,u,v,p.w,p.h): continue
+				elif shape=="diamond" and mini(p.w,p.h)>=7 and art.size==32:
+					# Planes meet at an off-centre highlight. Follow the cut
+					# instead of banding the whole stone with parallel stripes.
+					if v< -0.25 and u<0: pigment = 4
+					elif v< -0.25: pigment = 3
+					elif absf(u+0.06)<0.43*(1.0-v): pigment = 2
+					elif v<0.04: pigment = 2 if u<0 else 4
+					else: pigment = 3
+				elif shape=="taper" and mini(p.w,p.h)>=5 and art.palette!="prism":
+					if v< -0.12: pigment = mini(4,pigment+1)
+					elif v>0.45: pigment = maxi(1,pigment-1)
 				elif art.palette=="prism" and p.ink>0:
 					# Split light on the object, so each part keeps its
 					# pattern when the joint rotates or animation advances.
@@ -191,13 +202,28 @@ static func _pixels(art: Dictionary, track: String, frame: int) -> Dictionary:
 					var layer: Dictionary = art.parts[part_id-1]
 					if layer.role=="eye" and layer.pose=="blink" and frame==2 and track=="idle": pass
 					elif layer.role=="eye":
-						if (top or left) and not (bottom or right): outline[index] = 4
-						elif not (top or left or bottom or right): outline[index] = 1
+						if top and left: outline[index] = 4
+						elif bottom or right: outline[index] = 1
+						elif top or left: outline[index] = 3
+						else: outline[index] = 1
+					elif layer.ink==0 and (top or left) and not (bottom and right):
+						# Isolate dark joints from their own dark outer stroke.
+						outline[index] = 3 if top else 2
+					elif layer.shape in ["splayed","flared","segments"] and top and not bottom:
+						outline[index] = maxi(3,pixels[index])
+					elif layer.shape=="diamond" and mini(layer.w,layer.h)>=7: pass
 					elif layer.shape in Tiles.PARTS or art.palette=="prism": pass
 					elif top and left: outline[index] = mini(4,pixels[index]+2)
 					elif (top and not bottom) or (left and not right): outline[index] = mini(4,pixels[index]+1)
 					elif (bottom and not top) or (right and not left): outline[index] = maxi(1,pixels[index]-1)
 					elif not (top or bottom or left or right) and pixels[index]==1: outline[index] = 2
+					# The atlas only plays these poses on an actual action or
+					# impact. Keep the edge dark and the landmark readable.
+					if frame==1 and layer.role!="eye":
+						if track=="impact" and (top or right) and not bottom:
+							outline[index] = 4
+						elif track=="action" and (top or left) and layer.role!="body":
+							outline[index] = mini(4,outline[index]+1)
 			elif (x > 0 and pixels[index-1]) or (x+1 < size_px and pixels[index+1]) \
 					or (y > 0 and pixels[index-size_px]) or (y+1 < size_px and pixels[index+size_px]):
 				outline[index] = 1

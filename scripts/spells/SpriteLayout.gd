@@ -149,7 +149,7 @@ static func _figure(sketch: Dictionary, slots: Array, fit: int) -> Dictionary:
 		if role=="head": p.z = 2
 		if role=="eye": p.z = 3
 		p.pose = detail.pose
-		p.phase = 0 if fit>=2 else (i%2)*2
+		p.phase = 0 if fit>=2 or p.pose=="extend" else (i%2)*2
 		p.travel = 0 if p.pose in ["still","blink","rotate"] else (2 if fit==0 else 1)
 		p.swing = (2 if fit==0 else 1) if p.pose in ["sway","stride","rotate","flap"] else 0
 		art.parts.append(p)
@@ -160,6 +160,121 @@ static func _figure(sketch: Dictionary, slots: Array, fit: int) -> Dictionary:
 	art.sockets.append_array([{"name":"emit","part":emitter,"x":0,"y":0},
 		{"name":"gaze","part":gaze,"x":0,"y":0},{"name":"trail","part":trail,"x":0,"y":0}])
 	return art
+
+# Reserve space for a face and separate the moving limbs from the torso.
+# The ordinary layout remains available if a requested combination clips
+# or occludes another joint in any of the action or recoil frames.
+static func _articulate(art: Dictionary, sketch: Dictionary, key: String, step: int) -> void:
+	if key not in ["free","paired_wings","legs","long_tail","curved_strip"]: return
+	var face := -1
+	var paired := key=="paired_wings"
+	var feet := false
+	for i in sketch.details.size():
+		var part: Dictionary = sketch.details[i]
+		if part.role=="head" and not part.place.ends_with("_pair"): face = i
+		if part.role=="wing" and part.place.ends_with("_pair"): paired = true
+		if part.role=="limb" and part.place in ["feet_pair","lower_pair"]: feet = true
+	if face<0: return
+	var root: Dictionary = art.parts[0]
+	var head: Dictionary = art.parts[face+1]
+	var landmark: Dictionary = sketch.details[face]
+	var top: bool = landmark.place=="top" or (key=="paired_wings" and landmark.place=="front" and
+		sketch.details.any(func(d):return d.role=="wing" and d.place.ends_with("_pair")))
+	var side := -1 if landmark.place.begins_with("back") else 1
+	var size := clampi(roundi(10*WEIGHT[landmark.size]),8,12)-step
+	if top:
+		root.y = 2
+		head.x = 0
+		head.y = -9
+	elif landmark.place in ["front","front_top","back","back_top"]:
+		head.x = side*(9-step)-root.x
+		head.y = -3 if feet or landmark.place.ends_with("_top") else -1
+	else: return
+	head.w = size
+	head.h = size-1
+	head.travel = mini(1,head.travel)
+	if feet: root.y = -1 if not top else 1
+	for i in sketch.details.size():
+		var d: Dictionary = sketch.details[i]
+		var p: Dictionary = art.parts[i+1]
+		match d.role:
+			"eye":
+				if i<face or d.place not in ["eye_pair","face"]: continue
+				p.parent = face+2
+				p.w = 3
+				p.h = 3
+				p.x = 2 if p.mirror!="none" else side
+				p.y = 0
+				p.z = 4
+			"wing":
+				if not paired or p.mirror=="none": continue
+				p.turn = 14 if top else 15
+				p.x = 9-step
+				p.y = -2 if top else -6
+				p.w = 12-step
+				p.h = 8-step
+				p.z = -2
+				p.travel = 2-step if p.pose=="flap" else 0
+				p.swing = 1 if p.pose!="still" else 0
+			"limb":
+				if d.place not in ["lower_pair","feet_pair"]: continue
+				p.x = 5
+				p.y = 8-step
+				p.turn = 3 if d.direction in ["auto","out"] else p.turn
+				p.w = 10-step
+				p.h = 5 if p.shape in ["segments","splayed"] else 4
+				p.swing = mini(1,p.swing)
+				p.travel = mini(2-step,p.travel)
+				p.z = -1
+			"ornament","crest":
+				if top and d.place=="top":
+					p.x = 0
+					p.y = -14+step
+					p.w = 10-step
+					p.h = 4
+					p.z = 3
+					p.turn = 0
+					p.travel = 0
+					p.swing = 0
+			"shell":
+				if d.place in ["center","back"] and (feet or paired):
+					p.x = -3*side
+					p.y = 0
+					p.w = 13-step
+					p.h = 10-step
+					p.z = 1
+	if top and paired:
+		root.w = 10
+		root.h = 14
+
+static func _inlay(art: Dictionary, sketch: Dictionary) -> void:
+	# Preserve an outer border around the identifying mark. A large
+	# emblem that spills over the edge makes a flat object look round.
+	var root: Dictionary = art.parts[0]
+	if root.shape not in ["trapezoid","rectangle","rimmed","diamond","ellipse","star"]: return
+	if not sketch.details.any(func(d):return d.role=="ornament" and d.place=="center"): return
+	if not sketch.details.all(func(d):return d.role in ["ornament","effect","edge","crest"]): return
+	if sketch.aspect in ["wide","broad"]:
+		root.w = 22
+		root.h = 15
+	elif sketch.aspect in ["tall","upright"]:
+		root.w = 15
+		root.h = 22
+	else: return
+	var pad := 5 if root.shape not in ["diamond","star"] else 7
+	for i in sketch.details.size():
+		var part: Dictionary = art.parts[i+1]
+		var d: Dictionary = sketch.details[i]
+		if d.role=="ornament" and d.place=="center":
+			var cap := mini(root.w,root.h)-pad
+			part.w = mini(cap,part.w)
+			part.h = mini(cap,part.h)
+			part.z = 2
+		elif d.role=="edge" and d.place in ["top","bottom"] and part.shape=="line":
+			part.turn = 0
+			part.y = (root.h/2-1)*(-1 if d.place=="top" else 1)
+			part.w = root.w-2
+			part.h = 3
 
 static func _spread(art: Dictionary,slots: Array) -> void:
 	# Multiple requested layers may want the same face socket. Last resort
@@ -190,6 +305,13 @@ static func _spread(art: Dictionary,slots: Array) -> void:
 static func layout(sketch: Dictionary, emphasis := "free") -> Dictionary:
 	# Input has passed DesignTools.check. Host-generated joints still pass
 	# the same per-pose visibility, world size and attachment validation.
+	# An eye can be supplied before the head in the semantic sketch. Move
+	# the head first in the physical hierarchy so the eye can follow it.
+	var eye: int = sketch.details.find_custom(func(d):return d.role=="eye" and d.place in ["face","eye_pair"])
+	var head: int = sketch.details.find_custom(func(d):return d.role=="head" and not d.place.ends_with("_pair"))
+	if eye>=0 and head>eye:
+		sketch = sketch.duplicate(true)
+		sketch.details.insert(eye,sketch.details.pop_at(head))
 	var slots := _positions(sketch.details)
 	if slots.size()!=sketch.details.size(): return {"code":"LAYOUT"}
 	var tries := 5 if emphasis=="free" else 8
@@ -199,6 +321,8 @@ static func layout(sketch: Dictionary, emphasis := "free") -> Dictionary:
 		var art := _figure(sketch,slots,mini(fit,3))
 		if fit==4: _spread(art,slots)
 		if preferred and not preload("res://scripts/spells/SpriteEmphasis.gd").fit(art,sketch,emphasis,fit): continue
+		if not preferred and fit<2: _inlay(art,sketch)
+		if fit<2: _articulate(art,sketch,emphasis if preferred else "free",fit)
 		var image := Raster.raster(art)
 		if image.has("code"): continue
 		var positions := []
