@@ -65,22 +65,22 @@ Choose from the priced profiles. Prefer reach and lasting contact for sustained 
 		result += "\nCompare the resolved actions to the wish. Is it the right actor doing the right thing to the right recipient, in the right order and direction? Only for a material mismatch or requested change, use amend_action once. Otherwise proceed directly. Do not change a distinctive action to ordinary damage."
 	if "compose" in names:
 		result += """
-Honor binding_rules and interactions first. Part 1 is main. Parts 2–4 are reactions in list order. Each binding overrides that one setting, so include the right form and contact and leave redundant options out. Include every required part. Link the payoff to its real cause. Avoid unrelated extra forms. Affinity and art alone do nothing.
-Parent timing: on_cast is independent. on_spawn fires from each parent at birth. on_touch is first contact, even for a passive sensor. on_hit fires per successful paid hit, sometimes_on_hit rolls 50% per such hit. on_defeat follows a kill. drop_three or drop_five emits at intervals along the parent's path. Use fixed pools for persistent ground effects. Pins are passive. A passive form needs a utility, children or connections. Pulses spread once nodes are placed or after their maker expires.
-Closing_sweep is exactly two blades closing inward to a common point. Use between_foes with one fixed field to affect exactly two nearby ordinary foes. Touch 2 with pull and force to draw them together.
-Aim nearest for attacks or cursor without a foe. Away opposes nearest threat, backward opposes movement. follow_owner sticks to hero, follow_behind pursues behind. For a follow-up aim same_foe or another_foe. Homing follows, strongest ranks by HP, locked never switches. Bounce redirects on impact, relay pauses then hands off to unvisited foes. Both need 2–4 hits. on_last_hit means the declared hit count. For stages start straight or homing, then change up to twice before expiry, return last.
-Use lob to fly up and descend, fall to drop from above. Both land after 24–42 ticks at cursor or chosen foe, up to 480 px. Contact begins on landing. on_land is independent of hitting anyone. Use only disk forms, no attachment. For 2–3 parallel copies use placement row across aim or column along it. For a group ahead choose row, offset 60, follow_owner.
-Ticks 60/s. Brief, medium, lasting are 48,90,150 ticks except blades. delay precedes creation. attach source rides parent, victim follows a foe on cast or contact. For sustained damage to one foe choose fixed, victim_only and repeat. Retrace on_expiry of one brief or medium form. Reaction art can reuse, recolor, draw an accent or use a distinct figure.
-options=[] unless needed. One utility per form. Barrier protects during life. Veil on a fixed or follow_owner field hides you from a few ordinary foes while inside. They pursue your last seen position, still dangerous on contact. refill_barrier alone collects crystals to repair itself. Restore heals on creation. Drain requires a paid hit and physical return. Dash moves hero along aim for 6 ticks. Recoil pushes the hero opposite the attack. Glide carries the hero along aim for 48 ticks. None grants immunity. Backtrack reverses recent footsteps and needs walking. Exchange swaps with an ordinary foe. Retrieve collects materials.
-Ordinary foes can flee (fear), zigzag (panic), join your side and attack once (charm), shrink to half size and lose attacks, transfigure into an immobile harmless version of the hitting part’s artwork, or be stunned. These wear off and bosses resist. One per hit. Capture and vitality require companions. convert_defeat raises an ally. on_destroyed needs real HP loss. Intercept needs a companion or disk field. on_first_block follows first absorption or interception.
-Walls require straight disk motion. on_wall means the form hit a wall. on_slam needs push or pull forcing a foe to a wall. Ramp changes speed, radius or melee reach. Distance is actual flight this cast. hit_streak extends the next melee strike until a miss. widen_on_move and tighten_on_move adjust an orbit continuously.
-For alternatives put choice on main. Each on_cast becomes an alternative. Sequence cycles, seeded varies reproducibly, manual switches A/B with shared cooldown. only_if guards creation or contact. Approaching and retreating refer to PLAYER walking, never enemy motion. A fixed ambush activates by ordinary contact without a guard. For proximity at the emitter use source_clear (zero foes within 96 px) or source_near. on_reclaim removes a fixed or landed parent when the player walks back to it after leaving. No automatic return. Still needs 18 ticks. Use largest for physical size. Strongest ranks HP. Avoid boss-only unless explicitly asked. When incoming_enemy_shots is false, interception does nothing next wave. For protection use barrier. For an explicitly requested specialty keep it and consider a separate ordinary payoff."""
+Honor binding_rules and interactions. Main=1, reactions=2–4 in order. Include every required part, correct form and contact. Bindings override individual options. Link each payoff to its real cause. Affinity and art alone do nothing.
+on_cast is independent. on_spawn follows each parent birth, on_touch first contact even passive, on_hit each paid hit, sometimes_on_hit 50% per hit, on_defeat a kill. drop_three/five emits along a path. Fixed pools persist. Passive forms including pins need utility, children or connections. Pulses spread after placement or maker expiry.
+closing_sweep closes two blades inward. between_foes + fixed field + touch 2 + pull + force draws two ordinary foes together.
+Aim nearest for attacks or cursor without a foe. Away opposes nearest, backward opposes movement. follow_owner sticks to hero, follow_behind trails. Follow up at same_foe or another_foe. strongest ranks HP, largest size, locked never switches. Bounce redirects on impact, relay pauses and transfers to unvisited foes. Both need 2–4 hits. on_last_hit needs full hit count. Stages start straight or homing, change up to twice, return last.
+lob rises then falls, fall drops from above. Unattached disks land after 24–42 ticks at cursor or foe within 480px. Contact starts there. on_land needs no hit. For 2–3 copies use placement row across aim or column along it. Group ahead via row, offset 60, follow_owner.
+60 ticks/s. Brief/medium/lasting=48/90/150 except blades. Delay creation. Attach source to ride parent, victim to follow a foe. Fixed + victim_only + repeat for sustained single-target damage. Retrace on_expiry of one brief or medium form.
+options=[] unless needed. One utility per form. Barrier absorbs hits, refill_barrier uses crystals. Veil on fixed or follow_owner field hides occupants from a few ordinary foes who pursue their last seen position and still hurt on contact. Restore heals at birth, drain on paid hit then physical return. Dash/glide move hero along aim for 6/48 ticks, recoil opposite. No immunity. Backtrack reverses recent walking. Exchange swaps with ordinary foe. Retrieve collects materials.
+One temporary control per hit, bosses resist. Fear flees, panic zigzags, charm recruits for one attack, shrink halves size and stops attacks, transfigure turns foes into harmless stationary copies of the hitting art. Capture and vitality need companions. convert_defeat raises an ally. on_destroyed needs HP loss. Intercept needs companion or disk field and incoming_enemy_shots. Prefer barrier for protection. on_first_block follows absorption or interception.
+Straight disks hit walls (on_wall). For on_slam push or pull a foe into a wall. Ramp speed, radius or reach with actual flight distance. hit_streak extends melee until a miss. widen_on_move/tighten_on_move change an orbit continuously.
+Choice on main treats on_cast parts as alternatives. Sequence cycles, seeded varies reproducibly, manual toggles A/B sharing recharge. only_if gates creation or contact. Approaching/retreating test HERO walking. Still needs 18 ticks. Fixed ambush uses contact without a guard. source_clear/near tests foes within 96px of emitter. on_reclaim removes a fixed or landed parent on walking back after leaving. Avoid boss-only unless requested. Pair situational effects with an ordinary payoff."""
 	if "adjust_cast" in names:
 		result += "\nUse adjust_cast for activation or recharge only. Copy the latest proposal number or editing.handle."
 	if "refine" in names:
 		result += "\nUse refine for small corrections including art, timing and targeting. Undo individual fields. Use open_composer for structural changes. A new sketch retains prior essentials and prohibitions."
 	if "offer" in names:
-		result += "\nCompare the actual evidence against each original phrase, including the subject, target, timing, order, quantity and exclusions. If a defining relationship can be fixed, amend before offering. In comparison, in reading order, use met only when the evidence and the player’s words agree. A tested plan can still miss the request. Report every substitution or other gap in omissions. Never guarantee unseen outcomes."
+		result += "\nCompare the actual evidence against each original phrase, including the subject, target, timing, order, quantity and exclusions. If a defining relationship can be fixed, amend before offering. If comparison is present, in reading order use met only when the evidence and the player’s words agree. A tested plan can still miss the request. Report every substitution or other gap in omissions. Never guarantee unseen outcomes."
 	if "retune_action" in names:
 		result += "\nUse retune_action if the missing action could work with more time or reach. Otherwise offer the checked part with omissions."
 	return result
@@ -232,22 +232,22 @@ static func surface(plan: Dictionary, changed: bool, left: int, error := "", rev
 	names.append_array(["ask","decline"])
 	return {"names":names,"sections":[]}
 
-static func _reject(error: Dictionary) -> Dictionary:
+static func _reject(error: Dictionary, action_words := false) -> Dictionary:
 	var reason := error.duplicate(true)
 	match reason.code:
 		"OVER_POWER","OVER_OVERLAP":
 			reason.hint = "Reduce copies or hits. No part of this group was saved."
 			if reason.get("min_cooldown",0)>0:
 				reason.hint += " If slower recharge is acceptable, restart with adaptive and disclose timing."
-		"OVER_HEAL10":
+		"OVER_HEAL10" when action_words:
 			reason.hint = "Each heal pays 4 HP, or 2 with divide_power. All repeated children share 8 HP per cast. Try up to three doses from a single emitter."
-		"OVER_BARRIER":
+		"OVER_BARRIER" when action_words:
 			reason.hint = "Use up to two 8 HP barriers, or three 4 HP barriers with divide_power. Refills also cost protection."
-		"OVER_COLLECTORS","OVER_RETRIEVALS":
+		"OVER_COLLECTORS","OVER_RETRIEVALS" when action_words:
 			reason.hint = "At most two collector instances including triggered children. Leave objects to reclaim with leave_until_recovered instead of collecting loot."
-		"UNUSED_BODY":
-			reason.hint = "This actor has no purpose. Give it a contact effect, a real hero benefit or a child triggered from it. Also_on_cast is a separate action. A periodic actor needs an ordinary cast to count."
-		"CAST_INTERVAL":
+		"UNUSED_BODY" when action_words:
+			reason.hint = "This actor has no effect. Give it contact, a hero benefit or a child triggered by when_parent_appears. also_on_cast is independent. A periodic actor needs an ordinary cast to count."
+		"CAST_INTERVAL" when action_words:
 			reason.hint = "Use an ordinary independent first cast, then a child with every_second_cast, every_third_cast or every_fourth_cast."
 		"OVER_HORIZON":
 			reason.hint = "Use briefer durations or earlier reactions. All effects must end by 8 seconds."
@@ -387,7 +387,7 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 		var staged := edit(draft,plan,revision,"sketch",outline,prior)
 		if not staged.ok: return staged
 		var prices := Actions.preview(contract,staged.draft.drawings[0],args.trigger,args.cadence,staged.plan.avoid)
-		if prices.has("code"): return _reject(prices)
+		if prices.has("code"): return _reject(prices,true)
 		staged.plan.actions = contract
 		staged.plan.profiles = prices.profiles.keys()
 		staged.feedback = {"ok":true,"drawing":handle,"silhouette":staged.feedback.silhouette,

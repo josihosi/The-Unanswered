@@ -34,6 +34,9 @@ func _pricing() -> void:
 		var first := D.edit(blank,{},0,"sketch_action",original,{})
 		t.check(not first.ok and first.feedback.get("code")==key,key+" distinct invalid dependency "+str(first.feedback.get("code")))
 		if first.ok: continue
+		if key=="UNUSED_BODY":
+			t.check("when_parent_appears" in first.feedback.hint and "on_spawn" not in first.feedback.hint,
+				"repair advice names the trigger available in the action editor")
 		var choice := D.adjustment(blank,{},0,7,original,first.feedback,{})
 		t.check(not choice.is_empty(),key+" suggests a priced change "+str(first.feedback))
 		if choice.is_empty(): continue
