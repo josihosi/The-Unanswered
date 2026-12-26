@@ -299,6 +299,39 @@ func _new_visit(allowance: int) -> void:
 	surface = prayer.audience
 	prayer.connect_btn.pressed.emit()
 
+func _previous() -> bool:
+	await _new_visit(18)
+	var prayer_text := "Weave a web that pulses."
+	speaker.plan(F.mesh())
+	await _submit(prayer_text)
+	if not await _await_offer("first wish"): return false
+	var first: Dictionary = s.current_offer()
+	prayer._menu.pressed.emit()
+	prayer.modes.new.pressed.emit()
+	await _frame()
+	t.check(s.phase=="ready" and not s.showing_offer() and not surface.find_child("Bind",true,false)
+		and not s.bind(false),"new wish has no actionable old offer")
+	speaker.script_calls = [["decline",{"reason":"scope"}]]
+	await _submit("A recipe from the kitchen.")
+	await Scripted.until(t,s,Session.WAIT)
+	var requests: int = speaker.requests
+	prayer._bind(first.id)
+	shop._try_spell(first.id)
+	var review = surface.find_child("PreviousWish",true,false)
+	t.check(s.phase=="declined" and review!=null and not s.bind(false) and shop.trial==null and not book.settled
+		and not surface.find_child("TrySpell",true,false) and not surface.find_child("Bind",true,false)
+		and prayer_text not in _labels(),"refusal cannot be mistaken for an offer")
+	if review==null: return false
+	review.grab_focus()
+	await _key(KEY_ENTER)
+	t.check(s.showing_offer() and s.current_offer().id==first.id and prayer_text in _labels()
+		and "Previous wish" in _labels() and speaker.requests==requests,"explicit review restores origin and verified offer locally")
+	surface.find_child("Bind",true,false).pressed.emit()
+	t.check(book.identity()==first.spell.data.id,"only the reopened offer can bind")
+	await Scripted.until(t,s,["upgrading"])
+	if s.phase=="choosing": s.skip()
+	return true
+
 func _adverse_packets() -> bool:
 	# Synthetic equivalents only. No live response or private prayer is stored.
 	await _new_visit(12)
@@ -469,6 +502,7 @@ func run(runner):
 	Ui.language = "en"
 	Ui.large = false
 	main.front.refresh()
+	if not await _previous(): return false
 	if not await _adverse_packets(): return false
 	await _reset_scene()
 	return true

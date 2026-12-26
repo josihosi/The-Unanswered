@@ -45,6 +45,7 @@ var _plan := {}
 var _adjustment := {}
 var _limitation := ""
 var selected := -1
+var reviewing := false
 var attempt := 0
 var turn := 0
 var round_index := 0
@@ -165,6 +166,7 @@ func close() -> void:
 	_offer_origins.clear()
 	_offer_plans.clear()
 	selected = -1
+	reviewing = false
 	notice = ""
 	axis = ""
 	changed.emit()
@@ -261,13 +263,15 @@ func pick_mode(value: String) -> bool:
 	_new_intent(_offer_plans[selected] if value=="counter" else (book.design if value=="reshape" else {}))
 	notice = ""
 	axis = ""
-	phase = "offered" if selected>=0 else "ready"
+	reviewing = value=="counter"
+	phase = "offered" if reviewing else "ready"
 	changed.emit()
 	return true
 
 func select(index: int) -> bool:
 	if not _current() or phase in WAIT or book.settled or index<0 or index>=offers.size(): return false
 	selected = index
+	reviewing = true
 	_new_intent(_offer_plans[index])
 	axis = ""
 	mode = "counter"
@@ -275,6 +279,14 @@ func select(index: int) -> bool:
 	notice = ""
 	changed.emit()
 	return true
+
+# The comparison history outlives a refusal or a new request. A saved
+# selection becomes actionable only after deliberately opening it again.
+func showing_offer() -> bool:
+	return phase=="offered" and selected>=0 and selected<offers.size()
+
+func previous_wish() -> String:
+	return _offer_origins[selected] if reviewing and showing_offer() else ""
 
 func current_offer() -> Dictionary:
 	return offers[selected] if selected>=0 and selected<offers.size() else {}
@@ -1243,6 +1255,7 @@ func _balanced(proof: Dictionary) -> void:
 		_offer_origins.pop_front()
 		_offer_plans.pop_front()
 	selected = offers.size()-1
+	reviewing = false
 	phase = "offered"
 	mode = "counter"
 	last_edit = call.name
@@ -1321,6 +1334,7 @@ func cancel() -> void:
 	_invalidate()
 	_clear_turn()
 	phase = _previous_phase
+	if showing_offer(): reviewing = true
 	mode = _previous_mode
 	axis = _previous_axis
 	notice = "CANCELLED"
@@ -1328,7 +1342,7 @@ func cancel() -> void:
 	focus_requested.emit("editor")
 
 func bind(confirm: bool) -> bool:
-	if not _current() or phase in WAIT or selected<0 or book.settled: return false
+	if not _current() or not showing_offer() or book.settled: return false
 	var offer := current_offer()
 	if not book.bind(offer.id,offer.edit,confirm): return false
 	book.design = C.freeze(_offer_plans[selected].duplicate(true))

@@ -78,7 +78,7 @@ func _ready() -> void:
 	hide()
 
 func _try_spell(id: String) -> void:
-	if trial!=null or not visible or _current_tab!="pray" or not GameManager.visit_open or prayer.waiting(): return
+	if trial!=null or not visible or _current_tab!="pray" or not GameManager.visit_open or not prayer.session.showing_offer(): return
 	var offer: Dictionary = prayer.session.current_offer()
 	if offer.get("id","")!=id or prayer.session.book.settled or prayer.confirm_id!="": return
 	trial = Trial.new()

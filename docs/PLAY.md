@@ -61,7 +61,9 @@ on its way out while you asked for a hit on the way back. Try it or ask
 for a change before accepting.
 When the deity asks which part to keep, describe the most important action.
 The same wish keeps its earlier restrictions through follow-up questions
-and redraws. **Options → New** starts a separate wish.
+and redraws. **Options → New** starts a separate wish. Your previous offer
+stays closed after a new request or refusal. Choose **Review previous wish**
+to read and try that spell again without using a call.
 
 To revise a spell, send another message while its card is open. You can change
 one part, then undo just one detail from that correction. For example, ask to

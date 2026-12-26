@@ -303,7 +303,7 @@ func _redraw_audience() -> void:
 	if session.book.settled:
 		_upgrade_view()
 	else:
-		if _messages.is_empty():
+		if _messages.is_empty() and not session.showing_offer():
 			audience.alignment = BoxContainer.ALIGNMENT_CENTER
 			if session.provider.capabilities().configured:
 				Ui.label(audience,Lines.greeting(),24,INK,true)
@@ -325,15 +325,19 @@ func _redraw_audience() -> void:
 				retry.disabled = not session.provider.enabled
 				var restart := Ui.button(recovery,"StartOver",Ui.lang("New wish","Новая просьба"),_mode.bind("new"),"quiet",16)
 				_focus_fallback = restart if retry.disabled else retry
-			elif session.selected>=0: _offer()
+			elif session.showing_offer(): _offer()
 			elif session.calls_left()==0 and session.provider.enabled:
 				if session.provider.remaining(1)>0:
 					_focus_fallback = Ui.button(audience,"FreshWish",Ui.lang("New wish","Новая просьба"),_mode.bind("new"),"quiet",16)
 				else:
 					Ui.label(audience,Ui.lang("No calls left in this session.","В этой сессии не осталось вызовов."),16,Ui.WARN,true)
-			elif session.book.equipped!=null and session.mode!="reply":
+			elif session.selected<0 and session.book.equipped!=null and session.mode!="reply":
 				Ui.label(audience,Ui.sentence("bound"),16,AMBER,true)
 				_card(session.book.equipped.data,false)
+			if session.selected>=0 and not session.showing_offer():
+				var previous := Ui.button(audience,"PreviousWish",Ui.lang("Review previous wish","Предыдущая просьба"),_select.bind(session.selected),"quiet",16)
+				previous.size_flags_horizontal = SIZE_SHRINK_BEGIN
+				if _focus_fallback==null: _focus_fallback = previous
 	set_process(not portrait.is_empty() and not GameManager.reduced_motion)
 	if not expanded:
 		_scroll_latest.call_deferred(weakref(audience))
@@ -354,6 +358,8 @@ func _offer() -> void:
 		for i in session.offers.size():
 			var label := Ui.sentence("previous" if i==0 else "latest")
 			Ui.button(top,"Compare"+str(i),label,_select.bind(i),"selected" if i==session.selected else "quiet",15)
+	if session.previous_wish()!="":
+		_bubble(true,session.previous_wish())
 	_card(o.spell.data,true)
 
 func _card(s: Dictionary, proposal: bool) -> void:
@@ -369,6 +375,8 @@ func _card(s: Dictionary, proposal: bool) -> void:
 	portrait = [icon,null,atlas,first]
 	var labels := Ui.column(row,3)
 	labels.size_flags_horizontal = SIZE_EXPAND_FILL
+	if proposal and session.reviewing:
+		Ui.label(labels,Ui.lang("Previous wish","Предыдущая просьба"),15,FAINT,true)
 	Ui.label(labels,Lines.spell_name(s),20,AMBER,true)
 	Ui.label(labels,Lines.cadence(s),16,FAINT,true)
 	var summary := Lines.brief(s)
@@ -408,7 +416,7 @@ func _select(index: int) -> void:
 	if session.select(index): focus_place("offer")
 
 func _bind(id: String) -> void:
-	if waiting() or session.book.settled or session.current_offer().get("id","")!=id: return
+	if not session.showing_offer() or session.book.settled or session.current_offer().get("id","")!=id: return
 	if session.book.equipped!=null and confirm_id!=id:
 		confirm_id = id
 		_refresh()
@@ -532,7 +540,7 @@ func _skip() -> void:
 func focus_default() -> void:
 	if session.book.settled: focus_place("upgrade")
 	elif session.mode=="reply": focus_place("editor")
-	elif session.selected>=0: focus_place("offer")
+	elif session.showing_offer(): focus_place("offer")
 	else: focus_place("editor")
 
 func focus_place(place: String) -> void:
