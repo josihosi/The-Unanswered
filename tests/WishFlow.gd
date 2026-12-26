@@ -104,6 +104,45 @@ func _subjects() -> void:
 	pair[2][1] = 1
 	t.check(Measure.assess(ask,{"episodes":[pair]},[1,2]).unconfirmed==[2],"another actor completing its turn is insufficient")
 
+func _interrupted() -> bool:
+	await _new_visit(C.MAX_DECISIONS)
+	var clauses := read([clause("foe","slow")])
+	speaker.script_calls = flow(clauses,V.sketch(V.act("projectile","seek",["slow"])),["met"])
+	speaker.failure_at = 4
+	speaker.pretty_echo = true
+	await _submit("Chill them")
+	if not await Scripted.until(t,s,["composing","checking"]): return false
+	t.check(s.phase=="failed" and s.mode=="continue" and s.notice=="DRAFT_SAVED" and not book.settled and s.current_offer().is_empty(),"late malformed response cannot forge an offer")
+	if s.notice!="DRAFT_SAVED": return false
+	await _frame()
+	t.check(speaker.requests==4 and not speaker.handled and "tested draft" in _labels(),"visible notice with no automatic retry or provider credit")
+	speaker.script_calls = [offer(["met"])]
+	await _submit("continue")
+	if not await _await_offer("resume after failed delivery"): return false
+	t.check(speaker.requests==5 and speaker.handled and speaker.valid_request and s.turn_limit==C.MAX_DECISIONS-4 and speaker.shapes.back().back()<25000,"resume checked chain with the remaining budget and compact tools")
+	return true
+
+func _retained_offer() -> bool:
+	await _new_visit(C.MAX_DECISIONS)
+	var clauses := read([clause("foe","slow"),clause("player","gain_energy")])
+	var idea := V.sketch(V.act("projectile","seek",["slow"]))
+	var turns := flow(clauses,idea,["met","missing"])
+	var amendment := {"bind_parts":[1,0],"drawing":2,"replace":{"kind":"first"},"action":idea.first}
+	turns.insert(3,["amend_action",amendment])
+	speaker.script_calls = turns
+	speaker.pretty_echo = true
+	await _submit("Slow them and give me some energy")
+	if not await _await_offer("offer after identical amendment"): return false
+	t.check(speaker.requests==5 and speaker.valid_request and speaker.handled and speaker.rejected.size()==1 and speaker.rejected[0].code=="UNCHANGED","no-op leaves the tested handle reachable")
+	t.check(speaker.last_feedback.next_tools==["offer","decline"] and speaker.last_feedback.proposal==2,"no repeated edit or clarification after failed amendment")
+	t.check(speaker.largest_echo<60000 and speaker.shapes.back().back()<14000,"safe bounded retries with indented provider echo")
+	t.check(s.current_offer().spell.data.style.fit=="approximate" and not book.settled,"terminal review still discloses limitations and requires acceptance")
+	var plan := {"actions":{},"behavior":{},"trial":{}}
+	var names: Array = V.D.surface(plan,true,15,"",true).names
+	t.check("offer" in names and "adjust_cast" in names and "compose" not in names and "sketch" not in names,"clarification on a checked spell stays on the small page")
+	t.check("offer" not in V.D.surface(plan,false,15,"UNCHANGED").names,"an unchanged counter request cannot reissue the previous offer")
+	return true
+
 func _repair() -> bool:
 	await _new_visit(C.MAX_DECISIONS)
 	var requests := read([clause("foe","slow","any","any","any",1,3),clause("player","gain_energy","any","after_previous","any",4)])
@@ -161,5 +200,7 @@ func run(runner):
 	_language()
 	_measure()
 	_subjects()
+	if not await _interrupted(): return false
+	if not await _retained_offer(): return false
 	if not await _repair(): return false
 	return await _wave()

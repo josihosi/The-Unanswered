@@ -412,7 +412,8 @@ func _surface(left: int) -> Dictionary:
 		var revising := mode in ["reply","continue"] and accepted==0
 		# A no-op repair cannot invalidate a previously tested composition
 		# in the same wish. An unchanged prior card is still not an edit.
-		var edited: bool = _start_draft!=draft and (_limitation!="UNCHANGED" or _plan.get("repair_once",false) or _plan.get("retry_fit",false))
+		var tested_actions := _plan.has("actions") and _plan.has("behavior") and _plan.has("trial")
+		var edited: bool = _start_draft!=draft and (tested_actions or _limitation!="UNCHANGED" or _plan.get("repair_once",false) or _plan.get("retry_fit",false))
 		var surface := Design.surface(_plan,edited,left,_limitation,revising)
 		if not _reading.is_empty() and not _attempted_fix and left>=3 and "offer" in surface.names and _plan.has("actions"):
 			surface.names.push_front("amend_action")
@@ -426,6 +427,17 @@ func _surface(left: int) -> Dictionary:
 	var surface := C.surface(legal,_page,left)
 	if "draw_sprite" in surface.names: surface.names.push_front("draw_figure")
 	return surface
+
+func _history() -> Array:
+	# The protocol is stateless. Never replay stale invalid edits as
+	# exemplars. Keep the latest error with its call, plus the complete
+	# accepted chain. Handles and request accounting remain visit-local.
+	var history := []
+	for i in _transcript.size():
+		var item: Dictionary = _transcript[i]
+		if _reading.is_empty() or item.feedback.ok or i==_transcript.size()-1:
+			history.append(item.duplicate(true))
+	return history
 
 func _next() -> void:
 	if not _current() or phase!="composing" or not _ticket.is_empty(): return
@@ -449,11 +461,11 @@ func _next() -> void:
 	_deadline = mini(_turn_deadline,Time.get_ticks_msec()+CALL_MSEC)
 	_legal = available.names
 	_sections = available.sections
-	var request := {"context":_context,"history":_transcript.duplicate(true),"sections":_sections,
+	var request := {"context":_context,"history":_history(),"sections":_sections,
 		"design":_page=="design","handle":_plan.get("handle",0),"avoid":_requirements.get("avoid",[]),
 		"parts":1+_plan.get("behavior",{}).get("reactions",[]).size()}
 	if "read_wish" in _legal:
-		request.context = {"indexed_words":Reading.numbered(_source),"mode":mode,"language":_language}
+		request.context = {"prayer":_source,"indexed_words":Reading.numbered(_source),"mode":mode,"language":_language}
 		request.word_count = Reading.words(_source).size()
 	elif not _reading.is_empty():
 		request.term_count = _reading.facts.essential.size()
@@ -573,17 +585,21 @@ func _complete(ticket: Dictionary, reply: Dictionary) -> void:
 		return
 	_feedback(reply,result)
 
+func _restore_checked() -> void:
+	if _retained.is_empty(): return
+	_plan = _retained.plan
+	draft = _retained.draft
+	_requirements = _retained.requirements
+	_checked_gaps = _retained.gaps
+	_evidence = _retained.evidence
+	_retained = {}
+
 func _feedback(reply: Dictionary, result: Dictionary) -> void:
 	var feedback: Dictionary = result.feedback.duplicate(true)
 	if not result.ok and not _retained.is_empty() and reply.name=="compose_action":
 		# A failed amendment cannot delete a previously priced, tested
 		# alternative. Restore its original handles and reference chain.
-		_plan = _retained.plan
-		draft = _retained.draft
-		_requirements = _retained.requirements
-		_checked_gaps = _retained.gaps
-		_evidence = _retained.evidence
-		_retained = {}
+		_restore_checked()
 		feedback = {"ok":false,"code":"KEPT_PROPOSAL","reason":feedback.get("code",""),
 			"proposal":_plan.handle,"wish_check":_plan.get("observations",{}),
 			"hint":"Use this retained proposal number. Offer the verified alternative with its original gaps."}
@@ -626,6 +642,9 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 				if not _adjustment.is_empty():
 					feedback.proposed = _adjustment.public_info
 					feedback.hint = "Use accept_adjustment if these changes preserve the main action. Otherwise revise sketch_action."
+		if reply.name=="amend_action" and _plan.has("trial") and draft!=_start_draft:
+			feedback.proposal = _plan.handle
+			feedback.hint = "The tested proposal is intact. Offer that proposal now with honest limitations."
 		if reply.name=="compose_action" and _limitation in ["NO_PAYOFF","OUTLIER","UNPAID_BANK"] and _plan.has("profiles"):
 			_plan.profiles.erase(reply.args.profile)
 			feedback.other_profiles = _plan.profiles.duplicate()
@@ -911,6 +930,16 @@ func _fail(reason: String) -> void:
 	if mode=="reply": axis = _previous_axis
 	notice = reason if reason in ["UNAVAILABLE","BUSY","TIMEOUT","BAD_RESPONSE","INCOMPATIBLE","REFUSED",
 		"ALLOWANCE","CANCELLED","UNAUTHORIZED","STALE"] else "BAD_RESPONSE"
+	# A checked draft is not an offer. If delivery failed late, keep
+	# only its accepted handle chain for an explicit player follow-up.
+	# No automatic request, reissued allowance or inferred model verdict.
+	if reason in ["BAD_RESPONSE","TIMEOUT","UNAVAILABLE"] and decisions<turn_limit:
+		_restore_checked()
+		if _plan.has("trial") and _plan.has("behavior") and draft!=_start_draft and not _reading.is_empty():
+			_save_draft()
+			notice = "DRAFT_SAVED"
+			mode = "continue"
+			axis = ""
 	if reason=="ALLOWANCE" and _limitation!="":
 		notice = "CANNOT_COMPLETE"
 		if _limitation.begins_with("OVER_"): notice = "TOO_EXPENSIVE"

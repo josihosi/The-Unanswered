@@ -193,7 +193,11 @@ static func surface(plan: Dictionary, changed: bool, left: int, error := "", rev
 		# legal prices, tune or correct the design without a preference poll.
 		if plan.profiles.is_empty(): names.append("ask")
 		return {"names":names+["decline"],"sections":[]}
-	if changed and plan.has("actions") and plan.has("behavior") and not revising:
+	if changed and plan.has("actions") and plan.has("behavior"):
+		# A reply can edit the actual action or its timing. Do not combine
+		# the precision grammar with the action editor on the same page.
+		# The offer still goes through the regular conversation and trial.
+		if revising and left>=2: names.append("adjust_cast")
 		if plan.get("retune",false) and not plan.get("profiles",[]).is_empty() and error=="" and left>=2:
 			names.append("retune_action")
 		return {"names":names+["offer","decline"],"sections":[]}
