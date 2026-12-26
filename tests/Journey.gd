@@ -10,13 +10,13 @@ const Evidence := preload("res://scripts/spells/SpellEvidence.gd")
 const CombatLog := preload("res://tests/CombatLog.gd")
 const Goals := preload("res://scripts/spells/SpellIntent.gd")
 const LIVE_LIMIT := 16
-const SINGLE_LIMIT := 12
+const SINGLE_LIMIT := preload("res://scripts/spells/SpellContract.gd").MAX_DECISIONS
 const QUESTION_LIMIT := 2
 const OBSERVED := ["acquire","arrival","rebound","transfer","turn","depart","copy","jump","swap","hold","release",
 	"catch","bank","return","recovery","burn","stun","slow","push","pull","mark","consume","threshold","overlap",
 	"stage","wall","slam","blocked","reset_speed","retrieve","absorb","dash","backtrack","exchange","grow","accelerate",
 	"bind_target","follow_hit","attach","handoff","orbit_shift","miss_reset","refill",
-	"wound","destroyed","fear","panic","charm","ally_hit","roll","grapple","steer","pursue","bait","pursuit","placed","alarm","surrounded","meet","miss","converge","attract","land","reclaim"]
+	"wound","destroyed","fear","panic","charm","ally_hit","roll","grapple","steer","pursue","bait","pursuit","placed","alarm","surrounded","meet","miss","converge","attract","land","reclaim","fled","lap"]
 @export var record_run := false
 const WISH := "When I press the cast key, a little clockwork spider should circle me, pin a branching web that slows enemies crossing it, then disappear. Ignite the oldest thread first. I want to see small damaging blasts spread from thread to thread after the spider has gone."
 const COUNTER := "Keep the same web, but start the chain from the newest thread, so the last part to be built bursts first."
@@ -106,6 +106,7 @@ func _run() -> void:
 	session.decision_complete.connect(_decision)
 	session.constraints_checked.connect(_constraints)
 	session.action_preview.connect(_actions)
+	session.wish_read.connect(_reading)
 	if live:
 		route = "live-prayer" if open_prayer else "live-smoke"
 		if not session.provider.capabilities().configured:
@@ -117,7 +118,7 @@ func _run() -> void:
 				_note("BLOCKED invalid prayer or change | requests=0")
 				_finish(false)
 				return
-			if custom_change=="": request_cap = SINGLE_LIMIT
+			request_cap = SINGLE_LIMIT if custom_change=="" else 2*SINGLE_LIMIT
 		session.provider.request_limit = request_cap
 	else:
 		session.configure(Scripted.new())
@@ -218,6 +219,9 @@ func _finish(ok: bool) -> void:
 func _constraints(facts: Dictionary) -> void:
 	if open_prayer: _note("CHECKED "+JSON.stringify(facts))
 
+func _reading(facts: Dictionary) -> void:
+	if open_prayer: _note("WISH "+JSON.stringify(facts))
+
 func _actions(facts: Dictionary) -> void:
 	if open_prayer: _note("RESOLVED "+JSON.stringify(facts))
 
@@ -257,7 +261,7 @@ func _wave() -> void:
 	var wave: int = game.wave
 	pilot.mixed = open_prayer and wave==2
 	var runtime = wm.magic
-	if runtime!=null and open_prayer and wave==2 and game.book.design.has("actions"):
+	if runtime!=null and open_prayer and wave==2 and (game.book.design.has("actions") or game.book.design.has("reading")):
 		runtime.monitor = preload("res://scripts/spells/ActionWitness.gd").new()
 	if runtime!=null and runtime.spell.id!=promise:
 		abort = "wrong binding"
@@ -355,6 +359,9 @@ func _wave() -> void:
 		_note("EVIDENCE branches=%s paid_or_observed=%s unconfirmed=%s"%[
 			JSON.stringify(slots),JSON.stringify(runtime.evidence.keys()),JSON.stringify(unobserved)])
 		var plan: Dictionary = game.book.design
+		if plan.has("reading") and runtime.monitor:
+			var checked := preload("res://scripts/spells/WishMeasure.gd").assess(plan.reading,runtime.monitor.result())
+			_note("EVIDENCE wish_payoffs="+JSON.stringify(checked))
 		if plan.has("actions") and runtime.monitor:
 			var observed: Dictionary = runtime.monitor.result()
 			var measured := preload("res://scripts/spells/ActionProof.gd").assess(plan.actions,observed)
@@ -487,17 +494,22 @@ func _negotiate_open() -> bool:
 		# Defer the UI test class until Godot has installed its autoloads.
 		var fixture = load("res://tests/ActionFlow.gd")
 		var pulse: Dictionary = fixture.act("projectile","fly",["hurt","slow"])
-		session.provider.script_calls = fixture.calls(fixture.sketch(pulse))
+		var reading = load("res://tests/WishFlow.gd")
+		var clauses := [reading.clause("creation","fly","any","any","smaller",1,5),reading.clause("foe","slow","any","on_hit","any",7)]
+		pulse.traits = ["smaller"]
+		session.provider.script_calls = reading.flow(reading.read(clauses),fixture.sketch(pulse),["met","met"],"far")
 	if not await _send(custom_wish): return false
 	if live and not session.provider.capabilities().verified: return false
 	if not live and not session.provider.handled: return false
 	var first: Dictionary = session.current_offer().spell.data
 	_evidence(first)
 	if custom_change!="":
-		if session.provider.remaining(2)<2: return false
+		if session.provider.remaining(3)<3: return false
 		if not live:
-			session.provider.script_calls = [["adjust_cast",{"proposal":2,"trigger":"auto","cadence":"adaptive"}],
-				["offer",Samples.offer(4)]]
+			var reading = load("res://tests/WishFlow.gd")
+			var clauses := [reading.clause("creation","fly","any","automatic","smaller"),reading.clause("foe","slow","any","on_hit","any",7,10)]
+			session.provider.script_calls = [["read_wish",reading.read(clauses)],
+				["adjust_cast",{"proposal":2,"trigger":"auto","cadence":"adaptive"}],reading.offer(["met","met"],4)]
 		if not await _send(custom_change): return false
 		var altered: Dictionary = session.current_offer().spell.data
 		if session.offers.size()!=2 or altered.id==first.id: return false
@@ -510,6 +522,7 @@ func _evidence(spell: Dictionary) -> void:
 	# Game-authored facts from the immutable card only, never provider text.
 	var trial: Dictionary = session.current_offer().report
 	var warning := Lines.caution(trial,true)
+	if trial.has("comparison"): _note("COMPARISON "+JSON.stringify({"self":trial.comparison,"tested":trial.wish_check}))
 	var fit: String = "conditional" if warning!="" and spell.style.fit=="direct" else spell.style.fit
 	_note("CARD fit=%s trigger=%s cooldown=%d parts=%d rules=%d power=%d/%d"%[
 		fit,spell.trigger,spell.cooldown,spell.effective.bodies.size(),spell.effective.rules.size(),

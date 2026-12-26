@@ -213,6 +213,7 @@ func clear_input() -> void:
 func before_movement() -> void:
 	if stopped: return
 	tick += 1
+	if monitor: monitor.now = tick
 	# A second contact can occur before stage(). Preserve the damage
 	# receipt already due and leave a separate slot for the next tick.
 	_hurt_due = _hurt == tick
@@ -237,7 +238,10 @@ func stage(previous: Vector2, contacts: Array) -> void:
 	# the sweep. Retain physical movement for those same-tick decisions.
 	step_origin = previous
 	step_motion = world.caster-previous
-	if monitor: monitor.walk = step_motion
+	if monitor:
+		monitor.walk = step_motion
+		monitor.trigger = spell.trigger
+		monitor.mode = spell.choice.get("mode","")
 	world.prepare()
 	if tracks_owner: Utility.remember(self,previous)
 	still_ticks = mini(480,still_ticks+1) if world.caster.distance_squared_to(previous)<=0.0001 else 0
@@ -377,7 +381,9 @@ func finish() -> void:
 			if b.get("paid_hits",0)==0 and not rules(b.type,"miss").is_empty():
 				record("miss",{"id":b.id,"pos":b.pos})
 				publish(event(b,"miss",0,b.pos))
-			if tick>=b.end: publish(event(b, "expire", 0, b.pos))
+			if tick>=b.end:
+				if monitor: monitor.note(b.id,"expired")
+				publish(event(b, "expire", 0, b.pos))
 		elif b.get("outside", false) or b.get("wall_end",false): retire(b.id)
 	_drain()
 	for id in dying: retire(id)

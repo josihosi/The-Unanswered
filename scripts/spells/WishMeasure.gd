@@ -1,0 +1,189 @@
+extends RefCounted
+## The other side of ActionProof. No draft, plan, prayer words or tool
+## choices enter this check. Only the earlier locked reading and observations
+## from the actual combat resolver. Never use total damage as a proxy.
+const FOE := {
+	"take_damage":"damage","burn":"burn","slow":"slow","stop":"stun","flee":"fled_object|fled_hero",
+	"be_pushed":"outward|along_aim|away_from_owner|scatter","be_pulled":"inward|converge",
+	"shrink":"shrink","become_ally":"charm","change_form":"transfigure","move":"outward|inward|fled_object|fled_hero|panic|lure",
+	"follow":"lure","pursue":"lure","swap":"exchange","release":"release"}
+const PLAYER := {"heal":"heal","guard":"absorb|catch","collect":"retrieve|reclaim","swap":"exchange",
+	"move":"glide|dash|recoil|steer|grapple|backtrack","be_pulled":"grapple","be_pushed":"recoil","return":"backtrack"}
+const OBJECT := {"appear":"present","fly":"travel","move":"travel","stay":"stationary","circle":"orbit_arc",
+	"follow":"follow_motion","pursue":"pursue|homing","return":"return","pass_on":"handoff","carry":"hold",
+	"release":"release","emit":"emitted","burst":"paid","swing":"form_sweep|form_closing_pair","thrust":"form_thrust",
+	"guard":"absorb|catch","catch":"catch","collect":"retrieve|reclaim","take_damage":"wound","become_ally":"ally",
+	"grow":"grow|ring_expanded|widen_running|narrow_running","shrink":"widen_running|narrow_running",
+	"change_form":"replacement","vanish":"destroyed|expired","swap":"exchange","heal":"heal"}
+const CAUSES := {"automatic":"auto_cast","on_command":"invoke_cast","when_hurt":"hurt_cast","inside":"sanctuary","on_collect":"reclaim_source|grow_on_retrieve|refill",
+	"on_contact":"contact_source|paid","on_hit":"hit_source|grow_on_hit|paid|reach_on_hit|hit_streak","hit_streak_until_miss":"hit_streak",
+	"on_block":"absorb_source|phase_source|grow_on_absorb|grow_on_catch","on_kill":"death_source",
+	"in_flight":"travel","after_landing":"land_source|landing_hit","after_full_turn":"lap_source",
+	"after_handoffs":"hit_source","after_delay":"timer_source|delay_30|delay_60","on_release":"release_source",
+	"on_expiry":"expire_source","on_return":"return_source|return_heal","when_destroyed":"destroyed_source",
+	"on_wall":"wall_source|wall_gain|reflection","on_miss":"miss_source|miss_reset"}
+const UNSUPPORTED := ["other","gain_energy","warn","after_drop","every_few_kills","permanent"]
+const PATH := {"arena_middle":"midpoint","cast_site":"cast_site","aim_point":"cursor|aim_site","along_motion":"movement",
+	"against_motion":"against_movement","up":"up","down":"down","left":"left","right":"right",
+	"only_behind_player":"rear_contact","only_in_front":"front_contact","new_victim":"another_foe|handoff",
+	"original_victim":"same_foe|original_frame"}
+const PERIODS := ["every_second_cast","every_third_cast","every_fourth_cast"]
+const CENSUS := {"one":"copies_1","two":"copies_2","three":"copies_3","several":"copies_2|copies_3|sites_3|sites_5"}
+const DIRECTIONAL := ["be_pushed","be_pulled","flee"]
+const CONTROLS := ["only_behind_player","only_in_front"]
+const MOTION := ["move","fly","circle","pursue","follow","return"]
+const BODY := ["creation","offspring"]
+
+static func _action(c: Dictionary) -> String:
+	var variants: Dictionary = FOE if c.subject=="foe" else PLAYER if c.subject=="player" else OBJECT if c.subject in BODY else {}
+	var action: String = variants.get(c.action,"")
+	if c.action=="flee" and c.subject=="foe":
+		if c.reference=="created_object": return "fled_object"
+		if c.reference=="hero": return "fled_hero"
+	if c.action=="be_pushed" and c.subject=="foe":
+		if c.reference=="hero": return "away_from_owner"
+		if c.reference=="created_object": return "outward"
+	if c.action=="be_pulled" and c.subject=="foe" and c.reference=="hero": return "toward_hero"
+	if c.action=="grow":
+		match c.when:
+			"while_running": return "widen_running"
+			"while_still": return "narrow_running"
+			"in_flight": return "distance_gain"
+			"on_block": return "grow_on_absorb"
+			"on_collect": return "grow_on_retrieve"
+			"on_hit": return "grow_on_hit|hit_streak|reach_on_hit"
+	if c.action=="shrink" and c.subject in BODY:
+		if c.when=="while_running": return "narrow_running"
+		if c.when=="while_still": return "widen_running"
+	return action
+
+static func _tests(c: Dictionary,action: String) -> Array:
+	var tests := [action]
+	if c.subject=="offspring": tests.append("child")
+	if c.action=="pass_on": tests.append("attach")
+	if c.action=="pursue": tests.append("travel")
+	if c.action=="burst": tests.append("form_area|form_expanding_ring|form_surrounding_ring|copies_2|copies_3")
+	if c.action=="fly": tests.append("form_projectile|form_familiar")
+	if c.action=="circle" and c.reference=="nearest_foe": tests.append("nearest_frame")
+	elif c.reference=="nearest_foe":
+		tests.append("nearest_hit" if c.subject=="foe" else "nearest_pick|nearest_frame|nearest_hit")
+	if c.reference=="parent": tests.append("parent_frame" if c.action in MOTION else "child")
+	if c.reference=="hero" and c.subject in BODY:
+		if c.action in ["follow","circle","stay"]: tests.append("hero_frame|follows_hero")
+		if c.action=="return": tests.append("returned_hero")
+	if c.reference=="created_object" and c.subject in BODY and c.action in MOTION: tests.append("parent_frame")
+	if c.reference=="created_object" and c.subject=="player" and c.action=="heal": tests.append("sanctuary|reclaim_source")
+	if c.reference=="created_object" and c.action=="be_pulled" and c.subject=="foe": tests.append("inward")
+	if c.reference=="original_victim" and c.action=="pursue": tests.append("pursue")
+	if PATH.has(c.reference): tests.append(PATH[c.reference])
+	if CAUSES.has(c.when): tests.append(CAUSES[c.when])
+	if c.when=="in_danger": tests.append("alarm_source|surrounded_source|guard_half_hp|guard_crowded|guard_foe_near|hurt_cast")
+	if c.when in PERIODS: tests.append("guard_"+c.when)
+	if c.when in ["while_running","while_still"] and c.action not in ["grow","shrink"]:
+		tests.append("guard_moving" if c.when=="while_running" else "guard_still")
+	if c.when=="inside": tests.append("guard_inside")
+	if c.when=="hit_streak_until_miss": tests.append("miss_reset")
+	if c.reference in CONTROLS: tests.append("guard_behind" if c.reference==CONTROLS[0] else "guard_ahead")
+	if c.extent in CENSUS:
+		if c.subject in BODY: tests.append(CENSUS[c.extent])
+		elif c.subject=="foe": tests.append("targets_"+c.extent)
+		else: tests.append("once" if c.extent=="one" else "multiple_payments")
+	match c.extent:
+		"bigger": tests.append("oversize|grow|widen_running|narrow_running")
+		"smaller": tests.append("undersize|shrink|widen_running|narrow_running")
+		"full_circle": tests.append("full_turn")
+		"random": tests.append("seeded_selection|roll_source|scatter")
+		"one_second": tests.append("delay_60" if c.when=="after_delay" else "lived_second" if c.subject in BODY else "effect_second")
+		"repeated": tests.append("repeat|several_ticks|sites_3|sites_5|multiple_payments")
+	return tests
+
+static func _find(test: String, row: Array, witness: Dictionary) -> String:
+	for variant in test.split("|"):
+		if variant.begins_with("guard_"):
+			# Testing the allowed side alone cannot prove an exclusion.
+			if witness.get("gates",{}).get(str(row[0])+"."+variant.trim_prefix("guard_"),0)==3: return variant
+		elif variant in row[2]: return variant
+	return ""
+
+static func _order(row: Array, index: int, episode: Array, prior: Dictionary, key: String) -> bool:
+	if row.size()<6: return false
+	var time: int = row[5].get(key,-1)
+	var cursor := index
+	while cursor>=0:
+		if prior.has(cursor):
+			var earlier: int = prior[cursor]
+			if earlier>=0 and (time>earlier or (time==earlier and cursor!=index and "child" in row[2] and "spawn_source" not in row[2])):
+				return true
+		cursor = episode[cursor][1]
+	return false
+
+static func _rejects(c: Dictionary,witness: Dictionary) -> Dictionary:
+	var wrong := {}
+	for entry in witness.get("reversed",[]):
+		if c.action in DIRECTIONAL or (c.subject=="player" and c.action=="move"):
+			wrong[int(entry.get_slice(".",0))] = "reversed_direction"
+	if c.reference in CONTROLS or c.when=="after_full_turn" or c.when=="after_handoffs":
+		for episode in witness.get("episodes",[]):
+			for row in episode:
+				if c.reference in CONTROLS and ("front_contact" if c.reference==CONTROLS[0] else "rear_contact") in row[2]:
+					# A global direction prohibition must hold on every recipient.
+					wrong[0] = "recipient_on_wrong_side"
+				if c.when=="after_full_turn" and "paid" in row[2] and "orbit_arc" in row[2] and "lap_source" not in row[2]:
+					wrong[row[0]] = "premature_contact"
+	return wrong
+
+static func _one(c: Dictionary, witness: Dictionary, previous: Dictionary, hits: Dictionary) -> Dictionary:
+	var verb := _action(c)
+	if c.action=="appearance_only": return {"state":"visual","observed":[],"missing":["recognition"]}
+	if verb=="" or c.action in UNSUPPORTED or c.when in UNSUPPORTED or c.extent in UNSUPPORTED:
+		return {"state":"unavailable","observed":[],"missing":[c.when if c.when in UNSUPPORTED else c.extent if c.extent in UNSUPPORTED else c.action]}
+	var needs := _tests(c,verb)
+	var best := {"state":"unseen","observed":[],"missing":["present"]+needs}
+	var wrong := _rejects(c,witness)
+	var best_score := -1
+	var episodes: Array = witness.get("episodes",[])
+	for n in episodes.size():
+		var episode: Array = episodes[n]
+		for i in episode.size():
+			var row: Array = episode[i]
+			var missing := []
+			var observed := []
+			var fact := _find(verb,row,witness)
+			for test in needs:
+				var got := _find(test,row,witness)
+				if got=="": missing.append(test)
+				else: observed.append(got)
+			if c.when=="after_previous" and not _order(row,i,episode,previous.get(n,{}),fact): missing.append("later_in_same_lineage")
+			if c.when in ["after_full_turn","after_handoffs"]:
+				var cause := "full_turn" if c.when=="after_full_turn" else "handoff"
+				if row[1]<0 or cause not in episode[row[1]][2]: missing.append("parent_"+cause)
+				elif c.when=="after_handoffs" and "last_holder_hit" not in row[2]: missing.append("last_holder_hit")
+			if wrong.has(0) or wrong.has(row[0]): missing.append(wrong.get(0,wrong.get(row[0])))
+			if missing.is_empty():
+				if not hits.has(n): hits[n] = {}
+				hits[n][i] = row[5].get(fact,-1) if row.size()>=6 else -1
+			var score: int = (100 if missing.is_empty() else 0)+(10 if fact!="" else 0)+observed.size()-missing.size()
+			if score>best_score:
+				best = {"state":"seen" if missing.is_empty() else "unseen","part":row[0],"observed":observed,"missing":missing}
+				best_score = score
+	return best
+
+static func category(c: Dictionary) -> String:
+	# Match the existing host omission vocabulary.
+	if c.action=="appearance_only": return "freehand"
+	if c.reference in CONTROLS or c.reference in ["original_victim","nearest_foe","new_victim"]: return "victim_only"
+	if c.when!="any" or c.extent=="permanent": return "delay"
+	if c.action in MOTION: return "movement"
+	return "effect"
+
+static func assess(wish: Dictionary,witness: Dictionary) -> Dictionary:
+	if wish.is_empty(): return {}
+	var previous := {}
+	var result := {"items":[],"unconfirmed":[]}
+	for c in wish.essential:
+		var hits := {}
+		var item := _one(c,witness,previous,hits)
+		result.items.append(item)
+		if item.state!="seen": result.unconfirmed.append(result.items.size())
+		previous = hits
+	return result

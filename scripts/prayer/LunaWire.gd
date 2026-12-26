@@ -21,8 +21,18 @@ static func request(snapshot: Dictionary, names: Array) -> Dictionary:
 			"output": JSON.stringify(item.feedback)})
 	var tools := Design.tools(names,snapshot.get("sections",[]),snapshot.get("handle",0),snapshot.get("parts",4),
 		snapshot.context.get("answered_axes",[]),snapshot.get("avoid",[]),snapshot.get("profiles",[]))
+	for tool in tools:
+		if tool.name=="read_wish":
+			tool.parameters = Design.Reading.schema(snapshot.get("word_count",Design.Reading.MAX_WORDS))
+		if tool.name in ["offer","present"] and snapshot.get("term_count",0)>0:
+			# Keep the final self-comparison on the normal offer call. The
+			# game verifies and can only downgrade it, never grant credit.
+			var n: int = snapshot.term_count
+			var params: Dictionary = tool.parameters.properties.duplicate(true)
+			params.comparison = C._list(C._enum(Design.Reading.ASSESSMENTS),n,n)
+			tool.parameters = C._object(params)
 	return {"model": MODEL, "reasoning": {"effort": "none"}, "store": false,
-		"instructions":Design.instructions(names) if snapshot.get("design",false) else INSTRUCTIONS,
+		"instructions":Design.instructions(names) if snapshot.get("design",false) or "read_wish" in names else INSTRUCTIONS,
 		"input": input, "tools":tools, "tool_choice": "required",
 		"parallel_tool_calls": false, "stream": false, "max_output_tokens": 3000}
 

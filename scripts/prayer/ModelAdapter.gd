@@ -11,6 +11,10 @@ func remaining(maximum: int) -> int:
 	if request_limit<=0: return maximum
 	return clampi(request_limit-requests,0,maximum)
 
+# The live author always reads the request before seeing build tools.
+func needs_reading() -> bool:
+	return true
+
 func capabilities() -> Dictionary:
 	return {"configured": false, "enabled": enabled, "verified": false}
 

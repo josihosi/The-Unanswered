@@ -476,6 +476,52 @@ static func change_note(reason: String) -> String:
 		"OVER_POWER","OVER_OVERLAP": return say("I adjusted the time between casts.","Я изменил время между применениями.")
 	return ""
 
+static func _tradeoff(item: Dictionary) -> String:
+	# Closed, game-authored language only. Do not echo submitted words or
+	# suggest that a measured side effect established an unrelated action.
+	if item.state=="visual": return say("Judge the shape in the preview.","Проверь форму в окне просмотра.")
+	if item.action=="gain_energy": return say("There’s no energy pool to refill.","Запаса энергии для пополнения нет.")
+	if item.when=="after_drop": return say("Dropping an item cannot trigger magic.","Брошенный предмет не вызывает магию.")
+	if item.when=="every_few_kills": return say("This won’t count defeats across casts.","Между заклинаниями победы не считаются.")
+	if item.extent=="permanent": return say("The effect is temporary.","Эффект временный.")
+	if item.state=="unavailable": return say("Part of that change is beyond this magic.","Часть этого изменения недоступна этой магии.")
+	var phrase := ""
+	match item.reference:
+		"only_behind_player": phrase = say("hitting only foes behind you","действие только на врагов позади")
+		"only_in_front": phrase = say("hitting only foes in front of you","действие только на врагов впереди")
+		"arena_middle": phrase = say("placement at arena center","размещение в центре арены")
+		"original_victim": phrase = say("keeping the first target","удержание первой цели")
+		"new_victim": phrase = say("a different target","смену цели")
+		"created_object":
+			if item.action=="flee": phrase = say("flight from the summoned object","бегство от призванного объекта")
+		"hero":
+			if item.action=="flee": phrase = say("flight from you","бегство от тебя")
+	match item.when:
+		"inside": phrase = say("healing only after staying inside","лечение только после пребывания внутри")
+		"on_block": phrase = say("the response to blocking a hit","реакцию на блок удара")
+		"hit_streak_until_miss": phrase = say("growth that resets on a miss","сброс роста при промахе")
+		"after_full_turn": phrase = say("waiting for a full turn","ожидание полного оборота")
+		"after_handoffs": phrase = say("the effect on the last holder","действие на последнего носителя")
+		"after_previous": phrase = say("that exact sequence","точную последовательность")
+		"while_running","while_still": phrase = say("the change when you start or stop","смену при начале или остановке движения")
+		"every_second_cast","every_third_cast","every_fourth_cast": phrase = say("the requested cast interval","нужный интервал заклинаний")
+	if item.extent=="full_circle": phrase = say("a complete orbit","полный оборот")
+	if item.extent=="one_second": phrase = say("a full second","полную секунду")
+	if phrase=="" and item.extent!="any": phrase = say("the exact scale or count","точный размер или количество")
+	if phrase=="":
+		match item.action:
+			"burn": phrase = say("burning over time","постепенное горение")
+			"take_damage": phrase = say("damage to the intended target","урон нужной цели")
+			"guard","catch": phrase = say("protection from the requested threat","защиту от указанной угрозы")
+			"heal": phrase = say("the healing you asked for","нужное лечение")
+			"stop","slow": phrase = say("stopping or slowing the foe as asked","остановку или замедление врага")
+			"be_pulled","be_pushed","move","return","circle","follow","pursue","pass_on","fly": phrase = say("the requested movement and direction","нужное движение и направление")
+			"change_form": phrase = say("a change of form","смену формы")
+			"collect": phrase = say("collecting what you asked for","нужный сбор")
+			"grow","shrink": phrase = say("the change in size","изменение размера")
+			_: phrase = say("the exact effect you described","точно описанный эффект")
+	return say("I can’t promise ","Не могу обещать ")+phrase+"."
+
 static func caution(report: Dictionary, detailed := false) -> String:
 	var missing := PackedStringArray()
 	var limits: Array = report.get("limits",[])
@@ -491,6 +537,10 @@ static func caution(report: Dictionary, detailed := false) -> String:
 			subject = "%s %d · %s"%[source,absi(item[0]),subject]
 		if not unconfirmed.has(subject): unconfirmed.append(subject)
 	var parts := PackedStringArray()
+	for item in report.get("tradeoffs",[]):
+		var line := _tradeoff(item)
+		if line not in parts: parts.append(line)
+		if not detailed and parts.size()==2: break
 	if report.has("adjusted_by"): parts.append(change_note(report.adjusted_by))
 	if "no_boss" in limits:
 		parts.append(say("Boss-only effects won’t trigger next wave.","В следующей волне нет босса, эффекты против него не сработают."))

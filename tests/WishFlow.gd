@@ -1,0 +1,129 @@
+extends "res://tests/Audience.gd"
+## Structured, non-provider decisions. Includes adversarial self-assessments.
+const V := preload("res://tests/ActionFlow.gd")
+const Reading := preload("res://scripts/spells/WishTerms.gd")
+const Measure := preload("res://scripts/spells/WishMeasure.gd")
+const Wire := preload("res://scripts/prayer/LunaWire.gd")
+const C := preload("res://scripts/spells/SpellContract.gd")
+const A := preload("res://tests/ArenaCase.gd")
+const Witness := preload("res://scripts/spells/ActionWitness.gd")
+
+static func clause(subject: String, action: String, reference := "any", when := "any", extent := "any", start := 1, end := 0) -> Dictionary:
+	return {"first_word":start,"last_word":end,"subject":subject,"action":action,"reference":reference,"when":when,"extent":extent}
+
+static func read(terms: Array, avoid := [], outline := "free") -> Dictionary:
+	return {"essential":terms,"avoid":avoid,"outline":outline}
+
+static func offer(comparison: Array, id := 2) -> Array:
+	return ["offer",V.V.offer(id).merged({"comparison":comparison})]
+
+static func flow(terms: Dictionary, idea: Dictionary, judgments: Array, profile := "lasting") -> Array:
+	return [["read_wish",terms],["sketch_action",idea],["compose_action",V.selection(profile,idea.then.size())],offer(judgments)]
+
+func _language() -> void:
+	var source := "Rise\tup,  then свет becomes quiet!"
+	var first := clause("creation","move","up","any","any",1,2)
+	var second := clause("offspring","appear","any","after_previous","any",4)
+	var terms := read([first,second])
+	var original := Reading.accept(terms,source)
+	t.check(original.get("quotes",[])==["Rise up,","свет becomes quiet!"],"spans preserve player words and punctuation")
+	t.check(original.facts.is_read_only() and original.facts.essential[1].is_read_only(),"immutable reading")
+	first.first_word = 5
+	t.check(Reading.accept(terms,source).get("code")=="CITATION" and original.facts.essential[0].first_word==1,"invalid range cannot modify earlier facts")
+	first.first_word = 1
+	for invalid in [read([]),read([first.merged({"subject":"method"},true)]),terms.merged({"label":"injected"}),read([first.merged({"last_word":9},true)])]:
+		t.check(Reading.accept(invalid,source).has("code"),"only exact spans and closed terms")
+	var packet := {"context":{"indexed_words":Reading.numbered(source)},"design":true,"word_count":6,"history":[]}
+	var native := Wire.request(packet,["read_wish","decline"])
+	t.check(native.tools.size()==2 and native.tools[0].parameters.properties.essential.items.properties.first_word.maximum==6 and native.tools[0].strict,"indexed reading before design choices")
+	packet.term_count = 2
+	packet.handle = 2
+	native = Wire.request(packet,["offer"])
+	t.check(native.tools[0].parameters.properties.comparison.minItems==2 and native.tools[0].parameters.properties.comparison.maxItems==2,"one comparison per locked span")
+	t.check(not Wire.request({"context":{},"history":[]},["offer"]).tools[0].parameters.properties.has("comparison"),"no schema cache pollution")
+
+func _measure() -> void:
+	var hit := clause("foe","slow")
+	var recoil := clause("player","be_pushed","any","after_previous")
+	var prior := [1,-1,["present","slow","paid"],-1,0,{"slow":7}]
+	var delayed := [2,0,["child","recoil"],-1,1,{"recoil":12}]
+	var independent := [2,-1,["recoil"],-1,1,{"recoil":13}]
+	var early := [2,0,["child","recoil"],-1,2,{"recoil":2}]
+	for row in [delayed,independent,early]:
+		var result := Measure.assess(read([hit,recoil]),{"episodes":[[prior,row]]})
+		t.check(result.unconfirmed.is_empty()==(row==delayed),"later in one actual lineage "+str(result))
+	var rear := clause("foe","slow","only_behind_player")
+	var evidence := {"episodes":[[[1,-1,["slow","rear_contact","paid"]]]],"gates":{"1.behind":1}}
+	t.check(Measure.assess(read([rear]),evidence).unconfirmed==[1],"the permitted side alone proves no exclusion")
+	evidence.gates["1.behind"] = 3
+	t.check(Measure.assess(read([rear]),evidence).unconfirmed.is_empty(),"both sides tested")
+	evidence.episodes.append([[2,-1,["front_contact","paid"]]])
+	t.check(Measure.assess(read([rear]),evidence).unconfirmed==[1],"alternate damaging form ahead defeats a rear-only promise")
+	var requests := [clause("foe","flee","created_object"),clause("player","be_pulled"),clause("creation","circle","nearest_foe","any","full_circle"),clause("creation","grow","any","hit_streak_until_miss")]
+	var wrong := ["fled_hero","inward","orbit_arc","nearest_frame","hit_streak","grow","damage","paid"]
+	var verdict := Measure.assess(read(requests),{"episodes":[[[1,-1,wrong]]]})
+	t.check(verdict.unconfirmed==[1,2,3,4],"wrong center, wrong subject, incomplete arc and perpetual growth fail regardless of other damage")
+	var correct := ["fled_object","grapple","orbit_arc","nearest_frame","full_turn","hit_streak","grow","miss_reset"]
+	t.check(Measure.assess(read(requests),{"episodes":[[[1,-1,correct]]]}).unconfirmed.is_empty(),"matching causal measurements")
+	var x := clause("creation","burst","any","after_full_turn")
+	var ring := [1,-1,["full_turn"]]
+	var field := [2,0,["form_area","paid","lap_source"]]
+	t.check(Measure.assess(read([x]),{"episodes":[[ring,field]]}).unconfirmed.is_empty(),"caused by the completed turn")
+	field[1] = -1
+	t.check(Measure.assess(read([x]),{"episodes":[[ring,field]]}).unconfirmed==[1],"a separate burst cannot borrow a completed turn")
+
+func _repair() -> bool:
+	await _new_visit(C.MAX_DECISIONS)
+	var requests := read([clause("foe","slow","any","any","any",1,3),clause("player","gain_energy","any","after_previous","any",4)])
+	var concept := V.sketch(V.act("projectile","seek",["slow"]))
+	var steps := flow(requests,concept,["met","met"])
+	var wrong := {"drawing":2,"replace":{"kind":"first"},"action":V.act("projectile","seek",["ignite"])}
+	steps.insert(3,["amend_action",wrong])
+	steps.insert(4,["compose_action",V.selection("lasting",0,3)])
+	speaker.script_calls = steps
+	var locked := []
+	var observed := []
+	s.wish_read.connect(func(values): locked.append(values),CONNECT_ONE_SHOT)
+	s.constraints_checked.connect(func(values): observed.append(values),CONNECT_ONE_SHOT)
+	await _submit("Slow a monster then recharge my energy")
+	if not await _await_offer("rollback"): return false
+	var card: Dictionary = s.current_offer()
+	t.check(locked.size()==1 and observed.size()==1 and observed[0].wish.unconfirmed==[2],"reading precedes measured design")
+	t.check(speaker.requests==6 and speaker.valid_request and speaker.handled and speaker.rejected.size()==1 and speaker.rejected[0].code=="KEPT_PROPOSAL","a correction that loses the proven action restores the checked chain "+str(speaker.rejected))
+	t.check(card.report.wish_check.unconfirmed==[2] and card.report.comparison==["met","met"] and card.spell.data.style.fit=="approximate","false self-certification cannot make an unavailable effect direct")
+	t.check("energy pool" in _labels() and not "gain_energy" in _labels(),"concrete game-authored disclosure without internal codes")
+	surface.find_child("Bind",true,false).pressed.emit()
+	if not book.settled: return false
+	t.check(book.design.reading==locked[0] and not str(book.design).contains("recharge my energy"),"saved facts carry no prayer words")
+	surface.find_child("Skip",true,false).pressed.emit()
+	shop.continue_btn.pressed.emit()
+	await _frame()
+	return game.game_state=="fight"
+
+func _wave() -> bool:
+	var arena := A.new(t)
+	var concept := V.sketch(V.act("area","follow_behind",["slow"],"nothing",{"only_when":"behind"}))
+	var wish := read([clause("foe","slow","only_behind_player")],["damage"])
+	if not await arena.begin("read/recipient",{"compact":flow(wish,concept,["met"])}): return false
+	arena.rt.monitor = Witness.new()
+	var target = arena.unit(1,Vector2.LEFT*30)
+	var ahead = arena.unit(2,Vector2.RIGHT*30)
+	await arena.finish()
+	var observations: Dictionary = arena.rt.monitor.result()
+	t.check(target.hp==100 and ahead.hp==100 and arena.rt.stats.slow>0,"non-damaging control in ordinary wave")
+	t.check(observations.gates.get("1.behind")==3 and Measure.assess(wish,observations).unconfirmed.is_empty(),"accepted and denied contacts in actual wave "+str(observations.gates))
+	return true
+
+func run(runner):
+	t = runner
+	main = t.main
+	shop = main.shop
+	game = t.game
+	book = game.book
+	prayer = shop.prayer
+	s = prayer.session
+	Ui.language = "en"
+	_language()
+	_measure()
+	if not await _repair(): return false
+	return await _wave()

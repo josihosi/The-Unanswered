@@ -25,6 +25,11 @@ func accepted_offer(history: Array, terminal: Dictionary) -> void:
 	# Check the same correlation predicate without marking this route live.
 	handled = handled or Wire.used_handles(history,terminal)
 
+func needs_reading() -> bool:
+	# Tests starting at a downstream protocol stage can supply just those
+	# calls. Complete end-to-end fixtures start with the production read.
+	return not script_calls.is_empty() and script_calls.front()[0]=="read_wish"
+
 func capabilities() -> Dictionary:
 	return {"configured":true,"enabled":enabled,"verified":false,"test_double":true}
 

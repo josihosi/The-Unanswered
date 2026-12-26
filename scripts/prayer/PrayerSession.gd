@@ -8,6 +8,10 @@ signal focus_requested(place: String)
 signal decision_complete(operation: String, outcome: String)
 signal constraints_checked(facts: Dictionary)
 signal action_preview(facts: Dictionary)
+signal wish_read(facts: Dictionary)
+
+const Reading := preload("res://scripts/spells/WishTerms.gd")
+const Measure := preload("res://scripts/spells/WishMeasure.gd")
 
 const Waves := preload("res://scripts/WaveManager.gd")
 const Adapter := preload("res://scripts/prayer/ModelAdapter.gd")
@@ -77,6 +81,11 @@ var _answered := []
 var _answers := {}
 var _requirements := {}
 var _checked_gaps := {}
+var _read_before_design := false
+var _reading := {}
+var _source := ""
+var _attempted_fix := false
+var _retained := {}
 var _wish_calls := 0
 var _last_input := ""
 var _balance_only := false
@@ -155,6 +164,9 @@ func _exit_tree() -> void:
 	_worker.shutdown()
 
 func _new_intent(plan := {}) -> void:
+	_reading = {}
+	_source = ""
+	_read_before_design = false
 	_wish_calls = 0
 	_requirements = {}
 	_last_input = ""
@@ -165,11 +177,21 @@ func _new_intent(plan := {}) -> void:
 
 func _lock_intent(plan: Dictionary) -> void:
 	_requirements = {"essentials":plan.get("essentials",[]).duplicate(),"avoid":plan.get("avoid",[]).duplicate()}
+	_protect()
 	if plan.has("actions"): _requirements.actions = plan.actions.duplicate(true)
 	if not plan.get("interactions",[]).is_empty(): _requirements.interactions = plan.interactions.duplicate(true)
 	if not plan.get("signature",[]).is_empty(): _requirements.signature = plan.signature.duplicate(true)
 
+func _protect() -> void:
+	if _reading.is_empty(): return
+	var protected: Array = _requirements.get("avoid",[]).duplicate()
+	for key in _reading.facts.avoid:
+		if key not in protected: protected.append(key)
+	_requirements.avoid = protected
+
 func _clear_turn() -> void:
+	_retained = {}
+	_attempted_fix = false
 	_plan = {}
 	_adjustment = {}
 	_checked_gaps = {}
@@ -275,7 +297,7 @@ func _snapshot() -> Dictionary:
 	var current := {}
 	var editing: Dictionary = _plan.duplicate(true) if _page=="design" else draft
 	if _page=="design":
-		for k in ["execution","profiles","retune","trial"]:
+		for k in ["execution","profiles","retune","trial","observations","reading"]:
 			editing.erase(k)
 	if book.equipped!=null:
 		var equipped := book.equipped.data
@@ -353,7 +375,12 @@ func submit(raw: String) -> bool:
 		_evidence = _resume.get("evidence",[]).duplicate()
 		for item in _evidence: _used[item.id] = true
 		if axis!="" and axis not in _answered: _answered.append(axis)
+	if mode in ["new","reshape","counter"] or _source=="":
+		_source = initial+(" "+latest if latest!="" else "")
+		_reading = {}
+		_read_before_design = provider.needs_reading()
 	_context = _snapshot()
+	if not _reading.is_empty(): _context.locked = _reading
 	if not _requirements.is_empty(): _context.requirements = _requirements.duplicate(true)
 	# Keep at most one short answer per closed axis, only while a draft is
 	# being edited. A follow-up cannot erase an earlier design choice.
@@ -371,6 +398,8 @@ func _make_ticket() -> Dictionary:
 		"revision":revision,"provider":provider.generation}
 
 func _surface(left: int) -> Dictionary:
+	if _read_before_design and _reading.is_empty():
+		return {"names":["read_wish","decline"],"sections":[]}
 	if _page=="design":
 		if not _adjustment.is_empty() and left>=3 and _plan.is_empty():
 			# Only the very next decision can adopt an uncommitted suggestion.
@@ -379,7 +408,10 @@ func _surface(left: int) -> Dictionary:
 		# A no-op repair cannot invalidate a previously tested composition
 		# in the same wish. An unchanged prior card is still not an edit.
 		var edited: bool = _start_draft!=draft and (_limitation!="UNCHANGED" or _plan.get("repair_once",false) or _plan.get("retry_fit",false))
-		return Design.surface(_plan,edited,left,_limitation,revising)
+		var surface := Design.surface(_plan,edited,left,_limitation,revising)
+		if not _reading.is_empty() and not _attempted_fix and left>=3 and "offer" in surface.names and _plan.has("actions"):
+			surface.names.push_front("amend_action")
+		return surface
 	var legal := Compiler.legal(draft,book.history)
 	if not _start_draft.cast.is_empty() and _start_draft==draft: legal.erase("present")
 	if "present" in legal:
@@ -415,6 +447,11 @@ func _next() -> void:
 	var request := {"context":_context,"history":_transcript.duplicate(true),"sections":_sections,
 		"design":_page=="design","handle":_plan.get("handle",0),"avoid":_requirements.get("avoid",[]),
 		"parts":1+_plan.get("behavior",{}).get("reactions",[]).size()}
+	if "read_wish" in _legal:
+		request.context = {"indexed_words":Reading.numbered(_source),"mode":mode,"language":_language}
+		request.word_count = Reading.words(_source).size()
+	elif not _reading.is_empty():
+		request.term_count = _reading.facts.essential.size()
 	if "compose_action" in _legal or "retune_action" in _legal or "amend_action" in _legal:
 		request.parts = 1+_plan.actions.then.size()
 		request.profiles = _plan.profiles.duplicate()
@@ -444,6 +481,28 @@ func _complete(ticket: Dictionary, reply: Dictionary) -> void:
 		_fail("BAD_RESPONSE")
 		return
 	_used[reply.id] = true
+	if reply.name=="read_wish":
+		var reading := Reading.accept(reply.args,_source)
+		if reading.has("code"):
+			_feedback(reply,{"ok":false,"feedback":reading.merged({"ok":false})})
+			return
+		_reading = reading
+		_protect()
+		_context.locked = _reading
+		wish_read.emit(reading.facts.duplicate(true))
+		_feedback(reply,{"ok":true,"draft":draft,"feedback":{"ok":true,
+			"notes":Reading.hints(reading.facts),"next":"Design now. The reading is locked. Preserve the exact requested relationships, even if a smaller substitute is necessary."}})
+		return
+	var comparison := []
+	var args: Variant = reply.args
+	if reply.name in ["offer","present"] and not _reading.is_empty():
+		var count: int = _reading.facts.essential.size()
+		if not args is Dictionary or not C._check(C._list(C._enum(Reading.ASSESSMENTS),count,count),args.get("comparison"),"comparison").is_empty():
+			_feedback(reply,{"ok":false,"feedback":{"ok":false,"code":"COMPARISON","hint":"Compare once per original phrase. Use reading order."}})
+			return
+		comparison = args.comparison.duplicate()
+		args = args.duplicate(true)
+		args.erase("comparison")
 	var pending := _adjustment
 	_adjustment = {}
 	if reply.name=="accept_adjustment":
@@ -463,8 +522,13 @@ func _complete(ticket: Dictionary, reply: Dictionary) -> void:
 		_feedback(reply,{"ok":true,"draft":draft,"feedback":{"ok":true,"section":_page}})
 		return
 	var prior_plan := _plan.merged(_requirements,true) if reply.name in ["sketch","sketch_action"] else _plan
-	var result := Design.edit(draft,prior_plan,revision,reply.name,reply.args,book.history) if Design.DESCRIPTIONS.has(reply.name) \
-		else Compiler.edit(draft,reply.name,reply.args,book.history)
+	var correcting: bool = reply.name=="amend_action" and _plan.has("behavior") and not _reading.is_empty() and _start_draft!=draft
+	if correcting: _attempted_fix = true
+	var result := Design.edit(draft,prior_plan,revision,reply.name,args,book.history) if Design.DESCRIPTIONS.has(reply.name) \
+		else Compiler.edit(draft,reply.name,args,book.history)
+	if result.ok and correcting:
+		_retained = {"draft":draft,"plan":_plan,"requirements":_requirements.duplicate(true),"gaps":_checked_gaps,"evidence":_evidence.duplicate(true)}
+	if not comparison.is_empty(): result.comparison = comparison
 	if result.ok and result.has("terminal"):
 		if result.terminal=="ask" and result.fact.axis in _answered:
 			_feedback(reply,{"ok":false,"feedback":{"ok":false,"code":"ANSWERED_AXIS",
@@ -503,12 +567,24 @@ func _complete(ticket: Dictionary, reply: Dictionary) -> void:
 
 func _feedback(reply: Dictionary, result: Dictionary) -> void:
 	var feedback: Dictionary = result.feedback.duplicate(true)
+	if not result.ok and not _retained.is_empty() and reply.name=="compose_action":
+		# A failed amendment cannot delete a previously priced, tested
+		# alternative. Restore its original handles and reference chain.
+		_plan = _retained.plan
+		draft = _retained.draft
+		_requirements = _retained.requirements
+		_checked_gaps = _retained.gaps
+		_evidence = _retained.evidence
+		_retained = {}
+		feedback = {"ok":false,"code":"KEPT_PROPOSAL","reason":feedback.get("code",""),
+			"proposal":_plan.handle,"wish_check":_plan.get("observations",{}),
+			"hint":"Use this retained proposal number. Offer the verified alternative with its original gaps."}
 	if result.ok:
 		draft = result.draft
 		_limitation = ""
 		last_edit = reply.name
 		if reply.name=="open_composer": _plan = result.plan
-		elif reply.name not in ["quote","browse"]:
+		elif reply.name not in ["quote","browse","read_wish"]:
 			revision += 1
 			accepted += 1
 			_page = "logic" if not draft.bodies.is_empty() else "parts"
@@ -563,7 +639,7 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 			"profile":_plan.get("profile",""),"trigger":_plan.get("trigger",""),
 			"conflict":feedback.get("binding_conflict",{}).get("reason",""),
 			"missing":_checked_gaps.get("missing",[]).duplicate(),"unmatched":_checked_gaps.get("unmatched",[]).duplicate(true),
-			"actions":feedback.get("action_check",{}).duplicate(true)})
+			"actions":feedback.get("action_check",{}).duplicate(true),"wish":feedback.get("wish_check",{}).duplicate(true)})
 	feedback.revision = revision
 	feedback.decisions_left = turn_limit-decisions
 	feedback.next_tools = _surface(feedback.decisions_left).names
@@ -698,6 +774,20 @@ func _balanced(proof: Dictionary) -> void:
 					edit.plan.retune = call.name=="compose_action" and not edit.plan.profiles.is_empty()
 				else:
 					edit.feedback.next = "Offer the measured action chain. Compare with the original wish and disclose differences."
+			if not _reading.is_empty():
+				var measured := Measure.assess(_reading.facts,proof.get("witness",{}))
+				var prior: Dictionary = (_retained.get("plan",_plan) as Dictionary).get("observations",{})
+				if not prior.is_empty() and (not _retained.is_empty() or call.name=="retune_action"):
+					for id in measured.unconfirmed:
+						if id not in prior.unconfirmed:
+							_feedback(call,{"ok":false,"feedback":{"ok":false,"code":"LOST_OBSERVATION",
+								"proposal":_plan.handle,"lost":id,"hint":"This lost a proven action. Offer the retained proposal and disclose its gaps."}})
+							return
+				_retained = {}
+				edit.plan.observations = measured
+				edit.feedback.wish_check = measured
+				if not measured.unconfirmed.is_empty():
+					edit.feedback.next = "These numbered phrases lack independent evidence. Correct a reachable gap with amend_action if possible. Otherwise offer a smaller design and identify each loss, even if action_check passed."
 		_feedback(call,edit)
 		return
 	var checked := proof.duplicate(true)
@@ -712,6 +802,19 @@ func _balanced(proof: Dictionary) -> void:
 	checked.unmatched = Design.Intent.missing(edit.spell.data.effective,_requirements,proof)
 	var unverified: Array = checked.not_confirmed.filter(func(m):return m[1] in _requirements.get("essentials",[]))
 	var caveats: Array = checked.missing + unverified.map(func(m):return m[1])
+	if not _reading.is_empty():
+		var reading_check := Measure.assess(_reading.facts,proof.get("witness",{}))
+		checked.wish_check = reading_check
+		checked.comparison = edit.get("comparison",[])
+		checked.tradeoffs = []
+		for i in reading_check.items.size():
+			var judgment: String = checked.comparison[i] if i<checked.comparison.size() else "not_testable"
+			var item: Dictionary = reading_check.items[i]
+			if item.state=="seen" and judgment=="met": continue
+			var clause: Dictionary = _reading.facts.essential[i]
+			checked.tradeoffs.append({"subject":clause.subject,"action":clause.action,"when":clause.when,
+				"reference":clause.reference,"extent":clause.extent,"state":item.state,"judgment":judgment})
+			caveats.append(Measure.category(clause))
 	if _requirements.has("actions"):
 		var check := Design.Proof.assess(_requirements.actions,proof.witness)
 		checked.action_check = check
@@ -749,6 +852,7 @@ func _balanced(proof: Dictionary) -> void:
 	offers.append(offer)
 	_offer_origins.append(initial)
 	var saved := _plan.duplicate(true)
+	if not _reading.is_empty(): saved.reading = _reading.facts.duplicate(true)
 	if call.name=="offer":
 		saved.carry = saved.get("carry",[]).duplicate()
 		for key in call.args.omissions:

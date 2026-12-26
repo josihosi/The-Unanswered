@@ -14,6 +14,9 @@ var _volleys := {}
 var _timed := {}
 var _events := {}
 var walk := Vector2.ZERO
+var now := 0
+var trigger := ""
+var mode := ""
 
 func stamp(e: Dictionary,tick: int) -> void:
 	# The same emission is shared by rules handling one occurrence. A
@@ -26,6 +29,19 @@ func context(b: Dictionary,a: Dictionary,e: Dictionary,root: Dictionary,arena,se
 	b.emission = e.get("emission",0)
 	b.lag = b.born-e.get("event_tick",b.born)
 	b.cause_number = e.get("hit_number",0)
+	if e.get("roll_source",false): b.roll_source = true
+	if e.get("last_paid",false) and e.subject<0: b.last_holder = -e.subject
+	if b.def.has("at_site") and selection.is_empty() and a.get("heading","")=="aim": b.aimed = true
+	# Compare against the live world without making another selection,
+	# moving the spatial cursor, or consuming a draw.
+	var candidate: int = b.frame if b.frame<0 and b.frame!=-2000000000 else selection.front() if not selection.is_empty() else 0
+	if candidate<0 and arena.targetable(-candidate):
+		var distance: float = arena.foes[-candidate].pos.distance_squared_to(at)
+		b.nearest_seen = candidate
+		for key in arena.foes:
+			if arena.targetable(key) and arena.foes[key].pos.distance_squared_to(at)<distance-0.001:
+				b.erase("nearest_seen")
+				break
 	match a.get("heading",""):
 		"move":
 			# The movement is sealed before queued emissions are installed.
@@ -87,7 +103,9 @@ func birth(b: Dictionary, root: Dictionary) -> void:
 	if not _casts.has(b.root): _casts[b.root] = []
 	var cluster: Array = _casts[b.root]
 	var owner: int = _objects.get(b.parent,{}).get("index",-1)
-	var row := {"index":cluster.size(),"actor":b.type,"parent":owner,"facts":{}}
+	var row := {"index":cluster.size(),"actor":b.type,"parent":owner,"facts":{},"origin":root.born,"at":{}}
+	if b.has("nearest_seen"): row.nearest = -b.nearest_seen
+	if b.has("last_holder"): row.holder = b.last_holder
 	if not _events.has(b.root): _events[b.root] = {}
 	var group: Dictionary = _events[b.root]
 	var key: int = b.get("emission",0)
@@ -98,8 +116,27 @@ func birth(b: Dictionary, root: Dictionary) -> void:
 	_objects[b.id] = row
 	cluster.append(row)
 	_bearings[b.id] = b.dir
+	note(b.id,"present")
+	if b.get("roll_source",false): note(b.id,"roll_source")
+	if b.get("aimed",false): note(b.id,"aim_site")
+	if b.frame<0 and b.frame==b.get("trigger_foe",0): note(b.id,"original_frame")
+	if owner>=0:
+		if b.get("cause","") in ["expire","destroyed"] and _form(b.def)!=_objects[b.parent].form:
+			note(b.id,"replacement")
+		note(b.id,"child")
+		note(b.parent,"emitted")
+		if b.born>_objects[b.parent].at.present+root.born: note(b.id,"after_parent")
+	if b.has("nearest_seen"):
+		note(b.id,"nearest_pick")
+		if b.frame==b.nearest_seen: note(b.id,"nearest_frame")
+	if b.def.get("art_extent",100)>100: note(b.id,"oversize")
+	if b.def.get("art_extent",100)<100: note(b.id,"undersize")
+	if b.frame==0 and b.origin.distance_to(root.origin)<0.5: note(b.id,"cast_site")
+	if trigger!="": note(b.id,trigger+"_cast")
+	if mode!="" and root.slot>0: note(b.id,mode+"_selection")
 	note(b.id,b.get("cause","cast")+"_source")
-	note(b.id,"form_"+_form(b.def))
+	row.form = _form(b.def)
+	note(b.id,"form_"+row.form)
 	if b.has("trigger_foe"): note(b.id,"has_subject")
 	if b.def.has("layout"): note(b.id,b.def.layout)
 	if b.credit=="ally": note(b.id,"ally")
@@ -118,7 +155,10 @@ func birth(b: Dictionary, root: Dictionary) -> void:
 	if b.def.has("vitality"): note(b.id,"has_hp")
 
 func note(id: int, key: String) -> void:
-	if _objects.has(id): _objects[id].facts[key] = true
+	if _objects.has(id):
+		var row: Dictionary = _objects[id]
+		row.facts[key] = true
+		if not row.at.has(key): row.at[key] = now-row.origin
 
 func flaw(id: int, key: String) -> void:
 	if _objects.has(id): _flaws[str(_objects[id].actor)+"."+key] = true
@@ -129,6 +169,8 @@ func condition(id: int, test: String, passed: bool) -> void:
 
 func movement(b: Dictionary, mode: String, age: int) -> void:
 	if age<3: return
+	if age==3 and b.frame==0 and b.pos.distance_to(b.origin)<0.1 and mode=="fixed": note(b.id,"stationary")
+	if age>=60: note(b.id,"lived_second")
 	var facts: Dictionary = _objects[b.id].facts
 	if b.has("site_from") and b.pos.distance_to(b.origin)<0.1: note(b.id,"stationary")
 	if b.def.has("at_center") and mode=="fixed" and b.frame==0 and b.pos.distance_to(Planar.ARENA.get_center())<0.01: note(b.id,"midpoint")
@@ -142,7 +184,9 @@ func movement(b: Dictionary, mode: String, age: int) -> void:
 				if absf(q.x)>0.95: note(b.id,"long_axis")
 				if absf(q.x)<0.1 and absf(q.y)>0.45: note(b.id,"short_axis")
 		if not facts.has("orbit_arc") and b.travelled>=24 and absf(angle_difference(b.base,(b.pos-b.center).angle()))>0.28: note(b.id,"orbit_arc")
-	elif mode=="follow" and b.travelled>=12: note(b.id,"follow_motion")
+	elif mode=="follow" and b.travelled>=12:
+		note(b.id,"follow_motion")
+		if b.frame==-2000000000: note(b.id,"follows_hero")
 	elif mode=="fixed" and b.frame!=0 and b.travelled>=12: note(b.id,"follow_motion")
 	elif mode=="spiral" and b.travelled>=24: note(b.id,"spiral")
 	elif mode=="playback" and b.travelled>=12: note(b.id,"playback")
@@ -168,9 +212,16 @@ func event(kind: String, data: Dictionary) -> void:
 			if data.degrees>=359.95: note(id,"full_turn")
 		"recovery":
 			if data.amount>0:
+				if data.get("bank",0)>0 and _objects[id].facts.has("return"): note(id,"return_heal")
+				_objects[id].payments = _objects[id].get("payments",0)+1
 				note(id,"heal")
 				if data.get("inside",false) and data.pos.distance_to(data.at)<=data.radius: note(id,"sanctuary")
 		"hit":
+			var row: Dictionary = _objects[id]
+			if not row.has("targets"): row.targets = {}
+			row.targets[data.target] = true
+			if data.target==row.get("holder",0): note(id,"last_holder_hit")
+			if data.target==_objects[id].get("nearest",0): note(id,"nearest_hit")
 			if data.amount>0: note(id,"damage")
 			note(id,"paid")
 			if _seen.has(id) and _seen[id]!=data.target: note(id,"distinct")
@@ -203,23 +254,33 @@ func event(kind: String, data: Dictionary) -> void:
 		"absorb","refill":
 			if data.amount>0: note(id,kind)
 		"stage": note(id,"stage_"+data.motion)
-		"return","rebound","attach","land","close","wound","destroyed","handoff","catch","release","converge","ally_hit",\
+		"return":
+			note(id,"returned_hero")
+			note(id,"return")
+		"rebound","attach","land","close","wound","destroyed","handoff","catch","release","converge","ally_hit",\
 			"turn","retrieve","exchange","backtrack","divert","steer","reclaim","pursue","reset_speed","grow","accelerate","miss_reset":
 			note(id,kind)
 
 func result() -> Dictionary:
 	# Renumber the parent inside each cast. Discard coordinates, serials
-	# and time. Deduplicate equivalent observations, never union two casts.
+	# and global time. Deduplicate equivalent observations, never union two casts.
 	var casts := []
 	for volley in _volleys.values():
-		if volley.size() not in [2,3]: continue
+		if volley.size() not in [1,2,3]: continue
 		for item in volley: item.facts["copies_"+str(volley.size())] = true
 	for rows in _casts.values():
 		var episode := []
 		for row in rows:
 			var keys: Array = row.facts.keys()
+			if row.has("targets"):
+				var count: int = row.targets.size()
+				if count in [1,2,3]: keys.append("targets_"+["","one","two","three"][count])
+				if count>1: keys.append("targets_several")
+			if row.get("payments",0)>0: keys.append("once" if row.payments==1 else "multiple_payments")
 			keys.sort()
-			var record := [row.actor,row.parent,keys,row.get("peer",-1),row.emission]
+			# Relative first observation times allow an independent order
+			# check, even on the same object. Never store wall clock or IDs.
+			var record := [row.actor,row.parent,keys,row.get("peer",-1),row.emission,row.at.duplicate()]
 			episode.append(record)
 		if episode not in casts: casts.append(episode)
 	return {"episodes":casts,"reversed":_flaws.keys(),"gates":_gates.duplicate()}

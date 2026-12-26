@@ -195,6 +195,11 @@ static func schedule(engine, root: Dictionary, rid: int, e: Dictionary) -> void:
 	var times: int = 1 if e.name == "timer" else r.repeat
 	for i in times:
 		var emission := e.duplicate()
+		if engine.monitor:
+			if r.has("one_in"): emission.roll_source = true
+			if r.has("hit_number") and e.get("hit_number",0)>=2:
+				var parent_def: Dictionary = engine.bodies.get(e.source,{}).get("def",{})
+				if parent_def.has("handoff") and parent_def.path.legs==e.hit_number: emission.last_paid = true
 		if times > 1:
 			emission.ordinal = i+1
 			emission.series = rid

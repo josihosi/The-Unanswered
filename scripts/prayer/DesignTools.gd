@@ -18,7 +18,9 @@ const REVIEW := ["compose","compose_action","retune_action","adjust_cast","refin
 const CADENCES := ["adaptive","1s","2s","3s","4s","5s","6s"]
 const EFFECTS := ["damage","slow","push","pull","stun","burn","fear","panic","charm","shrink","transfigure"]
 const ELEMENTS := ["neutral","ember","frost","venom","storm"]
+const Reading := preload("res://scripts/spells/WishTerms.gd")
 const DESCRIPTIONS := {
+	"read_wish":Reading.DESCRIPTION,
 	"amend_action":"Only if the resolved actions miss a defining relationship. Correct one actor, including its incoming trigger, or add a missing reaction. Keep all other parts and reprice. Leads back to compose_action.",
 	"accept_adjustment":"Accept precisely the listed changes to the last sketch. Keeps its art, actions, exclusions and adds the shown limitation. No behavior or offer yet. Choose sketch_action instead if the changes lose the main idea.",
 	"sketch_action":"Start here. State the distinctive action, who does it and what happens next. Include every defining condition. Use natural for unstated movement, adaptive for recharge. Draw the first actor. The engine prices compatible combinations.",
@@ -38,12 +40,13 @@ Combine wish, previous_answers, pending_change and latest. Preserve the most dis
 For safe fantasy requests, propose a smaller playable version if needed. Retain a specific recognizable interaction and disclose every substitution. Avoid generic damage as a substitute. Decline only when no safe meaningful alternative exists."""
 
 static func instructions(names: Array) -> String:
+	if "read_wish" in names: return Reading.GUIDANCE
 	var result := INSTRUCTIONS
 	if "accept_adjustment" in names:
 		result += "\nA priced local change is available. Check it against the wish. If the defining action remains, accept_adjustment now, then compose_action and offer. Otherwise give a corrected sketch_action preserving the central request. Never repeat a rejected sketch."
 	elif "sketch_action" in names:
 		result += """
-Start with sketch_action. Keep the defining VERB even for an odd object. Decide what must happen to whom, where, what causes it, and what changes afterward. Express these relationships directly. Put unsupported requests in cannot_do and keep a meaningful playable version. Use sketch only for links or custom stages, precision_cast only for gates, sharing, custom channels or copying a prior spell.
+Use the locked reading and original request. Each cited constraint should have a physical cause in the design. Keep the defining VERB even for an odd object. Decide what must happen to whom, where, what causes it, and what changes afterward. Express these relationships directly. Put unsupported requests in cannot_do and keep a meaningful playable version. Use sketch only for links or custom stages, precision_cast only for gates, sharing, custom channels or copying a prior spell.
 An actor is a visible thing. Its motion moves that thing. hero moves or protects the player. foes acts on enemies touching it. [] means no enemy effect. Avoid damage excludes enemy harm. Spells never hurt their owner. knock_away repels from an actor, push_away_from_me repels from the hero. push_along_aim sends several foes one way. move_opposite propels YOU opposite aim. chase_this_actor diverts nearby foes to pursue a familiar or area. scare_away makes them flee. Theirs and the actor's emotions differ.
 Use a separate action for each emitter and each thing emitted. also_on_cast is independent, when_parent_appears inherits the parent's position. first_touch triggers even without damage. each_paid_hit needs a foe effect. A follow-up toward only_struck_enemy keeps identity even on release. two_parts_meet needs first and previous disks in one cast, e.g. a place_ahead receiver and a flying projectile, then an effect at their actual intersection. on_miss means no paid hits before expiry or leaving the arena. For advance warning use when_enemy_closes or when_three_close on a familiar or area. It signals once when 1 or 3 foes approach within 192px. Aim a response at closing_enemy for the detected foe. Distinguish up (fly upward), rise_from_below (arrive from below), drop_from_above (arrive from above), and arc_to_target. place_at_target fixes one object where a foe or cursor was. stay_here uses the emitter site. stick_to_foe keeps following it. orbit_parent circles an emitter. surrounding_ring keeps a fixed perimeter. expanding_ring grows outward. orbit_hero moves a single thing. Sweep, thrust and closing_pair have natural motion. A familiar can carry_enemy, a disk area can protect or catch_shots. Protection works on ordinary hits. catch_shots alone needs incoming enemy shots.
 Together applies all parts in order of their events. Only use cycle, random or A/B if also_on_cast parts are alternatives. only_when approaching/retreating tests HERO movement. For an ambush use first_touch with always. every_third_cast tests a reaction, not random chance. Default auto. invoke uses a key. hurt triggers after the hero is injured.
@@ -76,7 +79,7 @@ For alternatives put choice on main. Each on_cast becomes an alternative. Sequen
 	if "refine" in names:
 		result += "\nUse refine for small corrections including art, timing and targeting. Undo individual fields. Use open_composer for structural changes. A new sketch retains prior essentials and prohibitions."
 	if "offer" in names:
-		result += "\nCompare verified facts with the wish, including which form acts, on whom and when. Disclose all substitutions in omissions. Unseen outcomes are never guaranteed."
+		result += "\nCompare the actual evidence against each original phrase, including the subject, target, timing, order, quantity and exclusions. If a defining relationship can be fixed, amend before offering. In comparison, in reading order, use met only when the evidence and the player’s words agree. A tested plan can still miss the request. Report every substitution or other gap in omissions. Never guarantee unseen outcomes."
 	if "retune_action" in names:
 		result += "\nUse retune_action if the missing action could work with more time or reach. Otherwise offer the checked part with omissions."
 	return result
@@ -135,6 +138,7 @@ static func _composition(handle: int, wire: bool, avoid := []) -> Dictionary:
 static func schema(name: String, handle: int, wire := false, count := 4, avoid := [], profiles := []) -> Dictionary:
 	var timing := {"trigger":C._enum(["invoke","hurt"] if "automatic" in avoid else ["auto","invoke","hurt"]),"cadence":C._enum(CADENCES)}
 	match name:
+		"read_wish": return Reading.schema()
 		"accept_adjustment": return C._object({"adjustment":C._enum([handle])})
 		"amend_action": return Actions.change_schema(handle,count,wire,avoid)
 		"sketch_action": return Actions.schema(timing,_motif(),wire,avoid)
@@ -308,7 +312,7 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 		if name=="precision_cast" and error.get("field")=="cooldown" and error.code=="OPTION":
 			return _reject({"code":"COOLDOWN_GRID"})
 		return _reject(error)
-	if name=="accept_adjustment": return _reject({"code":"PHASE"})
+	if name in ["read_wish","accept_adjustment"]: return _reject({"code":"PHASE"})
 	if name=="precision_cast": return Compiler.edit(draft,"set_cast",args,prior)
 	if name=="draw_figure":
 		var fitted := Layout.layout(args)
