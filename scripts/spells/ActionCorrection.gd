@@ -33,17 +33,17 @@ static func suggest(original: Dictionary, problem: Dictionary) -> Dictionary:
 				var next: Dictionary = args.then[i]
 				_amend(edits,i+1,next,"when","when_parent_appears")
 				_amend(edits,i+1,next,"parent","previous")
-			else:
-				# Give an inert last part a non-damaging physical role.
-				# It is only proposed. The author must explicitly adopt it.
-				for k in parts.size():
-					var a: Dictionary = parts[k]
-					if not a.foes.is_empty() or a.hero!="nothing" or "destructible" in a.traits: continue
-					if not Plan._triggers(args,k).filter(func(e):return e!="on_cast").is_empty(): continue
-					if a.actor in ["familiar","area"] and a.motion in ["follow_behind","orbit_hero","wear_on_hero","stay_here"]:
-						_amend(edits,k,a,"hero","protect")
-						if a.traits.size()<3: _amend(edits,k,a,"traits",a.traits+["divide_power"])
-					else: _amend(edits,k,a,"foes",["slow"])
+			# Do this even if the emitter needed a correction. Otherwise a
+			# purely decorative chain fails at the next leaf and cannot be
+			# presented for consent. Preserve all meaningful actions.
+			for k in parts.size():
+				var a: Dictionary = parts[k]
+				if not a.foes.is_empty() or a.hero!="nothing" or "destructible" in a.traits: continue
+				if Plan._triggers(args,k).any(func(e):return e!="on_cast"): continue
+				if a.actor in ["familiar","area"] and a.motion in ["follow_behind","orbit_hero","wear_on_hero","stay_here"]:
+					_amend(edits,k,a,"hero","protect")
+					if a.traits.size()<3: _amend(edits,k,a,"traits",a.traits+["divide_power"])
+				else: _amend(edits,k,a,"foes",["slow"])
 				cost = "unsupported_action"
 				reason = "ACTIVE_ROLE"
 		"OVER_HEAL10","OVER_BARRIER","OVER_COLLECTORS","OVER_RETRIEVALS":
@@ -146,10 +146,29 @@ static func compact(original: Dictionary, problem: Dictionary, protected: Array)
 		if score>best:
 			best = score
 			choice = i
-	if choice<0: return {}
-	var survivor: Dictionary = parts[choice]
 	var edits := []
-	if survivor.actor!="closing_pair": _amend(edits,choice,survivor,"copies",1)
+	var role := "SINGLE_ACTION"
+	if choice<0:
+		# A decorative sketch can still have an expressive, moving form.
+		# Offer one of those forms with explicit, non-damaging contact.
+		# Do not silently drop a prohibition or substitute a plain attack.
+		if problem.code not in ["UNUSED_BODY","VITALITY_FORM","NO_PAYOFF","NO_STRIKE"]: return {}
+		for i in parts.size():
+			var form: Dictionary = parts[i]
+			if not form.foes.is_empty() or form.hero!="nothing" or form.only_when!="always": continue
+			if form.actor=="familiar" and "companion" in protected: continue
+			if form.actor in ["retrace","linked_pair"] or form.toward in ["only_struck_enemy","different_enemy","closing_enemy"]: continue
+			if form.motion in ["ride_parent","orbit_parent","stick_to_foe"]: continue
+			var score: int = 3*problem.get("assigned",[]).count(i+1)+form.copies
+			if score>best:
+				choice = i
+				best = score
+		if choice<0: return {}
+		role = "SLOW_CONTACT"
+		_amend(edits,choice,parts[choice],"foes",["slow"])
+		_amend(edits,choice,parts[choice],"traits",parts[choice].traits.filter(func(k):return k in ["smaller","larger","in_front","parallel_row","single_file"]))
+	var survivor: Dictionary = parts[choice]
+	if role!="SLOW_CONTACT" and survivor.actor not in ["closing_pair","linked_pair"]: _amend(edits,choice,survivor,"copies",1)
 	if survivor.motion in ["orbit_parent","ride_parent"]: _amend(edits,choice,survivor,"motion","natural")
 	if survivor.motion in ["seek","seek_and_return"] and survivor.toward in ["up","down","left","right","cursor","movement","against_movement"]:
 		_amend(edits,choice,survivor,"motion","fly")
@@ -163,4 +182,4 @@ static func compact(original: Dictionary, problem: Dictionary, protected: Array)
 	if "unsupported_action" not in args.cannot_do: args.cannot_do.append("unsupported_action")
 	edits.append({"kept_only":choice+1,"resolved_single_action":survivor})
 	var mapping: Array = problem.get("assigned",[]).map(func(id):return 1 if id==choice+1 else 0)
-	return {"args":args,"changes":edits,"limitation":"unsupported_action","reason":"SINGLE_ACTION","assigned":mapping}
+	return {"args":args,"changes":edits,"limitation":"unsupported_action","reason":role,"assigned":mapping}

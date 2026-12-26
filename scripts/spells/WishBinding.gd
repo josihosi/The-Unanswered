@@ -261,6 +261,34 @@ func _edge(i: int, n: int, c: Dictionary) -> void:
 			_assign(i,a,"toward","only_struck_enemy")
 		if c.reference=="new_victim" and a.motion in ["seek","seek_and_return"]: _assign(i,a,"toward","different_enemy")
 
+# An interval applies to bonus children. Its parent remains usable on every
+# cast. Lower two sibling alternatives to the existing exclusive choice
+# graph, before pricing. Neither the copy nor the same trigger can pay twice.
+func _bonus_choices() -> void:
+	if parts.size()!=3 or sketch.cast_parts!="random_per_cast" or "random" in forbidden: return
+	if parts[0].only_when in PERIODS or parts[0].copies!=1: return
+	var interval := ""
+	for n in facts.size():
+		var c: Dictionary = facts[n]
+		if c.when not in PERIODS or assignment[n]<2: continue
+		if interval!="" and interval!=c.when: return
+		interval = c.when
+	if interval=="": return
+	# Preserve a separately ordered chain. Only co-created alternatives
+	# with the same or unspecified cast counter share a parent.
+	for edge in sketch.then:
+		if edge.when not in ["when_parent_appears","also_on_cast"] or edge.action.only_when not in ["always",interval]: return
+	var second: Dictionary = sketch.then[1]
+	for edge in sketch.then:
+		edge.when = "when_parent_appears"
+		edge.action.only_when = interval
+	sketch.then[0].parent = "first"
+	second.parent = "previous"
+	sketch.then.insert(1,{"when":"also_on_cast","parent":"first","action":parts[0].duplicate(true)})
+	for k in assignment.size():
+		if assignment[k]==3: assignment[k] = 4
+	edits.append({"part":3,"property":"exclusive_alternative","from":"two children","to":"1 or its twin 3 on every cast. Only "+interval+" adds 2 or 4, respectively. Reuse the main drawing for 3."})
+
 func propose(original: Dictionary,wish: Dictionary, assigned: Array) -> Dictionary:
 	sketch = original.duplicate(true)
 	parts = Actions.steps(sketch)
@@ -283,4 +311,5 @@ func propose(original: Dictionary,wish: Dictionary, assigned: Array) -> Dictiona
 			var a: Dictionary = parts[i]
 			if a.only_when in ["always","ahead","behind"] and not a.foes.is_empty() and not a.foes.has("catch_shots") and not a.foes.has("chase_this_actor"):
 				_assign(i,a,"only_when","behind" if gates[0]=="only_behind_player" else "ahead")
+	_bonus_choices()
 	return {"args":sketch,"bound":edits,"parts":assignment}

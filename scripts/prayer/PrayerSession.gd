@@ -417,6 +417,11 @@ func _surface(left: int) -> Dictionary:
 		var tested_actions := _plan.has("actions") and _plan.has("behavior") and _plan.has("trial")
 		var edited: bool = _start_draft!=draft and (tested_actions or _limitation!="UNCHANGED" or _plan.get("repair_once",false) or _plan.get("retry_fit",false))
 		var surface := Design.surface(_plan,edited,left,_limitation,revising)
+		# Once priced, an unsatisfactory profile still leaves a valid
+		# drawing. Keep a compact correction beside the remaining profiles.
+		if not _reading.is_empty() and _plan.has("actions") and not revising and "compose_action" in surface.names and "sketch_action" in surface.names:
+			surface.names.erase("sketch_action")
+			if not _plan.get("amended",false) and left>=3: surface.names.push_front("amend_action")
 		# Keep unrelated, high-detail grammars off the familiar action path.
 		# One explicit navigation choice opens either advanced editor.
 		if not _reading.is_empty() and _plan.is_empty() and "sketch_action" in surface.names:
@@ -666,7 +671,7 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 		if reply.name=="compose_action" and _limitation in ["NO_PAYOFF","OUTLIER","UNPAID_BANK"] and _plan.has("profiles"):
 			_plan.profiles.erase(reply.args.profile)
 			feedback.other_profiles = _plan.profiles.duplicate()
-			feedback.hint = "No confirmed payoff with that profile. Try a wider or longer one, or correct the unreachable trigger in sketch_action."
+			feedback.hint = "Trial found no payoff. Preserve the main action. Try a different reach or lifetime, or change the unreachable actor or trigger."
 		if not feedback.has("hint") and C.HINTS.has(feedback.get("code","")):
 			feedback.hint = C.HINTS[feedback.code]
 		if reply.name=="present" and feedback.get("code")!="INCOMPLETE": _page = "edit"

@@ -18,6 +18,8 @@ static func _allowance(names: Array) -> int:
 	if "read_wish" in names: return 768
 	if names.all(func(k):return k in ["offer","decline","amend_action","retune_action","adjust_cast","ask","accept_adjustment"]):
 		return 384
+	if "compose_action" in names: return 2048
+	if "sketch_action" in names: return 1280
 	return 3000
 
 static func request(snapshot: Dictionary, names: Array) -> Dictionary:

@@ -470,6 +470,7 @@ static func _interaction(need: Dictionary) -> String:
 static func change_note(reason: String) -> String:
 	match reason:
 		"ACTIVE_ROLE": return say("The extra form now guards you or slows foes on contact.","Дополнительная форма защищает тебя или замедляет врагов при касании.")
+		"SLOW_CONTACT": return say("One form remains. It slows foes it touches.","Остаётся одна форма. Она замедляет врагов при касании.")
 		"SINGLE_ACTION": return say("I could keep just one action from that combination.","Из этого сочетания я могу сохранить только одно действие.")
 		"OVER_HEAL10": return say("Each healing dose is smaller.","Каждая порция лечения уменьшена.")
 		"OVER_BARRIER": return say("The guards share a smaller shield allowance.","Стражи делят меньший запас защиты.")

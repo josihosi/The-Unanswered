@@ -335,6 +335,7 @@ static func interpreted(draft: Dictionary,plan: Dictionary,revision: int,name: S
 		if previous.ok:
 			previous.feedback.not_applied = {"reason":result.feedback.code,"changes":tx.bound}
 			tx.bound = []
+			tx.parts = parts.map(func(i):return 0 if i>raw.then.size()+1 else i)
 			result = previous
 	result.feedback.assigned = tx.parts
 	result.feedback.relationships = tx.bound
