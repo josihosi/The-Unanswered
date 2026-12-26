@@ -22,7 +22,7 @@ static func category(key: String) -> String:
 	if key in ["victim_only","repeat_victim","same_foe","another_foe","handoff","highest_hp"]: return "target"
 	if Bindings.AFTER.has(key): return "timing"
 	if key in ["delay","hit_count","automatic","permanent"]: return "timing"
-	if key=="freehand": return "shape"
+	if key in ["freehand","appearance_only"]: return "shape"
 	return "effect"
 
 static func _has(tags: Dictionary, enabled: bool, key: String) -> void:

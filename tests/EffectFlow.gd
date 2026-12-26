@@ -44,8 +44,12 @@ func _limits() -> void:
 		forged.bodies[0].cue.merge(patch,true)
 		t.check(not Compiler.compile(forged,true).has("spell"),"recompiled cue rejects "+str(patch))
 	var unsupported := checked(plan,[fx("hurt","shatter")])
-	t.check(unsupported.ok and unsupported.feedback.not_shown.size()==1 and "appearance_only" in unsupported.plan.actions.cannot_do and
+	t.check(unsupported.ok and unsupported.feedback.not_shown.size()==1 and unsupported.plan.not_shown==unsupported.feedback.not_shown and
+		unsupported.plan.actions.cannot_do==plain.plan.actions.cannot_do and
 		not unsupported.draft.bodies[0].has("cue"),"no invented wounds or silent visual substitution")
+	if unsupported.ok:
+		var offer: Dictionary = Weave.D.edit(unsupported.draft,unsupported.plan,2,"offer",W.V.V.offer(2),{})
+		t.check(offer.ok and offer.draft.style.omissions.has("shape") and offer.draft.style.fit=="approximate","unavailable art disclosed independently on the offered card")
 	var altered := plan.duplicate(true)
 	altered.first.traits = ["cross_only"]
 	var result := Weave.start(altered,"typed",Compiler.blank(),{},0,{})

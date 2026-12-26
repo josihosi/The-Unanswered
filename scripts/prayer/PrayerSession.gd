@@ -967,6 +967,10 @@ func _balanced(proof: Dictionary) -> void:
 				"reference":clause.reference,"extent":clause.extent,"state":item.state,"judgment":judgment,
 				"via":clause.get("via","any"),"missing":item.missing})
 			caveats.append(Measure.category(clause))
+	if not _plan.get("not_shown",[]).is_empty():
+		checked.not_shown = _plan.not_shown.duplicate(true)
+		if "appearance_only" not in checked.missing: checked.missing.append("appearance_only")
+		caveats.append("appearance_only")
 	if _requirements.has("actions"):
 		var check := Design.Proof.assess(_requirements.actions,proof.witness)
 		checked.action_check = check

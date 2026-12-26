@@ -482,6 +482,7 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 		if not difference.conflicts.is_empty():
 			return _reject({"code":"FORBIDDEN_EFFECT","conflicts":difference.conflicts,"hint":"Remove every feature that conflicts with avoid."})
 		var omissions := []
+		if not plan.get("not_shown",[]).is_empty(): omissions.append("shape")
 		for id in args.omissions+plan.get("carry",[]):
 			if not id in omissions: omissions.append(id)
 		for limitation in plan.get("actions",{}).get("cannot_do",[]):

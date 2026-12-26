@@ -466,8 +466,9 @@ static func illustrate(args: Variant, plan: Dictionary, draft: Dictionary, revis
 		if marker_is_strike(cue,all[i]): cue.pose = "action"
 		body.options.append(cue)
 		paid.append({"part":i+1,"event":cue.when,"requires":cue.requires,"at":cue.anchor,"pattern":cue.pattern})
-	if not unavailable.is_empty() and "appearance_only" not in copy.actions.cannot_do:
-		copy.actions.cannot_do.append("appearance_only")
+	# The drawing can lose a cue or use a fitted silhouette. This is a new
+	# visual disclosure, never a revision of the priced action contract.
+	copy.not_shown = unavailable.duplicate(true)
 	var result := D.finish_action(staged,copy,revision,args,parts,prior)
 	if result.ok:
 		result.feedback.silhouette = art.silhouette
