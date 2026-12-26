@@ -4,7 +4,7 @@ extends RefCounted
 ## Sprite space never supplies a reach, collision shape or gameplay anchor.
 const Raster := preload("res://scripts/spells/SpriteCompiler.gd")
 const SHAPES := ["ellipse","diamond","capsule","triangle","wedge","crescent","arc","rectangle","taper","line",
-	"ring","fork","star","trapezoid","chevron","drop","fringe","plume"]+preload("res://scripts/spells/ShapeInk.gd").PARTS
+	"ring","fork","star","trapezoid","chevron","drop","fringe","plume"]+Raster.Tiles.PARTS+Raster.Tiles.OUTLINES
 # Relative placements continue the preceding joint. They rotate with
 # it, including its reflected copy. No name or absolute ID is needed.
 const LINKED := ["previous_tip","previous_center"]
@@ -12,7 +12,8 @@ const PLACES := ["face","top","bottom","front","back","upper_pair","side_pair","
 	"front_top","back_top","front_bottom","back_bottom","eye_pair","center"]
 # PLACES is indexed one-to-one with SLOTS. A link references another
 # part, not an independent location that can be packed on the body.
-const ATTACHMENTS := PLACES+LINKED
+const INSET := {"inside_top":Vector2i.UP,"inside_bottom":Vector2i.DOWN,"inside_front":Vector2i.RIGHT,"inside_back":Vector2i.LEFT}
+const ATTACHMENTS := PLACES+LINKED+["inside_top","inside_bottom","inside_front","inside_back"]
 const SLOTS := [Vector2i(3,-1),Vector2i(0,-7),Vector2i(0,7),Vector2i(7,0),Vector2i(-7,0),
 	Vector2i(6,-3),Vector2i(7,0),Vector2i(6,3),Vector2i(4,6),Vector2i(4,-6),
 	Vector2i(5,-5),Vector2i(-5,-5),Vector2i(5,5),Vector2i(-5,5),Vector2i(3,0),Vector2i.ZERO]
@@ -22,6 +23,7 @@ const SPANS := {"round":Vector2i(15,15),"wide":Vector2i(18,9),"tall":Vector2i(9,
 const DIRECTIONS := ["auto","out","in","right","left","up","down","rising","falling"]
 const TURNS := {"right":0,"left":8,"up":12,"down":4,"rising":14,"falling":2}
 const ROLE := {"grip":"limb","jaw":"appendage","edge":"appendage","shaft":"appendage"}
+const PROPORTIONS := {"thin_strip":Vector2i(17,3),"wide_panel":Vector2i(16,8),"square":Vector2i(10,10)}
 const WEIGHT := {"small":0.64,"normal":1.0,"large":1.38,"huge":1.80}
 const PARTS := {"eye":Vector2i(4,4),"head":Vector2i(10,9),"limb":Vector2i(9,4),"tail":Vector2i(11,5),
 	"wing":Vector2i(12,6),"crest":Vector2i(8,5),"shell":Vector2i(13,8),"appendage":Vector2i(10,5),
@@ -41,7 +43,7 @@ static func _positions(details: Array) -> Array:
 	var used := {}
 	for paired in [true,false]:
 		for i in details.size():
-			if details[i].place in LINKED:
+			if details[i].place in LINKED or details[i].place in INSET:
 				out[i] = PLACES.find("center")
 				continue
 			var desired := PLACES.find(details[i].place)
@@ -63,7 +65,7 @@ static func _positions(details: Array) -> Array:
 	return out
 
 static func _dimensions(d: Dictionary, fit: int) -> Vector2i:
-	var scale: float = WEIGHT[d.size]*[1.0,0.82,0.66,0.54][fit]
+	var scale: float = WEIGHT.get(d.size,1.0)*[1.0,0.82,0.66,0.54][fit]
 	var span := Vector2(PARTS[d.role])
 	if d.role in ["effect","ornament"] and d.shape in ["taper","line","wedge","chevron"]: span = Vector2(10,4)
 	if d.role in ["effect","ornament"] and d.shape in ["triangle","diamond","star"]: span = Vector2(8,8)
@@ -72,9 +74,12 @@ static func _dimensions(d: Dictionary, fit: int) -> Vector2i:
 	if d.role!="eye" and d.shape=="arc": span = Vector2(maxf(10,span.x),maxf(9,span.y))
 	if d.role in ["jaw","appendage"] and d.shape in ["fork","crescent"]: span = Vector2(13,13)
 	if d.shape in ["arc","fork","ring","crescent","star"]: span.y = maxf(span.y,span.x*0.84)
+	if d.shape in ["frame","curl","cross"]: span.y = maxf(span.y,span.x*0.86)
+	if d.shape=="wave": span = Vector2(15,8)
+	if d.size in PROPORTIONS: span = Vector2(PROPORTIONS[d.size])
 	var width := roundi(span.x*scale)
 	var height := roundi(span.y*scale)
-	var minimum := 5 if d.shape in ["ring","arc","star","fork","chevron"] or d.shape in Raster.Tiles.PARTS else 3
+	var minimum := 5 if d.shape in ["ring","arc","star","fork","chevron"] or d.shape in Raster.Tiles.PARTS or d.shape in Raster.Tiles.OUTLINES else 3
 	return Vector2i(clampi(width,minimum,19),clampi(height,minimum,16))
 
 static func _turn(d: Dictionary, v: Vector2) -> int:
@@ -123,6 +128,9 @@ static func _span(sketch: Dictionary) -> Vector2i:
 		# Reserve a face for a central mark, even if one edge also has a handle.
 		base.x = maxi(base.x,12)
 		if sketch.silhouette=="rectangle": base.y = mini(base.y,18)
+	if sketch.silhouette in ["curl","frame","cross"]:
+		base = base.max(Vector2i(9,9))
+	if sketch.silhouette=="wave": base = base.max(Vector2i(14,8))
 	if sketch.silhouette in ["splayed","open_bars","crossbar"]:
 		# Keep narrow gaps between prongs or rails at pixel scale.
 		base.x = maxi(19,base.x)
@@ -176,7 +184,7 @@ static func _figure(sketch: Dictionary, slots: Array, fit: int) -> Dictionary:
 		if role=="eye": gaze = i+2
 		if role in ["appendage","head","effect"]: emitter = i+2
 		if role in ["tail","wing"]: trail = i+2
-		if p.pose=="extend" and role not in ["grip","eye"]: action_part = i+2
+		if p.pose in ["extend","unfold"] and role not in ["grip","eye"]: action_part = i+2
 		elif detail.place=="previous_tip" and action_part==i+1: action_part = i+2
 	if action_part: emitter = action_part
 	art.sockets.append_array([{"name":"emit","part":emitter,"x":0,"y":0},
@@ -206,7 +214,7 @@ static func _articulate(art: Dictionary, sketch: Dictionary, key: String, step: 
 	var landmark: Dictionary = sketch.details[face]
 	var top: bool = landmark.place in ["top","face"]
 	var side := -1 if landmark.place.begins_with("back") else 1
-	var size := clampi(roundi(11*WEIGHT[landmark.size]),9,14)-step
+	var size := clampi(roundi(11*WEIGHT.get(landmark.size,1.0)),9,14)-step
 	var wide: bool = sketch.aspect in ["wide","slender","broad"]
 	var narrow: bool = sketch.aspect in ["tall","upright"]
 	if top:
@@ -391,6 +399,42 @@ static func _spread(art: Dictionary,slots: Array) -> void:
 			reserved.append(best)
 			if mirrored: reserved.append(Vector2i(-best.x,best.y))
 
+# Arches and prongs point up in the source mask. The wide end of a
+# flare points down. Respect the selected bearing for that end.
+static func _bearing(d: Dictionary, axis: Vector2) -> int:
+	var turn := _turn(d,axis)
+	if d.direction=="auto": return turn
+	if d.shape=="flared": return posmod(turn+12,16)
+	if d.shape in ["arc","splayed"]: return posmod(turn+4,16)
+	return turn
+
+# A plate mounted within the body differs from a limb on the outside.
+# Give the author the last word on proportions before binding dependents.
+static func _place_details(art: Dictionary, sketch: Dictionary, fit: int) -> void:
+	var root: Dictionary = art.parts[0]
+	for i in sketch.details.size():
+		var d: Dictionary = sketch.details[i]
+		var p: Dictionary = art.parts[i+1]
+		if d.pose=="unfold": p.pose = "unfold"
+		if fit>=3: continue
+		if d.size in PROPORTIONS:
+			var size := _dimensions(d,fit)
+			p.w = size.x
+			p.h = size.y
+			p.turn = _bearing(d,Vector2(p.x,p.y))
+			if p.parent==1 and d.place in PLACES and d.place not in ["center","eye_pair","face"]:
+				var normal := Vector2(SLOTS[PLACES.find(d.place)])
+				var pos := _anchor(d,normal,Vector2i(root.w,root.h),size,p.turn,fit)
+				p.x = pos.x
+				p.y = pos.y
+		if d.place in INSET:
+			var normal: Vector2i = INSET[d.place]
+			p.parent = 1
+			p.z = i+2
+			p.x = normal.x*maxi(1,root.w/4)
+			p.y = normal.y*maxi(1,root.h/4)
+			p.turn = 0 if d.direction=="auto" else _bearing(d,Vector2(normal))
+
 # Center the new mark on its carrier or just inside its positive local
 # x edge. On the smaller fits pull in the carrier first so a moving tip
 # stays on canvas. The ordinary joint depth, clipping and visibility tests
@@ -408,7 +452,7 @@ static func _join(art: Dictionary, sketch: Dictionary, fit: int) -> void:
 		tip.socket = 5 if d.place=="previous_tip" else 4
 		tip.x = -mini(2,carrier.w/4) if tip.socket==5 else 0
 		tip.y = 0
-		tip.turn = _turn(d,Vector2.RIGHT)
+		tip.turn = _bearing(d,Vector2.RIGHT)
 		if tip.socket==4:
 			tip.w = mini(tip.w,maxi(3,carrier.w-2))
 			tip.h = mini(tip.h,maxi(3,carrier.h-2))
@@ -463,7 +507,8 @@ static func _landmarks(art: Dictionary, sketch: Dictionary, key: String, fit: in
 	for i in sketch.details.size():
 		var d: Dictionary = sketch.details[i]
 		var p: Dictionary = art.parts[i+1]
-		if d.place in LINKED or p.parent!=1: continue
+		if d.place in LINKED or d.place in INSET or p.parent!=1: continue
+		if d.size in PROPORTIONS: continue
 		if d.place=="center" and d.role=="shaft" and root.shape in ["taper","wedge","plume"]:
 			p.z = 2
 		if side_wings and d.role=="wing" and d.place=="upper_pair" and d.direction=="up":
@@ -517,10 +562,7 @@ static func _landmarks(art: Dictionary, sketch: Dictionary, key: String, fit: in
 			p.h = mini(p.h,6)
 			p.z = -1
 		if d.direction!="auto" and p.shape in ["arc","splayed","flared"]:
-			# In the source masks, arches and prongs point up, and the
-			# wide end of a flare points down. Align that end to the bearing.
-			var axis := Vector2(p.x,p.y)
-			p.turn = posmod(_turn(d,axis)+(12 if p.shape=="flared" else 4),16)
+			p.turn = _bearing(d,Vector2(p.x,p.y))
 		if root.shape=="ring" and d.place=="center" and d.role=="eye":
 			p.w = maxi(p.w,root.h-4)
 			p.h = 4 if p.shape=="taper" else 6
@@ -530,8 +572,7 @@ static func _landmarks(art: Dictionary, sketch: Dictionary, key: String, fit: in
 			p.w = mini(p.w,root.w)
 			p.h = mini(p.h,7)
 		if d.place=="top" and d.direction in ["up","rising","falling"] and d.role=="effect" and d.shape not in ["splayed","flared"]:
-			p.turn = _turn(d,Vector2.UP)+(4 if p.shape=="arc" else 0)
-			p.turn = posmod(p.turn,16)
+			p.turn = _bearing(d,Vector2.UP)
 
 # If just one limb clips during its gait, try adjusting that joint before
 # shrinking every authored detail. Recheck every frame under the same limits.
@@ -575,6 +616,7 @@ static func layout(sketch: Dictionary, emphasis := "free") -> Dictionary:
 		if preferred and not preload("res://scripts/spells/SpriteEmphasis.gd").fit(art,sketch,emphasis,fit): continue
 		if not preferred and fit<2: _inlay(art,sketch)
 		if fit<2: _articulate(art,sketch,emphasis if preferred else "free",fit)
+		_place_details(art,sketch,fit)
 		_join(art,sketch,fit)
 		if fit<2: _seat(art)
 		var ordinary := art.duplicate(true) if fit<2 else {}

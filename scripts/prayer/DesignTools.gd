@@ -87,9 +87,9 @@ Choice on main turns on_cast parts into alternatives. Sequence cycles, seeded ra
 static func _motif() -> Dictionary:
 	var detail := C._object({"role":C._enum(["head","eye","limb","wing","crest","tail","shell","appendage","ornament","effect","edge","shaft","grip","jaw"]),
 		"shape":C._enum(Layout.SHAPES),"place":C._enum(Layout.ATTACHMENTS),
-		"size":C._enum(["small","normal","large","huge"]),"direction":C._enum(Layout.DIRECTIONS),
+		"size":C._enum(Layout.WEIGHT.keys()+Layout.PROPORTIONS.keys()),"direction":C._enum(Layout.DIRECTIONS),
 		"ink":C._enum(["dark","accent","glow"]),
-		"pose":C._enum(["still","breathe","blink","stride","flap","sway","extend","rotate"])})
+		"pose":C._enum(["still","breathe","blink","stride","flap","sway","extend","rotate","unfold"])})
 	return C._object({"silhouette":C._enum(Layout.SHAPES),"aspect":C._enum(Layout.SPANS.keys()),
 		"palette":C._enum(C.PALETTES),"motion":C._enum(["still","walk","crawl","fly","bank"]),
 		"details":C._list(detail,5,0)})

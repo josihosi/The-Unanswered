@@ -95,6 +95,17 @@ static func _inside(shape: String, u: float, v: float, w: int, h: int) -> bool:
 	if absf(u) >= 1.0 or absf(v) >= 1.0: return false
 	var r := u*u + v*v
 	match shape:
+		"wave":
+			# Keep one continuous S stroke at half-pixel offsets. Its ends
+			# are steeper than the middle, so sample a wider vertical band.
+			var band := 0.16+0.5/h+2.5*absf(1.0-3*u*u)/w
+			return absf(v-1.74*u*(1.0-u*u))<=band
+		"curl":
+			var ink := maxf(0.15,1.32/mini(w,h))
+			if v<=0: return absf(sqrt(r)-0.84)<=ink or absf(sqrt(r)-0.28)<=ink
+			return absf(sqrt((u+0.28)*(u+0.28)+v*v)-0.56)<=ink
+		"cross": return absf(u)<maxf(0.27,1.5/w) or absf(v)<maxf(0.27,1.5/h)
+		"frame": return absf(u)>=1.0-maxf(0.20,2.2/w) or absf(v)>=1.0-maxf(0.20,2.2/h)
 		"fringe":
 			# A widening fan with separated teeth. Local coordinates keep
 			# the silhouette stable when mirrored or rotated on a joint.
@@ -138,6 +149,14 @@ static func _pixels(art: Dictionary, track: String, frame: int) -> Dictionary:
 	var perform: bool = art.parts[0].pose=="perform"
 	for i in art.parts.size():
 		var p: Dictionary = art.parts[i]
+		if p.pose=="unfold" and (track!="action" or frame not in [1,2]):
+			# The authored span is the open pose. Fold across the limb,
+			# including both reflected joints and their attached children.
+			# Never enlarge a paid drawing or mutate the shared base part.
+			p = p.duplicate()
+			var axis := "w" if p.shape in ["flared","splayed","triangle","arc"] else "h"
+			var minimum := 5 if p.shape in Tiles.PARTS else 2
+			p[axis] = mini(p[axis],maxi(minimum,roundi(0.42*p[axis])))
 		var pose := _perform(p,track,frame,art.motion) if perform else _pose(p,track,frame,art.motion)
 		# Mirrored legs take turns bearing weight. They do not
 		# both leave the floor on the same stride.

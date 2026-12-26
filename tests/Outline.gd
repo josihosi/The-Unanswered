@@ -218,7 +218,64 @@ func _seating(t):
 		atlas.tracks.action[1].sockets.emit[0]<atlas.tracks.idle[0].sockets.emit[0],
 		"left extension emits from the acting end and leaves independently moving wings")
 
+func _open_poses(t):
+	var painter := preload("res://scripts/prayer/Weave.gd")
+	var tools := preload("res://scripts/prayer/DesignTools.gd")
+	var wire: Dictionary = painter.schema("illustrate",{"handle":1,"profiles":["fast"],"parts":1},true)
+	var primary: Dictionary = wire.properties.first_actor_art.properties
+	var detail: Dictionary = primary.details.items.properties
+	t.check("unfold" in detail.pose.enum and "inside_top" in detail.place.enum and "wide_panel" in detail.size.enum,
+		"expose offsets, proportions and opening pose in the strict drawing tool")
+	for shape in Raster.Tiles.OUTLINES:
+		var figure: Dictionary = V.sketch("invoke",shape,"bank","ice").figure
+		var fitted := Layout.layout(figure)
+		t.check(shape in primary.silhouette.enum and shape in detail.shape.enum and
+			tools.check("draw_figure",0,figure).is_empty() and fitted.has("drawing") and
+			not Raster.raster(Layout.accent(shape,"amber")).has("code"),"bounded contour on primary or secondary "+shape)
+	t.check(not Raster._inside("frame",0,0,20,14) and Raster._inside("frame",0.9,0,20,14) and
+		Raster._inside("cross",0,0,13,13) and not Raster._inside("cross",0.8,0.8,13,13),
+		"open window and filled junction have opposite centers")
+	t.check(Raster._inside("wave",0.5,0.62,20,8) and Raster._inside("wave",-0.5,-0.62,20,8) and
+		not Raster._inside("wave",-0.5,0.62,20,8) and not Raster._inside("curl",0,-0.51,16,16) and
+		Raster._inside("curl",0,-0.84,16,16) and Raster._inside("curl",0,-0.28,16,16),
+		"continuous S bend and two separated turns")
+	var labels := [V.detail("ornament","cross","inside_front","still","glow","small"),
+		V.detail("ornament","diamond","inside_back","still","dark","small")]
+	var placed := Layout.layout(V.sketch("invoke","frame","still","jade",labels).figure)
+	var parts: Array = placed.drawing.parts
+	t.check(parts[1].x==4 and parts[2].x==-4 and parts[1].y==0 and parts[2].y==0,
+		"opposing labels stay on the inner surface")
+	var action := [V.detail("edge","flared","top","unfold","accent","wide_panel","up"),
+		V.detail("ornament","frame","center","still","dark","square"),
+		V.detail("ornament","diamond","center","still","glow","small")]
+	var armor := Layout.layout(V.sketch("auto","rectangle","still","copper",action).figure)
+	var before: Dictionary = armor.drawing.duplicate(true)
+	var atlas := Raster.raster(armor.drawing)
+	var cuts: Array = atlas.tracks.action
+	var blade: Dictionary = armor.drawing.parts[1]
+	t.check(blade.w==16 and blade.h==8 and blade.turn==8 and blade.y<=-7 and armor.drawing.sockets[1].part==2,
+		"upward spread stays on its socket even with a horizontal aspect")
+	# Frame 1 also carries an action highlight. Compare occupied pixels
+	# for its hold, then compare full color again after the highlight.
+	var count := 0
+	var held := true
+	for i in cuts[0].pixels.size():
+		if cuts[1].pixels[i] and not cuts[0].pixels[i]: count+=1
+		if bool(cuts[1].pixels[i])!=bool(cuts[2].pixels[i]): held = false
+	t.check(count>=20 and held and cuts[0].pixels==cuts[3].pixels and
+		cuts[0].pixels==atlas.tracks.idle[0].pixels and cuts[0].sockets.emit==cuts[1].sockets.emit and
+		before==armor.drawing,"open on the action, hold, return exactly and never alter the source")
+	action[0].pose = "still"
+	var fixed := Raster.raster(Layout.layout(V.sketch("auto","rectangle","still","copper",action).figure).drawing)
+	t.check(fixed.tracks.action[0].pixels==fixed.tracks.action[2].pixels and fixed.tracks.action[1].pixels==cuts[1].pixels and
+		fixed.tracks.action[2].pixels==cuts[2].pixels,
+		"control leaves full width visible at rest")
+	action[0].size = "very_long"
+	t.check(not tools.check("draw_figure",0,V.sketch("auto","rectangle","still","copper",action).figure).is_empty(),
+		"custom proportions still reject unknown values")
+
 func run(t):
+	_open_poses(t)
 	_seating(t)
 	_linked_details(t)
 	_performance(t)

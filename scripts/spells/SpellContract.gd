@@ -146,11 +146,12 @@ static func _rig() -> Dictionary:
 	var part := _object({"parent": _integer(0, 23).merged({"description":"Only the first part has parent 0. Part N>1 must use an earlier ID in 1..N-1. Use 1 to attach to the body."}), "role": _enum(["body", "head", "limb", "eye", "wing",
 		"tail", "shell", "crest", "appendage", "ornament", "effect"]),
 		"shape": _enum(["ellipse", "rectangle", "capsule", "diamond", "wedge", "triangle",
-		"crescent", "arc", "line", "taper","ring","fork","star","trapezoid","chevron","drop","fringe","plume"]+preload("res://scripts/spells/ShapeInk.gd").PARTS), "w": _integer(1, 32), "h": _integer(1, 32),
+		"crescent", "arc", "line", "taper","ring","fork","star","trapezoid","chevron","drop","fringe","plume"]+preload("res://scripts/spells/ShapeInk.gd").PARTS
+			+preload("res://scripts/spells/ShapeInk.gd").OUTLINES), "w": _integer(1, 32), "h": _integer(1, 32),
 		"turn": _integer(0, 15), "pivot": _integer(0, 8), "socket": _integer(0, 8),
 		"x": xy, "y": xy, "z": _integer(-8, 8), "ink": _integer(0, 3),
 		"mirror": _enum(["none", "part", "tree"]).merged({"description":"Always none on the first part and inside a mirrored subtree. Mirror only a child."}),
-		"pose": _enum(["still", "breathe", "blink", "stride", "sway", "flap", "extend", "rotate", "perform"]).merged(
+		"pose": _enum(["still", "breathe", "blink", "stride", "sway", "flap", "extend", "rotate", "unfold", "perform"]).merged(
 			{"description":"Perform is for the root only. It coordinates moving joints during a strike or recoil."}),
 		"travel": _integer(0, 3), "swing": _integer(0, 2), "phase": _integer(0, 3)})
 	var socket := _object({"name": _enum(["grip", "gaze", "emit", "trail"]),

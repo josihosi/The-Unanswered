@@ -6,7 +6,7 @@ const Decoder := preload("res://scripts/spells/StrictJson.gd")
 const Design := preload("res://scripts/prayer/DesignTools.gd")
 const Weave := preload("res://scripts/prayer/Weave.gd")
 const MODEL := "gpt-6-luna"
-const PROMPT_VERSION := "forge-14.0"
+const PROMPT_VERSION := "forge-15.0"
 const OUTPUT_TOKENS := 4096
 const DEFAULT_EFFORT := "medium"
 # Responses can echo the complete, indented tool schemas alongside opaque

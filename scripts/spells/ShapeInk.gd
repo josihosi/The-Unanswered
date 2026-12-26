@@ -2,6 +2,8 @@ extends RefCounted
 ## Part-local masks and material seams. Coordinates are normalized within
 ## a validated joint. The result is transparent or one of four palette inks.
 ## These shapes have no access to spells, names, combat, files or RNG.
+# Geometric contours do not opt into a material or override the base shape.
+const OUTLINES := ["wave","curl","cross","frame"]
 const PARTS := ["open_bars","courses","facets","lobes","segments","splayed","flared","crossbar","rimmed"]
 
 static func _lobe(u: float, v: float) -> int:
