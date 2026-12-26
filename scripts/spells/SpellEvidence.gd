@@ -6,7 +6,7 @@ const Options := preload("res://scripts/spells/SpellOptions.gd")
 const C := preload("res://scripts/spells/SpellContract.gd")
 const Bindings := preload("res://scripts/spells/SpellBindings.gd")
 const MOTION := ["homing","enemy_bounce","wall_bounce","orbit","spiral","return","dwell","retrace",
-	"moving_field","trail","follow_owner","follow_source","follow_victim","dash","recoil","glide","backtrack","exchange","accelerate","grow",
+	"moving_field","trail","follow_owner","follow_source","follow_victim","dash","recoil","glide","backtrack","exchange","accelerate","decelerate","grow",
 	"distance_gain","hit_streak","moving_orbit","steer","grapple"]
 const EFFECT := ["damage","slow","burn","stun","push","pull","capture","fear","panic","charm","shrink","transfigure",
 	"barrier","veil","refill","intercept","heal","retrieve","companion","destructible","split","pierce","chain",
@@ -15,7 +15,7 @@ const SPECIAL := ["repeat_victim","victim_only","same_foe","another_foe","handof
 	"permanent","freehand","world_change","inventory_change","other_effect"]
 const AVOID := ["damage","heal","movement","companion","random","automatic"]
 const FEATURES := MOTION+EFFECT+SPECIAL
-const MARKERS := ["catch","wall","return","rebound","destroyed","absorb","dash","recoil","glide","steer","grapple","evade","backtrack","exchange","retrieve","ally_hit","arrival","grow","accelerate"]
+const MARKERS := ["catch","wall","return","rebound","destroyed","absorb","dash","recoil","glide","steer","grapple","evade","backtrack","exchange","retrieve","ally_hit","arrival","grow","accelerate","decelerate"]
 
 static func category(key: String) -> String:
 	if key in MOTION or key in ["movement","row_ahead","column","fall_from_above","arc_to_aim","expand_moving","contract_moving","grow_in_flight","reach_until_miss","faster_on_return"]: return "motion"
@@ -53,7 +53,7 @@ static func features(d: Dictionary) -> Dictionary:
 		_has(tags,Options.seeks(b),"homing")
 		_has(tags,b.get("push_direction")=="scatter","random")
 		if b.has("ramp"):
-			tags["accelerate" if b.ramp.stat=="speed" else "grow"] = true
+			tags["accelerate" if b.ramp.stat=="speed" else "decelerate" if b.ramp.stat=="slowdown" else "grow"] = true
 			_has(tags,b.ramp.on=="distance","distance_gain")
 			_has(tags,b.ramp.on=="hit_streak","hit_streak")
 		if b.has("orbit_shift"): tags.moving_orbit = true
@@ -159,7 +159,7 @@ static func unobserved(d: Dictionary, proof: Dictionary) -> Array:
 		if b.has("at_site"): _check(out,seen,i+1,"placed","placed")
 		if b.has("handoff"): _check(out,seen,i+1,"handoff","handoff")
 		if b.has("ramp"):
-			var change := "accelerate" if b.ramp.stat=="speed" else "grow"
+			var change := "accelerate" if b.ramp.stat=="speed" else "decelerate" if b.ramp.stat=="slowdown" else "grow"
 			_check(out,seen,i+1,change,change)
 			if b.ramp.on=="distance": _check(out,seen,i+1,"distance_gain","distance_gain")
 			if b.ramp.on=="hit_streak": _check(out,seen,i+1,"hit_streak","hit_streak")

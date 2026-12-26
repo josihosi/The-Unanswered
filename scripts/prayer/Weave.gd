@@ -69,7 +69,7 @@ const CAUSE := {"independent_cast":"also_on_cast","parent_born":"when_parent_app
 	"hero_reclaims":"on_pickup","arrives_at_death_site":"on_arriving","after_one_whole_orbit":"after_full_turn",
 	"hits_wall":"on_wall","enemy_slams_wall":"on_enemy_slam","dash_blocked":"on_blocked_dash"}
 const MODS := ["smaller","larger","pierce","repeat_on_contact","destructible","grow_as_it_flies","grow_after_hit",
-	"grow_when_blocking","grow_after_collecting","extend_until_miss","faster_after_return","gain_speed_on_wall",
+	"grow_when_blocking","grow_after_collecting","extend_until_miss","faster_after_return","faster_on_hero_damage","slower_on_hero_damage","gain_speed_on_wall",
 	"parallel_row","single_file","delay_briefly","delay_half_second","delay_one_second","three_contacts","clockwise","counterclockwise","cross_only","turn_on_hit","divide_power"]
 # Names on the authoring surface match the actual subject and frame.
 const GATES := {"always":"always","hero_moving":"moving","hero_still":"still",
@@ -127,7 +127,7 @@ static func _part(end: int, cited: bool, avoid: Array, child: bool) -> Dictionar
 		fields.parent_attack = _about(C._enum(["none"]+INHERIT),"Copy leaves the ordinary enemy attack on both. Carry moves that attack onto this child. Its parent can still emit on birth or touch, but loses its hit.")
 	fields.only_when = _about(C._enum(gates),"Check hero state or source proximity at creation, foe properties at contact. Moving/still are ongoing states. Front/back use hero facing. Near hero = 128 px, near source = 96 px.")
 	fields.copies = _about(C._integer(1,3),"Copies on approach_then_circle_foe spread out before striking in orbit.")
-	fields.traits = _about(C._list(C._enum(MODS),3,0),"Repeat_on_contact can hit one foe again. Pierce is for straight or seeking shots, never landing. Divide_power halves a heal or barrier only. Turn_on_hit makes an out-and-back trip depend on a hit. Delay holds back creation. Destructible gives a living_helper HP.")
+	fields.traits = _about(C._list(C._enum(MODS),3,0),"Repeat_on_contact can hit one foe again. Pierce is for straight or seeking shots, never landing. Divide_power halves a heal or barrier only. Faster/slower_on_hero_damage changes active followers, seekers or straight shots per surviving wound (15%, max 3). Use automatic so they exist before injury. Turn_on_hit makes an out-and-back trip depend on a hit. Delay holds back creation. Destructible gives a living_helper HP.")
 	return C._object(fields)
 
 # Share common fields while keeping the smaller launch vocabulary separate.

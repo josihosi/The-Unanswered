@@ -38,7 +38,7 @@ const WHEN := {"replace_after_pause":"on_expiry","replace_on_touch":"on_touch","
 	"on_wall":"on_wall","on_enemy_slam":"on_slam","on_blocked_dash":"on_blocked"}
 const MODES := {"together":"","cycle_between_casts":"sequence","switch_A_B":"manual","random_per_cast":"seeded"}
 const TRAITS := ["pierce","repeat_on_contact","destructible","grow_as_it_flies","grow_after_hit","grow_when_blocking",
-	"grow_after_collecting","extend_until_miss","faster_after_return","gain_speed_on_wall","in_front","parallel_row",
+	"grow_after_collecting","extend_until_miss","faster_after_return","faster_on_hero_damage","slower_on_hero_damage","gain_speed_on_wall","in_front","parallel_row",
 	"single_file","smaller","larger","divide_power","delay_briefly","delay_half_second","delay_one_second","three_contacts","clockwise","counterclockwise","cross_only","turn_on_hit","return_to_launch","inside_circle","outside_circle"]
 const LIMITS := ["appearance_only","custom_audio","terrain","world_time","new_controls","persistent_inventory",
 	"unlimited_duration","outside_actor","unsupported_condition","unsupported_action","reduced_count","approximate_motion","slower_recharge"]
@@ -327,6 +327,8 @@ static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, elem
 		var spacing := "row" if "parallel_row" in a.traits else ("column" if "single_file" in a.traits else "normal")
 		options.append({"kind":"placement","offset":144 if r.path=="place_ahead" else (60 if "in_front" in a.traits else 0),"spacing":spacing})
 	for trait_id in a.traits:
+		if trait_id in ["faster_on_hero_damage","slower_on_hero_damage"]:
+			options.append({"kind":"ramp","on":"hero_hurt","stat":"speed" if trait_id=="faster_on_hero_damage" else "slowdown","levels":3})
 		if trait_id in ["grow_as_it_flies","grow_after_hit","grow_when_blocking","grow_after_collecting","extend_until_miss","faster_after_return"]:
 			var growth := "absorb"
 			if contact.kind=="intercept": growth = "block" if a.hero in ["protect","repair_shield_with_loot"] else "catch"

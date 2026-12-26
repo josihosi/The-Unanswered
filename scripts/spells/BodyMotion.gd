@@ -389,6 +389,7 @@ static func move(engine, b: Dictionary) -> void:
 		b.pos = start
 		_piece(b, end, 0, 1)
 	b.speed = b.pieces.back().a.distance_to(b.pos)
+	if b.has("measure_rate"): Progress.measured_step(engine,b)
 	if not b.def.has("walls") and not b.pos.is_equal_approx(b.pieces.back().a):
 		b.dir = Motion.direction(b.pos - b.pieces.back().a, b.dir)
 	engine.pieces += b.pieces.size()

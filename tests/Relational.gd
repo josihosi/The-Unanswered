@@ -12,7 +12,57 @@ func run(runner) -> bool:
 	_swap_form()
 	_release()
 	_formation()
+	_injury_rate()
 	return true
+
+const Pressure := preload("res://scripts/spells/SpellBalancer.gd")
+
+func _wound(world: RefCounted, serial: int, damage: int):
+	var shot := Pressure.Volley.new()
+	shot.serial = serial
+	shot.damage = damage
+	shot.before = world.caster+Vector2(0,60)
+	shot.after = world.caster
+	return shot
+
+func _injury_rate() -> void:
+	for mod in ["faster_on_hero_damage","slower_on_hero_damage"]:
+		var helper := V.part("living_helper","follow_behind_hero",["slow"],{"traits":[mod]})
+		var p := _compile(helper,[V.after("independent_cast",V.part("disk","on_hero",["absorb_hits"]))],"quick")
+		if p.is_empty(): continue
+		var world := World.new()
+		world.hp = 100
+		var rt := Runtime.new(p.review,world)
+		rt.monitor = Monitor.new()
+		rt.step(true)
+		var actor: Dictionary = rt.bodies.values().filter(func(b):return b.type==1).front()
+		var id: int = actor.id
+		var pool: float = rt.bodies.values().filter(func(b):return b.type==2).front().barrier
+		var base: float = actor.def.path.speed
+		var signed_step := 0.15 if mod=="faster_on_hero_damage" else -0.15
+		world.caster += Vector2(350,0)
+		var speeds := []
+		for count in [0,1,3,4]:
+			var shots := [_wound(world,40+count,int(pool) if count==0 else 1)]
+			if count==3: shots.append(_wound(world,71,1))
+			rt.step(false,false,shots)
+			rt.step(false)
+			var rate: float = actor.before.distance_to(actor.pos)*60.0
+			speeds.append(snappedf(rate,0.1))
+			t.check(rt.exists(id) and rt.bodies[id].get("gain_level",0)==mini(3,count),"same living actor")
+			t.check(world.hp==100-count and absf(rate-base*(1.0+minf(3,count)*signed_step))<0.4 and
+				rt.stats.casts==1 and rt.gains.is_empty(),"only survived damage, includes two hits during cooldown, capped "+str([count,rate,base,world.hp]))
+		t.check(rt.monitor.result().episodes[0][0][2].has(mod),"measured stride on the wounded cast")
+		world.add(40,actor.pos,500)
+		for tick in 4: rt.step()
+		t.check(world.foes[40].slow>0,"same moving actor affects a foe "+str([rt.stats.slow,world.foes[40].slow]))
+		while rt.tick<rt.ready_at-1 and rt.tick<360: rt.step()
+		rt.step(true)
+		var next := rt.bodies.values().filter(func(b):return b.type==1 and b.id!=id)
+		t.check(next.size()==1 and next.front().get("wounds",0)==0 and not next.front().has("earned_speed"),
+			"new cast starts at its own base speed")
+		_take(mod,p,rt,{"id":id,"rates":speeds,"shield":pool,"hp":world.hp})
+	_compare()
 
 func _formation() -> void:
 	for count in [2,3]:

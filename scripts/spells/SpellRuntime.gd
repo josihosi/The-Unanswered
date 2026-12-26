@@ -75,6 +75,7 @@ var tracks_owner := false
 var owner_path := PackedVector2Array()
 var has_route := false
 var gains := {}
+var tracks_injury := false
 var accepts_pickups := false
 var follows_sites := false
 var counts_steps := false
@@ -86,6 +87,7 @@ func _init(compiled: Compiler.Compiled, field: World) -> void:
 	spell = compiled.data
 	d = spell.effective
 	world = field
+	tracks_injury = d.bodies.any(func(b):return b.get("ramp",{}).get("on")=="hero_hurt")
 	follows_sites = d.bodies.any(func(b):return b.has("visits"))
 	counts_steps = d.rules.any(func(r):return Choices.STEPS.has(r.get("condition","")))
 	if d.bodies.any(func(b):return b.has("utility")):
@@ -202,6 +204,7 @@ func _ready(root: Dictionary) -> bool:
 
 func hurt() -> void:
 	_hurt = tick + 1
+	if tracks_injury and not stopped: Progress.survived(self)
 
 func weapon_hit(receipt: Dictionary) -> void:
 	# A committed hit by the ordinary weapon can cause one reaction on
@@ -511,6 +514,7 @@ func resolve_practice(hostiles: Array) -> float:
 			if item.shot.claim():
 				var amount := absorb(item.shot.damage)
 				world.hp -= amount
+				if amount>0 and world.hp>0: hurt()
 				lost += amount
 		else: resolve(item)
 	finish()

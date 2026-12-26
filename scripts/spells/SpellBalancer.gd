@@ -86,7 +86,6 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 	var per_tick := PackedFloat32Array()
 	var potential := 0
 	var activations := 0
-	var hurt := false
 	var appearance := {}
 	var cues := {}
 	# Keep the whole comparison horizon alive. Record uncapped loss before
@@ -102,7 +101,6 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 		if clock % 24 == 0 and token.requested(): return {"code":"CANCELLED"}
 		var before_loss := losses
 		if runtime:
-			if hurt and clock<LENGTH: runtime.hurt()
 			runtime.before_movement()
 		else: w.stamp += 1
 		while not births.is_empty() and births.front()[0] == clock:
@@ -160,7 +158,9 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 				aim = w.caster.direction_to(f.pos)
 			if not denied and f.order in ["","veil","lure"] and d < f.radius+12 and contact.get(id,-1)<=clock:
 				contact[id] = clock+60
-				losses += runtime.absorb(4.0) if runtime else 4.0
+				var paid: float = runtime.absorb(4.0) if runtime else 4.0
+				if runtime and paid>0 and clock+1<LENGTH: runtime.hurt()
+				losses += paid
 		w.aim = aim if not aim.is_zero_approx() else Vector2.RIGHT
 		if layout in ["boss","wounded"] and clock%180==12:
 			for ray in 3:
@@ -193,10 +193,12 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 		contacts.sort_custom(Arena.Grid.order)
 		for item in contacts:
 			if item.kind == "hostile":
-				if item.shot.claim(): losses += runtime.absorb(item.shot.damage) if runtime else item.shot.damage
+				if item.shot.claim():
+					var paid: float = runtime.absorb(item.shot.damage) if runtime else item.shot.damage
+					if runtime and paid>0 and clock+1<LENGTH: runtime.hurt()
+					losses += paid
 			elif runtime: runtime.resolve(item)
 		shots = shots.filter(func(s):return not s.done and s.remaining>0)
-		hurt = losses>before_loss
 		w.hp = maxf(1,w.hp-(losses-before_loss))
 		if clock%50==10 or extra and clock%50==35:
 			var targets := w.pick(w.caster,240,1)
@@ -211,7 +213,7 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 				if e.kind == "payment" and e.target==1 and layout=="boss":
 					boss_damage += e.amount
 					boss_hits += 1
-				if e.kind in ["arrival","spawn","hit","threshold","recovery","catch","slow","stun","push","pull","stage","turn","return","release","rebound","wall","slam","reset_speed","grow","accelerate","absorb","dash","backtrack","blocked","exchange","retrieve","ally_hit","fear","panic","charm","wound","destroyed",
+				if e.kind in ["arrival","spawn","hit","threshold","recovery","catch","slow","stun","push","pull","stage","turn","return","release","rebound","wall","slam","reset_speed","grow","accelerate","decelerate","absorb","dash","backtrack","blocked","exchange","retrieve","ally_hit","fear","panic","charm","wound","destroyed",
 						"handoff","follow_hit","miss_reset","orbit_shift","refill","shrink","transfigure",
 						"land","divert","reclaim","close","converge","formation","recoil","glide","steer","grapple","evade","pursue","pursuit","alarm","surrounded","meet","miss"]:
 					cues[e.kind] = cues.get(e.kind,0)+1

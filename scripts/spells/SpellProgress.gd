@@ -9,8 +9,8 @@ const TRAVEL_STEP := 72
 const SPEED_PERCENT := 15
 
 static func schema() -> Dictionary:
-	return {"on":C._enum(["hit","return","absorb","catch","block","retrieve","distance","hit_streak"]),
-		"stat":C._enum(["speed","radius","reach"]),"levels":C._enum([1,2,3])}
+	return {"on":C._enum(["hit","return","absorb","catch","block","retrieve","distance","hit_streak","hero_hurt"]),
+		"stat":C._enum(["speed","slowdown","radius","reach"]),"levels":C._enum([1,2,3])}
 
 static func step_size(body: Dictionary) -> int:
 	return RADIUS_STEP if body.kind=="zone" else FLIGHT_STEP
@@ -30,10 +30,16 @@ static func check(body: Dictionary) -> Dictionary:
 		return {"code":"TRAVEL_GAIN","hint":"Grow along a straight, homing, returning or bouncing flight. A stationary field cannot gain distance."}
 	if ramp.on=="hit_streak" and ramp.stat!="reach":
 		return {"code":"STREAK","hint":"A hit streak extends the reach of a single sweep or thrust. An empty swing resets it."}
-	if ramp.stat=="speed":
+	if ramp.stat=="slowdown" and ramp.on!="hero_hurt":
+		return {"code":"SPEED_RAMP","hint":"Slowdown responds to health lost by the hero."}
+	if ramp.on=="hero_hurt":
+		moving = body.get("path",{}).get("kind","") in ["line","seek","follow"] and not body.has("flight") and not body.has("steps")
+		if not moving or ramp.stat not in ["speed","slowdown"]:
+			return {"code":"SPEED_RAMP","hint":"Hero damage changes speed on an existing straight, seeking or following actor. No landing or travel stages."}
+	if ramp.stat in ["speed","slowdown"]:
 		if not moving or body.has("walls"):
 			return {"code":"SPEED_RAMP","hint":"Use a straight, homing, enemy bounce or returning path without walls. Walls have their own speed gain."}
-		if body.path.speed*(100+ramp.levels*SPEED_PERCENT)>90000:
+		if ramp.stat=="speed" and body.path.speed*(100+ramp.levels*SPEED_PERCENT)>90000:
 			return {"code":"SPEED_LIMIT","hint":"The fastest level cannot exceed 900 px/s."}
 	elif ramp.stat=="reach":
 		if body.kind!="blade" or ramp.on not in ["hit","hit_streak"] or not within_cap(body):
@@ -65,16 +71,36 @@ static func listen(engine, b: Dictionary, event: String) -> void:
 		# instance grew. Keep the cause and identity until real motion.
 		b["earned_by_"+event] = true
 
+# These levels belong to the living instance. A recast cannot inherit a
+# hit or prove it responded to a wound sustained before its birth.
+static func survived(engine) -> void:
+	for body in engine.bodies.values():
+		if body.gone or body.end<=engine.tick or body.def.get("ramp",{}).get("on")!="hero_hurt": continue
+		body.wounds = mini(body.def.ramp.levels,body.get("wounds",0)+1)
+
+static func measured_step(engine, b: Dictionary) -> void:
+	# A following body may already be at its goal. Wait for a physical
+	# stride at the changed pace before recording a successful response.
+	var speed: float = b.speed*60.0
+	if absf(speed-b.earned_speed)>0.4: return
+	b.erase("measure_rate")
+	var event := "accelerate" if speed>b.def.path.speed else "decelerate"
+	engine.record(event,{"id":b.id,"pos":b.pos,"level":b.gain_level,"speed":speed,
+		"base":b.def.path.speed,"cause":"hero_hurt"})
+
 static func advance(engine, b: Dictionary) -> void:
 	var level: int = engine.gains.get(b.type,0)
 	var ramp: Dictionary = b.def.ramp
+	if ramp.on=="hero_hurt": level = b.get("wounds",0)
 	if ramp.on=="distance": level = mini(ramp.levels,floori(b.travelled/float(TRAVEL_STEP)))
 	if ramp.stat=="radius": b.previous_radius = b.get("earned_radius",b.def.shape.radius)
 	if level<=b.get("gain_level",0): return
-	if ramp.stat=="speed":
+	if ramp.stat in ["speed","slowdown"]:
 		if b.leg=="rest" or b.frozen or b.detached or b.get("stage","")=="dwell": return
-		b.earned_speed = b.def.path.speed*(100+SPEED_PERCENT*level)/100.0
-		engine.record("accelerate",{"id":b.id,"pos":b.pos,"level":level,"speed":b.earned_speed})
+		var delta := -SPEED_PERCENT if ramp.stat=="slowdown" else SPEED_PERCENT
+		b.earned_speed = b.def.path.speed*(100+delta*level)/100.0
+		if ramp.on=="hero_hurt": b.measure_rate = true
+		else: engine.record("accelerate",{"id":b.id,"pos":b.pos,"level":level,"speed":b.earned_speed})
 	elif ramp.stat=="reach":
 		b.blade = b.def.shape.duplicate()
 		b.blade.reach += REACH_STEP*level

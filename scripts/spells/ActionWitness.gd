@@ -480,8 +480,10 @@ func event(kind: String, data: Dictionary) -> void:
 			if data.target==0 and _objects[id].has("expected_focus") and data.pos.distance_to(_objects[id].expected_focus)<0.05:
 				note(id,"aim_landing")
 		"rebound","attach","close","wound","destroyed","handoff","catch","converge","ally_hit",\
-			"turn","retrieve","exchange","backtrack","divert","steer","reclaim","pursue","reset_speed","grow","accelerate","miss_reset":
+			"turn","retrieve","exchange","backtrack","divert","steer","reclaim","pursue","reset_speed","grow","accelerate","decelerate","miss_reset":
 			note(id,kind)
+			if data.get("cause")=="hero_hurt" and kind in ["accelerate","decelerate"]:
+				note(id,"faster_on_hero_damage" if data.speed>data.base else "slower_on_hero_damage")
 
 # Keep cast order before deduplication. This describes one trial only.
 # A launch coincidence is not a claim about later movement or damage.

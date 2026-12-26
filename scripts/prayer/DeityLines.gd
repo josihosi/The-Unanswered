@@ -415,7 +415,7 @@ static func _feature(key: String) -> String:
 		"other_effect":["a requested ability","запрошенная способность"],"homing":["homing","наведение"],
 		"wall_bounce":["wall rebound","отскок от стены"],"enemy_bounce":["enemy rebound","отскок от врага"],
 		"slam":["pushing a foe into a wall","удар врага о стену"],
-		"grow":["growth","увеличение"],"accelerate":["gaining speed","ускорение"],
+		"grow":["growth","увеличение"],"accelerate":["gaining speed","ускорение"],"decelerate":["losing speed","замедление"],
 		"hit_streak":["longer reach on a hit streak","увеличение дальности при серии попаданий"],
 		"distance_gain":["gains during flight","усиление в полёте"],
 		"moving_orbit":["orbit changes with movement","смена орбиты при движении"],
@@ -931,10 +931,12 @@ static func _body(d: Dictionary, id: int) -> String:
 		parts.append(say("rests 0.2s then passes to a new foe","через 0,2 с передаётся новому врагу"))
 	if b.has("ramp"):
 		var change := say("+15% base speed","скорость +15% от базовой")
+		if b.ramp.stat=="slowdown": change = say("−15% base speed","скорость −15% от базовой")
 		if b.ramp.stat=="radius":
 			change = say("+%d px radius","радиус +%d пкс")%(18 if b.kind=="zone" else 10)
 		if b.ramp.stat=="reach": change = say("+12 px reach next strike","дальность следующего удара +12 пкс")
-		var cause: String = {"absorb":say("each absorbed hit","поглощения удара"),
+		var cause: String = {"hero_hurt":say("each hit you survive while it lives","потери здоровья, пока объект жив"),
+			"absorb":say("each absorbed hit","поглощения удара"),
 			"block":say("each absorption or interception","поглощения удара или перехвата"),
 			"hit_streak":say("a successful strike","удачного удара"),"distance":say("72 px of travel","каждых 72 пкс пути"),
 			"catch":say("each interception","перехвата"),"return":say("each return","возвращения"),

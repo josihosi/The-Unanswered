@@ -104,7 +104,7 @@ func consume() -> void:
 			"transfer","jump":
 				_cue("rim",e,10)
 				_cue("rim",{"pos":e.from},10)
-			"visited","remember","overlap","threshold","release","grow","accelerate","slam": _cue("rim",e,15)
+			"visited","remember","overlap","threshold","release","grow","accelerate","decelerate","slam": _cue("rim",e,15)
 			"recovery":
 				if e.amount > 0:
 					_cue("heal",e,32,{"amount":e.amount,"healer":e.get("id",0),"patient":e.get("helper",0)})

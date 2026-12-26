@@ -100,6 +100,7 @@ static func _required(contract: Dictionary, a: Dictionary, i: int) -> Array:
 		if TRAIT_PROOF.has(key): required.append(TRAIT_PROOF[key])
 		# An earned speed increase belongs to a subsequent return cast.
 		if key=="faster_after_return": required.append_array(["return","accelerate"])
+		if key in ["faster_on_hero_damage","slower_on_hero_damage"]: required.append(key)
 	return required
 
 static func _issues(missing: Array, part: int, name: String) -> void:

@@ -28,7 +28,6 @@ var _speed: float
 var _quiet: bool
 var _balls := []
 var _contacts := {}
-var _hurt := false
 var _clock := 0
 var _next: Button
 var _status: Label
@@ -107,7 +106,6 @@ func restart() -> void:
 	if layout==3: world.caster.x = Arena.ARENA.end.x-100
 	world.before = world.caster
 	_clock = 0
-	_hurt = false
 	_balls.clear()
 	_contacts.clear()
 	runtime = Runtime.new(_checked,world)
@@ -181,7 +179,9 @@ func _foes() -> void:
 		f.pos = (f.pos+step).clamp(Arena.ARENA.position+pad,Arena.ARENA.end-pad).snapped(Vector2.ONE/256)
 		if f.order in ["","veil"] and world.caster.distance_to(f.pos)<f.radius+12 and _contacts.get(id,-1)<=_clock:
 			_contacts[id] = _clock+60
-			world.hp -= runtime.absorb(4.0)
+			var loss := runtime.absorb(4.0)
+			world.hp -= loss
+			if loss>0 and world.hp>0: runtime.hurt()
 
 func _volleys() -> void:
 	# A visible incoming projectile exercises barriers and interception.
@@ -199,12 +199,10 @@ func _volleys() -> void:
 
 func advance_tick(direction: Vector2, aim: Vector2) -> void:
 	if _closed or _over(): return
-	if _hurt: runtime.hurt()
 	runtime.before_movement()
 	if runtime.stopped:
 		_status_line()
 		return
-	var before := world.hp
 	world.before = world.caster
 	if not direction.is_zero_approx():
 		world.heading = direction.normalized()
@@ -214,15 +212,13 @@ func advance_tick(direction: Vector2, aim: Vector2) -> void:
 	world.aim = world.heading if aim.is_zero_approx() else aim.normalized()
 	_foes()
 	_volleys()
-	var contact := before>world.hp
-	var shot_loss := runtime.resolve_practice(_balls)
+	runtime.resolve_practice(_balls)
 	# The isolated practice room has no player bullets. Use the same
 	# ordinary attack as the test arena only for a weapon-triggered spell.
 	if runtime.spell.trigger=="weapon_hit" and _clock%50==10 and not runtime.stopped:
 		var targets := world.pick(world.caster,240,1)
 		if not targets.is_empty(): runtime.weapon_hit(world.hit(-targets[0],14,0,0,"gun"))
 	_balls = _balls.filter(func(ball):return not ball.done and ball.remaining>0)
-	_hurt = contact or shot_loss>0
 	for event in runtime.events:
 		if event.kind=="cast": _waiting = ""
 		if event.kind=="waiting": _waiting = event.get("condition","target")
