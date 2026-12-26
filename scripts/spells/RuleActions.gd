@@ -369,6 +369,7 @@ static func _prepare(engine, root: Dictionary, r: Dictionary, e: Dictionary, tar
 					if engine.monitor:
 						b.cause = e.name
 						if e.has("peer"): b.peer = e.peer
+						engine.monitor.context(b,a,e,root,engine.world,ctx.get("selection",[]),at)
 					if def.has("hinge"): Dynamics.Geometry.close_blade(b,j)
 					if def.has("pair_center"): b.pair = ctx.pair
 					if def.has("layout"):

@@ -231,6 +231,7 @@ func before_movement() -> void:
 func stage(previous: Vector2, contacts: Array) -> void:
 	if stopped: return
 	world.before = previous
+	if monitor: monitor.walk = world.caster-previous
 	world.prepare()
 	if tracks_owner: Utility.remember(self,previous)
 	still_ticks = mini(480,still_ticks+1) if world.caster.distance_squared_to(previous)<=0.0001 else 0
@@ -516,6 +517,7 @@ func publish(e: Dictionary) -> void:
 
 func dispatch(e: Dictionary) -> void:
 	if stopped or not roots.has(e.root): return
+	if monitor: monitor.stamp(e,tick)
 	for rid in rules(e.type, e.name):
 		if e.get("required", 0) and e.required != rid: continue
 		var r: Dictionary = d.rules[rid-1]

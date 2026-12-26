@@ -20,7 +20,7 @@ const PATH_PROOF := {"fly":["forward"],"place_ahead":["world_frame","ahead"],"se
 const TRAIT_PROOF := {"pierce":"pierce","repeat_on_contact":"repeat","destructible":"wound","grow_as_it_flies":"distance_gain",
 	"grow_after_hit":"grow_on_hit","grow_when_blocking":"grow_on_absorb","grow_after_collecting":"grow_on_retrieve",
 	"extend_until_miss":"hit_streak","gain_speed_on_wall":"wall_gain","parallel_row":"row","single_file":"column",
-	"delay_one_second":"later","delay_half_second":"later"}
+	"delay_one_second":"delay_60","delay_half_second":"delay_30"}
 const GAPS := {"appearance_only":"shape","custom_audio":"effect","terrain":"effect","world_time":"timing","new_controls":"timing",
 	"persistent_inventory":"history","unlimited_duration":"timing","outside_actor":"target","unsupported_condition":"timing",
 	"unsupported_action":"effect","reduced_count":"scale","approximate_motion":"motion","slower_recharge":"timing"}
@@ -33,6 +33,11 @@ static func _required(contract: Dictionary, a: Dictionary, i: int) -> Array:
 		required.append("absorb_source" if emitter.hero in ["protect","repair_shield_with_loot"] else "phase_source")
 	else: required.append(SOURCES[when]+"_source")
 	if when=="raise_kill_as_ally": required.append("ally")
+	if when=="second_hit": required.append("hit_2")
+	if when=="third_hit": required.append("hit_3")
+	if when=="three_times_along_path": required.append("sites_3")
+	if when=="five_times_along_path": required.append("sites_5")
+	if a.copies>1: required.append("copies_"+str(a.copies))
 	if a.actor=="closing_pair": required.append("close")
 	if a.actor=="retrace": required.append("playback")
 	if a.actor=="trail": required.append("strip_motion")
@@ -68,6 +73,10 @@ static func _required(contract: Dictionary, a: Dictionary, i: int) -> Array:
 		"largest_in_size": required.append("largest_hit")
 		"most_hp": required.append("ranked_hit")
 		"up","down","right","left": required.append(a.toward)
+		"movement","against_movement","away_from_enemy": required.append(a.toward)
+		"along_parent": required.append("parent_direction")
+		"cursor":
+			if a.motion not in ["arc_to_target","drop_from_above"]: required.append("cursor")
 	for key in a.traits:
 		if key=="grow_when_blocking" and a.hero not in ["protect","repair_shield_with_loot"]:
 			required.append("grow_on_catch")
@@ -90,6 +99,7 @@ static func assess(contract: Dictionary, witness: Dictionary) -> Dictionary:
 	var tested := []
 	var reverse: Array = witness.get("reversed",[])
 	var together := []
+	var coeffects := {}
 	for i in all.size():
 		var a: Dictionary = all[i]
 		var req := _required(contract,a,i)
@@ -97,15 +107,25 @@ static func assess(contract: Dictionary, witness: Dictionary) -> Dictionary:
 		closest.append(["spawned"]+req)
 		var cast_part: bool = i==0 or contract.then[i-1].when=="also_on_cast"
 		if cast_part and a.only_when=="always" and contract.cast_parts=="together": together.append(i+1)
+		if not cast_part and a.only_when=="always":
+			var cause: String = contract.then[i-1].when
+			# Stochastic rolls are independent. Timers belonging to separate
+			# authored rules each have their own clock.
+			if cause not in ["chance_per_hit","after_half_second","three_times_along_path","five_times_along_path"]:
+				var key := str(Plan.parent(contract,i))+"."+cause
+				if not coeffects.has(key): coeffects[key] = []
+				coeffects[key].append(i+1)
 		if a.only_when!="always":
 			var covered: int = witness.get("gates",{}).get(str(i+1)+"."+a.only_when,0)
 			if covered!=3: _issues(missing,i+1,"condition_on_and_off")
 		for note in reverse:
 			if note.begins_with(str(i+1)+"."): _issues(missing,i+1,"direction_reversed")
 	var simultaneous := together.size()<2
+	var paired := {}
 	for episode in witness.get("episodes",[]):
 		var eligible := []
 		var matched := []
+		var by_occurrence := {}
 		for row in episode:
 			var id: int = row[0]
 			var i := id-1
@@ -125,11 +145,24 @@ static func assess(contract: Dictionary, witness: Dictionary) -> Dictionary:
 			eligible.append(absent.is_empty())
 			if absent.size()<closest[i].size() or "spawned" in closest[i]: closest[i] = absent
 			if absent.is_empty() and id not in matched: matched.append(id)
+			if absent.is_empty() and row.size()>4:
+				var event: int = row[4]
+				if not by_occurrence.has(event): by_occurrence[event] = []
+				by_occurrence[event].append(id)
 		if not simultaneous and together.all(func(id):return id in matched): simultaneous = true
+		for key in coeffects:
+			if coeffects[key].size()<2 or paired.has(key): continue
+			for group in by_occurrence.values():
+				if coeffects[key].all(func(id):return id in group):
+					paired[key] = true
+					break
 	for i in all.size():
 		if closest[i].is_empty(): tested.append(i+1)
 		for feature in closest[i]: _issues(missing,i+1,feature)
 	if not simultaneous: _issues(missing,1,"same_cast")
+	for key in coeffects:
+		if coeffects[key].size()>1 and not paired.has(key): _issues(missing,coeffects[key][0],"same_event")
+	for item in missing: tested.erase(item[0])
 	return {"verified_parts":tested,"unverified":missing,"limitations":contract.cannot_do.duplicate()}
 
 static func advice(issues: Array) -> String:
@@ -139,6 +172,7 @@ static func advice(issues: Array) -> String:
 		match item[1]:
 			"spawned","same_lineage": hint = "The cause and consequence must occur on one chain. Check the parent, lifetime and trigger."
 			"same_cast": hint = "These actions did not pay together in a single cast."
+			"same_event": hint = "Separate occurrences triggered these reactions. Neither caused all their payoffs together."
 			"direction_reversed","outward","inward": hint = "Check the center of force. Put an area on the hero to push away from the player."
 			"follow_motion","orbit_arc","return","pursue","travel","burn","repeat","reclaim": hint = "Allow more time to complete the motion or effect."
 			"condition_on_and_off": hint = "The condition was not tested in both states."

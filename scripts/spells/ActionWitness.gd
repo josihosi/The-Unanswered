@@ -8,12 +8,74 @@ var _bearings := {}
 var _seen := {}
 var _flaws := {}
 var _gates := {}
+var _serial := 0
+var _volleys := {}
+var _timed := {}
+var _events := {}
+var walk := Vector2.ZERO
+
+func stamp(e: Dictionary,tick: int) -> void:
+	# The same emission is shared by rules handling one occurrence. A
+	# later occurrence on the same parent must never complete this one.
+	_serial += 1
+	e.emission = _serial
+	e.event_tick = tick
+
+func context(b: Dictionary,a: Dictionary,e: Dictionary,root: Dictionary,arena,selection: Array,at: Vector2) -> void:
+	b.emission = e.get("emission",0)
+	b.lag = b.born-e.get("event_tick",b.born)
+	b.cause_number = e.get("hit_number",0)
+	match a.get("heading",""):
+		"move":
+			# The movement is sealed before queued emissions are installed.
+			# Retain the measured displacement from stage(), never facing.
+			if walk.length()>0.001:
+				b.axis = walk.normalized()
+				b.relative = "movement"
+		"tangent":
+			b.axis = e.dir
+			b.relative = "parent_direction"
+		"aim":
+			b.axis = root.aim
+			b.relative = "cursor"
+		"nearest":
+			if not selection.is_empty() and arena.foes.has(-selection.front()):
+				b.axis = at.direction_to(arena.foes[-selection.front()].pos)
+				b.relative = "enemy_direction"
+
+func _timing(b: Dictionary, row: Dictionary) -> void:
+	var series := Vector2i(b.parent,b.type)
+	var volley := Vector2i(b.get("emission",0),b.type)
+	if not _volleys.has(volley): _volleys[volley] = []
+	_volleys[volley].append(row)
+	if b.cause=="timer":
+		if not _timed.has(series): _timed[series] = []
+		var stops: Array = _timed[series]
+		if stops.is_empty() or (stops.back().tick<b.born and stops.back().point.distance_to(b.origin)>4):
+			stops.append({"tick":b.born,"point":b.origin,"row":row})
+		if stops.size() in [3,5]:
+			for step in stops: step.row.facts["sites_"+str(stops.size())] = true
+	if b.get("lag",0) in [30,60]: row.facts["delay_"+str(b.lag)] = true
+	if b.get("cause_number",0)>0: row.facts["hit_"+str(b.cause_number)] = true
+
+func _direction(b: Dictionary,delta: Vector2) -> void:
+	if not b.has("axis") or delta.length()<10: return
+	var dot: float = delta.normalized().dot(b.axis)
+	if dot>0.7: note(b.id,b.relative)
+	if b.relative=="movement" and dot< -0.7: note(b.id,"against_movement")
+	if b.relative=="enemy_direction" and dot< -0.7: note(b.id,"away_from_enemy")
 
 func birth(b: Dictionary, root: Dictionary) -> void:
 	if not _casts.has(b.root): _casts[b.root] = []
 	var cluster: Array = _casts[b.root]
 	var owner: int = _objects.get(b.parent,{}).get("index",-1)
 	var row := {"index":cluster.size(),"actor":b.type,"parent":owner,"facts":{}}
+	if not _events.has(b.root): _events[b.root] = {}
+	var group: Dictionary = _events[b.root]
+	var key: int = b.get("emission",0)
+	if not group.has(key): group[key] = group.size()
+	row.emission = group[key]
+	if b.has("cause"): _timing(b,row)
 	if b.has("peer"): row.peer = _objects.get(b.peer,{}).get("index",-1)
 	_objects[b.id] = row
 	cluster.append(row)
@@ -28,6 +90,7 @@ func birth(b: Dictionary, root: Dictionary) -> void:
 	if b.frame==0: note(b.id,"world_frame")
 	var placement: Vector2 = b.origin-root.origin
 	if placement.dot(b.dir)>100:
+		_direction(b,placement)
 		note(b.id,"ahead")
 		if b.def.get("path",{}).get("kind")=="fixed":
 			if absf(placement.x)>=100: note(b.id,"left" if placement.x<0 else "right")
@@ -67,6 +130,7 @@ func movement(b: Dictionary, mode: String, age: int) -> void:
 	if b.travelled>=16 and not facts.has("forward"):
 		note(b.id,"travel")
 		var delta: Vector2 = b.pos-b.origin
+		_direction(b,delta)
 		if delta.dot(_bearings[b.id])>=12: note(b.id,"forward")
 		if absf(delta.x)>=12: note(b.id,"left" if delta.x<0 else "right")
 		if absf(delta.y)>=12: note(b.id,"up" if delta.y<0 else "down")
@@ -119,13 +183,15 @@ func result() -> Dictionary:
 	# Renumber the parent inside each cast. Discard coordinates, serials
 	# and time. Deduplicate equivalent observations, never union two casts.
 	var casts := []
+	for volley in _volleys.values():
+		if volley.size() not in [2,3]: continue
+		for item in volley: item.facts["copies_"+str(volley.size())] = true
 	for rows in _casts.values():
 		var episode := []
 		for row in rows:
 			var keys: Array = row.facts.keys()
 			keys.sort()
-			var record := [row.actor,row.parent,keys]
-			if row.has("peer"): record.append(row.peer)
+			var record := [row.actor,row.parent,keys,row.get("peer",-1),row.emission]
 			episode.append(record)
 		if episode not in casts: casts.append(episode)
 	return {"episodes":casts,"reversed":_flaws.keys(),"gates":_gates.duplicate()}

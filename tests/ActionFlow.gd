@@ -107,6 +107,18 @@ func _separation() -> void:
 	var record := {"episodes":[[[1,-1,["cast_source","outward"]]]],"reversed":["1.reversed"]}
 	var push := D.Actions.request(sketch(act("sweep","natural",["knock_away"])))
 	t.check([1,"direction_reversed"] in D.Proof.assess(push,record).unverified,"a single good contact cannot excuse reversed contacts")
+	var armor := act("area","natural",[],"protect")
+	var twin := D.Actions.request(sketch(a,[after("on_return",b),after("on_return",armor,"first")]))
+	var split_events := [[1,-1,correct[0][2],-1,0],[2,0,correct[1][2],-1,1],[3,0,["return_source","absorb"],-1,2]]
+	var missed := D.Proof.assess(twin,{"episodes":[split_events]})
+	t.check([2,"same_event"] in missed.unverified and 2 not in missed.verified_parts,
+		"causes from separate events cannot complete one promised response")
+	split_events[2][4] = 1
+	t.check(D.Proof.assess(twin,{"episodes":[split_events]}).unverified.is_empty(),"same physical source and occurrence")
+	var outward := D.Actions.request(sketch(act("projectile","fly",["slow"],"nothing",{"copies":3,"toward":"against_movement"})))
+	var lone := {"episodes":[[[1,-1,["cast_source","forward","slow","movement"]]]]}
+	var lack: Array = D.Proof.assess(outward,lone).unverified
+	t.check([1,"against_movement"] in lack and [1,"copies_3"] in lack,"a single forward hit cannot prove a backward fan")
 
 func _panels() -> bool:
 	await _new_visit(6)
