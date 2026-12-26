@@ -186,7 +186,40 @@ func _linked_details(t):
 		t.check(pair.has("drawing") and pair.drawing.parts.size()==6 and pair.drawing.parts[4].parent==1 and
 			pair.drawing.parts[5].parent==5,"a new body anchor resets the chain without dropping parts")
 
+func _seating(t):
+	var marks := [V.detail("edge","rectangle","center","still","dark","large"),
+		V.detail("shaft","taper","center","rotate","glow","large","up"),
+		V.detail("ornament","diamond","top","still","accent","small","up")]
+	var sketch: Dictionary = V.sketch("invoke","ring","bank","ice",marks).figure
+	var mounted := Layout.layout(sketch,"ring")
+	var parts: Array = mounted.drawing.parts
+	t.check(parts[1].x==0 and parts[2].x==0 and parts[1].y==0 and parts[2].y==0 and
+		parts[2].z>parts[1].z and parts[3].y<=-8,"mount layers concentrically with the pointer in front")
+	var tracks: Dictionary = Raster.raster(mounted.drawing).tracks
+	t.check(tracks.bank[1].pixels!=tracks.bank[2].pixels and tracks.bank[1].pixels!=tracks.bank[3].pixels,
+		"centered pointer still turns across real movement frames")
+	var wheels := [V.detail("shell","rectangle","center","still","dark"),
+		V.detail("limb","ellipse","lower_pair","stride"),V.detail("ornament","diamond","center","still","glow","small")]
+	var vehicle := Layout.layout(V.sketch("auto","rectangle","walk","copper",wheels).figure)
+	var pad: Dictionary = vehicle.drawing.parts[2]
+	t.check(pad.w==pad.h and pad.x>pad.w/2 and pad.y>=7 and pad.mirror=="part",
+		"separate paired round feet beneath a horizontal body")
+	var stroke := [V.detail("shaft","line","center","extend","accent","large","right"),
+		V.detail("ornament","ring","front","still","glow","small","right")]
+	var shape := Layout.layout(V.sketch("auto","wedge","fly","ash",stroke).figure,"flared")
+	var base: Dictionary = shape.drawing.parts[0]
+	t.check(base.shape=="wedge" and base.w>base.h and shape.drawing.parts[1].z>base.z,
+		"preserve horizontal tapered contours even when emphasizing a flare")
+	var winged := [V.detail("head","ellipse","front","still"),V.detail("wing","triangle","upper_pair","flap","glow","large","up"),
+		V.detail("tail","flared","back","extend","accent","huge","left")]
+	var mobile := Layout.layout(V.sketch("auto","capsule","fly","copper",winged).figure)
+	var atlas := Raster.raster(mobile.drawing)
+	t.check(mobile.drawing.parts[2].mirror=="part" and atlas.tracks.fly[1].pixels!=atlas.tracks.fly[3].pixels and
+		atlas.tracks.action[1].sockets.emit[0]<atlas.tracks.idle[0].sockets.emit[0],
+		"left extension emits from the acting end and leaves independently moving wings")
+
 func run(t):
+	_seating(t)
 	_linked_details(t)
 	_performance(t)
 	_landmarks(t)

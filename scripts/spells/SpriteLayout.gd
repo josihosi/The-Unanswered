@@ -416,6 +416,141 @@ static func _join(art: Dictionary, sketch: Dictionary, fit: int) -> void:
 			carrier.x = roundi(carrier.x*(1.0-0.14*fit))
 			carrier.y = roundi(carrier.y*(1.0-0.14*fit))
 
+# Keep a second marking on the face the author selected. Generic socket
+# packing is still the fallback for ambiguous or completely hidden layers.
+static func _landmarks(art: Dictionary, sketch: Dictionary, key: String, fit: int) -> void:
+	var root: Dictionary = art.parts[0]
+	var center := 0
+	var top := 0
+	var side_wings := false
+	var large_tail := false
+	var crown := false
+	for d in sketch.details:
+		if d.place=="center": center+=1
+		if d.place=="top": top+=1
+		if d.role=="wing" and d.place in ["side_pair","upper_pair","lower_pair"]: side_wings = true
+		if d.role=="tail" and d.place=="back" and d.size=="huge": large_tail = true
+		if d.role in ["head","crest","eye"]: crown = true
+	if key=="flared" and sketch.silhouette in ["wedge","taper","plume","fringe"]:
+		# A directional core flares along its chosen long axis. Do not
+		# substitute a downward flare for a horizontal tapered outline.
+		root.shape = sketch.silhouette
+		root.w = 21-fit
+		root.h = 14-fit
+	if side_wings and root.x!=0:
+		# A frontal wing pair needs equal room on both sides. Move the
+		# torso back under the hinges and retain a side-facing head.
+		for p in art.parts.slice(1):
+			if p.parent==1 and p.mirror=="none": p.x = clampi(p.x+root.x,-12,12)
+		root.x = 0
+		root.h = mini(root.h,10)
+	elif large_tail and crown:
+		for p in art.parts.slice(1):
+			if p.parent==1 and p.role=="head": p.x = clampi(p.x+root.x,-11,9)
+		root.x = 0
+		root.w = mini(root.w,13)
+	if root.shape=="ring":
+		var face: bool = sketch.details.any(func(d):return d.role=="eye")
+		if face and sketch.aspect in ["wide","broad"]:
+			root.w = 24-fit
+			root.h = 14-fit
+		elif center>=2:
+			root.w = 21-fit
+			root.h = 21-fit
+		elif sketch.aspect in ["tall","upright"]:
+			root.w = 15-fit
+			root.h = 22-fit
+	for i in sketch.details.size():
+		var d: Dictionary = sketch.details[i]
+		var p: Dictionary = art.parts[i+1]
+		if d.place in LINKED or p.parent!=1: continue
+		if d.place=="center" and d.role=="shaft" and root.shape in ["taper","wedge","plume"]:
+			p.z = 2
+		if side_wings and d.role=="wing" and d.place=="upper_pair" and d.direction=="up":
+			p.turn = _turn(d,Vector2.UP)
+			p.x = 8-fit
+			p.y = -5
+			p.w = 10-fit
+			p.h = 10-fit
+			p.travel = 1
+			p.swing = 1
+		if large_tail and crown and d.role=="tail" and d.place=="back":
+			p.x = -9+fit
+			p.y = -1
+			p.w = 20-2*fit if d.shape in ["splayed","flared"] else 11-fit
+			p.h = 9 if d.shape in ["splayed","flared"] else 17-2*fit
+			p.z = -1
+		if d.place=="center" and center>1:
+			p.x = 0
+			p.y = 0
+			p.z = 1+i
+			if d.role in ["ornament","eye"]:
+				p.w = mini(p.w,8)
+				p.h = mini(p.h,8)
+				p.z = 7
+			elif d.role=="shaft":
+				p.w = mini(p.w,18)
+				p.h = mini(p.h,4)
+				p.z = 5
+			elif d.role in ["edge","shell"]: p.z = 1
+		if d.place=="top" and top>1 and d.role=="effect":
+			p.y = -12-root.y+fit
+			p.x = 0
+			p.h = 5
+			p.w = mini(p.w,8)
+			p.travel = mini(p.travel,1)
+		# Preserve round pads on a horizontal chassis and leave a gap
+		# between the chassis and the ground at the center.
+		if d.place in ["lower_pair","feet_pair"] and d.role=="limb" and p.shape=="ellipse" and sketch.aspect in ["broad","wide"]:
+			p.x = 6
+			p.y = 8-root.y-fit
+			p.turn = 0
+			p.w = 7-fit
+			p.h = p.w
+			p.z = -1
+		if root.shape=="splayed" and d.place in ["upper_pair","side_pair"] and d.role=="limb":
+			# Keep the open ends of the prongs clear. A broad joint belongs
+			# below the forks or it will close all the intervening gaps.
+			p.y = 2 if d.place=="side_pair" else -1
+			p.x = 8-fit
+			p.w = mini(p.w,9)
+			p.h = mini(p.h,6)
+			p.z = -1
+		if d.direction!="auto" and p.shape in ["arc","splayed","flared"]:
+			# In the source masks, arches and prongs point up, and the
+			# wide end of a flare points down. Align that end to the bearing.
+			var axis := Vector2(p.x,p.y)
+			p.turn = posmod(_turn(d,axis)+(12 if p.shape=="flared" else 4),16)
+		if root.shape=="ring" and d.place=="center" and d.role=="eye":
+			p.w = maxi(p.w,root.h-4)
+			p.h = 4 if p.shape=="taper" else 6
+			p.z = 4
+		if root.shape=="ring" and d.place=="top" and d.role in ["edge","ornament"]:
+			p.y = -root.h/2
+			p.w = mini(p.w,root.w)
+			p.h = mini(p.h,7)
+		if d.place=="top" and d.direction in ["up","rising","falling"] and d.role=="effect" and d.shape not in ["splayed","flared"]:
+			p.turn = _turn(d,Vector2.UP)+(4 if p.shape=="arc" else 0)
+			p.turn = posmod(p.turn,16)
+
+# If just one limb clips during its gait, try adjusting that joint before
+# shrinking every authored detail. Recheck every frame under the same limits.
+static func _fit_pose(art: Dictionary, image: Dictionary) -> Dictionary:
+	for step in 2:
+		if image.get("code")!="CLIPPED" or image.part<2: break
+		var p: Dictionary = art.parts[image.part-1]
+		if p.parent!=1: break
+		var nudge := Vector2i(roundi(p.x*0.75),roundi(p.y*0.75))
+		p.x = nudge.x
+		p.y = nudge.y
+		if step:
+			p.w = maxi(4,p.w-2)
+			p.h = maxi(3,p.h-1)
+			p.travel = mini(1,p.travel)
+			p.swing = mini(1,p.swing)
+		image = Raster.raster(art)
+	return image
+
 static func layout(sketch: Dictionary, emphasis := "free") -> Dictionary:
 	# Input has passed DesignTools.check. Host-generated joints still pass
 	# the same per-pose visibility, world size and attachment validation.
@@ -442,7 +577,13 @@ static func layout(sketch: Dictionary, emphasis := "free") -> Dictionary:
 		if fit<2: _articulate(art,sketch,emphasis if preferred else "free",fit)
 		_join(art,sketch,fit)
 		if fit<2: _seat(art)
+		var ordinary := art.duplicate(true) if fit<2 else {}
+		if fit<2: _landmarks(art,sketch,emphasis if preferred else "free",fit)
 		var image := Raster.raster(art)
+		if fit==0: image = _fit_pose(art,image)
+		if image.has("code") and fit<2 and ordinary!=art:
+			art = ordinary
+			image = Raster.raster(art)
 		if image.get("code")=="JOINT_DEPTH":
 			return {"code":"LAYOUT","hint":"Use at most four linked details in a row. Start the next piece on the body."}
 		if image.has("code"): continue
