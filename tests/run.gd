@@ -28,6 +28,7 @@ func _run() -> void:
 	await process_frame
 	var selected := ["Clock", "Boundary", "Art", "FirstSpells", "MovingShots", "Fields", "Control", "Descendants", "Links", "History", "Invariants", "Audience", "Compact", "Expressions", "Walls", "Choices", "Utility", "Influence", "Evidence", "Guidance", "Edits", "Trial"]
 	selected.append_array(["Transactions","CastIntegrity","ProofGate","Negotiation","Movement","Consequences","Intent","Geometry","Receipts"])
+	selected.append("Directions")
 	var only := OS.get_cmdline_user_args()
 	if not only.is_empty():
 		if "Crowd" in only: selected.append("Crowd")

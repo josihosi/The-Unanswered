@@ -31,6 +31,11 @@ static func eligible(engine, root: Dictionary, e: Dictionary, target: int, paylo
 	if p.recipient == "owner":
 		return target == engine.OWNER and engine.bodies.get(e.source, {}).get("bank_open", false)
 	if target >= 0 or target == engine.OWNER or not engine.exists(target): return false
+	# An immune boss cannot exhaust the contact allowance of an attack
+	# that affects ordinary foes only. Mixed packets still pay in full.
+	const ORDINARY := ["push","pull","stun","hold","fear","panic","charm","shrink","transfigure"]
+	if engine.world.foes[-target].boss and p.effects.all(func(f):return f.kind in ORDINARY):
+		return false
 	if e.encounter:
 		var key := Vector4i(e.source, payload, target, e.encounter)
 		if engine._seen_packets.has(key) or spend.has(key): return false
@@ -214,12 +219,25 @@ static func _apply_status(engine, root: Dictionary, e: Dictionary, target: int, 
 		if kind=="pull" and source.has("pair") and target in source.pair and engine.pos(target).distance_squared_to(origin)<before.distance_squared_to(origin):
 			source.pulled[target] = true
 			if source.pulled.size()==2 and not source.has("joined"):
-				source.joined = true
-				engine.observe(source.type,"converged")
 				var other: int = source.pair[1] if target==source.pair[0] else source.pair[0]
 				var gap: float = engine.pos(target).distance_to(engine.pos(other)) if engine.exists(other) else INF
-				engine.record("converge",{"id":e.source,"target":id,"other":-other,"pos":origin,"gap":gap if is_finite(gap) else -1.0})
-		engine.record(kind, {"target": id, "pos": engine.pos(target), "from": origin, "amount": amount})
+				# Both foes moving inward is attraction. Only actual contact
+				# between the two selected, living foes demonstrates a clash.
+				if is_finite(gap):
+					var radii: float = engine.world.foes[id].radius+engine.world.foes[-other].radius
+					var joined: bool = gap<=radii
+					if joined:
+						source.joined = true
+						engine.observe(source.type,"converged")
+					engine.record("converge" if joined else "attract",{"id":e.source,"target":id,"other":-other,"pos":origin,"gap":gap,"radius":radii})
+		var after: Vector2 = engine.pos(target)
+		var relative := after.distance_to(origin)-before.distance_to(origin)
+		if (kind=="push" and relative>0) or (kind=="pull" and relative<0):
+			engine.observe(-payload,"outward" if kind=="push" else "inward")
+		if (kind=="push" and relative<0) or (kind=="pull" and relative>0):
+			engine.observe(-payload,"force_reversed")
+		engine.record(kind, {"id":e.source,"payload":payload,"target": id, "pos":after, "origin":before,
+			"from":origin,"at":engine.world.caster,"amount":amount})
 		if engine.world.struck_boundary(id,before,requested):
 			var impact: Dictionary = engine.receipt(e,"slam",-payload,target)
 			impact.pos = engine.pos(target)

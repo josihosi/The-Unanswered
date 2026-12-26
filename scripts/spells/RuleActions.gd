@@ -405,6 +405,12 @@ static func _prepare(engine, root: Dictionary, r: Dictionary, e: Dictionary, tar
 			"apply":
 				op.origin = _point(engine, root, ctx, a.origin)
 				if op.origin == null: return {}
+				# The sampled tip is for collision. A sweep moves targets away
+				# from its pivot, including a weapon held by another actor.
+				if a.origin=="source" and e.source>0:
+					var carrier := _body(engine,ctx,e.source)
+					if not carrier.is_empty() and carrier.def.kind=="blade":
+						op.origin = carrier.center
 				if not Effects.eligible(engine, root, e, target, a.payload, ctx.spend): return {}
 			"swap":
 				op.h = _ref(engine, root, ctx, a.a)

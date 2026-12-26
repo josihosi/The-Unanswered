@@ -227,8 +227,10 @@ static func _path(engine, b: Dictionary, m: Dictionary, age: int) -> void:
 					b.orbit_radius = move_toward(start_radius,next,3.0)
 					if b.orbit_radius!=start_radius and b.orbit_radius==next:
 						engine.record("orbit_shift",{"id":b.id,"radius":next,"pos":b.pos,"value":int(engine.still_ticks==0)})
-						if engine.still_ticks==0: b.reached_outer = true
-						elif b.get("reached_outer",false): engine.observe(b.type,"moving_orbit")
+						if engine.still_ticks==0: b.reached_running = true
+						elif b.get("reached_running",false):
+							engine.observe(b.type,"moving_orbit")
+							engine.observe(b.type,"widen_running" if b.def.orbit_shift=="out" else "narrow_running")
 					shape = m.duplicate()
 					shape.radius = maxf(start_radius,b.orbit_radius)
 				var count := Motion.substeps(shape, b.def.life)

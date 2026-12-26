@@ -53,15 +53,20 @@ static func action(b: Dictionary, a: Dictionary) -> String:
 		return "FORMATION"
 	return ""
 
-# One bounded local query. Nearest pair with both disks inside this
-# field. A third foe crossing the same point is never substituted for one.
+# One bounded local query. Prefer a pair that can actually meet in the
+# field. Distance to the emitter and serial provide deterministic ties.
+# A third foe crossing the same point is never substituted for one.
 static func pair(engine, at: Vector2, radius: int, skip: Dictionary) -> Array:
 	var nearby: Array = engine.world.pick(at,REACH,8,"nearest",skip,true)
+	var chosen := []
+	var best := INF
 	for i in nearby.size():
 		for j in range(i+1,nearby.size()):
 			var gap: float = engine.pos(nearby[i]).distance_squared_to(engine.pos(nearby[j]))
-			if gap>1 and gap<=4*radius*radius: return [nearby[i],nearby[j]]
-	return []
+			if gap>1 and gap<=4*radius*radius and gap<best:
+				best = gap
+				chosen = [nearby[i],nearby[j]]
+	return chosen
 
 static func close_blade(b: Dictionary, i: int) -> void:
 	b.reverse = i==1

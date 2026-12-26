@@ -673,6 +673,7 @@ static func _body(d: Dictionary, id: int) -> String:
 			change = say("+%d px radius","радиус +%d пкс")%(18 if b.kind=="zone" else 10)
 		if b.ramp.stat=="reach": change = say("+12 px reach next strike","дальность следующего удара +12 пкс")
 		var cause: String = {"absorb":say("each absorbed hit","поглощения удара"),
+			"block":say("each absorption or interception","поглощения удара или перехвата"),
 			"hit_streak":say("a successful strike","удачного удара"),"distance":say("72 px of travel","каждых 72 пкс пути"),
 			"catch":say("each interception","перехвата"),"return":say("each return","возвращения"),
 			"retrieve":say("each pickup","подбора"),"hit":say("each hit","попадания")}[b.ramp.on]

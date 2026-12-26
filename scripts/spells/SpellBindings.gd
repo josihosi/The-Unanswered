@@ -92,7 +92,9 @@ static func _ramp(p: Dictionary, rule: String) -> void:
 		if p.form.path not in ["return","seek_return"]: p.form.path = "return"
 	if rule=="grow_on_block":
 		if p.form.kind!="field": return
-		if p.contact.kind=="intercept": pair = ["catch","radius"]
+		if p.contact.kind=="intercept" and p.options.any(func(o):return o.kind in ["barrier","refill_barrier"]):
+			pair = ["block","radius"]
+		elif p.contact.kind=="intercept": pair = ["catch","radius"]
 		elif not p.options.any(func(o):return o.kind in ["barrier","refill_barrier"]):
 			if not _option(p,{"kind":"barrier","hp":8},Utility.ACTIONS): return
 	var levels := 3
@@ -256,9 +258,10 @@ static func _matches(d: Dictionary, lock: Dictionary, proof: Dictionary) -> bool
 		var ramp: Dictionary = b.get("ramp",{})
 		var pair: Array = RAMPS[k]
 		if ramp.get("stat")!=pair[1]: return false
-		if ramp.on!=pair[0] and not (k=="grow_on_block" and ramp.on=="catch"): return false
+		if ramp.on!=pair[0] and not (k=="grow_on_block" and (ramp.on=="block" or
+				(ramp.on=="catch" and b.get("utility",{}).get("kind") not in ["barrier","refill_barrier"]))): return false
 		witness = {"grow_in_flight":"distance_gain","reach_until_miss":"hit_streak",
-			"grow_on_block":"grow","faster_on_return":"accelerate"}[k]
+			"grow_on_block":"grow_on_"+("absorb" if ramp.on=="block" else str(ramp.on)),"faster_on_return":"accelerate"}[k]
 	else:
 		match k:
 			"glide","recoil":
@@ -298,7 +301,7 @@ static func _matches(d: Dictionary, lock: Dictionary, proof: Dictionary) -> bool
 				witness = "ranked_hit"
 			"expand_moving","contract_moving":
 				if b.get("orbit_shift")!=("out" if k=="expand_moving" else "in"): return false
-				witness = "moving_orbit"
+				witness = "widen_running" if k=="expand_moving" else "narrow_running"
 			"return":
 				if not Options.returns(b): return false
 				witness = "return"

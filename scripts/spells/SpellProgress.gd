@@ -9,7 +9,7 @@ const TRAVEL_STEP := 72
 const SPEED_PERCENT := 15
 
 static func schema() -> Dictionary:
-	return {"on":C._enum(["hit","return","absorb","catch","retrieve","distance","hit_streak"]),
+	return {"on":C._enum(["hit","return","absorb","catch","block","retrieve","distance","hit_streak"]),
 		"stat":C._enum(["speed","radius","reach"]),"levels":C._enum([1,2,3])}
 
 static func step_size(body: Dictionary) -> int:
@@ -42,7 +42,7 @@ static func check(body: Dictionary) -> Dictionary:
 			(body.kind!="zone" and ramp.on not in ["distance","hit"]):
 		return {"code":"RADIUS_RAMP","hint":"A projectile or companion gains radius on distance or hit. A disk field supports other events. Avoid wall motion."}
 	var utility: String = body.get("utility",{}).get("kind","")
-	if (ramp.on=="absorb" and utility not in ["barrier","refill_barrier"]) or (ramp.on=="retrieve" and utility not in ["retrieve","refill_barrier"]):
+	if (ramp.on in ["absorb","block"] and utility not in ["barrier","refill_barrier"]) or (ramp.on=="retrieve" and utility not in ["retrieve","refill_barrier"]):
 		return {"code":"RAMP_SOURCE","hint":"Absorb needs a barrier. Retrieve needs a collector on this same form."}
 	return {}
 
@@ -57,9 +57,13 @@ static func settle_swing(engine, b: Dictionary) -> void:
 
 static func listen(engine, b: Dictionary, event: String) -> void:
 	var ramp: Dictionary = b.def.ramp
-	if event!=ramp.on or ramp.stat=="reach": return
+	if ramp.stat=="reach" or (event!=ramp.on and not (ramp.on=="block" and event in ["absorb","catch"])): return
 	var old: int = engine.gains.get(b.type,0)
-	if old<ramp.levels: engine.gains[b.type] = old+1
+	if old<ramp.levels:
+		engine.gains[b.type] = old+1
+		# A later cast may inherit a level but cannot prove the struck
+		# instance grew. Keep the cause and identity until real motion.
+		b["earned_by_"+event] = true
 
 static func advance(engine, b: Dictionary) -> void:
 	var level: int = engine.gains.get(b.type,0)
@@ -79,5 +83,7 @@ static func advance(engine, b: Dictionary) -> void:
 	else:
 		b.earned_radius = b.def.shape.radius+step_size(b.def)*level
 		engine.record("grow",{"id":b.id,"pos":b.pos,"level":level,"radius":b.earned_radius,"travel":b.travelled})
+		for event in ["absorb","catch","hit","retrieve"]:
+			if b.erase("earned_by_"+event): engine.observe(b.type,"grow_on_"+event)
 	if ramp.on=="distance": engine.observe(b.type,"distance_gain")
 	b.gain_level = level
