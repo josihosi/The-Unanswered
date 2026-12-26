@@ -521,6 +521,10 @@ func _next() -> void:
 			if mode=="continue":
 				request.context.checked = _plan.observations
 				request.context.actors = _plan.weave
+	if "weave" in _legal or request.get("direct",false):
+		request.context.arena = {"wave":_context.next_wave,"boss":_context.boss,
+			"party":"One hero, ordinary weapons, one spell slot. Bring other helpers in this same spell.",
+			"time":"60 ticks/s. Automatic or triggered casts share a cooldown."}
 	if _plan.get("direct",false) or "compose_action" in _legal or "retune_action" in _legal or "amend_action" in _legal:
 		request.parts = 1+_plan.actions.then.size()
 		request.profiles = _plan.profiles.duplicate()
@@ -744,7 +748,7 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 			var previous: Dictionary = _transcript.back() if not _transcript.is_empty() else {}
 			if repairs>=3 or previous.get("name","")=="weave" and previous.args==reply.args:
 				_advanced = "graph"
-				feedback.hint = "The direct plan failed again. Use the detailed editor to preserve the requested relationships."
+				feedback.hint = feedback.get("hint","")+" The plan failed again. Use the detailed editor to preserve those relationships."
 		if reply.name in ["amend_action","change_part"] and _plan.has("trial") and draft!=_start_draft:
 			feedback.proposal = _plan.handle
 			feedback.hint = "The tested proposal is intact. Offer that proposal now with honest limitations."

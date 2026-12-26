@@ -11,24 +11,32 @@ const A := preload("res://tests/ArenaCase.gd")
 const Witness := preload("res://scripts/spells/ActionWitness.gd")
 
 static func part(actor: String, travel: String, effects := [], opts := {}) -> Dictionary:
-	return {"first_word":1,"last_word":0,"actor":actor,"travel":travel,"effects":effects,
+	var part_data := {"first_word":1,"last_word":0,"actor":actor,"travel":travel,"enemy_effects":[],"support":"none",
 		"only_when":"always","copies":1,"traits":[]}.merged(opts,true)
+	for effect in effects:
+		if effect in W.BENEFIT: part_data.support = effect
+		elif effect in W.INHERIT: part_data.parent_attack = effect
+		else: part_data.enemy_effects.append(effect)
+	return part_data
 
 static func after(when: String, what: Dictionary, parent := "previous") -> Dictionary:
-	return {"parent":parent,"when":when,"actor_after":what}
+	return {"parent":parent,"when":when,"actor_after":what.merged({"parent_attack":"none"})}
 
 static func idea(first: Dictionary, then := [], opts := {}) -> Dictionary:
-	return {"start":"press_to_cast","first":first,"then":then,"group":"together","avoid":[],"missing":[],"core":"diamond"}.merged(opts,true)
+	return {"start":"press_to_cast","first":first,"then":then,"group":"together","avoid":[],"missing":[]}.merged(opts,true)
 
 static func art(count: int, profile := "far", drawing := 1) -> Dictionary:
 	var image: Dictionary = V.sketch({}).figure
-	image.erase("silhouette")
+	image.silhouette = "diamond"
 	image.emphasis = "free"
 	var paint := V.selection(profile,count-1,drawing)
 	paint.erase("flourishes")
 	paint.signals = []
 	for i in count: paint.signals.append({"pattern":"none","when":"effect","anchor":"actor"})
-	return paint.merged({"appearance":image})
+	if paint.has("appearances"):
+		paint.later_actors_art = paint.appearances
+		paint.erase("appearances")
+	return paint.merged({"first_actor_art":image})
 
 static func calls(score: Dictionary, profile := "far", judgments := []) -> Array:
 	var amount: int = 1+score.then.size()
@@ -70,7 +78,7 @@ func run(runner):
 	return await _fight()
 
 static func correction(index: int, replacement: Dictionary, drawing := 1, when := "parent_hits", parent := "previous") -> Array:
-	replacement = replacement.duplicate(true)
+	replacement = replacement.duplicate(true).merged({"parent_attack":"none"})
 	replacement.erase("first_word")
 	replacement.erase("last_word")
 	return ["change_part",{"drawing":drawing,"part":index,"replacement":replacement,"when":when,"parent":parent}]
@@ -93,33 +101,80 @@ func _protocol() -> void:
 		untrusted.first[field] = "x"
 		t.check(not W.start(untrusted,source,Compiler.blank(),{},0,{}).ok,"closed input "+field)
 	var first := W.start(idea(part("shot","own_gesture",["carry_parent_attack"])),source,Compiler.blank(),{},0,{})
-	t.check(not first.ok and first.feedback.code=="NO_PARENT","no free attacks")
+	t.check(not first.ok and first.feedback.code in ["NO_PARENT","EXTRA"],"no free attacks")
 	var opposite := W.start(idea(part("shot","circle_hero_clockwise",["damage"],{"traits":["counterclockwise"]})),source,Compiler.blank(),{},0,{})
 	t.check(not opposite.ok and opposite.feedback.code=="WINDING","do not quietly invert direction")
 	var illegal := W.start(idea(part("living_helper","stay_here",["damage"]),[after("parent_hits",part("shot","straight_at_enemy",["carry_parent_attack"]))]),source,Compiler.blank(),{},0,{})
 	t.check(not illegal.ok and illegal.feedback.code=="EMITTER","an emitter with its attack removed cannot trigger on payment")
 	t.check(W.C.fingerprint(initial)==prior and state.reading.facts.is_read_only() and state.reading.facts.essential.front().request.is_read_only(),"caller unchanged and accepted reading immutable")
 	var raw := Wire.request({"context":{},"history":[],"word_count":6,"design":true},["weave","expert","decline"])
-	t.check(raw.tools.map(func(tool):return tool.name)==["weave","expert","decline"] and raw.tools.front().parameters["$defs"].part.properties.travel.enum==W.PATH.keys(),"single call chooses actor, frame and payoff under strict schema")
+	var params: Dictionary = raw.tools[0].parameters
+	t.check(raw.tools.map(func(tool):return tool.name)==["weave","expert","decline"] and not params.properties.has("core"),"mechanics are selected before art")
+	_wire(raw)
 	var no := W.D.Evidence.AVOID
-	var limited := W.schema("weave",{"avoid":no},true)
-	var variants: Dictionary = limited["$defs"].part.properties
-	var replacement := W.schema("change_part",{"avoid":no,"parts":2,"handle":1},true)
-	var allowed: Array = variants.effects.items.enum
-	for e in ["damage","electric_hit","temporarily_recruit","poison","set_alight","drain_on_return","heal_hero","heal_hero_if_inside","dash","evade","swap_hero_with_foe","carry_then_release","throw_randomly"]:
-		t.check(e not in allowed and e in raw.tools.front().parameters["$defs"].part.properties.effects.items.enum,"direct exclusion "+e)
+	var limited := W.schema("weave",{"avoid":no})
+	var launch: Dictionary = params.properties.first.properties
+	var first_options: Dictionary = W.schema("weave",{}).properties.first.properties
+	var variants: Dictionary = limited.properties.then.items.properties.actor_after.properties
+	var replacement := W.schema("change_part",{"avoid":no,"parts":2,"handle":1})
+	var allowed: Array = variants.enemy_effects.items.enum+variants.support.enum
+	var live: Array = first_options.enemy_effects.items.enum+first_options.support.enum
+	for e in ["damage","electric_hit","temporarily_recruit","poison","set_alight","drain_on_return","heal_hero_at_birth","heal_hero_if_inside","heal_nearby_other_helper","dash","evade","swap_hero_with_foe","carry_then_release","throw_randomly"]:
+		t.check(e not in allowed and e in live,"direct exclusion "+e)
 	t.check("living_helper" not in variants.actor.enum and "automatic" not in limited.properties.start.enum and
 		"random_one_each_cast" not in limited.properties.group.enum and "half_chance_per_hit" not in limited.properties.then.items.properties.when.enum,
 		"exclude actors and activation rules on the same visit")
-	t.check(allowed==replacement.properties.replacement.properties.effects.items.enum and "push_along_path" in allowed and
-		"absorb_hits" in allowed and "copy_parent_attack" in allowed,"same filtered grammar with non-damage and delegation intact")
+	t.check(variants.enemy_effects==replacement.properties.replacement.properties.enemy_effects and "push_along_path" in allowed and
+		"absorb_hits" in allowed and "copy_parent_attack" in variants.parent_attack.enum and not launch.has("parent_attack"),"only children can inherit")
 	var actual: Dictionary = W.A.step_schema().properties
-	for k in W.GATES: t.check(k in actual.only_when.enum,"gate exposed "+k)
+	for k in W.GATES: t.check(W.GATES[k] in actual.only_when.enum,"gate exposed "+k)
 	for k in W.CAUSE.values(): t.check(k in W.A.WHEN and (k=="on_block" or k in W.D.Proof.SOURCES),"event accounted for "+k)
 	for k in W.IMPACT.values(): t.check(k in W.A.CONTACTS,"effect accounted for "+k)
 	for k in W.BENEFIT.values(): t.check(k in W.A.HERO,"hero benefit accounted for "+k)
 	for k in W.PATH.values():
 		t.check(k[0] in actual.motion.enum and (k.size()<2 or k[1] in actual.toward.enum) and (k.size()<3 or k[2] in W.A.TRAITS),"every path lowers to legal typed fields "+str(k))
+
+func _wire(opening: Dictionary) -> void:
+	# Inspect the actual function menus. An option in a compiler table is
+	# useless if a valid function argument cannot select it.
+	var p: Dictionary = opening.tools[0].parameters
+	var d: Dictionary = p["$defs"]
+	var extra: Dictionary = p.properties.then.items.properties.actor_after.properties
+	t.check(p.properties.first.properties.travel=={"$ref":"#/$defs/travel"} and
+		extra.travel.anyOf[0]==p.properties.first.properties.travel,"shared first and later choices")
+	for path in W.CHILD_PATHS:
+		t.check(path not in d.travel.enum and path in extra.travel.anyOf[1].enum,"child-only reference "+path)
+	for code in ["chase_smallest_enemy","chase_largest_enemy","chase_strongest_enemy","chase_hit_then_return_to_launch","chase_hit_then_return_to_hero","chase_then_timed_return_to_hero","chase_then_timed_return_to_launch"]:
+		t.check(code in d.travel.enum,"explicit launch relationship "+code)
+	for code in ["heal_hero_if_inside","heal_hero_at_birth","heal_nearby_other_helper"]:
+		t.check(code in d.support.enum and code not in d.enemy_effects.items.enum,"explicit support "+code)
+	t.check("stun_on_contact" in d.enemy_effects.items.enum and "alternate_on_successive_casts" in p.properties.group.enum and
+		"after_one_whole_orbit" in p.properties.then.items.properties.when.enum,"states, events and separate casts")
+	t.check("hero_starts_moving" in p.properties.start.enum and "hero_moving" in d.only_when.enum and
+		"hero_stops_moving" in p.properties.start.enum and "hero_still" in d.only_when.enum,"transitions and ongoing states")
+	for field in ["actor","travel","support","enemy_effects","only_when","traits"]:
+		t.check(not d[field].get("description","").is_empty(),"visible descriptions "+field)
+	var snap := {"context":{},"direct":true,"handle":1,"history":[],"term_count":2,"parts":2,"profiles":["far","wide"]}
+	for tool in ["illustrate","offer"]:
+		var repair := Wire.request(snap,[tool,"change_part","decline"])
+		var finish := Wire.request(snap,[tool,"decline"])
+		t.check("change_part" in repair.instructions and "change_part" not in finish.instructions,"no instructions for spent choices "+tool)
+		if tool=="illustrate":
+			var art_fields: Dictionary = finish.tools.front().parameters.properties
+			t.check(art_fields.first_actor_art.properties.has("silhouette") and
+				art_fields.keys().find("first_actor_art")<art_fields.keys().find("later_actors_art") and
+				art_fields.signals.minItems==2,"draw front actor before successor and request two signal slots")
+	var hint := W.hint({"code":"NO_TRIGGER_FOE"})
+	t.check("chase_hit_then_return_to_hero" in hint and "chase_hit_then_return_to_launch" in hint,"keep both reachable turns on repair")
+	for home in ["hero","launch"]:
+		for turn in ["hit","timed"]:
+			var travel: String = ("chase_hit_then_return_to_" if turn=="hit" else "chase_then_timed_return_to_")+home
+			var state := W.start(idea(part("shot",travel,["damage"])),"Motion",Compiler.blank(),{},0,{})
+			t.check(state.ok,"priced path "+travel)
+			if not state.ok: continue
+			var row: Dictionary = W.compact("weave",state.feedback).actors.front()
+			t.check(row.turn==("on_applied_hit" if turn=="hit" else "timed_even_on_miss") and
+				row.destination==("moving_hero" if home=="hero" else "fixed_launch_point"),"receipt identifies both endpoint and cause "+travel)
 
 func _checked() -> bool:
 	await _new_visit(W.C.MAX_DECISIONS)
@@ -183,7 +238,7 @@ func _recover() -> bool:
 	# A schema-valid mistaken first request may never erase an exclusion
 	# when the author revises its shape or tries to add a harmful effect.
 	await _new_visit(W.C.MAX_DECISIONS)
-	var mistaken := idea(part("shot","straight_at_enemy",["copy_parent_attack"]),[],{"avoid":exp})
+	var mistaken := idea(part("shot","circle_hero_clockwise",["slow"],{"traits":["counterclockwise"]}),[],{"avoid":exp})
 	var repaired := idea(part("shot","straight_at_enemy",["slow"]))
 	var instructions := calls(repaired)
 	instructions.push_front(["weave",idea(part("shot","straight_at_enemy",["damage"]))])

@@ -259,9 +259,9 @@ static func _one(c: Dictionary, witness: Dictionary, previous: Dictionary, hits:
 # and to whom. Do not stitch together unrelated casts or serialize the
 # full balance trial, positions, unit IDs or the player's conversation.
 const EFFECTS := ["damage","wet","shock","same_recipient_later","foreign_followup","stun","slow","fire_tick","venom_tick","owner_push","object_push","along_aim","inward","toward_hero",
-	"fled_object","fled_hero","panic","lure","charm","ally_hit","transfigure","shrink","hold","carried_live","release","catch","absorb","heal",
+	"fled_object","fled_hero","panic","lure","charm","ally_hit","transfigure","shrink","hold","carried_live","release","catch","absorb","heal","mend","sanctuary",
 	"evade","dash","glide","steer","grapple","recoil","exchange","backtrack","retrieve","fetched","refill","divert","link_paid"]
-const PHASES := ["travel","hit_streak","miss_reset","next_swing_reset","distance_gain","grow","trigger_foe","attach","handoff","many_handoffs","rebound",
+const PHASES := ["travel","hit_turn","returned_launch","returned_hero","replaced_in_place","new_outline","inside_hit","outside_hit","smallest_hit","largest_hit","hit_streak","miss_reset","next_swing_reset","distance_gain","grow","trigger_foe","attach","handoff","many_handoffs","rebound",
 	"orbit_arc","clockwise","counterclockwise","between_hero_and_nearest","beyond_nearest","weapon_hit_cast","hurt_cast","approached_orbit","full_turn","land","rise","reclaim","reflection","replacement","destroyed","emitted","remember",
 	"visited","ring_expanded","placed_behind","placed_in_front","connected_pair","stride_3","stride_5","widen_running","narrow_running","fragmented"]
 

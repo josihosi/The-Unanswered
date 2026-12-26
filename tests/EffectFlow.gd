@@ -171,9 +171,9 @@ func run(runner):
 	return await _travel(arena)
 
 static func strike() -> Dictionary:
-	var plan := W.idea(W.part("living_helper","chase_nearest_enemy",["repel_from_object"]),[],{"core":"capsule"})
+	var plan := W.idea(W.part("living_helper","chase_nearest_enemy",["repel_from_object"]))
 	var cast := measured(plan,[fx("effect","pulse")])
-	cast.compact[1][1].appearance = {"aspect":"tall","palette":"rose","motion":"walk","emphasis":"long_neck","details":[
+	cast.compact[1][1].first_actor_art = {"silhouette":"capsule","aspect":"tall","palette":"rose","motion":"walk","emphasis":"long_neck","details":[
 		V.detail("head","ellipse","front_top","breathe","accent"),
 		V.detail("limb","capsule","front_bottom","extend","glow"),
 		V.detail("eye","ellipse","face","blink","dark","small"),

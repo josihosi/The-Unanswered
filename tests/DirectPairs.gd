@@ -122,7 +122,7 @@ func _sequence() -> void:
 
 func _sides() -> void:
 	for side in ["behind","ahead"]:
-		var p := _compile(V.part("disk","on_hero",["slow"],{"only_when":side}))
+		var p := _compile(V.part("disk","on_hero",["slow"],{"only_when":"foe_behind_hero" if side=="behind" else "foe_ahead_of_hero"}))
 		if p.is_empty(): continue
 		var w := World.new()
 		w.heading = Vector2.UP
@@ -204,7 +204,7 @@ func _weapon() -> void:
 
 func _mobile() -> void:
 	for path in ["follow_behind_hero","chase_nearest_enemy"]:
-		var p := _compile(V.part("living_helper",path,["stop_enemy_on_contact"]))
+		var p := _compile(V.part("living_helper",path,["stun_on_contact"]))
 		if p.is_empty(): continue
 		var w := World.new()
 		w.heading = Vector2.RIGHT
