@@ -71,7 +71,7 @@ Choose from the priced profiles. Prefer reach and lasting contact for sustained 
 	if "compose" in names:
 		result += """
 Main 1, reactions 2–4. Follow binding_rules. Affinity colors only. on_cast independent, on_spawn birth, on_touch first touch even passive, on_hit every paid hit, sometimes_on_hit 50%, on_defeat kill. Each passive needs a utility, dependent child or connection. Pins use connections. Pulses spread along links. cross_only needs span. cue_at needs a real marker and matching payment.
-Nearest ranks distance, strongest HP, largest size. Away opposes nearest, backward opposes hero motion. Use same_foe or another_foe after hits. Fixed + victim_only + repeat locks one victim. Bounce redirects, relay pauses then transfers. Both need 2–4 hits. Use on_last_hit after all. Stages start straight or homing, return last. lob/fall land after 24–42 ticks within 480px. on_land needs no enemy. Rows across aim, columns along. Retrace one brief/medium form on expiry.
+Nearest ranks distance, strongest HP, largest/smallest collision radius. Away opposes nearest, backward opposes hero motion. Use same_foe or another_foe after hits. Fixed + victim_only + repeat locks one victim. Bounce redirects, relay pauses then transfers. Both need 2–4 hits. Use on_last_hit after all. Stages start straight or homing, return last. lob/fall land after 24–42 ticks within 480px. on_land needs no enemy. Rows across aim, columns along. Retrace one brief/medium form on expiry.
 60 ticks/s. Brief/medium/lasting=48/90/150 except blades. One utility. Barrier absorbs, veil hides occupants, restore heals at birth, drain on paid return. Recoil moves hero backwards. No immunity. Bosses resist control. Use one control per hit. Capture and vitality need companions. on_destroyed means lethal hit. Intercept needs companion or disk field plus incoming shots. on_first_block after absorb or catch. on_wall straight disks, on_slam displace foe into wall.
 Choice on main turns on_cast parts into alternatives. Sequence cycles, seeded random, manual A/B share recharge. only_if gates birth or contact. Approaching/retreating test HERO motion, still needs 18 ticks. on_reclaim takes a fixed or landed parent when you return. Give situational branches an ordinary payoff too."""
 	if "adjust_cast" in names:
@@ -146,9 +146,20 @@ static func _composition(handle: int, wire: bool, avoid := []) -> Dictionary:
 		var defs := {}
 		defs.part = C._compact(part,defs)
 		defs.appearance = C._compact(appearance,defs)
+		# Services can echo the full schema with indentation. Hoist deep
+		# array items to keep an edited spell plus feedback below the cap.
+		for variant in defs.appearance.anyOf:
+			if variant.properties.has("details"):
+				var features: Dictionary = variant.properties.details
+				defs.feature = features.items
+				features.items = {"$ref":"#/$defs/feature"}
+		var pulses: Dictionary = full.properties.connections.items.properties.pulse
+		defs.pulse = pulses.items
+		pulses.items = {"$ref":"#/$defs/pulse"}
 		full["$defs"] = defs
 		var choices := {"contour":C._enum(Layout.SHAPES),"pigment":C._enum(C.PALETTES),
 			"contact_effect":C._enum(allowed),"affinity":C._enum(ELEMENTS),
+			"count":C._enum([1,2,3]),"pace":motion.speed,"pose":Options.cue().pose,
 			"signal_time":Options.signal_shape(avoid).when,"visual":C._enum(Options.PATTERNS),
 			"age":C._enum(Options.AGES),"detail":_motif().properties.details.items.properties.role,
 			"site":C._enum(Layout.PLACES),"pattern":Options.cue().when}
