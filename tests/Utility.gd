@@ -178,7 +178,14 @@ func _veil(t) -> bool:
 		var hp: float = a.game.player_stats.hp
 		a.place(3,a.main.player.global_position-a.origin+Vector2(12,0),false)
 		next.damage = 3.0
-		next.damage_timer = 999
+		next.damage_timer = 0.49
+		for mode in ["lure","","veil"]:
+			next.apply_order(mode,Vector2.ZERO)
+			t.check(is_equal_approx(next.damage_timer,0.49),"attack remains due across "+mode)
+		near.damage_timer = 0.49
+		near.apply_order("panic",Vector2.ZERO)
+		near.apply_order("veil",Vector2.ZERO)
+		t.check(near.damage_timer==0,"actual attack interruption restarts clock")
 		await a.step()
 		t.check(a.game.player_stats.hp<hp,"a misdirected foe can still deal contact damage")
 		if leave: Input.action_press("move_up")

@@ -99,7 +99,7 @@ func setup_boss(p_hp: float, p_speed: float, p_damage: float, p_xp: int, p_mat: 
 func apply_order(value: String, direction: Vector2) -> void:
 	if is_boss: return
 	if order!=value:
-		damage_timer = 0.0
+		damage_timer = Arena.contact_transition(damage_timer,order,value)
 		if order in ["transfigure","shrink"]:
 			sprite.scale = _former_scale
 			sprite.visible = _former_visibility

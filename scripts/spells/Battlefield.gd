@@ -39,6 +39,11 @@ const CONTACT_INTERVAL := 0.5
 static func contact_order(order: String) -> bool:
 	return order in ["","veil","lure"]
 
+static func contact_transition(elapsed: float, previous: String, next: String) -> float:
+	# A direction change alone grants no protection. Loss of range is
+	# checked by contact_clock on the next physical step.
+	return elapsed if contact_order(previous) and contact_order(next) else 0.0
+
 static func contact_clock(previous: float, delta: float, distance: float, boss: bool) -> float:
 	return previous+delta if distance < (60.0 if boss else 30.0) else 0.0
 
@@ -59,7 +64,8 @@ func targetable(id: int) -> bool:
 func direct(id: int, order: String, direction: Vector2) -> void:
 	if not foes.has(id) or foes[id].boss: return
 	foes[id].radius = 8.0 if order=="shrink" else 16.0
-	if foes[id].order!=order: foes[id].contact_time = 0.0
+	if foes[id].order!=order:
+		foes[id].contact_time = contact_transition(foes[id].get("contact_time",0.0),foes[id].order,order)
 	foes[id].order = order
 	foes[id].direction = direction
 
@@ -148,6 +154,7 @@ func hold(id: int, held: bool, pos: Vector2) -> bool:
 	if not foes.has(id) or foes[id].boss or foes[id].held == held:
 		return false
 	foes[id].held = held
+	foes[id].contact_time = 0.0
 	if not held:
 		foes[id].pos = pos.clamp(ARENA.position + Vector2(16, 16), ARENA.end - Vector2(16, 16))
 	return true

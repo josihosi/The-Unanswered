@@ -82,8 +82,26 @@ func _contact(room: Room) -> void:
 			var before := world.hp
 			room._foes()
 			if world.hp!=before: hits.append(tick+1)
-		var expected := ([30] if order=="" else [31]) if order in ["","veil","lure"] else []
+		var expected := [30] if order in ["","veil","lure"] else []
 		t.check(hits==expected and world.hp==hp-4*expected.size(),order+" continuous contact and order transition")
+	for switch in ["lure","panic","away","held"]:
+		world.foes.clear()
+		world.add(1,world.caster+Vector2.RIGHT*24)
+		var hp := world.hp
+		for tick in 20: room._foes()
+		if switch=="away":
+			world.foes[1].pos.x += 60
+		elif switch=="held":
+			world.hold(1,true,world.foes[1].pos)
+		else: world.direct(1,switch,Vector2.ZERO)
+		room._foes()
+		if switch=="held": world.hold(1,false,world.foes[1].pos)
+		world.foes[1].pos = world.caster+Vector2.RIGHT*24
+		world.direct(1,"veil",Vector2.ZERO)
+		for tick in 5: room._foes()
+		world.direct(1,"",Vector2.ZERO)
+		for tick in 5: room._foes()
+		t.check(world.hp==hp-(4 if switch=="lure" else 0),"only uninterrupted reach preserves the attack clock "+switch)
 	for boss in [true,false]:
 		var reach := 60 if boss else 30
 		world.foes.clear()
