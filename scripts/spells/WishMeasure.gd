@@ -302,7 +302,7 @@ static func category(c: Dictionary) -> String:
 # Compare concrete observations within each clause, including a clause
 # that failed one of several checks. Do not trade a real observation for
 # another way to satisfy a disjunction (e.g. size at birth vs later growth).
-static func amendment(before: Dictionary, after: Dictionary) -> Dictionary:
+static func amendment(before: Dictionary, after: Dictionary, revised := []) -> Dictionary:
 	if before.items.size()!=after.items.size(): return {"code":"READING_CHANGED"}
 	var gain := false
 	for i in before.items.size():
@@ -311,12 +311,30 @@ static func amendment(before: Dictionary, after: Dictionary) -> Dictionary:
 		if prior.state=="seen" and next.state!="seen":
 			return {"code":"LOST_OBSERVATION","clause":i+1}
 		for fact in prior.observed:
-			if fact not in next.observed:
+			if fact not in next.observed and i+1 not in revised:
 				return {"code":"LOST_OBSERVATION","clause":i+1,"property":fact}
 		if next.state=="seen" and prior.state!="seen": gain = true
 		for fact in next.observed:
 			if fact!="present" and fact not in prior.observed: gain = true
 	return {} if gain else {"code":"NO_GAIN"}
+
+# A link edit is narrower than a new interpretation. The editor preserves
+# roles, contacts, quantities and prohibitions. Demand positive evidence of
+# BOTH revised actions in one actual emitter -> child pair, including the
+# original per-actor conditions. Other observations still pass amendment().
+static func linked(pair: Dictionary, measured: Dictionary, trial: Dictionary, witness: Dictionary) -> bool:
+	for part in [pair.source,pair.child]:
+		if part not in trial.verified_parts or measured.items[part-1].state!="seen": return false
+	var parent: Array = pair.tests.essential[pair.source-1].observations
+	var child: Array = pair.tests.essential[pair.child-1].observations
+	for episode in witness.get("episodes",[]):
+		for row in episode:
+			if row[0]!=pair.child or row[1]<0 or row[1]>=episode.size(): continue
+			var source: Array = episode[row[1]]
+			if source[0]==pair.source and parent.all(func(k):return _find(k,source,witness)!="") and \
+					child.all(func(k):return _find(k,row,witness)!=""):
+				return true
+	return false
 
 static func assess(wish: Dictionary,witness: Dictionary, assigned := []) -> Dictionary:
 	if wish.is_empty(): return {}

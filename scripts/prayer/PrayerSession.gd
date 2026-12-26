@@ -87,6 +87,7 @@ var _advanced := ""
 var _reading := {}
 var _source := ""
 var _attempted_fix := false
+var _rejected_edit := false
 var _retained := {}
 var _wish_calls := 0
 var _last_input := ""
@@ -195,6 +196,7 @@ func _protect() -> void:
 func _clear_turn() -> void:
 	_retained = {}
 	_attempted_fix = false
+	_rejected_edit = false
 	_advanced = ""
 	_plan = {}
 	_adjustment = {}
@@ -368,7 +370,7 @@ func submit(raw: String) -> bool:
 	if mode=="counter" and selected>=0: _plan = _offer_plans[selected].duplicate(true)
 	elif mode=="reshape": _plan = book.design.duplicate(true)
 	if mode in ["counter","reshape"]:
-		for key in ["assigned","observations","reading","direct","weave","transfers","alternative"]: _plan.erase(key)
+		for key in ["assigned","observations","reading","direct","weave","transfers","alternative","relation"]: _plan.erase(key)
 	_page = "design" if not _plan.is_empty() or draft.cast.is_empty() else "edit"
 	if mode=="counter": _pending_change = text
 	if mode in ["reply","continue"] and not _resume.is_empty():
@@ -416,7 +418,12 @@ func _surface(left: int) -> Dictionary:
 				options.append("offer")
 			elif left>=2 and not _plan.profiles.is_empty():
 				options.append("illustrate")
-			if not _attempted_fix and left>=3: options.append("change_part")
+			if not _attempted_fix and not _plan.get("amended",false) and left>=3:
+				options.append("change_part")
+				# Before illustration leave room to re-test the original
+				# drawing if the proposed sequence cannot be demonstrated.
+				if (left>=4 or "offer" in options) and not Weave.links(_plan).is_empty():
+					options.append("change_link")
 			if options.is_empty(): options.append("ask")
 			options.append("decline")
 			return {"names":options,"sections":[]}
@@ -515,6 +522,9 @@ func _next() -> void:
 			"enemy_shots_this_wave":_context.incoming_enemy_shots}
 		if not _answers.is_empty(): request.context.previous_answers = _answers.duplicate()
 		if _reading.has("uncited"): request.context.uncited = _reading.uncited
+		if "change_link" in _legal:
+			request.context.links = Weave.links(_plan)
+			request.children = request.context.links.map(func(pair):return pair.child)
 		if not _plan.get("alternative",{}).is_empty(): request.context.substitute = _plan.alternative.changes
 		if _plan.has("trial"):
 			request.context.tested_proposal = _plan.handle
@@ -603,8 +613,9 @@ func _complete(ticket: Dictionary, reply: Dictionary) -> void:
 		_feedback(reply,{"ok":true,"draft":draft,"feedback":{"ok":true,"section":_page}})
 		return
 	var prior_plan := _plan.merged(_requirements,true) if reply.name in ["sketch","sketch_action"] else _plan
-	var correcting: bool = reply.name in ["amend_action","change_part"] and _plan.has("behavior") and not _reading.is_empty() and _start_draft!=draft
-	if correcting or reply.name=="change_part": _attempted_fix = true
+	var direct_edit: bool = reply.name in ["change_part","change_link"]
+	var correcting: bool = (direct_edit or reply.name=="amend_action") and _plan.has("behavior") and not _reading.is_empty() and _start_draft!=draft
+	if correcting and not direct_edit: _attempted_fix = true
 	var result: Dictionary
 	if reply.name=="weave":
 		result = Weave.start(args,_source,draft,_requirements,revision,book.history)
@@ -615,6 +626,8 @@ func _complete(ticket: Dictionary, reply: Dictionary) -> void:
 			wish_read.emit(_reading.facts.duplicate(true))
 	elif reply.name=="change_part":
 		result = Weave.change(args,_plan,_reading,draft,_requirements,revision,book.history)
+	elif reply.name=="change_link":
+		result = Weave.change_link(args,_plan,_reading,draft,_requirements,revision,book.history)
 	elif reply.name=="illustrate":
 		result = Weave.illustrate(args,_plan,draft,revision,book.history)
 	elif reply.name in ["sketch_action","amend_action"] and not _reading.is_empty():
@@ -622,8 +635,14 @@ func _complete(ticket: Dictionary, reply: Dictionary) -> void:
 		result = Design.interpreted(draft,prior_plan,revision,reply.name,args,book.history,_reading.facts,consent)
 	elif Design.DESCRIPTIONS.has(reply.name): result = Design.edit(draft,prior_plan,revision,reply.name,args,book.history)
 	else: result = Compiler.edit(draft,reply.name,args,book.history)
-	if result.ok and correcting:
-		_retained = {"draft":draft,"plan":_plan,"requirements":_requirements.duplicate(true),"gaps":_checked_gaps,"evidence":_evidence.duplicate(true)}
+	if direct_edit:
+		# One accepted correction. A rejected transaction can be retried
+		# once if the existing turn still covers a trial and an offer.
+		_attempted_fix = result.ok or _rejected_edit or result.feedback.get("code")=="UNCHANGED"
+		if not result.ok: _rejected_edit = true
+	if result.ok and (correcting or reply.name=="change_link"):
+		_retained = {"draft":draft,"plan":_plan,"requirements":_requirements.duplicate(true),"gaps":_checked_gaps,
+			"evidence":_evidence.duplicate(true),"history_size":_transcript.size()}
 	if not comparison.is_empty(): result.comparison = comparison
 	if result.ok and result.has("terminal"):
 		if result.terminal=="ask" and result.fact.axis in _answered:
@@ -668,6 +687,9 @@ func _restore_checked() -> void:
 	_requirements = _retained.requirements
 	_checked_gaps = _retained.gaps
 	_evidence = _retained.evidence
+	# Do not show an abandoned edit as another accepted graph. The caller
+	# appends the failed trial and the restored handle. Costs stay charged.
+	_transcript.resize(_retained.history_size)
 	_retained = {}
 
 func _feedback(reply: Dictionary, result: Dictionary) -> void:
@@ -677,9 +699,13 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 		# alternative. Restore its original handles and reference chain.
 		_restore_checked()
 		var difference := feedback.get("difference",{}) as Dictionary
-		feedback = {"ok":false,"code":"KEPT_PROPOSAL","reason":feedback.get("code",""),
-			"proposal":_plan.handle,"wish_check":_plan.get("observations",{}),
-			"hint":"Use this retained proposal number. Offer the verified alternative with its original gaps."}
+		if _plan.has("trial"):
+			feedback = {"ok":false,"code":"KEPT_PROPOSAL","reason":feedback.get("code",""),
+				"proposal":_plan.handle,"wish_check":_plan.get("observations",{}),
+				"hint":"Use this retained proposal number. Offer the verified alternative with its original gaps."}
+		else:
+			feedback = {"ok":false,"code":"KEPT_DRAWING","reason":feedback.get("code",""),"drawing":_plan.handle,
+				"hint":"The linked revision failed. Illustrate the original drawing with its original event and disclose the difference."}
 		if not difference.is_empty(): feedback.difference = difference
 	if result.ok:
 		draft = result.draft
@@ -699,7 +725,7 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 			if reply.name=="precision_cast": _context.previous_launch = _previous_launch(false)
 			if result.has("plan"):
 				_plan = result.plan
-				if reply.name in ["sketch","sketch_action","accept_adjustment","amend_action","weave","change_part"]: _lock_intent(_plan)
+				if reply.name in ["sketch","sketch_action","accept_adjustment","amend_action","weave","change_part","change_link"]: _lock_intent(_plan)
 				_page = "design"
 			_record_evidence(reply,feedback)
 	else:
@@ -749,7 +775,12 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 			if repairs>=3 or previous.get("name","")=="weave" and previous.args==reply.args:
 				_advanced = "graph"
 				feedback.hint = feedback.get("hint","")+" The plan failed again. Use the detailed editor to preserve those relationships."
-		if reply.name in ["amend_action","change_part"] and _plan.has("trial") and draft!=_start_draft:
+		if reply.name in ["change_part","change_link"] and not _attempted_fix and turn_limit-decisions>=3:
+			feedback.drawing = _plan.handle
+			if _plan.has("trial"): feedback.proposal = _plan.handle
+			var advice := " One retry. Keep the declared attack. Correct the linked paths and event together." if feedback.get("code")=="IMPACT_SOURCE" and "change_link" in _surface(turn_limit-decisions).names else " One retry. Change the invalid selection or keep the current drawing."
+			feedback.hint = feedback.get("hint","")+advice
+		elif reply.name in ["amend_action","change_part","change_link"] and _plan.has("trial") and draft!=_start_draft:
 			feedback.proposal = _plan.handle
 			feedback.hint = "The tested proposal is intact. Offer that proposal now with honest limitations."
 		if reply.name in ["compose_action","illustrate"] and _limitation in ["NO_PAYOFF","OUTLIER","UNPAID_BANK"] and _plan.has("profiles"):
@@ -760,7 +791,7 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 			feedback.hint = C.HINTS[feedback.code]
 		if reply.name=="present" and feedback.get("code")!="INCOMPLETE": _page = "edit"
 	decision_complete.emit(reply.name,feedback.get("code","OK"))
-	if result.ok and reply.name in ["sketch_action","accept_adjustment","amend_action","weave","change_part"]:
+	if result.ok and reply.name in ["sketch_action","accept_adjustment","amend_action","weave","change_part","change_link"]:
 		# Only the game's normalized, closed action facts. Never include
 		# raw model arguments, drawings, supplied identifiers or player text.
 		action_preview.emit({"revision":revision,"trigger":_plan.trigger,"choices":_plan.actions.cast_parts,
@@ -796,7 +827,7 @@ func _record_evidence(reply: Dictionary, feedback: Dictionary) -> void:
 	# Keep only accepted reference edges. A new sketch starts a fresh proof.
 	var item := {"id":reply.id,"name":reply.name,"model":reply.get("model",""),"args":{},"feedback":{"ok":true}}
 	match reply.name:
-		"amend_action","change_part":
+		"amend_action","change_part","change_link":
 			item.args.drawing = reply.args.drawing
 			item.feedback.drawing = feedback.drawing
 			item.feedback.silhouette = feedback.silhouette
@@ -914,13 +945,22 @@ func _balanced(proof: Dictionary) -> void:
 				else:
 					edit.feedback.next = "Offer the measured action chain. Compare with the original wish and disclose differences."
 			if not _reading.is_empty():
-				var measured := Measure.assess(_reading.facts,proof.get("witness",{}),edit.plan.get("assigned",[]))
+				var link: Dictionary = edit.plan.get("relation",{})
+				var measured := Measure.assess(link.get("tests",_reading.facts),proof.get("witness",{}),edit.plan.get("assigned",[]))
+				var revised := []
+				if not link.is_empty():
+					if not Measure.linked(link,measured,edit.plan.trial,proof.witness):
+						_feedback(call,{"ok":false,"feedback":{"ok":false,"code":"LINK_UNSEEN",
+							"difference":{"source":link.source,"child":link.child,"unverified":edit.plan.trial.unverified}}})
+						return
+					revised = [link.source,link.child]
+					edit.feedback.link = {"source":link.source,"child":link.child,"same_chain":true}
 				var prior: Dictionary = (_retained.get("plan",_plan) as Dictionary).get("observations",{})
 				if not prior.is_empty() and (not _retained.is_empty() or call.name=="retune_action"):
 					# A retune already had to prove an additional action above.
 					# For a same-turn amendment demand a gain on the locked
 					# reading. A player's deliberate new turn is not a repair.
-					var delta := Measure.amendment(prior,measured)
+					var delta := Measure.amendment(prior,measured,revised)
 					if not delta.is_empty() and (call.name!="retune_action" or delta.code!="NO_GAIN"):
 						_feedback(call,{"ok":false,"feedback":{"ok":false,"code":delta.code,
 							"proposal":_plan.handle,"difference":delta,"hint":"Keep the earlier measured result. Disclose its remaining limits."}})
@@ -932,7 +972,7 @@ func _balanced(proof: Dictionary) -> void:
 				if not measured.unconfirmed.is_empty():
 					var advice := Reading.correction(_reading.facts,measured,1+edit.plan.actions.then.size() if edit.plan.has("actions") else 4)
 					if edit.plan.get("direct",false) and not _attempted_fix and turn_limit-decisions>=3:
-						edit.feedback.next = "See wish_check.items for missing observations. Use change_part only to repair a reachable mismatch. Otherwise disclose each limitation."
+						edit.feedback.next = "Compare the measured effects to the original request. Repair a reachable mismatch or disclose the limitation."
 					elif advice!="" and edit.plan.has("actions") and not _attempted_fix and turn_limit-decisions>=3:
 						edit.feedback.next = advice+" Amend only a reachable mismatch. Preserve proven effects. Disclose all remaining gaps."
 					else:
@@ -958,7 +998,12 @@ func _balanced(proof: Dictionary) -> void:
 	var caveats: Array = checked.missing + unverified.map(func(m):return m[1])
 	if not checked.coverage.unseen.is_empty(): caveats.append("effect")
 	if not _reading.is_empty():
-		var reading_check := Measure.assess(_reading.facts,proof.get("witness",{}),_plan.get("assigned",[]))
+		var link: Dictionary = _plan.get("relation",{})
+		var tests: Dictionary = link.get("tests",_reading.facts)
+		var reading_check := Measure.assess(tests,proof.get("witness",{}),_plan.get("assigned",[]))
+		if not link.is_empty():
+			checked.original_check = Measure.assess(_reading.facts,proof.get("witness",{}),_plan.assigned)
+			checked.revised_link = [link.source,link.child]
 		checked.wish_check = reading_check
 		checked.comparison = edit.get("comparison",[])
 		checked.tradeoffs = []
@@ -966,7 +1011,7 @@ func _balanced(proof: Dictionary) -> void:
 			var judgment: String = checked.comparison[i] if i<checked.comparison.size() else "not_testable"
 			var item: Dictionary = reading_check.items[i]
 			if item.state=="seen" and judgment=="met": continue
-			var clause: Dictionary = _reading.facts.essential[i]
+			var clause: Dictionary = tests.essential[i]
 			checked.tradeoffs.append({"acted":clause.has("observations"),"subject":clause.subject,"action":clause.action,"when":clause.when,
 				"reference":clause.reference,"extent":clause.extent,"state":item.state,"judgment":judgment,
 				"via":clause.get("via","any"),"missing":item.missing})
@@ -978,6 +1023,10 @@ func _balanced(proof: Dictionary) -> void:
 	if _requirements.has("actions"):
 		var check := Design.Proof.assess(_requirements.actions,proof.witness)
 		checked.action_check = check
+		if checked.has("revised_link") and not Measure.linked(_plan.relation,checked.wish_check,check,proof.witness):
+			_feedback(call,{"ok":false,"feedback":{"ok":false,"code":"LINK_UNSEEN",
+				"hint":"The final test could not confirm both actions on the same chain. Do not claim this sequence."}})
+			return
 		if _requirements.actions.has("adjusted_by"): checked.adjusted_by = _requirements.actions.adjusted_by
 		for lack in check.unverified:
 			if lack not in checked.not_confirmed: checked.not_confirmed.append(lack)

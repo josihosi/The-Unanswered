@@ -71,6 +71,7 @@ func run(runner):
 	s = prayer.session
 	Ui.language = "en"
 	_protocol()
+	if not await _links(): return false
 	if not await _checked(): return false
 	if not await _preserve(): return false
 	if not await _recover(): return false
@@ -197,6 +198,102 @@ func _wire(opening: Dictionary) -> void:
 			var row: Dictionary = W.compact("weave",state.feedback).actors.front()
 			t.check(row.turn==("on_applied_hit" if turn=="hit" else "timed_even_on_miss") and
 				row.destination==("moving_hero" if home=="hero" else "fixed_launch_point"),"receipt identifies both endpoint and cause "+travel)
+
+func _links() -> bool:
+	var shot := part("shot","chase_nearest_enemy",["damage"],{"traits":["smaller"]})
+	var successor := part("shot","chase_nearest_enemy",["carry_parent_attack"],{"traits":["smaller"]})
+	var plan := idea(shot,[after("parent_born",successor)],{"start":"automatic"})
+	var text := "Let it rest before it takes a new form and hunts a monster."
+	var initial := W.start(plan,text,Compiler.blank(),{},0,{})
+	var arg := {"drawing":1,"child":2,"source_travel":"stay_here","child_travel":"keep",
+		"when":"replace_parent_after_pause","parent_attack":"keep"}
+	var link: Dictionary = W.links(initial.plan).front()
+	t.check(link.source==1 and link.child==2 and link.when=="parent_born" and link.source_declares==["damage"] and
+		link.source_applies==[] and link.child_declares==[] and link.child_applies==["damage"],"show raw donor and effective recipient before paint")
+	var call := Wire.request({"context":{"links":[link]},"direct":true,"handle":1,"history":[],"term_count":2,
+		"parts":2,"profiles":["far"],"children":[2]},["illustrate","change_part","change_link","decline"])
+	var fields: Dictionary = call.tools[2].parameters.properties
+	t.check(fields.child.enum==[2] and fields.drawing.enum==[1] and "independent_cast" not in fields.when.enum and
+		not fields.has("enemy_effects") and not fields.has("parent"),"only existing linked endpoints, fixed raw effect and parent")
+	var independent := plan.duplicate(true)
+	independent.then[0] = after("independent_cast",shot)
+	var separate := W.start(independent,text,Compiler.blank(),{},0,{})
+	t.check(separate.ok and W.links(separate.plan).is_empty(),"no unbound partner for independent casts")
+	var guarded := plan.duplicate(true)
+	guarded.first.enemy_effects = ["slow"]
+	guarded.avoid = [{"effect":"damage","first_word":1,"last_word":2}]
+	var protected := W.start(guarded,text,Compiler.blank(),{},0,{})
+	var rearmed := W.change_link(arg.merged({"parent_attack":"copy_parent_attack"},true),protected.plan,protected.reading,
+		Compiler.blank(),{"avoid":["damage"]},1,{})
+	t.check(rearmed.ok and rearmed.plan.avoid==["damage"] and rearmed.feedback.link.source_applies==["slow"] and
+		rearmed.feedback.link.child_applies==["slow"],"reprice a copy without changing exclusions or inventing damage")
+	var stamp := W.C.fingerprint(initial.plan)
+	for bad in [{"drawing":0},{"child":1},{"child":3},{"parent":1},{"when":"independent_cast"},
+			{"when":"parent_hits"},{"source_travel":"on_parent"},{"parent_attack":"malformed"}]:
+		var denied := W.change_link(arg.merged(bad,true),initial.plan,initial.reading,Compiler.blank(),{},1,{})
+		t.check(not denied.ok and W.C.fingerprint(initial.plan)==stamp,"invalid linked edit preserves draft "+str(bad))
+	var change := W.change_link(arg,initial.plan,initial.reading,Compiler.blank(),{},1,{})
+	t.check(change.ok and change.plan.weave.first.enemy_effects==["damage"] and change.plan.actions.first.foes.is_empty()
+		and change.plan.actions.then.front().action.foes==["hurt"] and W.C.fingerprint(initial.plan)==stamp,"edit paths and event without changing the donor")
+	if not change.ok: return false
+	var pair: Dictionary = change.plan.relation
+	t.check(pair.tests.is_read_only() and initial.reading.facts.essential[0].request.travel=="chase_nearest_enemy"
+		and pair.tests.essential[0].request.travel=="stay_here","keep previous reading for comparison")
+	var s1 := [1,-1,pair.tests.essential[0].observations]
+	var s2 := [2,0,pair.tests.essential[1].observations]
+	var seen := {"items":[{"state":"seen"},{"state":"seen"}]}
+	var trial := {"verified_parts":[1,2]}
+	t.check(Measure.linked(pair,seen,trial,{"episodes":[[s1,s2]]}),"joint observations in one chain")
+	t.check(not Measure.linked(pair,seen,trial,{"episodes":[[s1],[[1,-1,["present"]],s2]]}) and
+		not Measure.linked(pair,seen,trial,{"episodes":[[[1,-1,["present"]],s1,s2]]}),"separate casts or sibling actors cannot prove a link")
+	var before := {"items":[{"state":"seen","observed":["travel"]},{"state":"seen","observed":["slow"]},{"state":"seen","observed":["burn"]}]}
+	var after_edit := before.duplicate(true)
+	after_edit.items[0].observed = ["stationary"]
+	after_edit.items[2].observed = ["travel"]
+	t.check(Measure.amendment(before,after_edit,[1,2]).clause==3,"no sacrifice of another actor")
+	await _new_visit(6)
+	var lost := correction(1,part("shot","stay_here"),2)
+	speaker.script_calls = [["weave",plan],["illustrate",art(2)],lost,["change_link",arg.merged({"drawing":2},true)],
+		["illustrate",art(2,"far",3)],R.offer(["met","met"],4)]
+	await _submit(text)
+	if not await _await_offer("linked correction after rejected edit"): return false
+	var checked: Dictionary = s.current_offer().report
+	t.check(speaker.handled and speaker.requests==6 and speaker.valid_request and speaker.largest_echo<65536 and
+		speaker.rejected.size()==1 and speaker.rejected[0].code=="IMPACT_SOURCE" and "change_link" in speaker.rejected[0].next_tools,
+		"one invalid edit may be repaired inside the original allowance")
+	t.check(checked.get("revised_link",[])==[1,2] and checked.wish_check.unconfirmed.is_empty() and
+		not checked.original_check.unconfirmed.is_empty(),"verify the revised sequence and retain the original comparison")
+	await _new_visit(5)
+	var reverse := arg.merged({"when":"replace_parent_on_foe_contact","source_travel":"keep","child_travel":"stay_here"},true)
+	speaker.script_calls = [["weave",plan],["change_link",reverse],["illustrate",art(2,"far",2)],R.offer(["met","met"],3)]
+	await _submit("Fly first. Switch to a fixed form on contact.")
+	if not await _await_offer("reverse linked order before drawing"): return false
+	t.check(speaker.handled and speaker.requests==4 and speaker.rejected.is_empty() and
+		s.current_offer().report.wish_check.unconfirmed.is_empty(),"tested opposite order before first drawing")
+	await _new_visit(6)
+	speaker.script_calls = [["weave",plan],["illustrate",art(2)],lost,
+		["change_link",arg.merged({"drawing":2,"when":"parent_hits"},true)],R.offer(["reduced","reduced"])]
+	await _submit(text)
+	if not await _await_offer("two invalid edits"): return false
+	t.check(speaker.handled and speaker.requests==5 and speaker.rejected.size()==2 and speaker.rejected.back().code=="EMITTER"
+		and speaker.rejected.back().next_tools==["offer","decline"],"second error closes edits with the original tested handle")
+	var original_price: int = s.current_offer().quote.power
+	for post in [false,true]:
+		await _new_visit(6)
+		var steps := [["weave",plan]]
+		if post: steps.append(["illustrate",art(2)])
+		steps.append(["change_link",arg.merged({"drawing":steps.size()},true)])
+		steps.append(["illustrate",art(2,"far",99)])
+		if not post: steps.append(["illustrate",art(2)])
+		steps.append(R.offer(["reduced","reduced"],2 if post else 3))
+		speaker.script_calls = steps
+		await _submit(text)
+		if not await _await_offer("failed redraw "+str(post)): return false
+		t.check(speaker.handled and speaker.requests==5 and speaker.rejected.size()==1 and
+			speaker.rejected.front().code==("KEPT_PROPOSAL" if post else "KEPT_DRAWING") and
+			s.current_offer().quote.power==original_price and not s.current_offer().report.has("revised_link"),
+			"restore charged handles and remove abandoned edits after redraw "+str(post))
+	return true
 
 func _checked() -> bool:
 	await _new_visit(W.C.MAX_DECISIONS)
