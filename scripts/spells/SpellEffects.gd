@@ -354,35 +354,53 @@ static func periodic(engine) -> void:
 static func conceal(engine, root: Dictionary, b: Dictionary) -> void:
 	var w = engine.world
 	var u: Dictionary = b.def.utility
-	if w.caster.distance_to(b.pos)>b.def.shape.radius: return
-	var picks: Array = w.pick(w.caster,360,u.limit,"nearest",{},true,func(h):return _can_control(engine,-h,u.ticks))
+	var decoy: bool = u.kind=="lure"
+	if not decoy and w.caster.distance_to(b.pos)>b.def.shape.radius: return
+	var site: Vector2 = b.pos if decoy else w.caster
+	var picks: Array = w.pick(site,360,u.limit,"nearest",{},true,func(h):return _can_control(engine,-h,u.ticks))
 	for h in picks:
 		if not engine.reserve(root,"statuses"): return
 		var id: int = -h
-		var state := {"kind":"veil","id":b.id,"root":root.id,"target":id,"last":w.caster,
+		var state := {"kind":u.kind,"id":b.id,"root":root.id,"target":id,"last":site,
 			"start":engine.tick,"end":engine.tick+u.ticks+1,"pos":b.pos}
 		engine.holds[id] = state
-		w.direct(id,"veil",(w.caster-w.foes[id].pos).normalized())
-		w.hide_owner(true)
-		engine.record("hide",{"target":id,"pos":b.pos,"id":b.id,"duration":u.ticks})
+		w.direct(id,u.kind,(site-w.foes[id].pos).normalized())
+		if not decoy: w.hide_owner(true)
+		engine.record("bait" if decoy else "hide",{"target":id,"pos":b.pos,"id":b.id,"duration":u.ticks})
 
 static func update_cover(engine) -> void:
 	var w = engine.world
 	for id in engine.holds.keys():
 		var state: Dictionary = engine.holds[id]
-		if state.kind!="veil": continue
+		if state.kind not in ["veil","lure"]: continue
 		if not engine.exists(state.id) or not w.targetable(id):
 			release(engine,id,false)
 			continue
 		var body: Dictionary = engine.bodies[state.id]
 		var center: Vector2 = w.caster+body.local if body.frame==engine.OWNER else body.pos
-		if w.caster.distance_to(center)>body.def.shape.radius:
+		if state.kind=="lure": state.last = center
+		elif w.caster.distance_to(center)>body.def.shape.radius:
 			release(engine,id,true)
 			continue
 		var from: Vector2 = w.foes[id].pos
 		var travel: Vector2 = state.last-from
 		var bearing: Vector2 = travel.normalized() if travel.length()>2 else Vector2.ZERO
-		w.direct(id,"veil",bearing)
+		w.direct(id,state.kind,bearing)
+		if state.kind=="lure":
+			# Changing an order alone proves nothing. Require actual enemy
+			# movement in a different direction from ordinary pursuit.
+			if state.has("previous"):
+				var delta: Vector2 = from-state.previous
+				if delta.dot(state.aim)>0.05 and state.aim.dot(state.ordinary)<0.95:
+					engine.stats.control += 1
+					state.steps = state.get("steps",0)+1
+					if state.steps==3:
+						engine.observe(body.type,"lure",body.id)
+						engine.record("pursuit",{"id":body.id,"target":id,"from":state.previous,"pos":from,"to":state.last,"owner":w.caster})
+			state.previous = from
+			state.aim = bearing
+			state.ordinary = from.direction_to(w.caster)
+			continue
 		if not bearing.is_equal_approx(from.direction_to(w.caster)) and from.distance_to(w.caster)>2:
 			engine.stats.control += 1
 			if not state.has("witness"):
@@ -397,7 +415,7 @@ static func release(engine, id: int, normal: bool) -> void:
 	engine.immunity[id] = engine.tick + 90
 	if state.kind=="veil" and not engine.holds.values().any(func(order):return order.kind=="veil"):
 		engine.world.hide_owner(false)
-	if state.kind in Options.INFLUENCE or state.kind=="veil":
+	if state.kind in Options.INFLUENCE or state.kind in ["veil","lure"]:
 		engine.world.direct(id,"",Vector2.ZERO)
 		if engine.world.foes.has(id): state.pos = engine.world.foes[id].pos
 	if state.kind == "hold":
@@ -458,7 +476,7 @@ static func advance(engine) -> void:
 		elif engine.world.foes.has(id):
 			if engine.holds[id].kind in Options.INFLUENCE: _steer(engine,engine.holds[id])
 			if engine.stopped: return
-			if engine.holds[id].kind!="veil": engine.stats.control += 1
+			if engine.holds[id].kind not in ["veil","lure"]: engine.stats.control += 1
 			if not engine.intervals.has(id): engine.intervals[id] = []
 			engine.intervals[id].append(engine.tick)
 		else: release(engine, id, false)
@@ -505,9 +523,9 @@ static func leave(engine, b: Dictionary, target: int) -> void:
 
 static func lost(engine, b: Dictionary) -> void:
 	_remove(engine, b, 0, true)
-	if b.def.get("utility",{}).get("kind")=="veil":
+	if b.def.get("utility",{}).get("kind") in ["veil","lure"]:
 		for id in engine.holds.keys():
-			if engine.holds[id].kind=="veil" and engine.holds[id].id==b.id: release(engine,id,false)
+			if engine.holds[id].kind in ["veil","lure"] and engine.holds[id].id==b.id: release(engine,id,false)
 
 static func clear_root(engine, id: int) -> void:
 	for key in engine.statuses.keys():

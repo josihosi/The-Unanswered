@@ -195,7 +195,7 @@ func conceal(root: Dictionary, b: Dictionary) -> void:
 
 func move_player() -> void:
 	if not stopped and spell.bounds.get("travel",0)>0: Utility.move(self)
-	if not stopped and world.concealed: Effects.update_cover(self)
+	if not stopped and spell.bounds.get("veils",0)>0: Effects.update_cover(self)
 
 func exchange(id: int) -> bool:
 	var here := world.caster

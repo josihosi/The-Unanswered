@@ -148,7 +148,7 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 				distance = d
 				w.focus = f.pos
 				aim = w.caster.direction_to(f.pos)
-			if not denied and f.order in ["","veil"] and d < f.radius+12 and contact.get(id,-1)<=clock:
+			if not denied and f.order in ["","veil","lure"] and d < f.radius+12 and contact.get(id,-1)<=clock:
 				contact[id] = clock+60
 				losses += runtime.absorb(4.0) if runtime else 4.0
 		w.aim = aim if not aim.is_zero_approx() else Vector2.RIGHT
@@ -202,7 +202,7 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 					boss_hits += 1
 				if e.kind in ["arrival","spawn","hit","threshold","recovery","catch","slow","stun","push","pull","stage","turn","return","release","rebound","wall","slam","reset_speed","grow","accelerate","absorb","dash","backtrack","blocked","exchange","retrieve","ally_hit","fear","panic","charm","wound","destroyed",
 						"handoff","follow_hit","miss_reset","orbit_shift","refill","shrink","transfigure",
-						"land","divert","reclaim","close","converge","formation","recoil","glide","steer","grapple","pursue"]:
+						"land","divert","reclaim","close","converge","formation","recoil","glide","steer","grapple","pursue","pursuit"]:
 					cues[e.kind] = cues.get(e.kind,0)+1
 				if e.kind == "spawn":
 					appearance[e.type] = appearance.get(e.type,0)+1

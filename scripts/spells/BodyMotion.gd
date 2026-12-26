@@ -21,7 +21,7 @@ static func build(engine, root: Dictionary, type: int, e: Dictionary, at: Vector
 	var approaching: bool = m.get("approach", 0) > 0
 	if m.get("kind") in ["orbit", "spiral"]:
 		if approaching: local = Vector2.ZERO
-		else: initial = Motion.curve(at, dir.angle(), m, 0)
+		else: initial = Motion.curve(at, dir.angle(), m, 0,def.get("curve",""))
 	if m.get("kind") == "playback":
 		initial = root.tracks[m.track].points.back().pos
 	if def.kind == "blade":
@@ -234,12 +234,12 @@ static func _path(engine, b: Dictionary, m: Dictionary, age: int) -> void:
 							engine.observe(b.type,"widen_running" if b.def.orbit_shift=="out" else "narrow_running",b.id)
 					shape = m.duplicate()
 					shape.radius = maxf(start_radius,b.orbit_radius)
-				var count := Motion.substeps(shape, b.def.life)
+				var count := Motion.substeps(shape, b.def.life,b.def.get("curve",""))
 				for i in range(1, count+1):
 					var t := i / float(count)
 					var point: Vector2 = b.old_center.lerp(b.center, t)
 					if shifts: shape.radius = lerpf(start_radius,b.orbit_radius,t)
-					var out := Motion.curve(point, b.base, shape, engine.tick - b.angle_at - 1.0 + t)
+					var out := Motion.curve(point, b.base, shape, engine.tick - b.angle_at - 1.0 + t,b.def.get("curve",""))
 					_piece(b, Motion.quantize(out), (i-1.0)/count, t)
 		"swing", "thrust":
 			var c: Dictionary = b.get("blade",b.def.shape)

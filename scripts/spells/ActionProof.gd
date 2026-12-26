@@ -13,7 +13,7 @@ const PATH_PROOF := {"fly":["forward"],"seek":["homing","travel"],"seek_and_retu
 	"boomerang":["turn","return"],"fly_pause_return":["still_phase","return"],"arc_to_target":["lob","land"],
 	"drop_from_above":["fall","land"],"bounce_between_foes":["rebound","distinct"],
 	"pass_between_foes":["attach","handoff"],"bounce_off_walls":["reflection"],"spiral_out":["spiral"],
-	"orbit_hero":["hero_frame","orbit_arc"],"orbit_parent":["parent_frame","orbit_arc"],"orbit_foe":["foe_frame","orbit_arc"],
+	"figure_eight":["left_lobe","right_lobe","cross_center"],"ellipse":["long_axis","short_axis"],"orbit_hero":["hero_frame","orbit_arc"],"orbit_parent":["parent_frame","orbit_arc"],"orbit_foe":["foe_frame","orbit_arc"],
 	"ride_parent":["parent_frame","follow_motion"],"wear_on_hero":["hero_frame","follow_motion"],
 	"widen_when_running":["widen_running"],"tighten_when_running":["narrow_running"],"follow_behind":["follow_motion"],
 	"stick_to_foe":["foe_frame"],"leave_until_recovered":["world_frame","reclaim"],"stay_here":["world_frame"]}
@@ -37,6 +37,7 @@ static func _required(contract: Dictionary, a: Dictionary, i: int) -> Array:
 	if a.actor=="retrace": required.append("playback")
 	if a.actor=="trail": required.append("strip_motion")
 	if a.actor=="expanding_ring": required.append("ring_expanded")
+	if a.actor=="surrounding_ring": required.append("holds_radius")
 	required.append_array(PATH_PROOF.get(a.motion,[]))
 	for name in a.foes:
 		match name:

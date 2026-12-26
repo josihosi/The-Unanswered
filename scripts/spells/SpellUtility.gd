@@ -4,7 +4,7 @@ extends RefCounted
 const C := preload("res://scripts/spells/SpellContract.gd")
 const World := preload("res://scripts/spells/Battlefield.gd")
 const DRIVES := ["dash","recoil","glide","steer","grapple"]
-const ACTIONS := ["barrier","refill_barrier","veil","restore","backtrack","exchange","retrieve"]+DRIVES
+const ACTIONS := ["barrier","refill_barrier","veil","lure","restore","backtrack","exchange","retrieve"]+DRIVES
 const REFILL := 4
 const LIMITS := {"barrier":16,"travel":180,"swaps":1,"retrievals":6,"collectors":2,"vitality":24,"veils":1}
 const STEPS := 6
@@ -15,7 +15,8 @@ static func duration(u: Dictionary) -> int:
 	return 48 if u.kind in ["glide","steer"] else STEPS
 
 static func options() -> Dictionary:
-	return {"veil":{"ticks":C._enum([24,36,48]),"limit":C._enum([1,2,3])},
+	return {"lure":{"ticks":C._enum([24,36,48]),"limit":C._enum([1,2,3])},
+		"veil":{"ticks":C._enum([24,36,48]),"limit":C._enum([1,2,3])},
 		"barrier":{"hp":C._enum([4,8,12])},"restore":{"hp":C._enum([2,4,6,8])},
 		"refill_barrier":{"hp":C._enum([4,8]),"radius":C._enum([96,160,240]),"limit":C._enum([1,2])},
 		"dash":{"distance":C._enum([60,90,120,150])},"recoil":{"distance":C._enum([60,90,120,150])},
@@ -34,7 +35,7 @@ static func assign(b: Dictionary, extra: Dictionary) -> Dictionary:
 
 static func price(total: Dictionary, u: Dictionary, count: int) -> void:
 	match u.kind:
-		"veil":
+		"veil","lure":
 			total.veils += count
 			total.statuses += u.limit*count
 			total.requests += count
@@ -68,7 +69,7 @@ static func price(total: Dictionary, u: Dictionary, count: int) -> void:
 static func start(engine, root: Dictionary, b: Dictionary) -> void:
 	var u: Dictionary = b.def.utility
 	match u.kind:
-		"veil": engine.conceal(root,b)
+		"veil","lure": engine.conceal(root,b)
 		"barrier","refill_barrier":
 			if not engine.reserve(root,"barrier",u.hp+u.get("limit",0)*REFILL): return
 			b.barrier = float(u.hp)

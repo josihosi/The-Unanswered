@@ -105,7 +105,7 @@ static func validate(record: Variant, base: Dictionary, key: String) -> Dictiona
 		return C._check(C._object(spec),record,key)
 	if not record is Dictionary or key!="bodies": return C._check(base,record,key)
 	var plain: Dictionary = record.duplicate()
-	for field in ["steps","cue","only_victim","walls","utility","vitality","guidance","ramp","handoff","recipient","orbit_shift","flight","layout","hinge","pair_center","recoverable"]: plain.erase(field)
+	for field in ["steps","cue","only_victim","walls","utility","vitality","guidance","ramp","handoff","recipient","orbit_shift","flight","layout","hinge","pair_center","recoverable","band","curve"]: plain.erase(field)
 	var error := C._check(base,plain,key)
 	if not error.is_empty(): return error
 	error = Geometry.validate(record)
@@ -120,6 +120,8 @@ static func validate(record: Variant, base: Dictionary, key: String) -> Dictiona
 		error = C._check(C._kind(Utility.options()),record.utility,"utility")
 		if not error.is_empty(): return error
 		if plain.kind=="link": return {"code":"UTILITY_BODY"}
+		if record.utility.kind=="lure" and (plain.kind not in ["actor","zone"] or plain.shape.kind!="disk" or plain.life<record.utility.ticks or record.has("flight")):
+			return {"code":"LURE_FORM","hint":"A decoy needs one grounded familiar or disk area. It may move. Use stay_here to leave it behind."}
 		if record.utility.kind=="veil" and (plain.kind!="zone" or plain.shape.kind!="disk" or plain.path.kind!="fixed" or plain.life<record.utility.ticks):
 			return {"code":"VEIL_FORM","hint":"Use veil on one field, fixed at your feet or follow_owner. You must start inside it."}
 		if record.utility.kind in ["glide","steer"] and plain.life<48:

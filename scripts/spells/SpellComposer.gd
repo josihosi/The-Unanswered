@@ -15,7 +15,7 @@ const LENGTH := {"brief":48,"medium":90,"lasting":150}
 const RADII := {"small":48,"medium":76,"large":108}
 const SPEED := {"slow":210,"normal":390,"fast":600}
 const ROTATION := {"slow":120,"normal":210,"fast":330}
-const TYPES := {"projectile":"shot","companion":"actor","field":"zone","ring":"zone",
+const TYPES := {"projectile":"shot","companion":"actor","field":"zone","ring":"zone","band":"zone",
 	"trail":"zone","sweep":"blade","closing_sweep":"blade","thrust":"blade","pin":"point","retrace":"shot"}
 var _d := Compiler.blank()
 var _nodes := []
@@ -48,7 +48,7 @@ static func _path(form: Dictionary, size: String, life: int, hits: int) -> Dicti
 		"return": return {"kind":"return","speed":speed,"age":floori(life*0.36)}
 		"seek_return": return {"kind":"sortie","speed":speed,"turn":540,"reach":360,
 			"out":floori(life*0.35),"back":floori(life*0.55)}
-		"orbit","reverse_orbit","widen_on_move","tighten_on_move":
+		"orbit","reverse_orbit","figure_eight","ellipse","widen_on_move","tighten_on_move":
 			return {"kind":"orbit","radius":RADII[size],"angular":-angular if form.path=="reverse_orbit" else angular,"approach":0}
 		"spiral": return {"kind":"spiral","radius":6,"angular":angular,
 			"growth":{"slow":72,"normal":120,"fast":174}[form.speed]}
@@ -71,6 +71,7 @@ func _body(part: Dictionary, art: int) -> Dictionary:
 	else:
 		motion = {"kind":"playback","track":_tracks} if form.kind=="retrace" else _path(form,tier,life,part.contact.get("hits",1))
 		match form.kind:
+			"band": shape = {"kind":"annulus","start":RADII[tier],"end":RADII[tier],"width":12}
 			"ring": shape = {"kind":"annulus","start":6,"end":{"small":80,"medium":128,"large":168}[tier],"width":12}
 			"trail": shape = {"kind":"strip","points":8,"width":{"small":6,"medium":12,"large":20}[tier]}
 			"field": shape = {"kind":"disk","radius":RADII[tier]}
@@ -238,6 +239,8 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 	if body.has("vitality"): _used[id] = true
 	var path: String = form.get("path","")
 	if path in Options.Geometry.FLIGHTS: body.flight = path
+	if path in ["ellipse","figure_eight"]: body.curve = path
+	if form.kind=="band": body.band = true
 	if path in ["widen_on_move","tighten_on_move"]:
 		body.orbit_shift = "out" if path=="widen_on_move" else "in"
 	if path=="relay":
@@ -278,7 +281,7 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 			return
 		body.pair_center = true
 		action.heading = "nearest"
-	if path in ["follow_owner","follow_behind","orbit","reverse_orbit","widen_on_move","tighten_on_move","spiral"] or body.kind=="blade":
+	if path in ["follow_owner","follow_behind","orbit","reverse_orbit","figure_eight","ellipse","widen_on_move","tighten_on_move","spiral"] or body.kind=="blade":
 		action.frame = "owner"
 	if path in ["follow_owner","follow_behind"]: action.at = "owner"
 	var source := 0

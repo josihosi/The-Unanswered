@@ -39,8 +39,8 @@ static func instructions(names: Array) -> String:
 	if "sketch_action" in names:
 		result += """
 Start with sketch_action. Keep the defining VERB even for an odd object. Decide what must happen to whom, where, what causes it, and what changes afterward. Express these relationships directly. Put unsupported requests in cannot_do and keep a meaningful playable version. Use sketch only for links or custom stages, precision_cast only for gates, sharing, custom channels or copying a prior spell.
-An actor is a visible thing. Its motion moves that thing. hero moves or protects the player. foes acts on enemies touching it. [] means no enemy effect. Avoid damage excludes enemy harm. Spells never hurt their owner. knock_away pushes from the actor, move_opposite propels YOU opposite aim. Only use scare_away to make enemies flee. Theirs and the actor's emotions differ.
-Use a separate action for each emitter and each thing emitted. also_on_cast is independent, when_parent_appears inherits the parent's position. first_touch triggers even without damage. each_paid_hit needs a foe effect. A follow-up toward only_struck_enemy keeps identity. A drop stays at its location with stay_here. orbit_parent circles an emitter. expanding_ring encloses all sides. orbit_hero moves a single thing. Sweep, thrust and closing_pair have natural motion. A familiar can carry_enemy, a disk area can protect or catch_shots. Protection works on ordinary hits. catch_shots alone needs incoming enemy shots.
+An actor is a visible thing. Its motion moves that thing. hero moves or protects the player. foes acts on enemies touching it. [] means no enemy effect. Avoid damage excludes enemy harm. Spells never hurt their owner. knock_away pushes from the actor, move_opposite propels YOU opposite aim. chase_this_actor diverts nearby foes to pursue a familiar or area. scare_away makes them flee. Theirs and the actor's emotions differ.
+Use a separate action for each emitter and each thing emitted. also_on_cast is independent, when_parent_appears inherits the parent's position. first_touch triggers even without damage. each_paid_hit needs a foe effect. A follow-up toward only_struck_enemy keeps identity. A drop stays at its location with stay_here. orbit_parent circles an emitter. surrounding_ring keeps a fixed perimeter. expanding_ring grows outward. orbit_hero moves a single thing. Sweep, thrust and closing_pair have natural motion. A familiar can carry_enemy, a disk area can protect or catch_shots. Protection works on ordinary hits. catch_shots alone needs incoming enemy shots.
 Together applies all parts in order of their events. Only use cycle, random or A/B if also_on_cast parts are alternatives. only_when approaching/retreating tests HERO movement. For an ambush use first_touch with always. every_third_cast tests a reaction, not random chance. Default auto. invoke uses a key. hurt triggers after the hero is injured.
 Draw a distinctive outline. Give long objects a long axis and working end. Give creatures a face and moving limbs. Use 1–2 large or huge identifying features. Front faces right. Mirrored pairs duplicate."""
 	elif "sketch" in names:
@@ -94,9 +94,9 @@ static func _composition(handle: int, wire: bool, avoid := []) -> Dictionary:
 		"drain":{"hits":C._enum([1,2,3]),"element":C._enum(ELEMENTS)},"passive":{}}
 	if "damage" in avoid or "heal" in avoid: contacts.erase("drain")
 	if "companion" in avoid: contacts.erase("capture")
-	var motion := {"path":C._enum(["straight","homing","bounce","homing_bounce","relay","orbit","reverse_orbit","widen_on_move","tighten_on_move","spiral",
+	var motion := {"path":C._enum(["straight","homing","bounce","homing_bounce","relay","orbit","reverse_orbit","figure_eight","ellipse","widen_on_move","tighten_on_move","spiral",
 		"return","seek_return","fixed","follow_owner","follow_behind","lob","fall"]),"speed":C._enum(["slow","normal","fast"])}
-	var forms := {"projectile":motion,"companion":motion,"field":motion,"ring":motion,"trail":motion,
+	var forms := {"projectile":motion,"companion":motion,"field":motion,"ring":motion,"band":motion,"trail":motion,
 		"sweep":{},"closing_sweep":{},"thrust":{},"pin":{},"retrace":{}}
 	if "companion" in avoid: forms.erase("companion")
 	var part := C._object({"form":C._kind(forms),"aim":C._enum(["nearest","strongest","largest","up","down","left","right","between_foes","same_foe","another_foe","away","cursor","movement","backward","forward","radial"]),

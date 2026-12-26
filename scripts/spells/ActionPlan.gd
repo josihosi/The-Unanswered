@@ -7,12 +7,12 @@ const Composer := preload("res://scripts/spells/SpellComposer.gd")
 const Choices := preload("res://scripts/spells/SpellChoices.gd")
 const Evidence := preload("res://scripts/spells/SpellEvidence.gd")
 const Layout := preload("res://scripts/spells/SpriteLayout.gd")
-const FORMS := {"projectile":"projectile","familiar":"companion","area":"field","expanding_ring":"ring",
+const FORMS := {"projectile":"projectile","familiar":"companion","area":"field","expanding_ring":"ring","surrounding_ring":"band",
 	"trail":"trail","sweep":"sweep","thrust":"thrust","closing_pair":"closing_sweep","retrace":"retrace"}
 const STATIONARY := ["sweep","thrust","closing_pair","retrace"]
 const PATHS := {"fly":"straight","seek":"homing","seek_and_return":"seek_return","boomerang":"return",
 	"arc_to_target":"lob","drop_from_above":"fall","bounce_between_foes":"homing_bounce","pass_between_foes":"relay",
-	"orbit_hero":"orbit","widen_when_running":"widen_on_move","tighten_when_running":"tighten_on_move",
+	"orbit_hero":"orbit","figure_eight":"figure_eight","ellipse":"ellipse","widen_when_running":"widen_on_move","tighten_when_running":"tighten_on_move",
 	"spiral_out":"spiral","stay_here":"fixed","wear_on_hero":"follow_owner","follow_behind":"follow_behind",
 	"ride_parent":"fixed","orbit_parent":"orbit","stick_to_foe":"fixed","orbit_foe":"orbit",
 	"leave_until_recovered":"fixed","fly_pause_return":"straight","bounce_off_walls":"straight"}
@@ -22,7 +22,7 @@ const TARGETS := {"nearest":"nearest","largest_in_size":"largest","most_hp":"str
 	"only_struck_enemy":"same_foe","different_enemy":"another_foe"}
 const CONTACTS := {"hurt":"damage","knock_away":"push","pull_here":"pull","ignite":"burn","slow":"slow",
 	"stun":"stun","scare_away":"fear","panic":"panic","fight_for_me":"charm","shrink":"shrink",
-	"transform":"transfigure","carry_enemy":"capture","catch_shots":"intercept","steal_life_on_return":"drain"}
+	"transform":"transfigure","carry_enemy":"capture","chase_this_actor":"lure","catch_shots":"intercept","steal_life_on_return":"drain"}
 const HERO := {"nothing":"","protect":"barrier","repair_shield_with_loot":"refill_barrier","heal":"restore",
 	"hide":"veil","collect_loot":"retrieve","dash_toward":"dash","move_opposite":"recoil","glide_toward":"glide",
 	"steer_with_input":"steer","pull_me_to_hit_enemy":"grapple","retrace_my_steps":"backtrack","swap_positions":"exchange"}
@@ -114,13 +114,13 @@ static func _resolve(a: Dictionary, timing: String, events: Array, i: int) -> Di
 	if path==AUTOMATIC:
 		if a.actor in STATIONARY: path = ""
 		elif not motions.is_empty(): path = motions.front()
-		elif target=="two_enemies_together": path = "stay_here"
+		elif target=="two_enemies_together" or "chase_this_actor" in a.foes: path = "stay_here"
 		elif "grow_as_it_flies" in a.traits: path = "fly"
 		elif a.actor=="projectile": path = "seek" if target in [AUTOMATIC,"nearest","only_struck_enemy","different_enemy","largest_in_size","most_hp"] else "fly"
 		elif a.actor=="familiar":
 			path = "seek" if not a.foes.is_empty() and "catch_shots" not in a.foes else "follow_behind"
 		elif a.hero in ["protect","repair_shield_with_loot","steer_with_input","glide_toward","dash_toward","move_opposite"] or "catch_shots" in a.foes: path = "wear_on_hero"
-		elif a.actor=="trail" and timing=="on_cast": path = "wear_on_hero"
+		elif a.actor in ["trail","surrounding_ring","expanding_ring"] and timing=="on_cast": path = "wear_on_hero"
 		else: path = "stay_here"
 	elif a.actor in STATIONARY:
 		return _problem(i,"FIXED_GESTURE","The gesture already defines its path. Use motion natural for sweeps, thrusts, closing pairs and retrace. For sustained flight use a projectile.")
@@ -152,7 +152,7 @@ static func _hero(which: String) -> Dictionary:
 	return {"kind":k,"distance":120}
 
 static func _contact(a: Dictionary, r: Dictionary, events: Array, i: int, impact: int, element: String) -> Dictionary:
-	if a.foes.is_empty():
+	if a.foes.is_empty() or a.foes.all(func(k):return k=="chase_this_actor"):
 		if "pierce" in a.traits or "repeat_on_contact" in a.traits:
 			return _problem(i,"CONTACT_NEEDED","Specify the actual effect under foes to repeat it. A sensor can instead trigger first_touch once.")
 		if "grow_when_blocking" in a.traits and a.hero in ["protect","repair_shield_with_loot"]:
@@ -162,7 +162,7 @@ static func _contact(a: Dictionary, r: Dictionary, events: Array, i: int, impact
 		return {"kind":"passive"}
 	var effects := []
 	for e in a.foes:
-		if CONTACTS[e] not in effects: effects.append(CONTACTS[e])
+		if e!="chase_this_actor" and CONTACTS[e] not in effects: effects.append(CONTACTS[e])
 	for effect in ["intercept","capture","drain"]:
 		if effect not in effects: continue
 		if effects.size()!=1:
@@ -184,7 +184,7 @@ static func _contact(a: Dictionary, r: Dictionary, events: Array, i: int, impact
 	var hits := minimum
 	if r.target=="two_enemies_together": hits = 2
 	elif repeat or minimum>1: hits = maxi(hits,impact)
-	elif a.copies==1 and r.target!="only_struck_enemy" and a.actor in ["area","expanding_ring","sweep","trail","thrust"] and not "on_hit" in events: hits = impact
+	elif a.copies==1 and r.target!="only_struck_enemy" and a.actor in ["area","expanding_ring","surrounding_ring","sweep","trail","thrust"] and not "on_hit" in events: hits = impact
 	return {"kind":"repeat" if repeat else "touch","element":element,"effects":effects,"hits":hits}
 
 static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, element: String) -> Dictionary:
@@ -203,11 +203,12 @@ static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, elem
 	if "smaller" in a.traits: size = "small"
 	if "larger" in a.traits and "smaller" in a.traits: return _problem(i,"SIZE","Choose one relative scale.")
 	var duration: String = {"quick":"brief","wide":"medium","far":"medium","lasting":"lasting"}[profile]
-	if "fly_pause_return"==r.path or "on_reclaim" in events or "leave_until_recovered"==r.path: duration = "lasting"
+	if r.path in ["fly_pause_return","figure_eight","ellipse"] or "on_reclaim" in events or "leave_until_recovered"==r.path: duration = "lasting"
 	var options := []
 	if i==0 and plan.cast_parts!="together":
 		options.append({"kind":"choice","mode":MODES[plan.cast_parts]})
 	if a.hero!="nothing": options.append(_hero(a.hero))
+	if "chase_this_actor" in a.foes: options.append({"kind":"lure","limit":3,"ticks":48})
 	if a.only_when!="always":
 		options.append({"kind":"only_if","test":a.only_when,"on":"hit" if a.only_when in Choices.FOE and contact.kind not in ["passive","intercept"] else "create"})
 	if "knock_away" in a.foes or "pull_here" in a.foes:

@@ -10,14 +10,20 @@ static func steer(current: Vector2, desired: Vector2, rate: int) -> Vector2:
 	var step := deg_to_rad(float(rate) / C.HZ)
 	return current.rotated(clampf(current.angle_to(desired), -step, step))
 
-static func curve(at: Vector2, initial: float, motion: Dictionary, age: float) -> Vector2:
+static func curve(at: Vector2, initial: float, motion: Dictionary, age: float, variant := "") -> Vector2:
 	var angle := initial + deg_to_rad(motion.angular) * age / C.HZ
 	var radius: float = motion.radius + motion.get("growth", 0) * age / C.HZ
 	# Quantize the phase once per sample. No integrated velocity drift.
-	return at + Vector2.from_angle(roundf(angle * 65536.0 / TAU) * TAU / 65536.0) * radius
+	var unit := Vector2.from_angle(roundf(angle * 65536.0 / TAU) * TAU / 65536.0)
+	if variant=="figure_eight": unit.y *= unit.x
+	elif variant=="ellipse": unit.y *= 0.5
+	return at + unit * radius
 
-static func substeps(motion: Dictionary, life: int) -> int:
+static func substeps(motion: Dictionary, life: int, variant := "") -> int:
 	var radius: float = motion.radius + motion.get("growth", 0) * life / C.HZ
+	# sin(t)cos(t) has second derivative bounded by two. sqrt(5)
+	# bounds acceleration of the two-dimensional parameterization.
+	if variant=="figure_eight": radius *= 2.25
 	for count in range(1, 5):
 		if radius * (1.0 - cos(deg_to_rad(absf(motion.angular) / (2.0 * count * C.HZ)))) <= 0.5:
 			return count

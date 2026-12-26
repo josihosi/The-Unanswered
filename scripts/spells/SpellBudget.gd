@@ -232,7 +232,7 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 					# Charge each overlapping copy for the maximum improvement,
 					# even if the required event never happens in this wave.
 					if b.has("ramp"): total.power += count*b.ramp.levels*2
-					if b.has("orbit_shift"): total.power += 2*count
+					if b.has("orbit_shift") or b.has("curve") or b.has("band"): total.power += 2*count
 					if b.has("flight"): total.power += 3*count
 					if b.has("layout"): total.power += count
 					if b.has("pair_center"): total.power += 3*count

@@ -42,13 +42,21 @@ func movement(b: Dictionary, mode: String, age: int) -> void:
 	if age<3: return
 	var facts: Dictionary = _objects[b.id].facts
 	if mode=="orbit":
+		if b.def.has("curve"):
+			var q: Vector2 = (b.pos-b.center)/float(b.def.path.radius)
+			if b.def.curve=="figure_eight":
+				if q.length()<0.1: note(b.id,"cross_center")
+				if absf(q.x)>0.5 and absf(q.y)>0.25: note(b.id,"left_lobe" if q.x<0 else "right_lobe")
+			else:
+				if absf(q.x)>0.95: note(b.id,"long_axis")
+				if absf(q.x)<0.1 and absf(q.y)>0.45: note(b.id,"short_axis")
 		if not facts.has("orbit_arc") and b.travelled>=24 and absf(angle_difference(b.base,(b.pos-b.center).angle()))>0.28: note(b.id,"orbit_arc")
 	elif mode=="follow" and b.travelled>=12: note(b.id,"follow_motion")
 	elif mode=="fixed" and b.frame!=0 and b.travelled>=12: note(b.id,"follow_motion")
 	elif mode=="spiral" and b.travelled>=24: note(b.id,"spiral")
 	elif mode=="playback" and b.travelled>=12: note(b.id,"playback")
 	if b.def.shape.kind=="strip" and b.travelled>=12: note(b.id,"strip_motion")
-	if b.def.shape.kind=="annulus" and age>=12: note(b.id,"ring_expanded")
+	if b.def.shape.kind=="annulus" and age>=12: note(b.id,"holds_radius" if b.def.shape.start==b.def.shape.end else "ring_expanded")
 	if b.travelled>=16 and not facts.has("forward"):
 		note(b.id,"travel")
 		var delta: Vector2 = b.pos-b.origin

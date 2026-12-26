@@ -28,7 +28,7 @@ static func _body(b: Dictionary, d: Dictionary) -> String:
 	if (b.kind == "blade") != (s.kind == "sector"): return "SECTOR_BODY"
 	if (s.kind == "sector") != (m.kind in ["swing", "thrust"]): return "SECTOR_PATH"
 	if s.kind == "sector" and s.windup + s.active + s.recovery != b.life: return "SWEEP_TIME"
-	if s.kind == "annulus" and s.start == s.end: return "BAND_MOTION"
+	if s.kind == "annulus" and s.start == s.end and not b.get("band",false): return "BAND_MOTION"
 	if m.kind == "playback" and b.track: return "RECORD_REPLAY"
 	if m.kind == "return" and m.age >= b.life: return "TURN_AGE"
 	if m.kind == "rebound" and m.turn > 0 and m.turn < 30: return "TURN_RATE"

@@ -19,6 +19,10 @@ static func safe(p: Vector2) -> Vector2:
 	return Motion.quantize(p.clamp(room.position,room.end))
 
 static func validate(b: Dictionary) -> Dictionary:
+	if b.has("band") and (not b.band is bool or not b.band or b.kind!="zone" or b.shape.kind!="annulus" or b.shape.start!=b.shape.end):
+		return {"code":"PERIMETER","hint":"A steady perimeter needs matching radii on a ring field."}
+	if b.has("curve") and (b.curve not in ["ellipse","figure_eight"] or b.get("path",{}).get("kind")!="orbit" or b.path.approach or b.path.radius>120 or absi(b.path.angular)>360):
+		return {"code":"CURVE_LIMIT","hint":"Closed loops have up to 120 px radius and 360 degrees per second."}
 	if b.has("recoverable"):
 		if not b.recoverable is bool or not b.recoverable or b.kind not in ["shot","actor","zone","point"] or \
 				(not b.has("flight") and b.get("path",{}).get("kind","fixed")!="fixed") or b.get("track",0):

@@ -71,7 +71,7 @@ static func system_error(code: String) -> String:
 
 const WORDS := {
 	"reclaim":["when picked up","при подборе"],
-	"lob":["arcs to a landing","летит по дуге"],"fall":["drops from above","падает сверху"],
+	"figure_eight":["figure eight","восьмёрка"],"ellipse":["oval loop","овал"],"lob":["arcs to a landing","летит по дуге"],"fall":["drops from above","падает сверху"],
 	"land":["landing","приземление"],"landing":["landing","приземление"],
 	"wall":["at a wall","у стены"],"blocked":["when travel is blocked","при прерванном движении"],
 	"slam":["when a displaced foe reaches a wall","когда враг врезается в стену"],
@@ -128,6 +128,7 @@ static func term(key: String) -> String:
 
 static func _motion(d: Dictionary, id: int) -> String:
 	if d.bodies[id-1].has("flight"): return d.bodies[id-1].flight
+	if d.bodies[id-1].has("curve"): return d.bodies[id-1].curve
 	var path: String = d.bodies[id-1].get("path",{}).get("kind","fixed")
 	if path!="fixed": return path
 	# Fixed motion is relative to the reference frame, which can move.
@@ -194,6 +195,7 @@ static func _modes(s: Dictionary) -> String:
 	return lead+"  "+" / ".join(modes)+"."
 
 static func _distinctive(b: Dictionary) -> String:
+	if b.has("band"): return say(" The ring keeps a steady radius."," Радиус кольца сохраняется.")
 	if b.has("hinge"): return say(" The blades close inward."," Клинки смыкаются.")
 	if b.has("pair_center"): return say(" The field targets the chosen pair."," Поле выбирает пару врагов.")
 	if b.has("handoff"): return say(" Seeks a new foe after each hit."," После попадания ищет новую цель.")
@@ -393,6 +395,7 @@ static func _feature(key: String) -> String:
 		"retrieve":["crystal collection","сбор кристаллов"],"exchange":["a position swap","обмен местами"],
 		"steer":["a speed boost","ускорение героя"],"grapple":["pulling you toward a foe","рывок к врагу"],
 		"recoil":["recoil","отдача"],"glide":["gliding","полёт"],"dash":["a dash","рывок"],"backtrack":["retracing your steps","возврат по твоим следам"],
+		"lure":["a real change of pursuit","погоня за приманкой"],
 		"veil":["hiding from enemies","укрытие от врагов"],
 		"shrink":["temporary shrinking","временное уменьшение"],
 		"transfigure":["a temporary transformation","временное превращение"],
@@ -691,6 +694,7 @@ static func _utility(u: Dictionary) -> String:
 		"glide": return say("carry you up to %d px over 0.8s","пронести тебя до %d пкс за 0,8 с")%u.distance
 		"steer": return say("boost your movement by up to %d px over 0.8s while you steer","ускорить тебя в выбранном направлении, до %d пкс за 0,8 с")%u.distance
 		"grapple": return say("pull you toward the struck foe by up to %d px","подтянуть тебя к задетому врагу на расстояние до %d пкс")%u.distance
+		"lure": return say("lure up to %d ordinary foes for %s while the decoy lasts, contact still hurts","отвлечь до %d обычных врагов на %s, пока есть приманка, контакт опасен")%[u.limit,Ui.seconds(u.ticks)]
 		"veil": return say("hide you from up to %d ordinary foes for %s while inside, contact still hurts","скрыть тебя в поле от обычных врагов (до %d) на %s, касание опасно")%[u.limit,Ui.seconds(u.ticks)]
 		"dash": return say("dash up to %d px","сделать рывок до %d пкс")%u.distance
 		"backtrack": return say("retrace up to %d px of your last second of movement","пройти обратно до %d пкс своего пути за секунду")%u.distance
@@ -760,7 +764,7 @@ static func _body(d: Dictionary, id: int) -> String:
 		if path.has("age"): parts.append(say("turn at ","возврат через ")+Ui.seconds(path.age))
 		match shape.kind:
 			"disk": parts.append(say("radius %d px","радиус %d пкс")%shape.radius)
-			"annulus": parts.append(say("ring %d → %d px","кольцо %d → %d пкс")%[shape.start,shape.end])
+			"annulus": parts.append(say("ring radius %d px","радиус кольца %d пкс")%shape.start if b.has("band") else say("ring %d → %d px","кольцо %d → %d пкс")%[shape.start,shape.end])
 			"strip": parts.append(say("trail %d px wide","ширина следа %d пкс")%shape.width)
 			"sector":
 				parts.append(say("reach %d px · %d°","размах %d пкс · %d°")%[shape.reach,shape.angle])

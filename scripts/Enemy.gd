@@ -123,7 +123,7 @@ func advance(delta: float, player: Node2D) -> void:
 		velocity = directed * speed * slow_factor
 		move_and_collide(velocity*delta)
 		_clamp_to_arena()
-		if order=="veil": _check_player_contact(delta,player)
+		if order in ["veil","lure"]: _check_player_contact(delta,player)
 		return
 	if _dashing:
 		_update_dash(delta)
