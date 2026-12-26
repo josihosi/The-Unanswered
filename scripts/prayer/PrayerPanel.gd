@@ -325,7 +325,7 @@ func _redraw_audience() -> void:
 			if session.awaiting_delivery():
 				var recovery := Ui.row(audience,10)
 				var retry := Ui.button(recovery,"RetryDraft",Ui.lang("Retry tested draft","Запросить снова"),session.retry_delivery,"gold",17)
-				retry.disabled = not session.provider.enabled
+				retry.disabled = not session.provider.enabled or session.calls_left()==0
 				var restart := Ui.button(recovery,"StartOver",Ui.lang("New wish","Новая просьба"),_mode.bind("new"),"quiet",16)
 				_focus_fallback = restart if retry.disabled else retry
 			elif session.showing_offer(): _offer()

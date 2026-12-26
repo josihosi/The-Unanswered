@@ -19,6 +19,7 @@ func run(runner):
 	if not await _precision(): return false
 	if not await _details(): return false
 	if not await _delivery(): return false
+	if not await _exhausted(): return false
 	await _orphan()
 	return true
 
@@ -185,6 +186,33 @@ func _details() -> bool:
 	var fire := F.packet([{"kind":"burn","ticks":4,"amount":2,"interval":15}],{"element":"ember"})
 	t.check(Lines._effects(stun).begins_with("Stun ") and Lines._effects(fire).begins_with("Burn "),
 		"real stun and fire retain their own labels")
+	return true
+
+func _exhausted() -> bool:
+	await _new_visit(0)
+	speaker.script_calls = W.example()
+	speaker.oversized_at = 3
+	await _submit("A bolt with chill and damage")
+	if not await Scripted.until(t,s,Session.WAIT): return false
+	speaker.outcome = "TIMEOUT"
+	for used in range(3,Session.C.MAX_DECISIONS):
+		await _frame()
+		var retry: Button = surface.find_child("RetryDraft",true,false)
+		if not retry or retry.disabled: return false
+		t.check(speaker.requests==used and s.calls_left()==Session.C.MAX_DECISIONS-used,
+			"one explicit retry per remaining call")
+		retry.pressed.emit()
+		if not await Scripted.until(t,s,Session.WAIT): return false
+	await _frame()
+	var last: Button = surface.find_child("RetryDraft",true,false)
+	var fresh: Button = surface.find_child("StartOver",true,false)
+	t.check(s.calls_left()==0 and s.awaiting_delivery() and last!=null and last.disabled and
+		fresh!=null and fresh.is_visible_in_tree() and not fresh.disabled and t.root.gui_get_focus_owner()==fresh,
+		"exhaustion disables Retry and gives keyboard focus to New wish")
+	await _key(KEY_ENTER)
+	t.check(prayer.editor.editable and s.calls_left()==Session.C.MAX_DECISIONS and s.initial=="" and
+		not s.awaiting_delivery() and speaker.requests==Session.C.MAX_DECISIONS,
+		"new wish resets the allowance without issuing another request")
 	return true
 
 func _delivery() -> bool:
