@@ -182,7 +182,7 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 				# homing leg can acquire by rank even after a radial launch.
 				if a.body>0 and a.body<=d.bodies.size():
 					var order: String = d.bodies[a.body-1].get("guidance",{}).get("order","nearest")
-					if a.get("heading") in ["strongest","largest"] or order in ["strongest","weakest","largest"]:
+					if a.get("heading") in ["strongest","largest","smallest"] or order in ["strongest","weakest","largest","smallest"]:
 						live_types[a.body] = true
 			if a.kind == "transfer":
 				routes[r.source] = routes.get(r.source, 0) + r.quota
@@ -296,7 +296,7 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 						total[key] += quota * price_info[key]
 					total.queued += quota * price_info.payments
 					if r.select.get("radius", 0) > 300: total.power += quota
-					if r.select.get("order") in ["strongest","largest"] or live_types.has(r.source): total.power += quota
+					if r.select.get("order") in ["strongest","largest","smallest"] or live_types.has(r.source): total.power += quota
 					var m: String = source.get("path", {}).get("kind", "")
 					if r.event == "contact" and (m in ["seek", "sortie", "rebound", "return"] or Options.guided(source) or Options.returns(source) \
 							or source.get("path", {}).get("approach", 0) > 0 or action_flags.has(r.source)):

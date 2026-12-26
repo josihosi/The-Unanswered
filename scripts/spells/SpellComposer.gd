@@ -230,7 +230,7 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 	if not _problem.is_empty(): return
 	if extra.has("then"): body.steps = extra.then
 	if extra.has("guidance"): body.guidance = extra.guidance
-	elif Options.seeks(body) and part.aim in ["strongest","largest"] and extra.get("attach",{}).get("to")!="victim_only":
+	elif Options.seeks(body) and part.aim in ["strongest","largest","smallest"] and extra.get("attach",{}).get("to")!="victim_only":
 		body.guidance = {"order":part.aim,"contact":"any"}
 	if extra.has("axis_site"):
 		if when!="on_cast" or part.aim!="nearest" or extra.has("delay") or extra.has("attach") or extra.has("placement") or not (
@@ -331,7 +331,7 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 	var last := 0
 	var origin_end := 0
 	if when=="on_cast":
-		if action.heading in ["nearest","strongest","largest"]: _d.cast.requires_target = true
+		if action.heading in ["nearest","strongest","largest","smallest"]: _d.cast.requires_target = true
 	else:
 		_used[parent.id] = true
 		source = parent.id
@@ -536,7 +536,7 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 			action.at = "owner"
 		elif to in ["victim","victim_only"]:
 			if when=="on_cast":
-				select = {"kind":"near","body":0,"order":part.aim if part.aim in ["strongest","largest"] else "nearest","radius":480,"limit":1}
+				select = {"kind":"near","body":0,"order":part.aim if part.aim in ["strongest","largest","smallest"] else "nearest","radius":480,"limit":1}
 				action.frame = "target"
 				_d.cast.requires_target = true
 			elif event in ["contact","hit","slam","release","alarm","surrounded","lap"]:

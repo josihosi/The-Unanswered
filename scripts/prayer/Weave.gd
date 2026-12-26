@@ -19,6 +19,7 @@ const PATH := {
 	"up":["fly","up"],"down":["fly","down"],"left":["fly","left"],"right":["fly","right"],
 	"along_parent_path":["fly","along_parent"],"lie_along_parent_path":["stay_here","along_parent"],"ahead_of_me":["fly","movement"],"behind_me":["fly","against_movement"],"fan_out":["fly","all_sides"],
 	"chase_nearest_enemy":["seek","nearest"],"chase_largest_enemy":["seek","largest_in_size"],
+	"chase_smallest_enemy":["seek","smallest_in_size"],
 	"chase_strongest_enemy":["seek","most_hp"],"chase_then_return":["seek_and_return"],"chase_struck_enemy_then_return":["seek_and_return","only_struck_enemy"],"out_and_back":["boomerang"],
 	"out_pause_return":["fly_pause_return"],"spiral_out":["spiral_out"],"arc_then_land":["arc_to_target"],
 	"rain_from_above":["drop_from_above"],"rise_from_below":["rise_from_below"],

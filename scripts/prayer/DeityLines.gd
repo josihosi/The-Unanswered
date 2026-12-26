@@ -111,7 +111,7 @@ const WORDS := {
 	"self":["source","источник"],"owner":["you","ты"],"subject":["contact","объект"],"parent":["parent","создатель"],
 	"carried":["captive","пленник"],"stored":["saved target","сохранённая цель"],"members":["group","группа"],
 	"incident":["adjacent threads","соседние нити"],"partner":["partner","пара"],"endpoints":["ends","концы"],
-	"connected":["linked targets","связанные цели"],"first":["oldest","старые"],"last":["newest","новые"],"nearest":["nearest","ближайшие"],"strongest":["strongest","сильнейшие"],"largest":["largest by size","наибольший размер"],
+	"connected":["linked targets","связанные цели"],"first":["oldest","старые"],"last":["newest","новые"],"nearest":["nearest","ближайшие"],"strongest":["strongest","сильнейшие"],"largest":["largest by size","наибольший размер"],"smallest":["smallest by size","наименьший размер"],
 	"other":["different","другие"],"unvisited":["unvisited","новые"],"nonadjacent":["unlinked","несвязанные"],
 	"free":["free","свободные"],"out":["outbound","туда"],"back":["inbound","обратно"],
 	"world":["ground","земля"],"source":["source","источник"],"impact":["impact","точка удара"],
@@ -324,7 +324,7 @@ static func _reaction(d: Dictionary) -> String:
 			if not causes.has(r.event): continue
 			var event: String = causes[r.event]
 			if r.delay: event += say(" plus "," плюс ")+Ui.seconds(r.delay)
-			if a.heading in ["nearest","strongest","largest"]:
+			if a.heading in ["nearest","strongest","largest","smallest"]:
 				event += say(" if a valid foe is within %d px of launch"," при наличии подходящей цели в %d пикселях от точки запуска")%Contract.TARGET_RADIUS
 			var object := term(body.kind)
 			if body.get("shape",{}).get("kind")=="strip": object = say("Trail","След")
@@ -396,6 +396,7 @@ static func _feature(key: String) -> String:
 		"parent_frame":["moving with the emitter","следование за источником"],"pursue":["pursuing the same foe","погоня за той же целью"],
 		"repeat":["a repeat hit","повторный удар"],"distinct":["hitting different foes","удары по разным врагам"],
 		"ranked_hit":["hitting the healthiest foe","попадание по самому здоровому врагу"],
+		"smallest_hit":["hitting the smallest foe","попадание по самому мелкому врагу"],
 		"largest_hit":["hitting the biggest foe","попадание по самому крупному врагу"],"close":["closing blades","смыкание лезвий"],
 		"attach":["a handoff pause","пауза при передаче"],"has_hp":["durability","прочность"],"wound":["taking damage","получение урона"],
 		"divert":["diverting pursuit","отвлечение внимания"],"ally_hit":["an ally attack","удар союзника"],
@@ -937,7 +938,7 @@ static func _body(d: Dictionary, id: int) -> String:
 		parts.append(term(_motion(d,id)))
 		if b.get("only_victim",false): parts.append(say("only the attached foe","только выбранный враг"))
 		if b.has("guidance") and b.get("recipient")!="same_foe":
-			var order := {"nearest":term("nearest"),"largest":term("largest"),"strongest":say("highest HP","больше всего HP"),
+			var order := {"nearest":term("nearest"),"largest":term("largest"),"smallest":term("smallest"),"strongest":say("highest HP","больше всего HP"),
 				"weakest":say("lowest HP","меньше всего HP"),"farthest":say("farthest","самый дальний")}
 			parts.append(say("when pursuit starts · ","при начале погони · ")+order[b.guidance.order])
 			if b.guidance.contact=="locked": parts.append(say("hits only its chosen foe","бьёт только выбранную цель"))

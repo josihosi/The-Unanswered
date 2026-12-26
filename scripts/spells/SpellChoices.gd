@@ -24,7 +24,7 @@ static func inspect(d: Dictionary) -> Dictionary:
 		if r.source==0 and r.event=="cast":
 			if branches.has(slot): return {"code":"DUPLICATE_CHOICE"}
 			branches[slot] = true
-			needed[slot] = r.select.kind=="near" or r.actions.any(func(a):return a.get("heading") in ["nearest","strongest","largest"])
+			needed[slot] = r.select.kind=="near" or r.actions.any(func(a):return a.get("heading") in ["nearest","strongest","largest","smallest"])
 		for a in r.actions:
 			var handle: int = a.get("body",-a.get("payload",0))
 			if handle:

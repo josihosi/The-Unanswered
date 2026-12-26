@@ -198,7 +198,7 @@ func _lower_event(i: int, c: Dictionary) -> void:
 			if a.actor not in MOVERS: _assign(i,a,"actor","projectile")
 			if c.action=="rise": _assign(i,a,"motion","rise_from_below")
 			elif a.motion not in ["arc_to_target","drop_from_above"]: _assign(i,a,"motion","arc_to_target")
-			if a.toward not in ["cursor","nearest","largest_in_size","most_hp"]: _assign(i,a,"toward","nearest")
+			if a.toward not in ["cursor","nearest","largest_in_size","smallest_in_size","most_hp"]: _assign(i,a,"toward","nearest")
 			_trait(i,"",["in_front","pierce"])
 		if c.action=="vulnerable" and "companion" not in forbidden:
 			_assign(i,a,"actor","familiar")

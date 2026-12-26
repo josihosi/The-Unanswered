@@ -82,6 +82,7 @@ static func _required(contract: Dictionary, a: Dictionary, i: int) -> Array:
 			if "pull_here" in a.foes: required.append("converge")
 			else: required.append("distinct")
 		"largest_in_size": required.append("largest_hit")
+		"smallest_in_size": required.append("smallest_hit")
 		"most_hp": required.append("ranked_hit")
 		"up","down","right","left": required.append(a.toward)
 		"movement","facing","against_movement","away_from_enemy": required.append(a.toward)

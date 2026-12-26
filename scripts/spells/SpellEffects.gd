@@ -188,7 +188,10 @@ static func apply(engine, root: Dictionary, e: Dictionary, target: int, payload:
 			if body.get("landed",false) and engine.tick==body.born+body.airtime:
 				engine.observe(-payload,"landing_hit",body.id)
 			if body.has("rank") and (body.get("lock",0)==target or body.get("selected",0)==target):
-				engine.observe(body.type,"largest_hit" if body.rank.has("selected_radius") else "ranked_hit",body.id)
+				var measure := "ranked_hit"
+				if body.rank.has("selected_radius"):
+					measure = "largest_hit" if body.rank.selected_radius>body.rank.other_radius else "smallest_hit"
+				engine.observe(body.type,measure,body.id)
 			receipt.hit_number = body.paid_hits
 			if body.has("trigger_foe"):
 				var same: bool = target==body.trigger_foe

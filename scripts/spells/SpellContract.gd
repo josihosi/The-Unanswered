@@ -3,7 +3,7 @@ extends RefCounted
 ## All times are 60 Hz ticks. All distances are arena pixels.
 
 const VERSION := "forge-4"
-const RULES := "ledger-10"
+const RULES := "ledger-11"
 # The version above expires old combat approvals. Keep random streams for
 # unchanged graphs stable across balance, logging and renderer revisions.
 const DRAW_DOMAIN := "ledger-5"
@@ -218,14 +218,14 @@ static func _rule() -> Dictionary:
 		"shot": {"max_hp": _integer(1, 40)}, "distance": {"reach": _integer(16, 480)}})
 	var selector := _kind({"self": {}, "owner": {}, "subject": {}, "parent": {}, "carried": {},
 		"stored": {"channel": channel}, "near": {"body": _integer(0, 12),
-			"order": _enum(["nearest", "strongest", "largest", "other", "unvisited", "nonadjacent", "free"]),
+			"order": _enum(["nearest", "strongest", "largest", "smallest", "other", "unvisited", "nonadjacent", "free"]),
 			"radius": _integer(16, 480), "limit": num},
 		"members": {"body": body, "order": _enum(["first", "last"]), "limit": num},
 		"incident": {"group": group, "limit": num}, "partner": {"group": group},
 		"endpoints": {}, "connected": {"group": group, "hops": num, "limit": num}})
 	var action := _kind({
 		"create": {"body": body, "at": refs, "frame": _enum(["world", "owner", "source", "target", "subject"]),
-			"heading": _enum(["aim", "move", "nearest", "strongest", "largest", "tangent", "radial", "toward"]),
+			"heading": _enum(["aim", "move", "nearest", "strongest", "largest", "smallest", "tangent", "radial", "toward"]),
 			"offset": _integer(0, 180), "angle": _integer(0, 15), "count": _integer(1, 6),
 			"spread": _integer(0, 150), "exclude": {"type": "boolean"}},
 		"convert": {"body": body}, "link": {"body": body, "a": refs, "b": refs},

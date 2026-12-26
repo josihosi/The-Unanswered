@@ -125,8 +125,8 @@ static func _seek(engine, b: Dictionary, m: Dictionary, immediate := false) -> v
 				picks.append(b.trigger_foe)
 		else:
 			var order: String = guidance.get("order","nearest")
-			picks = engine.world.pick(b.pos,m.reach,2 if order in ["strongest","largest"] else 1,order,skip)
-			if order in ["strongest","largest"]: Geometry.rank(engine,b,picks,order)
+			picks = engine.world.pick(b.pos,m.reach,2 if order in ["strongest","largest","smallest"] else 1,order,skip)
+			if order in ["strongest","largest","smallest"]: Geometry.rank(engine,b,picks,order)
 		if not picks.is_empty():
 			b.lock = picks[0]
 			if fixed: b.committed = b.lock

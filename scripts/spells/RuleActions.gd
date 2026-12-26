@@ -281,14 +281,14 @@ static func _heading(engine, root: Dictionary, ctx: Dictionary, a: Dictionary, a
 	match a.heading:
 		"move": aim = engine.world.heading
 		"radial": aim = Vector2.RIGHT
-		"nearest", "strongest", "largest":
+		"nearest", "strongest", "largest", "smallest":
 			# Exclude the triggering enemy *before* ranking successors. Picking
 			# first and filtering at impact can send the entire flight astray.
 			var skip: Dictionary = ctx.e.exclude
 			if a.get("exclude",false) and ctx.e.subject:
 				skip = skip.duplicate()
 				skip[ctx.e.subject] = true
-			var targets: Array = engine.world.pick(at, C.TARGET_RADIUS, 2 if a.heading in ["strongest","largest"] else 1, a.heading, skip)
+			var targets: Array = engine.world.pick(at, C.TARGET_RADIUS, 2 if a.heading in ["strongest","largest","smallest"] else 1, a.heading, skip)
 			if targets.is_empty():
 				if engine.monitor and a.has("body"): engine.monitor.no_target(a.body)
 				return Vector2.ZERO
@@ -408,7 +408,7 @@ static func _prepare(engine, root: Dictionary, r: Dictionary, e: Dictionary, tar
 					if def.has("at_site"):
 						b.selected = ctx.selection.front() if not ctx.selection.is_empty() else 0
 						b.site_from = at
-						if a.heading in ["strongest","largest"]: Dynamics.Geometry.rank(engine,b,ctx.selection,a.heading)
+						if a.heading in ["strongest","largest","smallest"]: Dynamics.Geometry.rank(engine,b,ctx.selection,a.heading)
 					if def.has("layout"):
 						b.index = j
 						b.total = n
@@ -416,7 +416,7 @@ static func _prepare(engine, root: Dictionary, r: Dictionary, e: Dictionary, tar
 						var selected: int = ctx.selection.front() if not ctx.selection.is_empty() else 0
 						var site: Vector2 = engine.pos(selected) if selected else root.focus
 						Dynamics.Geometry.plan(b,center,site,selected,j,n)
-						if a.heading in ["strongest","largest"]: Dynamics.Geometry.rank(engine,b,ctx.selection,a.heading)
+						if a.heading in ["strongest","largest","smallest"]: Dynamics.Geometry.rank(engine,b,ctx.selection,a.heading)
 					if a.get("heading") == "toward" and target < 0 and target != engine.OWNER:
 						b.lock = target
 					if a.kind == "link":

@@ -130,7 +130,7 @@ static func coverage(d: Dictionary, seen: Dictionary, witness: Dictionary) -> Di
 		if not seen.has(i+1): absent.append(i+1)
 	for rule in d.rules:
 		for a in rule.actions:
-			if a.kind=="create" and a.heading in ["nearest","strongest","largest"] and a.body not in targeted:
+			if a.kind=="create" and a.heading in ["nearest","strongest","largest","smallest"] and a.body not in targeted:
 				targeted.append(a.body)
 	var info := {"forms":d.bodies.size(),"unseen":absent}
 	if not targeted.is_empty():

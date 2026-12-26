@@ -16,7 +16,7 @@ const PATHS := {"fly":"straight","place_ahead":"fixed","seek":"homing","seek_and
 	"spiral_out":"spiral","stay_here":"fixed","wear_on_hero":"follow_owner","follow_behind":"follow_behind","visit_defeat_sites":"survey","fetch_nearby_loot":"fetch",
 	"ride_parent":"fixed","orbit_parent":"orbit","stick_to_foe":"fixed","orbit_foe":"orbit","fly_into_orbit":"approach_orbit",
 	"leave_until_recovered":"fixed","fly_pause_return":"straight","bounce_off_walls":"straight"}
-const TARGETS := {"nearest":"nearest","largest_in_size":"largest","most_hp":"strongest","up":"up","down":"down",
+const TARGETS := {"nearest":"nearest","largest_in_size":"largest","smallest_in_size":"smallest","most_hp":"strongest","up":"up","down":"down",
 	"left":"left","right":"right","cursor":"cursor","facing":"movement","movement":"movement","against_movement":"backward",
 	"away_from_enemy":"away","all_sides":"radial","along_parent":"forward","two_enemies_together":"between_foes",
 	"between_hero_and_nearest":"nearest","beyond_nearest":"nearest",
@@ -154,7 +154,7 @@ static func _resolve(a: Dictionary, timing: String, events: Array, i: int) -> Di
 		elif "enemy_closing" in events or "group_closing" in events: path = "wear_on_hero"
 		elif target=="two_enemies_together" or "chase_this_actor" in a.foes: path = "stay_here"
 		elif "grow_as_it_flies" in a.traits: path = "fly"
-		elif a.actor=="projectile": path = "seek" if target in [AUTOMATIC,"nearest","only_struck_enemy","different_enemy","largest_in_size","most_hp"] else "fly"
+		elif a.actor=="projectile": path = "seek" if target in [AUTOMATIC,"nearest","only_struck_enemy","different_enemy","largest_in_size","smallest_in_size","most_hp"] else "fly"
 		elif a.actor=="familiar":
 			path = "seek" if not a.foes.is_empty() and "catch_shots" not in a.foes else "follow_behind"
 		elif a.hero in ["protect","repair_shield_with_loot","steer_with_input","glide_toward","dash_toward","move_opposite"] or "catch_shots" in a.foes: path = "wear_on_hero"
@@ -176,9 +176,9 @@ static func _resolve(a: Dictionary, timing: String, events: Array, i: int) -> Di
 		return _problem(i,"NO_LATCH","Use a reaction on first_touch, toward only_struck_enemy to pull the hero to the foe.")
 	if target in ["up","down","left","right","cursor","movement","facing","against_movement","away_from_enemy","along_parent"] and path in ["seek","seek_and_return","pass_between_foes","bounce_between_foes"]:
 		return _problem(i,"TURN_CONFLICT","Homing turns toward a foe. For a fixed bearing choose fly, for pursuit choose nearest.")
-	if path in ["arc_to_target","drop_from_above","rise_from_below","place_at_target"] and target not in ["cursor","nearest","largest_in_size","most_hp","only_struck_enemy","different_enemy"]:
+	if path in ["arc_to_target","drop_from_above","rise_from_below","place_at_target"] and target not in ["cursor","nearest","largest_in_size","smallest_in_size","most_hp","only_struck_enemy","different_enemy"]:
 		return _problem(i,"SITE_AIM","Choose cursor or a foe as the destination. For a fixed heading choose fly or place_ahead.")
-	if path=="fly_into_orbit" and (timing!="on_cast" or target not in ["nearest","largest_in_size","most_hp"] or a.copies!=1 or "in_front" in a.traits):
+	if path=="fly_into_orbit" and (timing!="on_cast" or target not in ["nearest","largest_in_size","smallest_in_size","most_hp"] or a.copies!=1 or "in_front" in a.traits):
 		return _problem(i,"APPROACH_ORBIT","Launch one object on cast from the player toward a foe. For a satellite created directly on a target use orbit_foe.")
 	if path=="fetch_nearby_loot" and (a.actor!="familiar" or a.hero!="collect_loot"):
 		return _problem(i,"PHYSICAL_COLLECTOR","Use a familiar with hero collect_loot for physical gathering. For an area pickup, choose a different motion.")
@@ -322,7 +322,7 @@ static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, elem
 			options.append({"kind":"attach","to":"victim_only" if r.target=="only_struck_enemy" and "repeat_on_contact" in a.traits else "victim"})
 		"seek","seek_and_return":
 			if r.target=="only_struck_enemy" and when not in ["enemy_closing","group_closing"]: options.append({"kind":"attach","to":"launch_from_owner"})
-			elif r.target in ["largest_in_size","most_hp"]: options.append({"kind":"guidance","order":TARGETS[r.target],"contact":"locked"})
+			elif r.target in ["largest_in_size","smallest_in_size","most_hp"]: options.append({"kind":"guidance","order":TARGETS[r.target],"contact":"locked"})
 	if r.path!="bounce_off_walls" and ("on_wall" in events or "gain_speed_on_wall" in a.traits):
 		if r.path!="fly" or "gain_speed_on_wall" in a.traits:
 			return _problem(i,"WALL_MOTION","Use bounce_off_walls to keep going after a wall, or fly with on_wall to stop there.")

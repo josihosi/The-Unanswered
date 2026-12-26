@@ -123,7 +123,7 @@ static func _composition(handle: int, wire: bool, avoid := []) -> Dictionary:
 	var forms := {"projectile":motion,"companion":motion,"field":motion,"ring":motion,"band":motion,"trail":motion,
 		"sweep":{},"closing_sweep":{},"thrust":{},"pin":{},"retrace":{},"span":{}}
 	if "companion" in avoid: forms.erase("companion")
-	var part := C._object({"form":C._kind(forms),"aim":C._enum(["nearest","strongest","largest","up","down","left","right","between_foes","same_foe","another_foe","away","cursor","movement","backward","forward","radial"]),
+	var part := C._object({"form":C._kind(forms),"aim":C._enum(["nearest","strongest","largest","smallest","up","down","left","right","between_foes","same_foe","another_foe","away","cursor","movement","backward","forward","radial"]),
 		"copies":C._enum([1,2,3]),"size":C._enum(["small","medium","large"]),
 		"duration":C._enum(["brief","medium","lasting"]),"contact":C._kind(contacts),"options":Options.schema(avoid)})
 	var reference := {"$ref":"#/$defs/part"} if wire else part
