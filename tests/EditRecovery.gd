@@ -17,6 +17,7 @@ func run(runner):
 		if not await _edit(kind): return false
 	if not await _exclusion(): return false
 	if not await _precision(): return false
+	if not await _details(): return false
 	if not await _delivery(): return false
 	await _orphan()
 	return true
@@ -162,6 +163,28 @@ func _precision() -> bool:
 	if not await _await_offer("precision counter remains precision"): return false
 	t.check(s.current_offer().quote.damage==0 and s.current_offer().report.excluded==["damage"] and
 		s.current_offer().spell.data.cooldown==270,"no compact editor injected into a precision edit")
+	return true
+
+func _details() -> bool:
+	await _new_visit(0)
+	var plan := W.idea(W.part("shot","straight_at_enemy",["damage"]))
+	for effect in ["slow","poison","electric_hit"]:
+		plan.then.append(W.after("independent_cast",W.part("shot","straight_at_enemy",[effect])))
+	speaker.script_calls = W.calls(plan,"quick")
+	await _submit("Four bolts with different effects")
+	if not await _await_offer("four effects"): return false
+	t.check("+1 more in Details" in _labels(),"fourth effect has a reading path")
+	surface.find_child("Timeline",true,false).grab_focus()
+	await _key(KEY_ENTER)
+	var details := _labels().to_lower()
+	t.check(prayer.expanded and "damage, slow, poison, damage with an electric flash" in details and
+		"effect 1 · 12 damage  (" in details and "effect 3 · poison" in details and
+		"effect 4 · 12 damage with an electric flash" in details and not "burn" in details and not "stun" in details,
+		"expanded card distinguishes ordinary and electric hits and describes poison")
+	var stun := F.packet([{"kind":"stun","duration":18}],{"element":"storm"})
+	var fire := F.packet([{"kind":"burn","ticks":4,"amount":2,"interval":15}],{"element":"ember"})
+	t.check(Lines._effects(stun).begins_with("Stun ") and Lines._effects(fire).begins_with("Burn "),
+		"real stun and fire retain their own labels")
 	return true
 
 func _delivery() -> bool:

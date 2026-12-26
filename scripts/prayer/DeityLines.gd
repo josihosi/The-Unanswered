@@ -693,6 +693,14 @@ static func when(s: Dictionary) -> String:
 	if s.effective.cast.requires_target: result += say("   /   foe within 480 px","   /   враг в радиусе 480")
 	return result
 
+# The resolver uses the same payment for a storm hit and the same timer
+# for fire and venom. Describe the visible hit and the actual status.
+static func _effect_name(p: Dictionary, effect: Dictionary) -> String:
+	if effect.kind=="burn" and p.element=="venom": return say("Poison","Яд")
+	if effect.kind=="damage" and p.element=="storm":
+		return say("Damage with an electric flash","Урон с электрической вспышкой")
+	return term(effect.kind)
+
 static func summary(s: Dictionary) -> String:
 	var entities := PackedStringArray()
 	var effects := PackedStringArray()
@@ -711,7 +719,7 @@ static func summary(s: Dictionary) -> String:
 		return ", ".join(entities)+"   →   "+_modes(s)
 	for p in s.effective.payloads:
 		for e in p.effects:
-			var item := term(e.kind).to_lower()
+			var item := _effect_name(p,e).to_lower()
 			if not effects.has(item): effects.append(item)
 		if p.leech and not effects.has(term("settle")): effects.append(term("settle"))
 	if s.bounds.catches: effects.append(say("shot interception","перехват снарядов"))
@@ -807,7 +815,7 @@ static func _effect(p: Dictionary, e: Dictionary) -> String:
 			for other in p.effects:
 				if other.kind=="consume": qty = other.amount
 			var paid := maxi(1,floori(e.amount*(p.scale+p.extra*qty)/100.0))
-			return "%d "%paid+term(kind).to_lower()
+			return "%d "%paid+_effect_name(p,e).to_lower()
 		"slow": return term(kind)+" %d%% · "%e.amount+Ui.seconds(e.duration)
 		"stun","hold": return term(kind)+" "+Ui.seconds(e.duration)
 		"fear": return say("Flee for ","Бегство на ")+Ui.seconds(e.duration)
@@ -815,7 +823,7 @@ static func _effect(p: Dictionary, e: Dictionary) -> String:
 		"shrink": return say("Half size and speed, no attacks for %s","Вдвое меньше и медленнее, без атак на %s")%Ui.seconds(e.duration)
 		"transfigure": return say("Take the striking form’s appearance, stay still and harmless for %s","Облик ударившей формы, неподвижность и безвредность на %s")%Ui.seconds(e.duration)
 		"charm": return say("Join your side for %s, up to one 6 HP strike","Союзник на %s, один удар до 6 HP")%Ui.seconds(e.duration)
-		"burn": return (say("Poison","Яд") if p.element=="venom" else term(kind))+" %d × %d / "%[e.ticks,e.amount]+Ui.seconds(e.interval)
+		"burn": return _effect_name(p,e)+" %d × %d / "%[e.ticks,e.amount]+Ui.seconds(e.interval)
 		"streak": return term(kind)+" × %d"%e.threshold
 		"mark","consume": return term(kind)+"  %d"%e.amount
 		"heal": return say("Heal up to %d HP","Восстановить до %d HP") % e.amount
