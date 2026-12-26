@@ -17,6 +17,7 @@ var emblem: TextureRect
 var condition: Label
 var cooldown: Label
 var meter: ProgressBar
+var reserve: Label
 
 func _ready() -> void:
 	ribbon = PanelContainer.new()
@@ -56,6 +57,15 @@ func _ready() -> void:
 	_bar(meter,Ui.MINT)
 	meter.custom_minimum_size = Vector2(224,5)
 	meter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	reserve = Ui.label(self,"",15,Ui.GOLD)
+	reserve.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	reserve.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	reserve.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	reserve.offset_right = -24
+	reserve.offset_bottom = -20
+	reserve.add_theme_color_override("font_outline_color",Ui.BG)
+	reserve.add_theme_constant_override("outline_size",4)
+	reserve.hide()
 	localize()
 
 func _bar(bar: ProgressBar, color: Color) -> void:
@@ -80,6 +90,7 @@ func localize() -> void:
 	Ui.typeface(timer_label,21,Ui.MINT)
 	timer_label.custom_minimum_size.x = Ui.font(70)
 	timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	Ui.typeface(reserve,15,Ui.GOLD)
 	Ui.typeface(condition,15)
 	Ui.typeface(cooldown,15,Ui.MINT)
 
@@ -111,6 +122,12 @@ func update_hud(time_left: float) -> void:
 	mats_label.text = Ui.word("wallet") % int(s.materials)
 	wave_label.text = Ui.word("wave") % GameManager.wave
 	timer_label.text = "%02d:%02d" % [floori(ceili(time_left)/60.0),ceili(time_left)%60]
+	if waves.overtime:
+		wave_label.text = Ui.lang("Defeat the boss","Победи босса")
+		timer_label.text = Ui.lang("Boss","Босс")
+	reserve.visible = waves.player.loan_available
+	if reserve.visible:
+		reserve.text = Ui.lang("Borrowed pistol on · Esc","Запасной пистолет · Esc") if waves.player.loan_active else Ui.lang("Draw pistol · Esc","Взять пистолет · Esc")
 	var magic = waves.magic
 	if magic==null:
 		corner.visible = GameManager.wave==1 and (waves.age<330 or time_left<4.0)

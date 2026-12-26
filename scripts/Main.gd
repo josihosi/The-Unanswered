@@ -2,6 +2,7 @@
 extends Node2D
 const Ui := preload("res://scripts/ui/Ui.gd")
 var front := preload("res://scripts/ui/FrontDoor.gd").new()
+var reserve_button: Button
 
 @onready var player: CharacterBody2D       = $GameObjects/Player
 @onready var wave_manager: Node            = $WaveManager
@@ -26,6 +27,9 @@ func _ready() -> void:
 	gameover_screen.get_node("Panel/VBox/RestartBtn").pressed.connect(start_game)
 	win_screen.get_node("Panel/VBox/RestartBtn").pressed.connect(start_game)
 	pause_screen.get_node("Panel/VBox/ResumeBtn").pressed.connect(_toggle_pause)
+	reserve_button = Ui.button(pause_screen.get_node("Panel/VBox"),"LoanPistol","",_toggle_loan)
+	reserve_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	reserve_button.hide()
 	shop.continue_pressed.connect(_on_shop_continue)
 	GameManager.player_died.connect(_on_player_died)
 	GameManager.game_won.connect(_show_win)
@@ -51,8 +55,20 @@ func _toggle_pause() -> void:
 		return
 	get_tree().paused = not get_tree().paused
 	pause_screen.visible = get_tree().paused
-	if get_tree().paused: pause_screen.get_node("Panel/VBox/ResumeBtn").grab_focus()
+	if get_tree().paused:
+		_refresh_loan()
+		pause_screen.get_node("Panel/VBox/ResumeBtn").grab_focus()
 	else: get_viewport().gui_release_focus()
+
+func _refresh_loan() -> void:
+	reserve_button.visible = player.loan_available
+	reserve_button.text = Ui.lang("Holster borrowed pistol","Убрать запасной пистолет") if player.loan_active else Ui.lang("Draw borrowed pistol","Взять запасной пистолет")
+	Ui.decor(reserve_button,"normal",17)
+
+func _toggle_loan() -> void:
+	if not get_tree().paused or GameManager.game_state!="fight" or not player.loan_available: return
+	player.loan_active = not player.loan_active
+	_refresh_loan()
 
 func _on_request_shake(amount: float) -> void:
 	if GameManager.reduced_motion: return

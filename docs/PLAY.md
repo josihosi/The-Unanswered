@@ -4,6 +4,11 @@ Survive twenty waves in one arena. Collect the purple crystals and spend your ma
 between waves. The Warden starts with extra health. Red warning rings mark incoming
 enemies. On waves 5, 10, 15 and 20 the boss must fall.
 
+If you enter a boss wave without a weapon, a borrowed pistol is available
+until the wave ends. It starts holstered if your spell has demonstrated damage
+against a lone boss without gunfire. Press Esc to draw or holster it at any time.
+The loan cannot be sold or combined. Defeat the boss even if time runs out.
+
 ## Start
 
 Extract the whole archive on Linux x86_64. Keep `TheUnanswered.pck` beside

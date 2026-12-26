@@ -282,6 +282,7 @@ func _transaction(kind: String, def: Dictionary, slot: int, generation: int) -> 
 func _changed() -> void:
 	_generation += 1
 	_refresh_market()
+	_refresh_footer()
 
 func _refresh_footer() -> void:
 	if prayer==null or prayer.session.phase=="closed" or not visible: return
@@ -312,6 +313,20 @@ func _refresh_footer() -> void:
 		hint.text = Ui.lang("A free upgrade is available in Pray. Next wave skips it.","В «Молитве» доступно бесплатное улучшение. Следующая волна пропустит его.")
 	else:
 		hint.text = Ui.lang("Your choice is saved for this run.","Выбор сохранён до конца игры.")
+
+	if GameManager.player_weapons.is_empty():
+		var boss: bool = GameManager.wave+1 in prayer.session.Waves.BOSS_WAVES
+		var loadout := ""
+		if boss:
+			if GameManager.book.can_hurt_boss_alone():
+				loadout = Ui.lang("Boss next. Spell only. Esc for a pistol.","Босс. Только магия. Esc для пистолета.")
+			else:
+				loadout = Ui.lang("Boss next. Borrowed pistol on. Esc to holster.","Босс. Запасной пистолет. Esc, чтобы убрать.")
+		elif GameManager.book.equipped!=null and GameManager.book.equipped.data.trigger=="weapon_hit":
+			loadout = Ui.lang("No weapon. Your spell needs weapon hits.","Без оружия. Магии нужны попадания из оружия.")
+		else: loadout = Ui.lang("No weapons equipped.","Нет оружия.")
+		hint.text = loadout if praying else loadout+" "+hint.text
+		continue_btn.tooltip_text += "\n"+loadout
 
 func _switch_tab(tab: String) -> void:
 	if trial!=null or not visible or not GameManager.visit_open or tab not in TABS: return

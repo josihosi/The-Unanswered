@@ -19,9 +19,13 @@ var open := false
 var settled := false
 var chosen := ""
 var _offers := {}
+var _solo_id := ""
+var _solo_hit := false
 
 func reset(id: int, seed_value: int) -> void:
 	close()
+	_solo_id = ""
+	_solo_hit = false
 	run = id
 	run_seed = seed_value
 	visit = 0
@@ -48,6 +52,38 @@ func close() -> void:
 
 func identity() -> String:
 	return "" if equipped == null else equipped.data.id
+
+# The ordinary twelve trials include artificial gunfire and lesser foes.
+# They cannot certify a gunless boss fight. This cached check only chooses
+# the initial state of a reversible loan. It never approves or rejects a spell.
+func can_hurt_boss_alone() -> bool:
+	if equipped==null or equipped.data.trigger=="weapon_hit" or equipped.data.bounds.damage<=0: return false
+	if _solo_id!=identity():
+		_solo_id = identity()
+		_solo_hit = _test_boss_hit()
+	return _solo_hit
+
+func _test_boss_hit() -> bool:
+	var world := preload("res://scripts/spells/Battlefield.gd").new()
+	world.run_seed = run_seed
+	world.focus = world.caster+Vector2(84,0)
+	world.add(1,world.focus,1200.0,true)
+	var runtime := preload("res://scripts/spells/SpellRuntime.gd").new(equipped,world)
+	# Give both manual and sequential modes an opportunity. No simulated
+	# shots, kills, pickups or ordinary enemies to supply a missing trigger.
+	var proven := false
+	for tick in equipped.data.cooldown+equipped.data.bounds.last+2:
+		world.before = world.caster
+		if tick%60<30: world.caster.y += 1 if tick%120<60 else -1
+		world.aim = world.caster.direction_to(world.focus)
+		if runtime.stats.casts==1 and runtime.manual==1: runtime.switch_mode()
+		runtime.step(true)
+		if runtime.stopped: break
+		if not world.foes.has(1) or world.foes[1].hp<1200:
+			proven = true
+			break
+	runtime.stop()
+	return proven
 
 func witness(launch: Dictionary, compiled: Compiler.Compiled) -> void:
 	if launch.is_empty() or equipped == null or open or compiled != equipped: return

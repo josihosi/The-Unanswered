@@ -20,6 +20,17 @@ const HALF := Vector2(18, 18)
 
 var weapon_cooldowns: Array[float] = []
 var is_dead: bool = false
+# A loan never enters the inventory. It cannot be sold, combined or
+# kept across waves. Holstering it in the pause menu retains the cooldown.
+const LOAN := {"def_id":"pistol","tier":1}
+var loan_available := false
+var loan_active := false
+var _loan_wait := 0.0
+
+func set_loan(available: bool, armed := false) -> void:
+	loan_available = available and GameManager.player_weapons.is_empty()
+	loan_active = loan_available and armed
+	_loan_wait = 0.0
 
 func _ready() -> void:
 	z_index = 2
@@ -79,6 +90,15 @@ func _clamp_to_arena() -> void:
 	global_position.y = clampf(global_position.y, ARENA_MIN.y + HALF.y, ARENA_MAX.y - HALF.y)
 
 func _handle_shooting(delta: float) -> void:
+	if GameManager.player_weapons.is_empty():
+		if loan_available and loan_active:
+			_loan_wait -= delta
+			if _loan_wait<=0:
+				var pistol := GameManager.get_weapon_effective_stats(LOAN)
+				var enemy := _find_nearest_enemy_within(pistol.range)
+				if enemy: _fire_weapon(LOAN,pistol,enemy)
+				_loan_wait = pistol.cooldown if enemy else 0.1
+		return
 	# Contacts commit after all guns fire. Reuse the nearest serial for the
 	# entire volley, expanding an unsuccessful search only for longer ranges.
 	var target: Node2D

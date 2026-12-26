@@ -54,6 +54,7 @@ var _boss_spawned: bool = false
 var _wave_id := -1
 var age := 0
 var timeout_tick := 0
+var overtime := false
 var deadlines := []
 var _order := 0
 const Runtime := preload("res://scripts/spells/SpellRuntime.gd")
@@ -98,6 +99,9 @@ func start_wave(rect: Rect2) -> void:
 	assert(Engine.physics_ticks_per_second == 60)
 	_wave_id = GameManager.wave_id
 	arena_rect = rect
+	overtime = false
+	var unarmed := GameManager.wave in BOSS_WAVES and GameManager.player_weapons.is_empty()
+	player.set_loan(unarmed,unarmed and not GameManager.book.can_hurt_boss_alone())
 	if GameManager.book.equipped != null:
 		magic = Runtime.new(GameManager.book.equipped, Bridge.new(player, _wave_id))
 		player.defense = magic
@@ -117,6 +121,7 @@ func start_wave(rect: Rect2) -> void:
 func stop_wave() -> void:
 	_wave_id = -1
 	player.defense = null
+	player.set_loan(false)
 	deadlines.clear()
 	if magic != null:
 		if GameManager.game_state in ["fight","shop"]:
@@ -187,7 +192,7 @@ func _deliver() -> void:
 			stop_wave()
 			wave_ended.emit()
 			return
-		timeout_tick += int(GameManager.get_wave_duration() * 60)
+		overtime = true
 	# All entries are registered in stable serial order. New entries have a
 	# strictly positive delay, so never deliver them during the creating pass.
 	for item in deadlines.duplicate():
