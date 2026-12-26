@@ -45,9 +45,9 @@ func steer_toward(main, heading: Vector2, target: Vector2) -> void:
 	for i in 4:
 		if axes[i]>0.054: Input.action_press(MOTION[i],axes[i])
 		else: Input.action_release(MOTION[i])
-	var motion := InputEventMouseMotion.new()
-	motion.position = main.player.get_canvas_transform()*target
-	main.get_viewport().push_input(motion,true)
+	# This is an arena-space input. A later camera update (including cosmetic
+	# shake) must never change it between this physics sample and the cast.
+	main.player.point_at_world(target)
 
 func cast(main) -> void:
 	guard_until = main.wave_manager.age+170

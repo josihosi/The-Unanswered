@@ -4,6 +4,7 @@ extends CharacterBody2D
 signal survived_hit
 var last_direction := Vector2.RIGHT
 var pointer := Vector2.INF
+var world_target := Vector2.INF
 var defense
 
 @onready var sprite: Sprite2D            = $Sprite
@@ -28,17 +29,25 @@ func _ready() -> void:
 		camera.make_current()
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion: pointer = event.position
+	if event is InputEventMouseMotion:
+		world_target = Vector2.INF
+		pointer = event.position
+
+# Controllers which already selected a point in the arena can submit that
+# input at the physics boundary. Never project through a moving camera twice.
+func point_at_world(target: Vector2) -> void:
+	if target.is_finite(): world_target = target
 
 func aim_position() -> Vector2:
-	# Sample the last viewport event in the current camera transform. Input
-	# replays can use the same path even without a hardware mouse.
+	if world_target.is_finite(): return world_target
+	# Real mouse users keep aiming at the visible cursor as the camera scrolls.
 	if not pointer.is_finite(): return get_global_mouse_position()
 	return get_canvas_transform().affine_inverse() * pointer
 
 func _sync_stats() -> void:
 	is_dead = false
 	pointer = Vector2.INF
+	world_target = Vector2.INF
 	last_direction = Vector2.RIGHT
 	weapon_cooldowns.clear()
 	for _w in GameManager.player_weapons:

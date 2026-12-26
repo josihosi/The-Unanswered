@@ -4,7 +4,7 @@ extends RefCounted
 ## never authorize a cast or prove by itself that a model was contacted.
 const Contract := preload("res://scripts/spells/SpellContract.gd")
 const Wire := preload("res://scripts/prayer/LunaWire.gd")
-const FORMAT := 3
+const FORMAT := 4
 const DIR := "res://.godot/journey/combat/"
 const LIMIT := 200000
 const MAX_SAMPLE := 256
@@ -19,6 +19,7 @@ var samples := []
 var occurrences := {}
 var frames := PackedStringArray()
 var motion := PackedStringArray()
+var directions := PackedStringArray()
 var manifest := {}
 var seen := {}
 
@@ -45,6 +46,8 @@ func sample(fight) -> void:
 	if fight.tick!=last+1: continuous = false
 	last = fight.tick
 	var hero: Vector2 = fight.world.caster
+	var aim: Vector2 = fight.world.aim
+	directions.append(Contract.fingerprint([last,aim.x,aim.y]))
 	var points := [last,roundi(hero.x*1000),roundi(hero.y*1000)]
 	for b in fight.bodies.values():
 		points.append([b.id,b.type,roundi(b.pos.x*1000),roundi(b.pos.y*1000)])
@@ -70,7 +73,7 @@ func sample(fight) -> void:
 func result(fight) -> Dictionary:
 	return {"stats":fight.stats,"evidence":fight.evidence.keys(),"fault":fight.fault,"stopped":fight.stopped,
 		"event_counts":occurrences,"event_samples":samples,"events":Contract.fingerprint(frames),
-		"positions":Contract.fingerprint(motion),"ticks":last+1}
+		"positions":Contract.fingerprint(motion),"aims":Contract.fingerprint(directions),"ticks":last+1}
 
 # Godot prints at most 15 significant decimal digits for a Float64. The
 # full event digest must still match exactly. Allow only the JSON roundtrip
@@ -88,7 +91,7 @@ static func same_samples(actual: Array, saved: Variant) -> bool:
 	return true
 
 func complete(fight) -> bool:
-	return continuous and fight.stopped and last>=0 and last==fight.tick and motion.size()==last+1
+	return continuous and fight.stopped and last>=0 and last==fight.tick and motion.size()==last+1 and directions.size()==last+1
 
 func save(fight) -> bool:
 	if not complete(fight): return false

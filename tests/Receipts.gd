@@ -9,6 +9,22 @@ const Runtime := preload("res://scripts/spells/SpellRuntime.gd")
 const Strict := preload("res://scripts/spells/StrictJson.gd")
 
 func run(t):
+	var hero = t.main.player
+	var arena := Vector2(264.713,201.4)
+	hero.point_at_world(arena)
+	var viewport = hero.get_viewport()
+	var initial: Transform2D = viewport.canvas_transform
+	for delta in [Vector2(0,3.586),Vector2(-0.067,0.055),Vector2(-200,96)]:
+		viewport.canvas_transform = initial.translated(delta)
+		t.check(hero.aim_position()==arena,"world input survives camera motion and shake")
+	var mouse := InputEventMouseMotion.new()
+	mouse.position = Vector2(405,321)
+	viewport.push_input(mouse,true)
+	t.check(hero.aim_position().is_equal_approx(viewport.canvas_transform.affine_inverse()*mouse.position),
+		"physical motion retakes control and aims under the visible cursor")
+	viewport.canvas_transform = initial
+	hero._sync_stats()
+	t.check(not hero.world_target.is_finite(),"no previous aim on a new wave")
 	var shot := V.piece("projectile","homing",V.touch(2,["damage","slow"]))
 	var c := X.compose(shot)
 	if not c.ok: return false
@@ -44,6 +60,7 @@ func run(t):
 	if not read.ok: return false
 	t.check(Review.validate(read.value).has("spell"),"checked design recompiles identically")
 	for patch in [{"format":1000},{"engine":"different"},{"model":"other"},{"route":"live-prayer"},
+			{"aims":""},{"aims":null},{"aims":"z".repeat(64)},{"positions":"bad"},{"events":0},
 			{"identity":d.mechanics},{"topology":""},{"requests":1},{"wave":3},{"source":{"code":"unknown"}},
 			{"stopped":false},{"fault":"TEST"},{"upgrades":[null]},{"upgrades":[{"id":true,"field":"damage"}]},
 			{"upgrades":[{"id":1,"field":"damage"}]},{"upgrades":[{"id":1,"field":"damage","text":"foreign"}]}]:
@@ -68,10 +85,12 @@ func run(t):
 		if i==499:
 			fake.events[0].amount = 15
 			w.caster.x += 1
+			w.aim = Vector2.UP if w.aim!=Vector2.UP else Vector2.DOWN
 		second.sample(fake)
 	t.check(first.samples.size()==12 and first.occurrences.slow==500 and first.samples==second.samples and
 		first.result(fake).events!=second.result(fake).events,"a late change outside the review samples is detected")
 	t.check(first.result(fake).positions!=second.result(fake).positions,"position hash covers every simulation tick")
+	t.check(first.result(fake).aims!=second.result(fake).aims,"world aim fingerprints include the last tick")
 	fake.stopped = true
 	fake.tick += 1
 	fake.events = [{"kind":"recovery","amount":7.000001096038151}]

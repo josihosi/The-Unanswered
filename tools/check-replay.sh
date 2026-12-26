@@ -8,7 +8,7 @@ temporary=$(mktemp -d)
 label="test-$(basename "$temporary" | tr -dc 'a-zA-Z0-9_')"
 receipt="$PWD/.godot/journey/combat/$label.json"
 test ! -e "$receipt"
-trap 'rm -f -- "$receipt" "$temporary"/{record,replay,negative,duplicate}.log "$temporary"/changed.json; rmdir "$temporary"' EXIT
+trap 'rm -f -- "$receipt" "$temporary"/{record,replay,negative,duplicate,aim}.log "$temporary"/{changed,aim}.json; rmdir "$temporary"' EXIT
 base=(godot --headless --path .)
 record() {
   UNANSWERED_COMBAT_LABEL="$label" timeout 180 "$@" res://tests/Journey.tscn -- --two-waves-open
@@ -37,10 +37,14 @@ assert data["requests"] == 0 and data["model"] == "OFFLINE"
 assert set(data["source"]) == {"version", "cast", "drawings", "bodies", "payloads", "channels", "rules", "style", "copy"}
 assert data["stats"]["damage"] > 0 and data["stats"]["slow"] > 0
 assert "frost bolt" not in src.read_text() and "Launch it automatically" not in src.read_text()
+assert data["format"] == 4 and len(data["aims"]) == 64
+dest.with_name("aim.json").write_text(json.dumps(dict(data, aims="0"*64)))
 data["event_counts"]["slow"] += 1
 dest.write_text(json.dumps(data))
 PY
 if play "$temporary/changed.json" >"$temporary/negative.log" 2>&1; then exit 1; fi
 grep '^REPLAY FAILED event_counts' "$temporary/negative.log"
+if play "$temporary/aim.json" >"$temporary/aim.log" 2>&1; then exit 1; fi
+grep '^REPLAY FAILED aims' "$temporary/aim.log"
 if grep -E '^(SCRIPT ERROR|ERROR|WARNING:.*leaked)' "$temporary"/*.log; then exit 1; fi
 echo "MATCH 30 to 120 FPS replay and negative check, zero API requests"

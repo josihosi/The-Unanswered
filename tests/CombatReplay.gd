@@ -116,7 +116,7 @@ class Review extends "res://tests/Journey.gd":
 			var n = receipt.stats.get(key)
 			if not (n is int or n is float) or not is_finite(n) or absf(float(n)-float(actual.stats[key]))>0.00001:
 				return fail("metric "+key)
-		for key in ["evidence","event_counts","events","positions","ticks"]:
+		for key in ["evidence","event_counts","events","positions","ticks","aims"]:
 			if actual[key]!=receipt.get(key): return fail(key)
 		if not Log.same_samples(actual.event_samples,receipt.get("event_samples")): return fail("event_samples")
 		print("REPLAY MATCH origin=",receipt.model," id=",promise," casts=",fight.stats.casts,
@@ -137,6 +137,8 @@ static func validate(d: Dictionary) -> Dictionary:
 	if d.get("format")!=Log.FORMAT or d.get("rules")!=C.RULES or d.get("engine")!=Engine.get_version_info().string:
 		return {}
 	if d.get("wave")!=2 or d.get("fault")!="" or d.get("stopped")!=true or not d.get("run_seed") is String: return {}
+	for key in ["events","positions","aims"]:
+		if not d.get(key) is String or d[key].length()!=64 or not d[key].is_valid_hex_number(false): return {}
 	if d.get("route") not in Log.KINDS or not d.get("requests") is int: return {}
 	if d.route.begins_with("live-"):
 		if not Log.Wire._model(d.get("model")) or d.requests<=0 or d.requests>16: return {}
