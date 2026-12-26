@@ -5,7 +5,7 @@ const C := preload("res://scripts/spells/SpellContract.gd")
 const Arena := preload("res://scripts/spells/Battlefield.gd")
 const MODES := ["seeded","sequence","manual"]
 const FOE := ["ordinary","boss","wounded","ahead","behind","close","distant"]
-const GENERAL := ["injured","half_hp","healthy","still","moving","approaching","retreating","near_wall","crowded","isolated","foe_near"]
+const GENERAL := ["injured","half_hp","healthy","still","moving","approaching","retreating","near_wall","crowded","isolated","foe_near","source_clear","source_near"]
 
 static func inspect(d: Dictionary) -> Dictionary:
 	var mode := ""
@@ -51,7 +51,7 @@ static func draw(seed_value: int, key: String, ordinal: int, rule: int, source: 
 	var token := C.fingerprint(["hit",seed_value,key,ordinal,rule,source,hit])
 	return token.left(1).hex_to_int() % 2
 
-static func permits(engine, test: String, h: int) -> bool:
+static func permits(engine, test: String, h: int, origin := Vector2.INF) -> bool:
 	var w: Arena = engine.world
 	match test:
 		"injured": return w.hp<w.max_hp
@@ -71,6 +71,10 @@ static func permits(engine, test: String, h: int) -> bool:
 						var toward: Vector2 = w.before.direction_to(engine.pos(nearest[0]))
 						engine.approach = step.normalized().dot(toward)
 			return engine.approach>0.25 if test=="approaching" else engine.approach< -0.25
+		"source_clear","source_near":
+			var site: Vector2 = origin if origin.is_finite() else w.caster
+			var nearby := w.pick(site,96.0,1)
+			return not w.dense and nearby.is_empty()==(test=="source_clear")
 		"near_wall": return not Arena.ARENA.grow(-96).has_point(w.caster)
 		"crowded","isolated","foe_near":
 			if engine.close_count<0:

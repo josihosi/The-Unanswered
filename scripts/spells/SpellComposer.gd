@@ -372,6 +372,13 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 					return
 				event = "blocked"
 				last += Utility.duration(owner.utility)
+			"on_reclaim":
+				if extra.has("delay") or extra.get("attach",{}).get("to")=="source":
+					_fail("RECLAIM_TIME","options","A recovered form is removed. React immediately and do not attach to that parent.")
+					return
+				event = "reclaim"
+				owner.recoverable = true
+				last += owner.life
 			"on_land":
 				if not owner.has("flight"):
 					_fail("NO_FLIGHT","when","Choose lob or fall on the parent for on_land. on_touch reacts to an enemy.")

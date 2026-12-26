@@ -70,6 +70,7 @@ static func system_error(code: String) -> String:
 	return say("Luna unavailable. Your spell is unchanged. You can play the next wave.","Луна недоступна. Заклинание не изменилось. Можно идти в следующую волну.")
 
 const WORDS := {
+	"reclaim":["when picked up","при подборе"],
 	"lob":["arcs to a landing","летит по дуге"],"fall":["drops from above","падает сверху"],
 	"land":["landing","приземление"],"landing":["landing","приземление"],
 	"wall":["at a wall","у стены"],"blocked":["when travel is blocked","при прерванном движении"],
@@ -243,7 +244,7 @@ static func _reaction(d: Dictionary) -> String:
 			var body: Dictionary = d.bodies[a.body-1]
 			if body.get("path",{}).get("kind")=="playback":
 				return say(" An echo retraces the path in reverse."," Эхо повторяет путь в обратном порядке.")
-			var causes := {"land":say("On landing","При приземлении"),"contact":say("On contact","При касании"),"death":say("After a kill","После убийства"),
+			var causes := {"reclaim":say("When you pick it up","При подборе"),"land":say("On landing","При приземлении"),"contact":say("On contact","При касании"),"death":say("After a kill","После убийства"),
 				"expire":say("On expiry","При исчезновении"),"return":say("On return","При возврате"),
 				"wall":say("At a wall","У стены"),"blocked":say("On blocked movement","При прерванном движении"),
 				"slam":say("When a foe is forced into a wall","При ударе врага о стену"),
@@ -303,6 +304,8 @@ static func _feature(key: String) -> String:
 		"moving_orbit":["orbit changes with movement","смена орбиты при движении"],
 		"expand_moving":["a wider orbit while moving","расширение орбиты при движении"],
 		"contract_moving":["a tighter orbit while moving","сужение орбиты при движении"],
+		"from_emitter":["a visible source","видимый источник"],
+		"on_pickup":["a reaction on pickup","действие при подборе"],
 		"pull_pair":["drawing two foes together","стягивание двух врагов"],
 		"close_inward":["closing blades","смыкание клинков"],
 		"row_ahead":["a row in front","шеренга впереди"],
@@ -361,7 +364,7 @@ static func _interaction(need: Dictionary) -> String:
 		"fire_projectile":say("launching a bolt","запуск снаряда"),"melee":say("a blade strike","удар клинком"),
 		"home":say("pursuit","наведение"),"link":say("linking","связь")}
 	phrases.append(outcomes[need.outcome] if outcomes.has(need.outcome) else _feature(need.outcome))
-	var conditions := {"landing":term("land"),"cast":term("cast"),"hurt":say("after you take damage","после ранения"),
+	var conditions := {"pickup":term("reclaim"),"landing":term("land"),"cast":term("cast"),"hurt":say("after you take damage","после ранения"),
 		"hit":say("after a hit","после попадания"),"chance_hit":say("a chance on hit","шанс при попадании"),
 		"contact":term("contact"),"delay":say("after a delay","с задержкой"),
 		"periodic":say("at intervals","периодически"),"return":say("on return","при возврате"),
@@ -600,6 +603,8 @@ static func _guard(test: String) -> String:
 		"retreating":["moving away from the nearest foe","движение от ближайшего врага"],
 		"walked":["a recent path to retrace","недавний путь для возврата"],
 		"near_wall":["a wall within 96 px","стена ближе 96 пкс"],"crowded":["3+ foes within 128 px","3+ врага в радиусе 128 пкс"],
+		"source_clear":["no foes within 96 px of the source","нет врагов в радиусе 96 пкс от источника"],
+		"source_near":["a foe within 96 px of the source","враг в радиусе 96 пкс от источника"],
 		"isolated":["at most 1 foe within 128 px","не более 1 врага в радиусе 128 пкс"],
 		"foe_near":["a foe within 128 px","враг в радиусе 128 пкс"]}
 	return say(words[test][0],words[test][1])
@@ -634,6 +639,7 @@ static func _utility(u: Dictionary) -> String:
 static func _body(d: Dictionary, id: int) -> String:
 	var b: Dictionary = d.bodies[id-1]
 	var parts := PackedStringArray([_entity(d,id),Ui.seconds(b.life)])
+	if b.has("recoverable"): parts.append(say("walk over 44 px away, then within 24 px to recover","отойди дальше 44 пкс и вернись в радиус 24 пкс для подбора"))
 	if b.has("hinge"): parts.append(say("blades close together","клинки смыкаются"))
 	if b.has("pair_center"): parts.append(say("only the chosen pair","только выбранная пара"))
 	if b.has("utility"): parts.append(_utility(b.utility))

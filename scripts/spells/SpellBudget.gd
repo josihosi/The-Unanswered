@@ -236,6 +236,7 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 					if b.has("flight"): total.power += 3*count
 					if b.has("layout"): total.power += count
 					if b.has("pair_center"): total.power += 3*count
+					if b.has("recoverable"): total.power += count
 					if b.has("vitality"):
 						total.vitality += count*b.vitality
 						# A projectile that finishes a companion can be worth

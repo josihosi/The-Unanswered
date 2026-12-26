@@ -154,6 +154,9 @@ func _draw() -> void:
 	if game == null or game.stopped: return
 	var start := Time.get_ticks_usec()
 	for b in game.bodies.values():
+		if b.has("armed") and b.def.has("recoverable"):
+			draw_arc(b.pos,24,0,TAU,30,WARM,2)
+			draw_polyline(PackedVector2Array([b.pos+Vector2(-6,-34),b.pos+Vector2(0,-28),b.pos+Vector2(6,-34)]),WARM,2)
 		if b.has("goal") and not b.landed:
 			var t: float = float(game.tick-b.born)/b.airtime
 			var radius := clampf(float(b.def.shape.radius),9.0,64.0)

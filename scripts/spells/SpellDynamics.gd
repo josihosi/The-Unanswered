@@ -319,6 +319,7 @@ static func stage(engine, contacts: Array) -> void:
 	for b in engine.bodies.values():
 		if b.born >= engine.tick or b.gone: continue
 		if Geometry.airborne(b): continue
+		if b.def.has("recoverable") and Geometry.retrieve(engine,b): continue
 		if b.has("hp"): _bites(engine,b,contacts)
 		if b.leg == "rest": continue
 		if b.has("wall_hit"): contacts.append(b.wall_hit)
@@ -334,7 +335,7 @@ static func stage(engine, contacts: Array) -> void:
 
 static func hostile(engine, shot, before: Vector2, after: Vector2, contacts: Array) -> void:
 	for b in engine.bodies.values():
-		if b.born >= engine.tick or Geometry.airborne(b): continue
+		if b.born >= engine.tick or Geometry.airborne(b) or b.get("reclaimed",false): continue
 		if b.has("hp") and shot.damage<=16:
 			for piece in b.pieces:
 				var contact := Grid.impact(before.lerp(after,piece.t0)-piece.a, before.lerp(after,piece.t1)-piece.b,

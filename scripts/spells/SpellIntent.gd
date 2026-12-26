@@ -6,7 +6,7 @@ const C := preload("res://scripts/spells/SpellContract.gd")
 const Options := preload("res://scripts/spells/SpellOptions.gd")
 const CARRIERS := ["any","player","companion","projectile","field","melee"]
 const TRIGGERS := ["any","cast","hurt","contact","hit","chance_hit","delay","periodic","return","expiry","defeat","destroyed",
-	"block","enemy_wall","body_wall","approaching","retreating","still","moving","distance","hit_streak","landing"]
+	"block","enemy_wall","body_wall","approaching","retreating","still","moving","distance","hit_streak","landing","pickup","source_near","source_clear"]
 const ACTIONS := ["move_player","backtrack","exchange","barrier","heal","retrieve","intercept","damage",
 	"burn","slow","stun","capture","push","pull","panic","fear","charm","shrink","transfigure","spawn_companion","create_field",
 	"leave_trail","fire_projectile","melee","orbit","home","return","grow","accelerate","link",
@@ -14,7 +14,7 @@ const ACTIONS := ["move_player","backtrack","exchange","barrier","heal","retriev
 const KINDS := {"actor":"companion","zone":"field","shot":"projectile","blade":"melee"}
 const CAUSES := {"contact":"contact","hit":"contact","timer":"delay","return":"return","expire":"expiry",
 	"death":"defeat","destroyed":"destroyed","phase":"block","absorb":"block","catch":"block",
-	"slam":"enemy_wall","wall":"body_wall","land":"landing","cast":"cast"}
+	"slam":"enemy_wall","wall":"body_wall","land":"landing","reclaim":"pickup","cast":"cast"}
 const TIPS := {
 	"shrink":"For a temporary size change use shrink on a paid hit. It halves an ordinary foe’s size and speed and suppresses attacks. Highest HP is not a boss restriction.",
 	"transfigure":"Choose transfigure on touch. The changed foe temporarily takes the hitting form's drawing, cannot move or attack and keeps its HP. Use a separate figure for the transforming part.",
@@ -56,6 +56,9 @@ const TIPS := {
 	"link":"Connect at least two live copies. A passive node must participate in the connection."
 }
 const HOW := {
+	"pickup":"Use on_reclaim for a child granted when you recover a fixed or landed object. The parent disappears.",
+	"source_near":"Use only_if source_near on create to test for any foe within 96px of the emitter.",
+	"source_clear":"Use only_if source_clear on create to require no foes within 96px of the emitter, not the hero.",
 	"landing":"Use path lob or fall with an on_land reaction, independent of touching a foe.",
 	"periodic":"drop_three or drop_five emits at intervals along the parent's path. Repeat is repeated contact, not repeated creation.",
 	"delay":"Delay in ticks before launch, or after_half_second to let the parent appear first.",

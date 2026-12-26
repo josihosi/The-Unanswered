@@ -81,6 +81,7 @@ static func _producer(r: Dictionary, d: Dictionary) -> String:
 		if r.source > d.bodies.size() or not r.event in BODY_EVENTS: return "BODY_EVENT"
 		var b: Dictionary = d.bodies[r.source - 1]
 		var mode: String = b.get("path", {}).get("kind", "")
+		if r.event=="reclaim" and (not b.has("recoverable") or r.delay or r.repeat!=1): return "RECLAIM_TIME"
 		if r.event=="land" and not b.has("flight"): return "NO_FLIGHT"
 		if r.event=="wall" and not b.has("walls"): return "NO_WALL"
 		if r.event=="slam": return "RECEIPT_EVENT"

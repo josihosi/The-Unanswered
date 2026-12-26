@@ -16,12 +16,15 @@ const RAMPS := {
 	"faster_on_return":["return","speed"],"grow_on_block":["absorb","radius"]
 }
 const AFTER := {
+	"on_pickup":"on_reclaim","from_emitter":"on_spawn",
 	"after_landing":"on_land","after_touch":"on_touch","after_hit":"on_hit","after_final_hit":"on_last_hit",
 	"after_kill":"on_defeat","after_block":"on_first_block","after_break":"on_destroyed",
 	"emitted_along_path":"drop_three","after_return":"on_return"
 }
 const EXTRA := ["same_foe","another_foe","highest_hp","refill","switch_with_movement","row_ahead","column","fall_from_above","arc_to_aim","close_inward","pull_pair","recoil","glide"]
 const HINTS := {
+	"on_pickup":"Reaction to the player recovering a fixed or landed parent. Leave and walk back to it. No delay.",
+	"from_emitter":"Reaction. The parent is a visible emitter that produces this part on appearing. Give the two distinct artwork.",
 	"recoil":"Push the player opposite the attack. Pick the attack's real aim, not the recoil direction. Do not add backtrack.",
 	"glide":"Carry the player along aim for 48 ticks. Use a non-melee part. No damage immunity.",
 	"close_inward":"Two blades sweep inward to meet at the end. Use closing_sweep, touch, and no placement offset.",
@@ -180,7 +183,7 @@ static func _matches(d: Dictionary, lock: Dictionary, proof: Dictionary) -> bool
 	var path: String = b.get("path",{}).get("kind","")
 	var witness := ""
 	if AFTER.has(k):
-		var event: String = {"after_landing":"land","after_touch":"contact","after_hit":"hit","after_final_hit":"hit",
+		var event: String = {"on_pickup":"reclaim","from_emitter":"spawn","after_landing":"land","after_touch":"contact","after_hit":"hit","after_final_hit":"hit",
 			"after_kill":"death","after_block":"absorb","after_break":"destroyed",
 			"emitted_along_path":"timer","after_return":"return"}[k]
 		if k=="after_block" and r.event=="phase": event = "phase"

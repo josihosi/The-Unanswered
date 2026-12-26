@@ -19,6 +19,10 @@ static func safe(p: Vector2) -> Vector2:
 	return Motion.quantize(p.clamp(room.position,room.end))
 
 static func validate(b: Dictionary) -> Dictionary:
+	if b.has("recoverable"):
+		if not b.recoverable is bool or not b.recoverable or b.kind not in ["shot","actor","zone","point"] or \
+				(not b.has("flight") and b.get("path",{}).get("kind","fixed")!="fixed") or b.get("track",0):
+			return {"code":"RECLAIM_SITE","hint":"Recover a world-fixed form or landed flight only. No recording."}
 	if b.has("hinge"):
 		if not b.hinge is bool or not b.hinge or b.kind!="blade" or b.path.kind!="swing" or b.shape.angle!=60 or b.has("ramp"):
 			return {"code":"HINGE","hint":"Closing sweep uses two blades without a length ramp."}
@@ -37,6 +41,7 @@ static func validate(b: Dictionary) -> Dictionary:
 	return {}
 
 static func action(b: Dictionary, a: Dictionary) -> String:
+	if b.has("recoverable") and (a.kind!="create" or a.frame!="world"): return "RECLAIM_SITE"
 	if b.has("hinge") and (a.kind!="create" or a.count!=2 or a.spread!=0 or a.offset!=0): return "HINGE"
 	if b.has("pair_center") and (a.kind!="create" or a.count!=1 or a.frame!="world" or a.heading!="nearest" or a.offset!=0):
 		return "PAIR_CENTER"
@@ -113,6 +118,19 @@ static func rank(engine,b: Dictionary,picks: Array) -> void:
 	var second: float = engine.world.foes[-picks[1]].hp
 	if hp>second:
 		b.rank = {"selected_hp":hp,"runner_up":-picks[1],"other_hp":second}
+
+# A cast at the player's feet cannot collect itself. Only a later
+# approach can take the form off the ground and trigger its reaction.
+static func retrieve(engine, b: Dictionary) -> bool:
+	if b.get("reclaimed",false): return true
+	var d: float = engine.world.caster.distance_squared_to(b.pos)
+	if d>44*44: b.armed = true
+	if not b.has("armed") or d>24*24: return false
+	b.reclaimed = true
+	engine.observe(b.type,"reclaim")
+	engine.record("reclaim",{"id":b.id,"pos":b.pos,"from":engine.world.caster})
+	engine.publish(engine.event(b,"reclaim",0,b.pos))
+	return true
 
 static func airborne(b: Dictionary) -> bool:
 	return b.has("landed") and not b.landed

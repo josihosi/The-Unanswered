@@ -62,7 +62,7 @@ static func _body(engine, ctx: Dictionary, h: int) -> Dictionary:
 static func _filters(engine, root: Dictionary, r: Dictionary, e: Dictionary, target: int) -> bool:
 	if r.has("condition"):
 		var foe: int = e.subject if r.select.kind=="self" else target
-		if not Choices.permits(engine,r.condition,foe): return false
+		if not Choices.permits(engine,r.condition,foe,e.pos): return false
 	if r.has("hit_number") and e.get("hit_number",0)!=r.hit_number: return false
 	for test in r.tests:
 		match test.kind:

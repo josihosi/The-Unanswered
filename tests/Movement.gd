@@ -145,7 +145,47 @@ func _emission(a) -> bool:
 	await t.process_frame
 	return true
 
+func _reclaim(t) -> bool:
+	var parent := V.piece("field","fixed",V.touch(1,["slow"]),{"aim":"radial","duration":"lasting"})
+	var child := V.child("on_reclaim",Branch.pulse(["damage"]),"wedge")
+	var invalid := parent.duplicate(true)
+	invalid.form.path = "follow_owner"
+	t.check(not X.compose(invalid,[child]).ok,"cannot immediately pick up an attached object")
+	for walk in [false,true]:
+		var a := A.new(t)
+		if not await a.begin("recover/"+str(walk),X.request(parent,[child])): return false
+		var foe = a.unit(1,Vector2(0,48))
+		await a.step()
+		for key in ["move_right","move_left"]:
+			if walk: Input.action_press(key)
+			for i in 31: await a.step()
+			if walk: Input.action_release(key)
+			if key=="move_right":
+				t.check(a.ticks("reclaim").is_empty() and a.targets(1).size()==1 and foe.hp==100,
+					"neither standing on creation nor leaving a field triggers a pickup")
+		t.check((foe.hp<100)==walk and a.events("reclaim").size()==int(walk) and a.targets(1).is_empty()==walk,
+			"the player must return and actually consume the object to activate the child")
+		await a.finish()
+	return true
+
+func _site(t) -> bool:
+	var source := V.piece("companion","fixed",V.touch(1,["slow"]),{"aim":"cursor",
+		"options":[{"kind":"placement","offset":180,"spacing":"normal"}]})
+	var child := Branch.pulse(["damage"],[Branch.guard("source_clear")])
+	for occupied in [true,false]:
+		var a := A.new(t)
+		if not await a.begin("clear/"+str(occupied),X.request(source,[V.child("after_half_second",child)])): return false
+		var foe = a.unit(1,Vector2(210 if occupied else 20,0))
+		for i in 31: await a.step()
+		t.check(a.targets(2).is_empty()==occupied,"check the emitting site, independent of proximity to the hero")
+		a.place(1,Vector2(210,0),false)
+		for i in 5: await a.step()
+		t.check((foe.hp<100)!=occupied,"only a field created at a clear location greets the later arrival")
+		await a.finish()
+	return true
+
 func run(t):
+	if not await _reclaim(t) or not await _site(t): return false
 	_direction(t)
 	var a := A.new(t)
 	if not await _emission(a): return false

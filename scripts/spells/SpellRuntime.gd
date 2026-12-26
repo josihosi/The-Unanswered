@@ -314,7 +314,7 @@ func finish() -> void:
 	# Seal movement before displacements so impulses enter the next sweep.
 	world.complete()
 	for b in bodies.values():
-		if b.gone or b.born >= tick: continue
+		if b.gone or b.born >= tick or b.get("reclaimed",false): continue
 		Dynamics.sample(self, b)
 		if b.get("capacity",0)>0 and (tick-b.born)%12==0: Utility.collect(self,roots[b.root],b)
 		_timers(b)
@@ -328,7 +328,9 @@ func finish() -> void:
 	var dying := []
 	for b in bodies.values():
 		if b.gone: continue
-		if tick >= b.end:
+		if b.get("reclaimed",false):
+			retire(b.id)
+		elif tick >= b.end:
 			dying.append(b.id)
 			if b.def.get("track", 0):
 				roots[b.root].tracks[b.def.track].sealed = true
