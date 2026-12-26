@@ -8,7 +8,7 @@ const BODY_EVENTS := ["spawn", "timer", "distance", "contact", "enter", "stay", 
 	"phase", "turn", "return", "release", "transfer", "arrival", "expire", "arena_death",
 	"arena_birth", "coverage", "catch", "threshold"] + Options.EXTRA_EVENTS
 const VICTIM_EVENTS := ["hit", "tick", "death", "slam", "contact", "enter", "stay", "exit", "cross",
-	"arena_death", "arena_birth", "coverage", "release", "threshold"]
+	"alarm", "surrounded", "arena_death", "arena_birth", "coverage", "release", "threshold"]
 
 static func named(items: Array, kind: String) -> Dictionary:
 	for item in items:
@@ -83,6 +83,8 @@ static func _producer(r: Dictionary, d: Dictionary) -> String:
 		if r.source > d.bodies.size() or not r.event in BODY_EVENTS: return "BODY_EVENT"
 		var b: Dictionary = d.bodies[r.source - 1]
 		var mode: String = b.get("path", {}).get("kind", "")
+		if r.event in ["alarm","surrounded"] and (b.kind not in ["zone","actor"] or b.get("shape",{}).get("kind")!="disk" or r.each!=1 or r.repeat!=1 or r.select.kind!="self"):
+			return "ALARM_SENSOR"
 		if r.event=="meet":
 			if r.peer>d.bodies.size() or r.peer==r.source or r.repeat!=1 or r.each!=1 or r.select.kind!="self": return "MEETING_PAIR"
 			var other: Dictionary = d.bodies[r.peer-1]
@@ -190,7 +192,7 @@ static func _action(a: Dictionary, r: Dictionary, d: Dictionary, i: int, retired
 		var placement := Options.Geometry.action(b,a)
 		if placement!="": return placement
 		if b.has("recipient"):
-			if a.kind!="create" or r.event not in ["contact","hit","slam","release"]: return "FOLLOWUP_TARGET"
+			if a.kind!="create" or r.event not in ["contact","hit","slam","release","alarm","surrounded"]: return "FOLLOWUP_TARGET"
 			if a.exclude!=(b.recipient=="another_foe") or (a.exclude and a.frame=="subject"): return "FOLLOWUP_FRAME"
 		if a.kind == "create":
 			if b.get("ramp",{}).get("stat")=="reach" and \

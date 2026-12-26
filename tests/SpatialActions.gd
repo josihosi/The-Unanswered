@@ -185,11 +185,87 @@ func _push(t) -> void:
 	var illegal := V.act("area","wear_on_hero",["push_along_aim","fling_randomly"])
 	t.check(V.build(V.sketch(illegal)).feedback.get("code")=="FORCE_AXIS","two different bearings cannot label one movement")
 
+func _warning(t) -> void:
+	var sensor := V.act("area","stay_here")
+	var answer := V.act("projectile","seek",["slow"],"nothing",{"toward":"closing_enemy"})
+	for minimum in [1,3]:
+		var signal_name := "alarm" if minimum==1 else "surrounded"
+		var idea := V.sketch(sensor,[V.after("when_enemy_closes" if minimum==1 else "when_three_close",answer)])
+		var choice := V.build(idea,"far")
+		if not choice.ok:
+			t.check(false,"warning setup "+str(choice.feedback))
+			continue
+		for number in [0,1,2,3]:
+			var w := W.new()
+			var rt := Runtime.new(choice.review,w)
+			rt.monitor = Watch.new()
+			w.add(1,w.caster+Vector2.RIGHT*55)
+			w.add(2,w.caster+Vector2.RIGHT*120)
+			w.add(3,w.caster+Vector2.DOWN*140)
+			w.add(4,w.caster+Vector2.LEFT*145)
+			w.add(5,w.caster+Vector2.UP*260)
+			var warnings := []
+			for tick in 60:
+				if tick in [3,4,5,6]:
+					# Unmoving bystander is closer. Another pursuer starts out of range.
+					for id in range(2,6):
+						var f: Dictionary = w.foes[id]
+						f.pos += f.pos.direction_to(w.caster)*(2 if id<=number+1 or id==5 else -2)
+				rt.step(tick==0)
+				warnings.append_array(rt.events.filter(func(e): return e.kind==signal_name))
+			var armed: bool = number>=minimum
+			t.check(not rt.stopped and warnings.size()==int(armed) and (rt.stats.slow>0)==armed,
+				"measured closing threshold, no periodic retrigger "+signal_name+" "+str(number))
+			if not warnings.is_empty():
+				t.check(warnings[0].target==2 and warnings[0].tick==3 and warnings[0].count==number and
+					warnings[0].pos.distance_to(warnings[0].at)>100,"warn before contact, never count stationary or retreating foes")
+			var proof := Proof.assess(choice.plan.actions,rt.monitor.result())
+			t.check(proof.unverified.is_empty()==armed,"response reaches the moving enemy "+signal_name+" "+str(proof))
+			rt.stop()
+		var wrong := idea.duplicate(true)
+		wrong.first.actor = "projectile"
+		t.check(not V.build(wrong).ok,"unbounded alarms on flying projectiles rejected")
+	var moving := V.act("area","wear_on_hero")
+	var guard := V.build(V.sketch(moving,[V.after("when_enemy_closes",answer)]))
+	if not guard.ok:
+		t.check(false,"moving sensor "+str(guard.feedback))
+		return
+	var world := W.new()
+	world.add(1,world.caster+Vector2.RIGHT*120)
+	var runtime := Runtime.new(guard.review,world)
+	var seen := false
+	for i in 20:
+		world.caster.x += 2
+		runtime.step(i==0)
+		if runtime.events.any(func(e):return e.kind=="alarm"): seen = true
+	t.check(not seen and runtime.stats.slow==0,"hero moving toward a stationary target does not count as a pursuer")
+	runtime.stop()
+
+func _warn_live(a: A) -> bool:
+	var listener := V.act("area","wear_on_hero")
+	var response := V.act("projectile","seek",["hurt"],"nothing",{"toward":"closing_enemy"})
+	var spec := V.sketch(listener,[V.after("when_enemy_closes",response)])
+	if not await a.begin("spatial/warning",{"compact":V.calls(spec,"far")}): return false
+	var bystander = a.unit(1,Vector2(60,0))
+	var approaching = a.unit(2,Vector2(155,0))
+	for tick in 3: await a.step()
+	a.t.check(a.events("alarm").is_empty(),"a waiting foe is not a threat in motion")
+	approaching.speed = 72
+	for tick in 5: await a.step()
+	a.t.check(a.events("alarm").size()==1 and approaching.hp==100 and a.wm.spell_view.cues.any(func(c):
+		return c.kind=="warning" and c.bearing.x>0.9 and c.count==1),"single visible warning precedes the impact")
+	await a.finish()
+	a.t.check(approaching.hp<100 and bystander.hp==100 and a.events("alarm").size()==1 and a.events("pursue").size()==1,
+		"the response ignores the stationary bystander and reaches its recorded subject")
+	return true
+
 func run(t):
+	_warning(t)
 	_push(t)
 	_loops(t)
 	_noncontacts(t)
 	_miss(t)
+	if not await _warn_live(A.new(t)): return false
 	if not await _meeting(A.new(t)): return false
 	if not await _perimeter(A.new(t)): return false
 	return await _lure(A.new(t))

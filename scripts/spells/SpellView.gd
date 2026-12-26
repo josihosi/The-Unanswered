@@ -79,7 +79,10 @@ func consume() -> void:
 			"overlap","threshold","release","grow","accelerate","slam": _cue("rim",e,15)
 			"recovery":
 				if e.amount > 0: _cue("heal",e,32,{"amount":e.amount})
-			"pull","push": _cue(e.kind,e,10,{"from":e.from})
+			"alarm","surrounded":
+				_animate(h,"action",18)
+				_cue("warning",e,28,{"bearing":e.pos.direction_to(e.at),"count":e.count})
+			"pull","push": _cue(e.kind,e,10,{"from":e.origin})
 			"absorb","blocked":
 				if not accents.has(h) or e.kind!=accents[h].when: _cue("rim",e,12)
 			"exchange","dash","recoil","glide","steer","backtrack","retrieve": _cue("beam",e,10,{"from":e.from})
@@ -317,6 +320,14 @@ func _draw_cue(cue: Dictionary) -> void:
 	var at: Vector2 = cue.pos
 	var life: float = (cue.until-game.tick)/float(cue.length)
 	match cue.kind:
+		"warning":
+			var bearing: Vector2 = cue.bearing
+			var across := bearing.orthogonal()
+			for i in cue.count:
+				var tip: Vector2 = at+bearing*(44+8*i+(0 if reduced else 8*(1-life)))
+				var edge := PackedVector2Array([tip-bearing*8-across*7,tip,tip-bearing*8+across*7])
+				draw_polyline(edge,Color(INK,life),6)
+				draw_polyline(edge,Color(WARM,life),3)
 		"beam":
 			draw_line(cue.from,at,Color(FRIEND,0.65*life),2)
 			draw_circle(at,5,Color(WARM,life))
@@ -351,7 +362,7 @@ func _draw_cue(cue: Dictionary) -> void:
 			var radius := 14.0 if reduced else 6.0+(1-life)*14
 			draw_arc(at,radius,0,TAU,16,Color(Color.WHITE,life),2)
 		"pull","push":
-			var dir: Vector2 = cue.from.direction_to(at)*(1 if cue.kind=="push" else -1)
+			var dir: Vector2 = cue.from.direction_to(at)
 			var tip := at+dir*20
 			draw_line(at+dir*5,tip,Color(WARM,life),2)
 			for signum in [1,-1]:

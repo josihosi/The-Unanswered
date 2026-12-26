@@ -304,6 +304,12 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 				# Unlike another on_cast, inherit this instance, position,
 				# condition and mode. Each actual parent emits exactly once.
 				event = "spawn"
+			"enemy_closing","group_closing":
+				if owner.kind not in ["zone","actor"] or owner.shape.kind!="disk":
+					_fail("ALARM_SENSOR","when","Detect approaching enemies with a disk area or familiar. Use first_touch to detect a collision.")
+					return
+				event = "alarm" if when=="enemy_closing" else "surrounded"
+				last += owner.life
 			"on_meeting":
 				if _nodes.size()<2:
 					_fail("NO_PEER","when","Create two disk forms before reacting to a meeting. One must travel to the other.")
@@ -479,7 +485,7 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 				select = {"kind":"near","body":0,"order":part.aim if part.aim in ["strongest","largest"] else "nearest","radius":480,"limit":1}
 				action.frame = "target"
 				_d.cast.requires_target = true
-			elif event in ["contact","hit","slam","release"]:
+			elif event in ["contact","hit","slam","release","alarm","surrounded"]:
 				action.frame = "subject"
 			else:
 				_fail("ATTACH_VICTIM","options","Attach to a victim on_cast or on_touch, while the target is alive.")
@@ -492,7 +498,7 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 			action.at = "impact" if to=="ground" else to
 			if form.kind=="trail": action.exclude = false
 	if part.aim in ["same_foe","another_foe"]:
-		if event not in ["contact","hit","slam","release"] or action.kind!="create" or body.kind not in ["zone","actor","shot","blade"]:
+		if event not in ["contact","hit","slam","release","alarm","surrounded"] or action.kind!="create" or body.kind not in ["zone","actor","shot","blade"]:
 			_fail("FOLLOWUP_TARGET","aim","Use same_foe or another_foe on a hit or touch reaction. At cast choose nearest or strongest.")
 			return
 		if part.aim=="same_foe" and body.path.kind=="rebound":
@@ -555,7 +561,7 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 				return
 			node.condition = guard.test
 		else:
-			if guard.test in Choices.FOE and event not in ["contact","hit","slam"] and select.kind!="near":
+			if guard.test in Choices.FOE and event not in ["contact","hit","slam","alarm","surrounded"] and select.kind!="near":
 				_fail("NEED_VICTIM","options","A foe condition needs a hit, on_touch or an attached victim. Player and area conditions can guard any creation.")
 				return
 			opts.condition = guard.test

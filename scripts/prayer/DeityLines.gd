@@ -71,7 +71,7 @@ static func system_error(code: String) -> String:
 
 const WORDS := {
 	"reclaim":["when picked up","при подборе"],
-	"figure_eight":["figure eight","восьмёрка"],"ellipse":["oval loop","овал"],"meet":["when two forms touch","при встрече двух форм"],"miss":["when a strike misses","при промахе"],"lob":["arcs to a landing","летит по дуге"],"fall":["drops from above","падает сверху"],
+	"figure_eight":["figure eight","восьмёрка"],"ellipse":["oval loop","овал"],"alarm":["one approaching foe","приближение врага"],"surrounded":["three approaching foes","приближение трёх врагов"],"meet":["when two forms touch","при встрече двух форм"],"miss":["when a strike misses","при промахе"],"lob":["arcs to a landing","летит по дуге"],"fall":["drops from above","падает сверху"],
 	"land":["landing","приземление"],"landing":["landing","приземление"],
 	"wall":["at a wall","у стены"],"blocked":["when travel is blocked","при прерванном движении"],
 	"slam":["when a displaced foe reaches a wall","когда враг врезается в стену"],
@@ -266,7 +266,7 @@ static func _reaction(d: Dictionary) -> String:
 			var body: Dictionary = d.bodies[a.body-1]
 			if body.get("path",{}).get("kind")=="playback":
 				return say(" An echo retraces the path in reverse."," Эхо повторяет путь в обратном порядке.")
-			var causes := {"meet":say("When two forms touch","При встрече двух форм"),"miss":say("On a miss","При промахе"),"reclaim":say("When you pick it up","При подборе"),"land":say("On landing","При приземлении"),"contact":say("On contact","При касании"),"death":say("After a kill","После убийства"),
+			var causes := {"alarm":say("When a foe approaches","Когда враг приближается"),"surrounded":say("When three foes approach","Когда три врага приближаются"),"meet":say("When two forms touch","При встрече двух форм"),"miss":say("On a miss","При промахе"),"reclaim":say("When you pick it up","При подборе"),"land":say("On landing","При приземлении"),"contact":say("On contact","При касании"),"death":say("After a kill","После убийства"),
 				"expire":say("On expiry","При исчезновении"),"return":say("On return","При возврате"),
 				"wall":say("At a wall","У стены"),"blocked":say("On blocked movement","При прерванном движении"),
 				"slam":say("When a foe is forced into a wall","При ударе врага о стену"),

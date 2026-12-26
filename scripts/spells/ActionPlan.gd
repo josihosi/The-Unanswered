@@ -19,7 +19,7 @@ const PATHS := {"fly":"straight","place_ahead":"fixed","seek":"homing","seek_and
 const TARGETS := {"nearest":"nearest","largest_in_size":"largest","most_hp":"strongest","up":"up","down":"down",
 	"left":"left","right":"right","cursor":"cursor","movement":"movement","against_movement":"backward",
 	"away_from_enemy":"away","all_sides":"radial","along_parent":"forward","two_enemies_together":"between_foes",
-	"only_struck_enemy":"same_foe","different_enemy":"another_foe"}
+	"closing_enemy":"same_foe","only_struck_enemy":"same_foe","different_enemy":"another_foe"}
 const DIRECTIONS := {"push_along_aim":"along_aim","push_away_from_me":"away_from_owner","fling_randomly":"scatter"}
 const CONTACTS := {"push_along_aim":"push","push_away_from_me":"push","fling_randomly":"push","hurt":"damage","knock_away":"push","pull_here":"pull","ignite":"burn","slow":"slow",
 	"stun":"stun","scare_away":"fear","panic":"panic","fight_for_me":"charm","shrink":"shrink",
@@ -30,7 +30,7 @@ const HERO := {"nothing":"","protect":"barrier","repair_shield_with_loot":"refil
 const WHEN := {"also_on_cast":"on_cast","when_parent_appears":"on_spawn","first_touch":"on_touch","each_paid_hit":"on_hit",
 	"chance_per_hit":"sometimes_on_hit","second_hit":"on_second_hit","third_hit":"on_third_hit",
 	"last_hit":"on_last_hit","on_kill":"on_defeat","raise_kill_as_ally":"convert_defeat","nearby_death":"nearby_defeat",
-	"nearby_spawn":"nearby_birth","after_half_second":"after_half_second","three_times_along_path":"drop_three",
+	"when_enemy_closes":"enemy_closing","when_three_close":"group_closing","nearby_spawn":"nearby_birth","after_half_second":"after_half_second","three_times_along_path":"drop_three",
 	"five_times_along_path":"drop_five","on_timeout":"on_expiry","on_destroyed":"on_destroyed","on_return":"on_return",
 	"on_release":"on_release","on_miss":"on_miss","two_parts_meet":"on_meeting","on_block":"on_first_block","on_landing":"on_land","on_pickup":"on_reclaim",
 	"on_wall":"on_wall","on_enemy_slam":"on_slam","on_blocked_dash":"on_blocked"}
@@ -107,6 +107,10 @@ static func _resolve(a: Dictionary, timing: String, events: Array, i: int) -> Di
 	# Incompatible explicit requests are returned to the author for repair.
 	var path: String = a.motion
 	var target: String = a.toward
+	if target=="closing_enemy":
+		if timing not in ["enemy_closing","group_closing"]:
+			return _problem(i,"NO_ALARM","Use closing_enemy with when_enemy_closes or when_three_close. For ordinary aim use nearest.")
+		target = "only_struck_enemy"
 	var motions := []
 	if "on_land" in events: motions.append("arc_to_target")
 	if "on_return" in events or "steal_life_on_return" in a.foes or "faster_after_return" in a.traits: motions.append("seek_and_return")
@@ -115,6 +119,7 @@ static func _resolve(a: Dictionary, timing: String, events: Array, i: int) -> Di
 	if path==AUTOMATIC:
 		if a.actor in STATIONARY: path = ""
 		elif not motions.is_empty(): path = motions.front()
+		elif "enemy_closing" in events or "group_closing" in events: path = "wear_on_hero"
 		elif target=="two_enemies_together" or "chase_this_actor" in a.foes: path = "stay_here"
 		elif "grow_as_it_flies" in a.traits: path = "fly"
 		elif a.actor=="projectile": path = "seek" if target in [AUTOMATIC,"nearest","only_struck_enemy","different_enemy","largest_in_size","most_hp"] else "fly"
@@ -131,7 +136,7 @@ static func _resolve(a: Dictionary, timing: String, events: Array, i: int) -> Di
 			target = "nearest"
 		elif a.hero in ["dash_toward","glide_toward","move_opposite"]: target = "cursor"
 		else: target = "all_sides"
-	if target in ["only_struck_enemy","different_enemy"] and timing not in ["on_touch","on_hit","on_last_hit","on_second_hit","on_third_hit","sometimes_on_hit","on_slam","on_release"]:
+	if target in ["only_struck_enemy","different_enemy"] and timing not in ["enemy_closing","group_closing","on_touch","on_hit","on_last_hit","on_second_hit","on_third_hit","sometimes_on_hit","on_slam","on_release"]:
 		return _problem(i,"NO_TRIGGER_FOE","Use first_touch or each_paid_hit FROM the striking part to identify an enemy. For a target at cast use nearest.")
 	if a.hero=="pull_me_to_hit_enemy" and target!="only_struck_enemy":
 		return _problem(i,"NO_LATCH","Use a reaction on first_touch, toward only_struck_enemy to pull the hero to the foe.")
@@ -244,7 +249,7 @@ static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, elem
 		"stick_to_foe","orbit_foe":
 			options.append({"kind":"attach","to":"victim_only" if r.target=="only_struck_enemy" and "repeat_on_contact" in a.traits else "victim"})
 		"seek","seek_and_return":
-			if r.target=="only_struck_enemy": options.append({"kind":"attach","to":"launch_from_owner"})
+			if r.target=="only_struck_enemy" and when not in ["enemy_closing","group_closing"]: options.append({"kind":"attach","to":"launch_from_owner"})
 			elif r.target in ["largest_in_size","most_hp"]: options.append({"kind":"guidance","order":TARGETS[r.target],"contact":"locked"})
 	if r.path!="bounce_off_walls" and ("on_wall" in events or "gain_speed_on_wall" in a.traits):
 		if r.path!="fly" or "gain_speed_on_wall" in a.traits:

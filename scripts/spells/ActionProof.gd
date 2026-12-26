@@ -6,7 +6,7 @@ extends RefCounted
 const Plan := preload("res://scripts/spells/ActionPlan.gd")
 const SOURCES := {"also_on_cast":"cast","when_parent_appears":"spawn","first_touch":"contact","each_paid_hit":"hit",
 	"chance_per_hit":"hit","second_hit":"hit","third_hit":"hit","last_hit":"hit","on_kill":"death","raise_kill_as_ally":"death",
-	"nearby_death":"arena_death","nearby_spawn":"arena_birth","after_half_second":"timer","three_times_along_path":"timer",
+	"nearby_death":"arena_death","when_enemy_closes":"alarm","when_three_close":"surrounded","nearby_spawn":"arena_birth","after_half_second":"timer","three_times_along_path":"timer",
 	"five_times_along_path":"timer","on_timeout":"expire","on_destroyed":"destroyed","on_return":"return","on_release":"release","two_parts_meet":"meet","on_miss":"miss",
 	"on_landing":"land","on_pickup":"reclaim","on_wall":"wall","on_enemy_slam":"slam","on_blocked_dash":"blocked"}
 const PATH_PROOF := {"fly":["forward"],"place_ahead":["world_frame","ahead"],"seek":["homing","travel"],"seek_and_return":["homing","turn","return"],
@@ -56,7 +56,7 @@ static func _required(contract: Dictionary, a: Dictionary, i: int) -> Array:
 		if u=="refill_barrier": required.append_array(["retrieve","refill","absorb"])
 		else: required.append({"veil":"divert","restore":"heal","barrier":"absorb"}.get(u,u))
 	match a.toward:
-		"only_struck_enemy":
+		"closing_enemy","only_struck_enemy":
 			required.append("has_subject")
 			if not a.foes.is_empty():
 				required.append("same_foe")

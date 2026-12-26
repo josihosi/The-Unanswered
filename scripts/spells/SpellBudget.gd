@@ -240,6 +240,11 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 					if b.has("layout"): total.power += count
 					if b.has("pair_center"): total.power += 3*count
 					if b.has("recoverable"): total.power += count
+					var listeners: Dictionary = graph.children.get(a.body,{})
+					if listeners.has("alarm") or listeners.has("surrounded"):
+						# One shared bounded neighborhood query per live source per tick.
+						total.requests += count
+						total.power += 2*count
 					if b.has("vitality"):
 						total.vitality += count*b.vitality
 						# A projectile that finishes a companion can be worth

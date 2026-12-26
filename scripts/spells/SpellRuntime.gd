@@ -282,6 +282,18 @@ func resolve(item: Dictionary) -> void:
 	if item.kind=="wall":
 		Dynamics.reflect(self,b,item)
 		return
+	if item.kind=="warning":
+		if b.has(item.event): return
+		var seen: Array = item.detected.filter(func(foe):return world.targetable(-foe))
+		if seen.size()<(3 if item.event=="surrounded" else 1): return
+		b[item.event] = true
+		var closest: int = seen.front()
+		var e := event(b,item.event,closest,item.pos)
+		e.time = item.time
+		e.dir = Motion.direction(pos(closest)-item.pos,b.dir)
+		record(item.event,{"id":b.id,"target":-closest,"pos":item.pos,"at":pos(closest),"count":seen.size()})
+		dispatch(e)
+		return
 	if item.kind=="meet":
 		if not exists(item.target) or spent(b,item.rule): return
 		var other: Dictionary = bodies[item.target]

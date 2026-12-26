@@ -11,7 +11,7 @@ const AGES := [6,12,18,24,30,36,45,60,75,90,120]
 const PHASES := ["straight","homing","dwell","return"]
 const ORDERS := ["nearest","strongest","weakest","farthest","largest"]
 const MARKERS := ["spawn","hit","catch","turn","return","retire","wall","absorb","blocked","retrieve","destroyed","acquire"]
-const EXTRA_EVENTS := ["meet","miss","wall","blocked","destroyed","absorb","slam","land","reclaim"]
+const EXTRA_EVENTS := ["alarm","surrounded","meet","miss","wall","blocked","destroyed","absorb","slam","land","reclaim"]
 const LIFE := [8,16,24]
 # Durations in ticks for up to two, three, or four or more applications.
 # The shortest panic still includes at least two changes of direction.

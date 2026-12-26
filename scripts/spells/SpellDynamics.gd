@@ -334,6 +334,26 @@ static func _meet(engine, b: Dictionary, contacts: Array) -> void:
 			contacts.append({"kind":"meet","time":Grid.time_key(t),"priority":3,"source":b.id,"target":key,
 				"body":b.id,"rule":rid,"pos":Motion.quantize(touch),"order":contacts.size()})
 
+static func _closing(engine,b: Dictionary,contacts: Array) -> void:
+	var armed := []
+	for name in ["alarm","surrounded"]:
+		if not b.has(name) and not engine.rules(b.type,name).is_empty(): armed.append(name)
+	if armed.is_empty(): return
+	# A stationary foe, one being overtaken by the hero, or a foe already
+	# touching the owner's body is not a warning. Check both the absolute
+	# enemy displacement and the relative closing distance before hits.
+	var center: Vector2 = b.pos
+	var moving := func(h: int) -> bool:
+		var foe: Dictionary = engine.world.foes[-h]
+		var remaining: float = foe.pos.distance_to(center)
+		return remaining>foe.radius+20 and foe.previous.distance_to(center)>remaining+0.01 and foe.previous.distance_to(b.before)>remaining+0.01
+	var approaching: Array = engine.world.pick(center,192,3,"nearest",{},false,moving)
+	for name in armed:
+		if approaching.size()<(3 if name=="surrounded" else 1): continue
+		var foe: int = approaching.front()
+		contacts.append({"time":Grid.time_key(1.0),"priority":3,"kind":"warning","event":name,"body":b.id,"source":b.id,
+			"subject":foe,"target":-foe,"pos":center,"detected":approaching,"order":contacts.size()})
+
 static func stage(engine, contacts: Array) -> void:
 	for b in engine.bodies.values(): move(engine,b)
 	var groups := {}
@@ -351,6 +371,7 @@ static func stage(engine, contacts: Array) -> void:
 					"target":0, "body":b.id})
 		_gate_contacts(engine,b,contacts)
 		if not engine.rules(b.type,"meet").is_empty(): _meet(engine,b,contacts)
+		if b.def.kind in ["zone","actor"]: _closing(engine,b,contacts)
 		_sense(engine,b,contacts,groups)
 		if engine.world.dense: return
 	_cover(engine,groups,contacts)
