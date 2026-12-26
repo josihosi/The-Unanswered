@@ -66,6 +66,8 @@ func consume() -> void:
 				if accents.has(h) and e.kind==accents[h].when: continue
 				_animate(h,"impact" if e.kind in ["catch","hit"] else "action",9)
 				_cue("flash",e,9)
+			"wet": _cue("rain",e,16)
+			"shock": _cue("shock",e,14)
 			"arrival":
 				arrivals += 1
 				var radius := 8
@@ -333,6 +335,10 @@ func _draw_cue(cue: Dictionary) -> void:
 				var edge := PackedVector2Array([tip-bearing*8-across*7,tip,tip-bearing*8+across*7])
 				draw_polyline(edge,Color(INK,life),6)
 				draw_polyline(edge,Color(WARM,life),3)
+		"shock":
+			var bolt := PackedVector2Array([at+Vector2(8,-34),at+Vector2(-7,-12),at+Vector2(6,-14),at+Vector2(-6,9)])
+			draw_polyline(bolt,Color("735fe9",life),7)
+			draw_polyline(bolt,Color("fff0ac",life),3)
 		"beam":
 			draw_line(cue.from,at,Color(FRIEND,0.65*life),2)
 			draw_circle(at,5,Color(WARM,life))
@@ -403,6 +409,12 @@ func _state() -> void:
 					_pips(at+Vector2(0,-24-offset*13),state.value,Color("99e562") if state.get("venom",false) else WARM if state.kind=="burn" else FRIEND)
 					rows[state.target] = offset+1
 			"slow":
+				if state.get("wet",false):
+					for j in 3:
+						var drop := at+Vector2(-10+j*10,12+(4 if reduced else (game.tick+5*j)%12))
+						draw_line(drop-Vector2(0,5),drop,Color("58e0ff"),2)
+						draw_circle(drop,2.3,Color("58e0ff"))
+					continue
 				for i in 2: draw_line(at+Vector2(-9,17+i*4),at+Vector2(9,17+i*4),FRIEND,2)
 	for state in game.holds.values():
 		if state.kind in ["veil","lure"] and game.world.foes.has(state.target):

@@ -3,7 +3,7 @@ extends RefCounted
 ## choices enter this check. Only the earlier locked reading and observations
 ## from the actual combat resolver. Never use total damage as a proxy.
 const FOE := {
-	"take_damage":"damage","burn":"fire_tick","poison":"venom_tick","panic":"panic","mark":"mark","captured":"hold","blocked":"stun|link_stun|link_owner_push","slow":"slow","stop":"stun","flee":"fled_object|fled_hero",
+	"soak":"wet","shock":"shock","take_damage":"damage","burn":"fire_tick","poison":"venom_tick","panic":"panic","mark":"mark","captured":"hold","blocked":"stun|link_stun|link_owner_push","slow":"slow","stop":"stun","flee":"fled_object|fled_hero",
 	"be_pushed":"outward|along_aim|scatter","be_pulled":"inward|converge",
 	"shrink":"shrink","become_ally":"charm","change_form":"transfigure","move":"outward|inward|fled_object|fled_hero|panic|lure",
 	"follow":"lure","pursue":"lure","swap":"exchange","release":"release"}
@@ -20,7 +20,7 @@ const CAUSES := {"automatic":"auto_cast","on_command":"invoke_cast","when_hurt":
 	"when_my_weapon_hits":"weapon_hit_cast","on_contact":"contact_source|paid","on_hit":"hit_source|grow_on_hit|reach_on_hit|hit_streak","hit_streak_until_miss":"hit_streak",
 	"on_block":"absorb_source|phase_source|grow_on_absorb|grow_on_catch","on_kill":"death_source",
 	"in_flight":"travel","after_landing":"land_source|landing_hit","after_full_turn":"lap_source",
-	"after_handoffs":"hit_source","after_delay":"timer_source|delay_30|delay_60","on_release":"release_source",
+	"after_handoffs":"hit_source","after_delay":"timer_source|delay_18|delay_30|delay_60","on_release":"release_source",
 	"on_expiry":"expire_source","if_survives":"survived_source","nearby_death":"arena_death_source|remember","after_arrival":"visited_source","on_return":"return_source|return_heal","when_destroyed":"destroyed_source",
 	"on_wall":"wall_source|wall_gain|reflection","on_miss":"miss_source|miss_reset","every_third_step":"stride_3","every_fifth_step":"stride_5"}
 const UNSUPPORTED := ["other","gain_energy","warn","after_drop","every_few_kills","permanent"]
@@ -69,6 +69,7 @@ static func _tests(c: Dictionary,action: String) -> Array:
 	if c.has("turn"): tests.append(c.turn)
 	for check in CARRIERS.get(c.get("via","any"),[]):
 		if check not in tests: tests.append(check)
+	if c.when=="after_previous" and c.reference=="original_victim" and c.subject=="foe": tests.append("same_recipient_later")
 	if c.get("via")=="mobile_helper" and c.action=="collect": tests.append("fetched")
 	if c.subject=="offspring": tests.append("child")
 	if c.action in ["wall","bridge"] or c.get("via")=="connecting_line": tests.append("connected_pair")
@@ -167,9 +168,11 @@ static func _rejects(c: Dictionary,witness: Dictionary) -> Dictionary:
 	elif c.subject=="foe" and c.reference=="hero" and c.action in ["be_pushed","be_pulled"]:
 		counter = "toward_hero" if c.action=="be_pushed" else "away_from_hero"
 	var size := "lost_oversize" if c.extent=="bigger" else "lost_undersize" if c.extent=="smaller" else ""
-	if counter!="" or c.reference in CONTROLS or c.when=="after_full_turn" or size!="":
+	var same: bool = c.when=="after_previous" and c.subject=="foe" and c.reference=="original_victim"
+	if same or counter!="" or c.reference in CONTROLS or c.when=="after_full_turn" or size!="":
 		for episode in witness.get("episodes",[]):
 			for row in episode:
+				if same and "foreign_followup" in row[2]: wrong[row[0]] = "foreign_followup"
 				if size!="" and size in row[2] and c.action not in ["grow","shrink"]: wrong[row[0]] = "size_at_contact"
 				if counter!="" and counter in row[2]: wrong[row[0]] = "opposite_trigger" if counter.ends_with("_cast") else "reversed_direction"
 				if c.reference in CONTROLS and ("front_contact" if c.reference==CONTROLS[0] else "rear_contact") in row[2]:
@@ -245,11 +248,11 @@ static func _one(c: Dictionary, witness: Dictionary, previous: Dictionary, hits:
 # An author needs a short concrete account of what actually moved, when
 # and to whom. Do not stitch together unrelated casts or serialize the
 # full balance trial, positions, unit IDs or the player's conversation.
-const EFFECTS := ["damage","stun","slow","fire_tick","venom_tick","owner_push","object_push","along_aim","inward","toward_hero",
+const EFFECTS := ["damage","wet","shock","same_recipient_later","foreign_followup","stun","slow","fire_tick","venom_tick","owner_push","object_push","along_aim","inward","toward_hero",
 	"fled_object","fled_hero","panic","lure","charm","ally_hit","transfigure","shrink","hold","carried_live","release","catch","absorb","heal",
 	"evade","dash","glide","steer","grapple","recoil","exchange","backtrack","retrieve","fetched","refill","divert","link_paid"]
 const PHASES := ["travel","hit_streak","miss_reset","next_swing_reset","distance_gain","grow","trigger_foe","attach","handoff","many_handoffs","rebound",
-	"orbit_arc","approached_orbit","full_turn","land","rise","reclaim","reflection","replacement","destroyed","emitted","remember",
+	"orbit_arc","clockwise","counterclockwise","between_hero_and_nearest","beyond_nearest","weapon_hit_cast","hurt_cast","approached_orbit","full_turn","land","rise","reclaim","reflection","replacement","destroyed","emitted","remember",
 	"visited","ring_expanded","placed_behind","placed_in_front","connected_pair","stride_3","stride_5","widen_running","narrow_running","fragmented"]
 
 static func sample(witness: Dictionary) -> Array:

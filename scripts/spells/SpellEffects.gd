@@ -78,6 +78,9 @@ static func _pay(engine, root: Dictionary, id: int, amount: int, packet: int, e:
 	engine.record("payment", {"id": e.source, "target": id, "amount": loss.applied, "attempt": amount,
 		"packet": packet, "secondary": secondary, "payload": payload, "periodic": periodic,
 		"pos": loss.position, "killed": loss.killed})
+	if loss.applied>0 and not periodic and engine.d.payloads[payload-1].element=="storm":
+		engine.record("shock",{"id":e.source,"target":id,"pos":loss.position,"amount":loss.applied,"packet":packet})
+		if not secondary and engine.monitor: engine.monitor.note(e.source,"shock")
 	if loss.killed and loss.get("boss",false): engine.world.settled(loss)
 	if loss.killed and not engine.stopped:
 		_clear_target(engine, id)
@@ -302,6 +305,10 @@ static func _apply_status(engine, root: Dictionary, e: Dictionary, target: int, 
 		var amount: float = effect.amount * (0.5 if engine.world.foes[id].boss else 1.0)
 		engine.statuses[key] = {"kind": kind, "target": id, "value": amount, "root": root.id,
 			"end": engine.tick+effect.duration+1, "loss": "time"}
+		if engine.d.payloads[payload-1].element=="water":
+			engine.statuses[key].wet = true
+			engine.record("wet",{"id":e.source,"target":id,"pos":engine.pos(target),"amount":amount,"duration":effect.duration})
+			if engine.monitor: engine.monitor.note(e.source,"wet")
 		engine.record(kind, {"id": e.source, "target": id, "pos": e.pos, "amount": amount, "duration": effect.duration})
 		return 1
 	var channel: Dictionary = engine.d.channels[effect.channel-1]

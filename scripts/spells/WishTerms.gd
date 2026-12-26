@@ -9,7 +9,7 @@ const Evidence := preload("res://scripts/spells/SpellEvidence.gd")
 # subject × verb product admitted impossible pairs and left many actors
 # ambiguous. These are plain physical outcomes, not a menu of recipes.
 const EVENTS := {
-	"foe_takes_damage":"foe.take_damage","foe_burns_over_time":"foe.burn","foe_poisoned_over_time":"foe.poison",
+	"foe_soaked_and_slowed":"foe.soak","foe_electrically_shocked":"foe.shock","foe_takes_damage":"foe.take_damage","foe_burns_over_time":"foe.burn","foe_poisoned_over_time":"foe.poison",
 	"foe_slowed":"foe.slow","foe_frozen_in_place":"foe.stop","foe_swept_or_knocked_away":"foe.be_pushed",
 	"foe_pulled_closer":"foe.be_pulled","foe_frightened_runs_away":"foe.flee","foe_lured_to_object":"foe.pursue",
 	"foe_panics":"foe.panic","foe_becomes_ally":"foe.become_ally","foe_shrinks":"foe.shrink",
@@ -139,7 +139,7 @@ static func accept(raw: Variant, source: String) -> Dictionary:
 		if item.subject=="player":
 			if item.action=="heal": conflicts.append("heal")
 			if item.action in ["move","be_pulled","be_pushed","evade","return","swap"]: conflicts.append("movement")
-		if item.subject=="foe" and item.action in ["burn","poison","take_damage"]: conflicts.append("damage")
+		if item.subject=="foe" and item.action in ["burn","poison","take_damage","shock"]: conflicts.append("damage")
 		for field in conflicts:
 			if field in facts.avoid:
 				return {"code":"OPPOSITE","field":field,"hint":"Read the original again. You both requested and forbade this effect. Keep explicit prohibitions. Avoid is [] unless the player forbids something."}
@@ -159,6 +159,8 @@ static func hints(wish: Dictionary) -> Array:
 	var tips := []
 	var guide := {
 		"when_my_weapon_hits":"Use trigger weapon_hit when the ordinary weapon deals damage to a foe. Hurt means the player lost HP. Only use each_paid_hit as a reaction to this spell.",
+		"soak":"Apply soak for a visible wet slow. For a later effect on them use each_paid_hit, only_struck_enemy and delay_briefly.",
+		"shock":"Apply shock for a damaging electric hit. To keep the same victim use only_struck_enemy on a paid hit reaction.",
 		"poison":"Use foes [poison] to deliver actual timed doses. Venom color is not an action.",
 		"burn":"Use ignite for damage over time. Ember color alone does nothing.",
 		"stop":"stun immobilizes an ordinary foe. slow still permits motion.",

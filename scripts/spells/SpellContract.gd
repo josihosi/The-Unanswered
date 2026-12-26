@@ -198,7 +198,7 @@ static func _payload() -> Dictionary:
 		"streak": {"channel": channel, "threshold": _integer(2, 6)},
 		"stun": {"duration": _integer(6, 30)}, "hold": {"duration": _integer(6, 60)},
 		"heal": {"amount": _integer(1, 8)}})
-	return _object({"recipient": _enum(["enemy", "owner"]), "element": _enum(["neutral", "frost", "ember", "venom", "storm"]),
+	return _object({"recipient": _enum(["enemy", "owner"]), "element": _enum(["neutral", "frost", "ember", "venom", "storm", "water"]),
 		"scale": _integer(25, 150), "extra": _integer(0, 125), "share": _integer(0, 50),
 		"neighbors": _integer(0, 4), "group": _integer(0, 8), "leech": _integer(0, 50),
 		"bank": _integer(0, 8), "effects": _list(effects, 4)})

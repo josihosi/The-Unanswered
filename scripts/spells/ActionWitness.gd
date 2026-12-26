@@ -83,7 +83,7 @@ func _timing(b: Dictionary, row: Dictionary) -> void:
 			stops.append({"tick":b.born,"point":b.origin,"row":row})
 		if stops.size() in [3,5]:
 			for step in stops: step.row.facts["sites_"+str(stops.size())] = true
-	if b.get("lag",0) in [30,60]: row.facts["delay_"+str(b.lag)] = true
+	if b.get("lag",0) in [18,30,60]: row.facts["delay_"+str(b.lag)] = true
 	if b.get("cause_number",0)>0: row.facts["hit_"+str(b.cause_number)] = true
 
 func _direction(b: Dictionary,delta: Vector2) -> void:
@@ -246,7 +246,7 @@ func note(id: int, key: String) -> void:
 		var row: Dictionary = _objects[id]
 		# Keep the segment's physical receipts separate from a touch
 		# at an endpoint. Only its actual two live endpoints inherit them.
-		if row.has("ends") and key in ["paid","damage","stun","slow","venom_tick","fire_tick","outward","inward","owner_push","away_from_hero","panic","fear","charm","ally_hit","transfigure","shrink"]:
+		if row.has("ends") and key in ["paid","damage","stun","slow","wet","shock","venom_tick","fire_tick","outward","inward","owner_push","away_from_hero","panic","fear","charm","ally_hit","transfigure","shrink"]:
 			for endpoint in row.ends: note(endpoint,"link_"+key)
 		if key=="burn" and row.facts.has(key) and row.at.get(key,-1)<now-row.origin: row.facts.several_ticks = true
 		row.facts[key] = true
@@ -373,7 +373,15 @@ func event(kind: String, data: Dictionary) -> void:
 		"hit":
 			var row: Dictionary = _objects[id]
 			if not row.has("targets"): row.targets = {}
-			row.targets[data.target] = true
+			if not row.targets.has(data.target): row.targets[data.target] = now
+			if row.has("emitter"):
+				# Store only anonymous comparisons. The parent must have
+				# actually affected this recipient on an earlier tick.
+				var paid: Dictionary = _objects[row.emitter].get("targets",{})
+				if paid.has(data.target) and paid[data.target]<now:
+					note(id,"same_recipient_later")
+				elif not paid.is_empty():
+					note(id,"foreign_followup")
 			if data.target==row.get("holder",0): note(id,"last_holder_hit")
 			if data.target==_objects[id].get("nearest",0): note(id,"nearest_hit")
 			if data.amount>0: note(id,"damage")

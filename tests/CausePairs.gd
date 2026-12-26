@@ -152,9 +152,61 @@ func _sites() -> void:
 				t.check(test.stats.casts==0,"no wrong-side fallback or spend at the edge of reach")
 			test.stop()
 
+func _order() -> void:
+	# A nearby second foe is never an acceptable substitute when the
+	# recipient was named, even if the triggering hit is fatal.
+	for first in ["soak","shock","stun"]:
+		var next := "shock" if first!="shock" else "soak"
+		var claims := [R.clause("foe","stop" if first=="stun" else first),R.clause("foe",next,"original_victim","after_previous")]
+		var main := V.act("projectile","seek",[first])
+		var child := V.act("area","stay_here",[next])
+		var s := preload("res://tests/EventFlow.gd").setup(claims,V.sketch(main,[V.after("first_touch",child)]),[1,2],"quick")
+		t.check(s.ok,"recipient-specific chain "+first+" "+str(s.feedback.get("code","")))
+		if not s.ok: continue
+		var w := World.new()
+		w.add(3,w.caster+Vector2.RIGHT*70)
+		w.add(8,w.caster+Vector2.RIGHT*70)
+		var rt := Runtime.new(s.review,w)
+		rt.monitor = Witness.new()
+		var changes := []
+		var wet_for := 0
+		for tick in 74:
+			rt.step(tick==0)
+			for e in rt.events:
+				if e.kind in ["wet","shock","stun"]: changes.append(e)
+			if w.foes[3].slow>0 and rt.statuses.values().any(func(k):return k.get("wet",false)): wet_for += 1
+		var measured := M.assess(R.read(claims),rt.monitor.result(),[1,2])
+		var names: Array = changes.map(func(e):return e.kind)
+		t.check(names==["wet" if first=="soak" else first,"wet" if next=="soak" else next] and
+			changes[1].tick-changes[0].tick>=18 and changes.all(func(e):return e.target==3),"order & same foe "+str(changes))
+		t.check(w.foes[3].hp<100 and w.foes[8].hp==100 and w.foes[8].slow==0 and w.foes[3].slow==0
+			and wet_for==(0 if first=="stun" else 24),"one finite status & damage "+str([first,wet_for]))
+		t.check(measured.unconfirmed.is_empty(),first+" paid before "+next+" "+str(measured))
+		print("ORDER ",names," ticks=",changes.map(func(e):return e.tick)," foe=",changes.map(func(e):return e.target))
+		rt.stop()
+	for lethal in [true,false]:
+		var shot := V.act("projectile","fly",["hurt"])
+		var child := V.act("projectile","place_at_target",["slow"],"nothing",{"toward":"only_struck_enemy"})
+		var s := V.build(V.sketch(shot,[V.after("first_touch",child)]),"quick")
+		t.check(s.ok,"compile contact-linked shot")
+		if not s.ok: continue
+		var w := World.new()
+		w.add(4,w.caster+Vector2.RIGHT*38,1 if lethal else 50)
+		w.add(5,w.caster+Vector2.RIGHT*38,50)
+		var rt := Runtime.new(s.review,w)
+		var recipients := []
+		for i in 35:
+			rt.step(i==0)
+			for e in rt.events:
+				if e.kind=="slow": recipients.append(e.target)
+		t.check(recipients==([] if lethal else [4]) and w.foes[5].hp==50 and not w.foes[5].slow,
+			"first touch must not migrate after lethal impact "+str([lethal,recipients]))
+		rt.stop()
+
 func run(runner) -> bool:
 	t = runner
 	_spin()
 	_obstruction()
 	_sites()
+	_order()
 	return true

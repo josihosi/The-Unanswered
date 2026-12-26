@@ -22,7 +22,7 @@ const TARGETS := {"nearest":"nearest","largest_in_size":"largest","most_hp":"str
 	"between_hero_and_nearest":"nearest","beyond_nearest":"nearest",
 	"closing_enemy":"same_foe","only_struck_enemy":"same_foe","different_enemy":"another_foe"}
 const DIRECTIONS := {"push_along_aim":"along_aim","push_away_from_me":"away_from_owner","fling_randomly":"scatter"}
-const CONTACTS := {"push_along_aim":"push","push_away_from_me":"push","fling_randomly":"push","hurt":"damage","knock_away":"push","pull_here":"pull","ignite":"burn","poison":"burn","slow":"slow",
+const CONTACTS := {"soak":"slow","shock":"damage","push_along_aim":"push","push_away_from_me":"push","fling_randomly":"push","hurt":"damage","knock_away":"push","pull_here":"pull","ignite":"burn","poison":"burn","slow":"slow",
 	"stun":"stun","scare_away":"fear","fear_this_object":"fear","panic":"panic","fight_for_me":"charm","shrink":"shrink",
 	"transform":"transfigure","carry_enemy":"capture","chase_this_actor":"lure","catch_shots":"intercept","steal_life_on_return":"drain"}
 const HERO := {"nothing":"","protect":"barrier","repair_shield_with_loot":"refill_barrier","heal":"restore","heal_inside":"sanctuary",
@@ -38,14 +38,14 @@ const WHEN := {"also_on_cast":"on_cast","when_parent_appears":"on_spawn","first_
 const MODES := {"together":"","cycle_between_casts":"sequence","switch_A_B":"manual","random_per_cast":"seeded"}
 const TRAITS := ["pierce","repeat_on_contact","destructible","grow_as_it_flies","grow_after_hit","grow_when_blocking",
 	"grow_after_collecting","extend_until_miss","faster_after_return","gain_speed_on_wall","in_front","parallel_row",
-	"single_file","smaller","larger","divide_power","delay_half_second","delay_one_second","three_contacts","clockwise","counterclockwise"]
+	"single_file","smaller","larger","divide_power","delay_briefly","delay_half_second","delay_one_second","three_contacts","clockwise","counterclockwise"]
 const LIMITS := ["appearance_only","custom_audio","terrain","world_time","new_controls","persistent_inventory",
 	"unlimited_duration","outside_actor","unsupported_condition","unsupported_action","reduced_count","approximate_motion","slower_recharge"]
 const TIMINGS := ["quick","far","lasting","wide"]
 const AUTOMATIC := "natural"
 
 static func step_schema(avoid := []) -> Dictionary:
-	var contacts := CONTACTS.keys().filter(func(k):return ("damage" not in avoid or k not in ["hurt","ignite","poison","fight_for_me","steal_life_on_return"]) and ("heal" not in avoid or k!="steal_life_on_return") and ("random" not in avoid or k!="fling_randomly"))
+	var contacts := CONTACTS.keys().filter(func(k):return ("damage" not in avoid or k not in ["hurt","shock","ignite","poison","fight_for_me","steal_life_on_return"]) and ("heal" not in avoid or k!="steal_life_on_return") and ("random" not in avoid or k!="fling_randomly"))
 	var hero := HERO.keys().filter(func(k):return ("movement" not in avoid or HERO[k] not in ["dash","recoil","glide","steer","grapple","evade","backtrack","exchange"]) and ("heal" not in avoid or k not in ["heal","heal_inside"]))
 	return C._object({"actor":C._enum(FORMS.keys().filter(func(k):return k!="familiar" or "companion" not in avoid)),
 		"motion":C._enum([AUTOMATIC]+PATHS.keys()),"toward":C._enum([AUTOMATIC]+TARGETS.keys()),
@@ -206,8 +206,10 @@ static func _hero(which: String, shared := false) -> Dictionary:
 static func _contact(a: Dictionary, r: Dictionary, events: Array, i: int, impact: int, element: String) -> Dictionary:
 	if "poison" in a.foes and "ignite" in a.foes:
 		return _problem(i,"TWO_STATUSES","Choose one timed damage source per contact. Put another on a separate reaction.")
-	if "poison" in a.foes: element = "venom"
-	elif "ignite" in a.foes and element=="venom": element = "ember"
+	var flavors: Array = a.foes.filter(func(effect):return effect in ["poison","ignite","soak","shock"])
+	if flavors.size()>1:
+		return _problem(i,"CONTACT_ELEMENT","Use one element per action. For a sequence, use each_paid_hit and only_struck_enemy.")
+	if not flavors.is_empty(): element = {"soak":"water","shock":"storm","poison":"venom","ignite":"ember"}[flavors.front()]
 	if a.foes.is_empty() or a.foes.all(func(k):return k=="chase_this_actor"):
 		if "pierce" in a.traits or "repeat_on_contact" in a.traits:
 			return _problem(i,"CONTACT_NEEDED","Specify the actual effect under foes to repeat it. A sensor can instead trigger first_touch once.")
@@ -293,6 +295,7 @@ static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, elem
 		options.append({"kind":"force","distance":30 if profile!="quick" or r.target=="two_enemies_together" else 20})
 	if "destructible" in a.traits or "on_destroyed" in events:
 		options.append({"kind":"vitality","hp":16})
+	if "delay_briefly" in a.traits: options.append({"kind":"delay","ticks":18})
 	if "delay_half_second" in a.traits: options.append({"kind":"delay","ticks":30})
 	if "delay_one_second" in a.traits: options.append({"kind":"delay","ticks":60})
 	if r.path=="place_ahead" or "parallel_row" in a.traits or "single_file" in a.traits or "in_front" in a.traits:

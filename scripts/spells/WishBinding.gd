@@ -155,6 +155,9 @@ func _lower_event(i: int, c: Dictionary) -> void:
 					_apply_foe(i,"stun",["slow","shrink","transform"]+BEHAVIOURS)
 					if c.extent in ["two","three","several"] and a.actor=="projectile" and a.motion in ["natural","fly","seek"] and "repeat_on_contact" not in a.traits:
 						_trait(i,"pierce")
+			"soak": _apply_foe(i,"soak",["slow"])
+			"shock":
+				if "damage" not in forbidden: _apply_foe(i,"shock",["hurt"])
 			"poison","burn":
 				if "damage" not in forbidden:
 					_apply_foe(i,"poison" if c.action=="poison" else "ignite",["poison","ignite"]+([] if _requires(i,"foe","take_damage") else ["hurt"]))
@@ -337,6 +340,10 @@ func _edge(i: int, n: int, c: Dictionary) -> void:
 			"on_release":"carry_enemy" in parent.foes,"on_collect":parent.motion=="leave_until_recovered","after_landing":parent.motion in ["arc_to_target","drop_from_above","rise_from_below"],
 			"on_wall":parent.motion in ["fly","bounce_off_walls"]}
 		if supports.get(trigger,false): _assign(i,incoming,"when",SWITCH[trigger])
+	if c.subject=="foe" and c.when=="after_previous" and c.reference in ["original_victim","new_victim"] and n>0 and assignment[n-1]==p+1 and facts[n-1].subject=="foe" and not parent.foes.is_empty():
+		if incoming.when in ["first_touch","when_parent_appears","after_half_second"]: _assign(i,incoming,"when","each_paid_hit")
+		if incoming.when=="each_paid_hit" and not a.traits.any(func(k):return k.begins_with("delay_")):
+			_trait(i,"delay_briefly")
 	if c.reference in ["original_victim","new_victim"] and incoming.when in SOURCE:
 		if c.reference=="original_victim" and a.toward in ["natural","nearest","all_sides","different_enemy"]:
 			_assign(i,a,"toward","only_struck_enemy")

@@ -92,7 +92,7 @@ const WORDS := {
 	"swing":["swing","замах"],"thrust":["thrust","выпад"],"playback":["replayed path","повтор пути"],
 	"disk":["disc","круг"],"annulus":["ring","кольцо"],"sector":["arc","дуга"],"strip":["trail","след"],
 	"neutral":["aether","эфир"],"ember":["ember","искра"],"storm":["storm","буря"],
-	"frost":["frost","лёд"],"venom":["venom","яд"],
+	"frost":["frost","лёд"],"venom":["venom","яд"],"water":["water","вода"],
 	"ice":["ice blue","голубой"],"amber":["amber","янтарный"],"violet":["violet","фиолетовый"],"jade":["jade","зелёный"],
 	"rose":["rose pink","розовый"],"gold":["gold","золотой"],"ash":["ash grey","пепельный"],"scarlet":["scarlet","алый"],
 	"prism":["prismatic","переливчатый"],"linen":["cream","кремовый"],"copper":["copper","медный"],
@@ -185,6 +185,8 @@ static func _actions(d: Dictionary, slot := 0, body := 0) -> PackedStringArray:
 		for e in p.effects:
 			if not verbs.has(e.kind): continue
 			var verb: String = verbs[e.kind]
+			if e.kind=="slow" and p.element=="water": verb = say("soak and slow foes","намочить и замедлить врагов")
+			if e.kind=="damage" and p.element=="storm": verb = say("shock foes","бить врагов током")
 			if e.kind=="burn" and p.element=="venom": verb = say("poison foes over time","отравлять врагов")
 			if e.kind=="push":
 				match key[1]:
@@ -551,6 +553,7 @@ static func _tradeoff(item: Dictionary) -> String:
 		if gap=="form_projectile": phrase = say("a flying projectile","летящий снаряд")
 		if gap=="stationary": phrase = say("staying where placed","остановку на месте появления")
 		if gap in ["between_hero_and_nearest","beyond_nearest"]: phrase = _axis_site({"axis_site":gap})
+		if gap in ["same_recipient_later","foreign_followup"]: phrase = say("the follow-up on the same foe","повторное действие по тому же врагу")
 		if gap=="opposite_trigger": phrase = say("the right hit to set this off","правильное попадание для запуска")
 		if gap in ["clockwise","counterclockwise"]: phrase = term(gap)
 		if gap=="connected_pair": phrase = say("a connection between two anchors","соединение двух точек")

@@ -376,6 +376,11 @@ func resolve(item: Dictionary) -> void:
 	e.encounter = item.get("encounter", 0)
 	e.gate = item.kind == "gate"
 	e.required = item.get("rule", 0)
+	if item.event=="contact" and not e.gate and item.subject<0:
+		# A lethal first touch can invalidate its child. A later contact
+		# from this body is never a substitute for that first subject.
+		if not b.has("first_foe"): b.first_foe = item.subject
+		e.first_foe = b.first_foe
 	var before_hits: int = b.get("paid_hits",0)
 	dispatch(e)
 	if not exists(h): return

@@ -364,6 +364,7 @@ static func _prepare(engine, root: Dictionary, r: Dictionary, e: Dictionary, tar
 						ctx.pair = pair
 						at = engine.pos(pair[0]).lerp(engine.pos(pair[1]),0.5)
 					elif def.get("recipient")=="same_foe":
+						if e.name=="contact" and r.each==1 and e.get("first_foe",e.subject)!=e.subject: return {}
 						if e.subject>=0 or e.subject==engine.OWNER or not engine.exists(e.subject): return {}
 						ctx.selection = [e.subject]
 						heading = Motion.direction(engine.pos(e.subject)-at,e.dir)

@@ -21,7 +21,7 @@ const TRAIT_PROOF := {"pierce":"pierce","repeat_on_contact":"repeat","destructib
 	"grow_after_hit":"grow_on_hit","grow_when_blocking":"grow_on_absorb","grow_after_collecting":"grow_on_retrieve",
 	"extend_until_miss":"hit_streak","gain_speed_on_wall":"wall_gain","parallel_row":"row","single_file":"column",
 	"clockwise":"clockwise","counterclockwise":"counterclockwise",
-	"three_contacts":"targets_three","delay_one_second":"delay_60","delay_half_second":"delay_30"}
+	"three_contacts":"targets_three","delay_briefly":"delay_18","delay_one_second":"delay_60","delay_half_second":"delay_30"}
 const GAPS := {"appearance_only":"shape","custom_audio":"effect","terrain":"effect","world_time":"timing","new_controls":"timing",
 	"persistent_inventory":"history","unlimited_duration":"timing","outside_actor":"target","unsupported_condition":"timing",
 	"unsupported_action":"effect","reduced_count":"scale","approximate_motion":"motion","slower_recharge":"timing"}
@@ -48,6 +48,8 @@ static func _required(contract: Dictionary, a: Dictionary, i: int) -> Array:
 	var start := required.size()
 	for name in a.foes:
 		match name:
+			"soak": required.append("wet")
+			"shock": required.append("shock")
 			"poison": required.append("venom_tick")
 			"ignite": required.append("fire_tick")
 			"steal_life_on_return": required.append_array(["damage","return","heal"])
