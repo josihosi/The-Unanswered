@@ -23,6 +23,8 @@ var highlights := {}
 var cues := []
 var frames := {}
 var arrivals := 0
+var contact_layer: Node2D
+var close_frames := []
 
 func setup(runtime: Runtime, quiet := false) -> void:
 	game = runtime
@@ -32,6 +34,9 @@ func setup(runtime: Runtime, quiet := false) -> void:
 	for art in game.spell.art: sheets.append(Art.atlas(art))
 
 func consume() -> void:
+	if contact_layer!=null:
+		if not close_frames.is_empty(): contact_layer.queue_redraw()
+		close_frames.clear()
 	if game.stopped:
 		cues.clear()
 		accents.clear()
@@ -113,7 +118,22 @@ func consume() -> void:
 				_cue("rim",{"pos":e.at},12)
 	frames.clear()
 	for b in game.bodies.values():
-		if b.def.kind != "link": frames[b.id] = frame_for(b)
+		if b.def.kind=="link": continue
+		var image := frame_for(b)
+		frames[b.id] = image
+		if image.over_owner: close_frames.append(image)
+	if not close_frames.is_empty():
+		# The player draws at Z 2. One shared pass at Z 3 keeps companions
+		# visible at the same coordinates as their contacts and launches.
+		if contact_layer==null:
+			contact_layer = Node2D.new()
+			contact_layer.z_index = 2
+			add_child(contact_layer)
+			contact_layer.draw.connect(_draw_contacts)
+		# Stacking several helpers must not paint over the player.
+		var opacity := 1.0-pow(0.44,1.0/close_frames.size())
+		for image in close_frames: image.tint.a = opacity
+		contact_layer.queue_redraw()
 	for cue in cues:
 		if not cue.has("follow"): continue
 		var carrier: int = cue.follow
@@ -173,21 +193,24 @@ func frame_for(b: Dictionary) -> Dictionary:
 			"pulse","swell":
 				if not reduced: scale_factor *= 1.0+(0.38 if glow.pattern=="swell" else 0.19)*sin(p*PI)
 	var at: Vector2 = b.pos
-	# Lift a familiar's portrait out from behind its owner. Only the drawing
-	# and its sockets move. The foot, field and contacts remain at b.pos.
-	if b.def.kind == "actor":
-		var separation := game.world.caster.distance_to(at)
-		var overlap := clampf((22.0+art.size*scale_factor*0.5-separation)/18.0,0,1)
-		if overlap>0:
-			var lift: float = 36.0+art.size*scale_factor*0.5
-			at.y += overlap*lift*(1 if at.y<-160 else -1)
+	var over_owner: bool = b.def.kind=="actor" and game.world.caster.distance_to(at)<22.0+art.size*scale_factor*0.5
 	var sockets := {}
 	for key in tile.sockets:
 		var xy: Array = tile.sockets[key]
 		var local: Vector2 = (Vector2(xy[0],xy[1])-Vector2.ONE*art.size*0.5)*Vector2(flip,1)*scale_factor
 		sockets[key] = at+local.rotated(angle)
-	return {"at":at,"texture":tile.texture,"track":track,"frame":frame,"flip":flip,"angle":angle,
+	return {"at":at,"over_owner":over_owner,"texture":tile.texture,"track":track,"frame":frame,"flip":flip,"angle":angle,
 		"sockets":sockets,"extent":art.size*scale_factor,"tint":tint,"color":Art.PALETTES[art.palette][2]}
+
+func _draw_contacts() -> void:
+	for image in close_frames:
+		_pixels(contact_layer,image,image.tint)
+
+func _pixels(layer: Node2D, image: Dictionary, tint: Color) -> void:
+	var side: float = image.extent
+	layer.draw_set_transform(image.at.round(),image.angle,Vector2(image.flip,1))
+	layer.draw_texture_rect(image.texture, Rect2(Vector2.ONE*(-side/2),Vector2.ONE*side),false,tint)
+	layer.draw_set_transform(Vector2.ZERO)
 
 func _draw() -> void:
 	if game == null or game.stopped: return
@@ -232,18 +255,13 @@ func _sprite(b: Dictionary, frame: Dictionary) -> void:
 	var tint: Color = frame.tint
 	if b.def.get("path",{}).get("kind") == "playback": tint *= Color(0.72,0.93,1,0.78)
 	if b.def.kind == "actor":
-		if at.distance_squared_to(b.pos)>4:
-			draw_dashed_line(at,b.pos,Color(FRIEND,0.85),1.5,4,true)
-			draw_circle(b.pos,3,FRIEND)
 		var foot := at + Vector2(0,side*0.42)
 		draw_line(foot+Vector2(-10,0),foot+Vector2(10,0),INK,5)
 		draw_line(foot+Vector2(-9,0),foot+Vector2(9,0),FRIEND,2)
 		draw_colored_polygon(PackedVector2Array([foot+Vector2(-4,3),foot+Vector2(4,3),foot+Vector2(0,7)]),FRIEND)
 		if b.credit == "ally":
 			draw_texture_rect(ALLIES.get(b.silhouette,ALLIES.fast),Rect2(at-Vector2(22,24),Vector2(44,44)),false,Color(FRIEND,0.48))
-	draw_set_transform(at.round(),frame.angle,Vector2(frame.flip,1))
-	draw_texture_rect(frame.texture, Rect2(Vector2.ONE*(-side/2),Vector2.ONE*side),false,tint)
-	draw_set_transform(Vector2.ZERO)
+	if not frame.over_owner: _pixels(self,frame,tint)
 	if b.role or game.d.rules.any(func(r): return r.tests.any(func(test): return test.kind == "role")):
 		if b.def.kind == "actor": _label(at+Vector2(-4,-side*0.5-4),str(b.role+1),WARM)
 	if b.carried:

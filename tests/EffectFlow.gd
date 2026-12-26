@@ -108,8 +108,15 @@ func _transfer(arena) -> bool:
 				effects.append([tick,item.kind])
 				if item.kind=="pulse":
 					var launch: Dictionary = arena.events("spawn").back()
-					t.check(launch.type==2 and launch.parent==item.source and launch.tick==tick and arena.wm.spell_view.frames[item.source].track=="action",
+					var view = arena.wm.spell_view
+					var emitter: Dictionary = view.frames[item.source]
+					t.check(launch.type==2 and launch.parent==item.source and launch.tick==tick and emitter.track=="action",
 						"source animation on the child's actual birth")
+					t.check(emitter.at==launch.pos and item.pos==launch.pos and launch.pos==arena.origin,
+						"an overlapping familiar must emit from its displayed position")
+					t.check(emitter.over_owner and view.close_frames.size()==1 and is_instance_valid(view.contact_layer) and
+						view.contact_layer.z_index+view.z_index>arena.main.player.z_index and emitter.tint.a>0.4 and emitter.tint.a<0.65,
+						"transparent actor over its owner keeps both silhouettes visible")
 				if item.kind=="shatter":
 					var hit: Dictionary = arena.events("hit").back()
 					t.check(item.source==hit.id and item.target==far.serial and item.pos==hit.recipient_at and item.tick==hit.tick,
@@ -189,7 +196,8 @@ func _center(arena) -> bool:
 			triggered = i
 			t.check(e.id==body.id and e.from.distance_to(body.pos)<12 and e.from.distance_to(arena.origin)>120 and e.target==enemy.serial,
 				"impulse source is the real moving companion at contact")
-			t.check(active(arena,i).size()==1 and active(arena,i)[0].pos==frame.at and frame.track=="action","striking joint and event agree")
+			t.check(active(arena,i).size()==1 and active(arena,i)[0].pos==frame.at and frame.at==body.pos and frame.track=="action","striking joint and event agree")
+			t.check(not frame.over_owner and frame.tint.a==1.0 and view.close_frames.is_empty(),"clear the overlap pass when the actor moves away")
 		if triggered!=-1 and i-triggered<15:
 			if frame.frame not in observed: observed.append(frame.frame)
 			var art: Dictionary = arena.rt.spell.art[0]
