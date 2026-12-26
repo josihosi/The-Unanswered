@@ -38,7 +38,7 @@ const WHEN := {"also_on_cast":"on_cast","when_parent_appears":"on_spawn","first_
 const MODES := {"together":"","cycle_between_casts":"sequence","switch_A_B":"manual","random_per_cast":"seeded"}
 const TRAITS := ["pierce","repeat_on_contact","destructible","grow_as_it_flies","grow_after_hit","grow_when_blocking",
 	"grow_after_collecting","extend_until_miss","faster_after_return","gain_speed_on_wall","in_front","parallel_row",
-	"single_file","smaller","larger","divide_power","delay_briefly","delay_half_second","delay_one_second","three_contacts","clockwise","counterclockwise"]
+	"single_file","smaller","larger","divide_power","delay_briefly","delay_half_second","delay_one_second","three_contacts","clockwise","counterclockwise","cross_only"]
 const LIMITS := ["appearance_only","custom_audio","terrain","world_time","new_controls","persistent_inventory",
 	"unlimited_duration","outside_actor","unsupported_condition","unsupported_action","reduced_count","approximate_motion","slower_recharge"]
 const TIMINGS := ["quick","far","lasting","wide"]
@@ -265,6 +265,7 @@ static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, elem
 	var duration: String = {"quick":"brief","wide":"medium","far":"medium","lasting":"lasting"}[profile]
 	if r.path in ["fly_pause_return","figure_eight","ellipse","visit_defeat_sites","fetch_nearby_loot","fly_into_orbit"] or "on_lap" in events or "on_reclaim" in events or "leave_until_recovered"==r.path: duration = "lasting"
 	var options := []
+	if "cross_only" in a.traits: options.append({"kind":"cross_only"})
 	if r.target in Composer.Options.Geometry.AXIAL:
 		options.append({"kind":"axis_site","where":r.target})
 	if "clockwise" in a.traits and "counterclockwise" in a.traits:
@@ -329,8 +330,8 @@ static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, elem
 	if a.actor=="linked_pair":
 		if a.hero!="nothing" or contact.kind!="touch" or a.copies>2 or "chase_this_actor" in a.foes or "fear_this_object" in a.foes or "push_along_aim" in a.foes or "fling_randomly" in a.foes:
 			return _problem(i,"PAIR_ACTION","A linked_pair is two stationary anchors. Use ordinary foe contact on the line, not a hero utility or shot interception. Choose natural motion.")
-		if a.traits.any(func(v):return v not in ["in_front","delay_half_second","delay_one_second","larger","smaller"]):
-			return _problem(i,"PAIR_TRAIT","The pair arranges itself. Keep in_front, one size or a delay. Each crossing can affect a different enemy.")
+		if a.traits.any(func(v):return v not in ["cross_only","in_front","delay_briefly","delay_half_second","delay_one_second","larger","smaller"]):
+			return _problem(i,"PAIR_TRAIT","The pair arranges itself. Use cross_only for real crossings, in_front, one size or a delay. Each contact can affect a different enemy.")
 		contact.hits = {"quick":1,"wide":3,"far":2,"lasting":2}[profile]
 	if a.actor=="closing_pair" and a.copies==3:
 		return _problem(i,"PAIR_COUNT","A closing pair is always two blades.")

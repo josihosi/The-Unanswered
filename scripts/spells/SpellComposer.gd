@@ -166,7 +166,7 @@ func _contact(node: Dictionary, spec: Dictionary) -> void:
 	if b.get("path",{}).get("kind")=="rebound" and hits<2:
 		_fail("BOUNCE_COUNT","contact.hits","Choose at least two hits for a bounce, or choose homing for one target.")
 		return
-	_rule(node.id,"contact",SUBJECT,[_apply(packet)],uses,opts)
+	_rule(node.id,"cross" if node.get("cross_only",false) else "contact",SUBJECT,[_apply(packet)],uses,opts)
 
 # One appearance decision per reaction. The sketch always owns the main
 # drawing. Parts cannot carry contradictory extra tints or figures.
@@ -199,8 +199,11 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 	if extra.has("code"):
 		_fail(extra.code,"options",extra.hint)
 		return
+	if extra.has("cross_only") and form.kind!="span":
+		_fail("CROSSING","options","Use cross_only on a line between two posts.")
+		return
 	if form.kind=="span":
-		if part.contact.kind!="touch" or extra.keys().any(func(k):return k not in ["delay","only_if","art_extent","choice","push_direction","force","cue","placement","axis_site"]) or extra.get("push_direction",{}).get("basis","away_from_owner")!="away_from_owner":
+		if part.contact.kind!="touch" or extra.keys().any(func(k):return k not in ["delay","only_if","art_extent","choice","push_direction","force","cue","placement","axis_site","cross_only"]) or extra.get("push_direction",{}).get("basis","away_from_owner")!="away_from_owner":
 			_fail("PAIR_ACTION","contact","Choose touch on a single pair. Use an outward impulse or an ordinary effect without attachments.")
 			return
 	if extra.has("choice"):
@@ -585,10 +588,13 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 			return
 		if (marker in ["turn","return"] and not Options.returns(body)) or \
 				(marker=="wall" and not body.has("walls")) or \
-				(marker=="destroyed" and not body.has("vitality")) or \
+				(marker in ["destroyed","wound"] and not body.has("vitality")) or \
 				(marker=="acquire" and not Options.seeks(body)) or \
 				(marker=="catch" and part.contact.kind!="intercept") or \
-				(marker=="hit" and part.contact.kind in ["passive","intercept"]):
+				(marker=="crossing" and not extra.has("cross_only")) or \
+				(marker=="land" and not body.has("flight")) or \
+				(marker=="visited" and not body.has("visits")) or \
+				(marker in ["hit","crossing"] and part.contact.kind in ["passive","intercept"]):
 			_fail("CUE_EVENT","options","Choose an event this body can produce. Spawn and retire work for any body.")
 			return
 	if calls>64 or calls*part.copies>C.ROOT.live:
@@ -629,6 +635,7 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 			_fail("PAIR_REPEATED","copies","Place one pair per cast. Repeated emissions would mix endpoints.")
 			return
 		node.span = part.contact
+		node.cross_only = extra.has("cross_only")
 		return
 	_contact(node,part.contact)
 
@@ -641,10 +648,14 @@ func _span(node: Dictionary) -> void:
 	var link := {"kind":"link","art":pin.art,"life":pin.life,"group":1,
 		"width":10,"span":164,"degree":1,"relation":"both","sense_until":0}
 	if node.has("axis"): link.push_direction = node.axis
+	# A crossing is a payment by the segment, never a hit by either post.
+	if pin.has("cue") and pin.cue.when in ["hit","crossing"]:
+		link.cue = pin.cue
+		pin.erase("cue")
 	_d.bodies.append(link)
 	_rule(node.id,"spawn",{"kind":"near","body":node.id,"order":"nonadjacent","radius":164,"limit":1},
 		[{"kind":"link","body":id,"a":"source","b":"target"}],1)
-	var segment := {"id":id,"count":1}
+	var segment := {"id":id,"count":1,"cross_only":node.cross_only}
 	for field in ["force","condition"]:
 		if node.has(field): segment[field] = node[field]
 	_contact(segment,node.span)

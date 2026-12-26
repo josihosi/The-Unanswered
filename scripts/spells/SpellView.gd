@@ -19,6 +19,7 @@ var last_usec := 0
 var sheets := []
 var poses := {}
 var accents := {}
+var highlights := {}
 var cues := []
 var frames := {}
 var arrivals := 0
@@ -34,21 +35,31 @@ func consume() -> void:
 	if game.stopped:
 		cues.clear()
 		accents.clear()
+		highlights.clear()
+		poses.clear()
+		frames.clear()
 		queue_redraw()
 		return
 	var start := Time.get_ticks_usec()
 	cues = cues.filter(func(f): return f.until > game.tick)
 	for h in poses.keys():
 		if not game.bodies.has(h): poses.erase(h)
+	for id in highlights.keys():
+		if not game.bodies.has(id) or highlights[id].until<=game.tick: highlights.erase(id)
 	for e in game.events:
 		var h: int = e.get("id",0)
 		if e.kind=="spawn":
 			var body: Dictionary = game.d.bodies[e.type-1]
-			if body.has("cue"): accents[h] = body.cue
-		if accents.has(h) and e.kind==accents[h].when:
-			_animate(h,accents[h].pose,15)
-			_cue(accents[h].pattern,e,20)
-		if e.kind=="retire": accents.erase(h)
+			if body.has("cue"): accents[h] = body.cue.merged({"parent":e.parent,"art":body.art})
+			if e.parent and accents.has(e.parent) and accents[e.parent].when=="emit":
+				_react(e.parent,e,accents[e.parent])
+		if accents.has(h):
+			var selected: Dictionary = accents[h]
+			if selected.when==e.kind or (selected.when=="crossing" and e.kind=="hit" and e.get("crossed",false)):
+				_react(h,e,selected)
+		if e.kind=="retire":
+			accents.erase(h)
+			highlights.erase(h)
 		match e.kind:
 			"cast":
 				match game.spell.style.sound:
@@ -63,7 +74,11 @@ func consume() -> void:
 					_animate(partner,"action",12)
 					if game.exists(partner): _cue("rim",{"pos":game.pos(partner)},12)
 			"catch","hit","phase","charge","turn","depart","rebound","copy","wall":
-				if accents.has(h) and e.kind==accents[h].when: continue
+				if accents.has(h) and (e.kind==accents[h].when or e.get("crossed",false) and accents[h].when=="crossing"): continue
+				if e.kind=="hit" and game.exists(h) and game.bodies[h].def.kind=="actor" and e.get("applied",[]).any(func(k):return k in ["push","pull","stun","hold"]):
+					_animate(h,"action",12)
+					_cue("flash",e,9)
+					continue
 				_animate(h,"impact" if e.kind in ["catch","hit"] else "action",9)
 				_cue("flash",e,9)
 			"wet": _cue("rain",e,16)
@@ -99,6 +114,14 @@ func consume() -> void:
 	frames.clear()
 	for b in game.bodies.values():
 		if b.def.kind != "link": frames[b.id] = frame_for(b)
+	for cue in cues:
+		if not cue.has("follow"): continue
+		var carrier: int = cue.follow
+		if frames.has(carrier): cue.pos = frames[carrier].at
+		elif game.exists(carrier): cue.pos = game.pos(carrier)
+		if cue.kind=="trail" and not reduced and (cue.path.is_empty() or cue.path.back()!=cue.pos):
+			cue.path.append(cue.pos)
+			if cue.path.size()>9: cue.path.pop_front()
 	queue_redraw()
 	last_usec = Time.get_ticks_usec()-start
 
@@ -111,7 +134,7 @@ func _animate(h: int, track: String, length: int) -> void:
 func _cue(kind: String, e: Dictionary, length: int, extra := {}) -> void:
 	if not e.has("pos"): return
 	if cues.size() >= 128:
-		if kind == "flash": return
+		if kind == "flash" and not extra.has("trigger"): return
 		cues.pop_front()
 	cues.append({"kind":kind,"pos":e.pos,"until":game.tick+length,"length":length}.merged(extra))
 
@@ -139,6 +162,16 @@ func frame_for(b: Dictionary) -> Dictionary:
 		scale_factor *= 0.6+0.4*(b.barrier/b.def.utility.hp)
 	if b.has("earned_radius") and b.def.kind in ["actor","shot"]:
 		scale_factor *= clampf(b.earned_radius/float(b.def.shape.radius),1,3)
+	var tint := Color.WHITE
+	if highlights.has(b.id):
+		var glow: Dictionary = highlights[b.id]
+		var p := clampf((glow.until-game.tick)/12.0,0.0,1.0)
+		if reduced: p = 0.32
+		match glow.pattern:
+			"flash": tint = Color.WHITE.lerp(Color(2.0,1.9,1.55,1),p)
+			"recolor": tint = Color.WHITE.lerp(Color(0.65,2.0,1.9,1),p)
+			"pulse","swell":
+				if not reduced: scale_factor *= 1.0+(0.38 if glow.pattern=="swell" else 0.19)*sin(p*PI)
 	var at: Vector2 = b.pos
 	# Lift a familiar's portrait out from behind its owner. Only the drawing
 	# and its sockets move. The foot, field and contacts remain at b.pos.
@@ -154,7 +187,7 @@ func frame_for(b: Dictionary) -> Dictionary:
 		var local: Vector2 = (Vector2(xy[0],xy[1])-Vector2.ONE*art.size*0.5)*Vector2(flip,1)*scale_factor
 		sockets[key] = at+local.rotated(angle)
 	return {"at":at,"texture":tile.texture,"track":track,"frame":frame,"flip":flip,"angle":angle,
-		"sockets":sockets,"extent":art.size*scale_factor,"color":Art.PALETTES[art.palette][2]}
+		"sockets":sockets,"extent":art.size*scale_factor,"tint":tint,"color":Art.PALETTES[art.palette][2]}
 
 func _draw() -> void:
 	if game == null or game.stopped: return
@@ -196,8 +229,8 @@ func _sprite(b: Dictionary, frame: Dictionary) -> void:
 		# A ring is already represented by the visible, moving boundary.
 		if b.def.shape.kind=="annulus": return
 	var side: float = frame.extent
-	var tint := Color.WHITE
-	if b.def.get("path",{}).get("kind") == "playback": tint = Color(0.72,0.93,1,0.78)
+	var tint: Color = frame.tint
+	if b.def.get("path",{}).get("kind") == "playback": tint *= Color(0.72,0.93,1,0.78)
 	if b.def.kind == "actor":
 		if at.distance_squared_to(b.pos)>4:
 			draw_dashed_line(at,b.pos,Color(FRIEND,0.85),1.5,4,true)
@@ -326,7 +359,34 @@ func _hop(job: Dictionary) -> void:
 func _draw_cue(cue: Dictionary) -> void:
 	var at: Vector2 = cue.pos
 	var life: float = (cue.until-game.tick)/float(cue.length)
+	if cue.has("ghost") and not reduced and not frames.has(cue.follow) and life>0.55:
+		# Fast one-hit projectiles may retire in the same simulation tick.
+		# A fading last pose marks their true impact without a live collider.
+		var art: Dictionary = game.spell.art[cue.ghost-1]
+		var size: float = art.size*art.scale/100.0
+		var image: Texture2D = sheets[cue.ghost-1].impact[1].texture
+		draw_texture_rect(image,Rect2(at-Vector2.ONE*size*0.5,Vector2.ONE*size),false,Color(1.45,1.38,1.24,(life-0.55)*1.7))
 	match cue.kind:
+		"pulse","recolor","swell":
+			var t := 0.5 if reduced else 1.0-life
+			var color := Color(FRIEND if cue.kind=="recolor" else WARM,0.95*life)
+			var radius := 10.0+(33.0 if cue.kind=="swell" else 19.0)*t
+			draw_arc(at,radius,0,TAU,32,color,3)
+			if cue.kind=="pulse": draw_arc(at,radius*0.64,0,TAU,32,Color(FRIEND,life),1.5)
+		"shatter":
+			var t := 0.4 if reduced else 1.0-life
+			for i in (4 if reduced else 9):
+				var d := Vector2.from_angle(i*TAU/(4 if reduced else 9)+0.17)
+				var m := at+d*(10.0+t*(21.0+(i%3)*8.0))+Vector2.DOWN*(t*t*18.0)
+				var n := d.rotated(t*(2 if i%2 else -3))
+				draw_colored_polygon(PackedVector2Array([m+n*7,m-n*4+n.orthogonal()*3,m-n*3-n.orthogonal()*2]),Color(FRIEND if i%3 else WARM,life))
+		"trail":
+			var path: Array = cue.get("path",[])
+			if path.size()<2 or reduced: draw_arc(at,10,0,TAU,16,Color(FRIEND,life),2)
+			else:
+				for i in range(1,path.size()):
+					var weight := float(i)/path.size()
+					draw_line(path[i-1],path[i],Color(FRIEND,weight*life),2+weight*4)
 		"warning":
 			var bearing: Vector2 = cue.bearing
 			var across := bearing.orthogonal()
@@ -440,3 +500,34 @@ func _state() -> void:
 			_label(pt+Vector2(-4,-22),str(state.end-game.tick),FRIEND)
 	for id in game.immunity:
 		if game.exists(-id): draw_arc(game.pos(-id),19,0,PI,12,WARM,2)
+
+func _react(owner_id: int,e: Dictionary,config: Dictionary) -> void:
+	var payment: String = config.get("requires","any")
+	if payment!="any" and payment not in e.get("applied",[]): return
+	if e.kind=="recovery" and e.get("amount",0)<=0: return
+	var anchor: String = config.get("anchor","impact")
+	var attach := 0
+	var at: Vector2 = e.get("pos",Vector2.ZERO)
+	if anchor=="actor":
+		attach = owner_id
+		at = game.pos(attach) if game.exists(attach) else e.get("actor_at",at)
+	elif anchor=="parent":
+		attach = config.parent
+		if not attach or not game.exists(attach): return
+		at = game.pos(attach)
+	elif anchor=="recipient":
+		if not e.has("recipient_at"): return
+		at = e.recipient_at
+	elif not e.has("pos"): return
+	var length := 12 if config.pattern=="flash" else 20
+	if not config.has("anchor"): length = 20
+	var info := {"trigger":config.when,"source":owner_id,"target":e.get("target",0),
+		"tick":game.tick,"anchor":anchor,"payment":payment}
+	if attach:
+		info.follow = attach
+		if attach==owner_id and config.pattern in ["flash","recolor","swell","pulse"]: info.ghost = config.art
+		if game.exists(attach) and config.pattern in ["flash","recolor","swell","pulse"]:
+			highlights[attach] = {"pattern":config.pattern,"until":game.tick+12}
+	if config.pattern=="trail": info.path = [at]
+	_animate(owner_id,config.pose,15)
+	_cue(config.pattern,{"pos":at},length,info)

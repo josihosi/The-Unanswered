@@ -23,7 +23,12 @@ static func idea(first: Dictionary, then := [], opts := {}) -> Dictionary:
 static func art(count: int, profile := "far", drawing := 1) -> Dictionary:
 	var image: Dictionary = V.sketch({}).figure
 	image.erase("silhouette")
-	return V.selection(profile,count-1,drawing).merged({"appearance":image})
+	image.emphasis = "free"
+	var paint := V.selection(profile,count-1,drawing)
+	paint.erase("flourishes")
+	paint.signals = []
+	for i in count: paint.signals.append({"pattern":"none","when":"effect","anchor":"actor"})
+	return paint.merged({"appearance":image})
 
 static func calls(score: Dictionary, profile := "far", judgments := []) -> Array:
 	var amount: int = 1+score.then.size()

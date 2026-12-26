@@ -18,7 +18,11 @@ const LIFE := [8,16,24]
 const INFLUENCE := {"fear":[36,30,24],"panic":[42,33,24],"charm":[54,42,30],
 	"shrink":[48,36,24],"transfigure":[54,42,30]}
 const ALLY_DAMAGE := 6
-const PATTERNS := ["rain","rays","confetti","ripples"]
+const PATTERNS := ["rain","rays","confetti","ripples","flash","pulse","shatter","recolor","swell","trail"]
+const SIGNALS := ["touch","wound","expiry","emit","land","visited","arrival","crossing","recovery","exchange","pursuit",
+	"dash","recoil","glide","evade","steer","grapple","backtrack","divert"]
+const ANCHORS := ["actor","impact","recipient","parent"]
+const PAYMENTS := ["damage","slow","stun","panic","charm","hold","fear","shrink","transfigure","push","pull","burn"]
 
 static func phase() -> Dictionary:
 	return {"age":C._enum(AGES),"motion":C._enum(PHASES)}
@@ -28,6 +32,10 @@ static func guidance() -> Dictionary:
 
 static func cue() -> Dictionary:
 	return {"when":C._enum(MARKERS),"pattern":C._enum(PATTERNS),"pose":C._enum(["action","impact"])}
+
+static func signal_shape() -> Dictionary:
+	return {"when":C._enum(MARKERS+SIGNALS),"pattern":C._enum(PATTERNS),"pose":C._enum(["action","impact"]),
+		"anchor":C._enum(ANCHORS),"requires":C._enum(["any"]+PAYMENTS)}
 
 static func walls() -> Dictionary:
 	return {"bounces":C._enum([0,1,2,3,4]),"gain":C._enum([0,15,30]),"reset":C._enum(["cast","hit"])}
@@ -50,7 +58,7 @@ static func schema(avoid := []) -> Dictionary:
 		"vitality":{"hp":C._enum(LIFE)},
 		"choice":{"mode":C._enum(Choices.MODES.filter(func(m):return m!="seeded" or "random" not in avoid))},
 		"only_if":{"test":C._enum(Choices.FOE+Choices.GENERAL),"on":C._enum(["create","hit"])},
-		"cue":cue()
+		"cue":cue(),"cue_at":signal_shape(),"cross_only":{}
 	}.merged(Utility.options())
 	if "movement" in avoid:
 		for kind in Utility.DRIVES: variants.erase(kind)
@@ -65,7 +73,7 @@ static func schema(avoid := []) -> Dictionary:
 static func group(items: Array) -> Dictionary:
 	var result := {}
 	for raw in items:
-		var key: String = raw.kind
+		var key: String = "cue" if raw.kind=="cue_at" else raw.kind
 		var value: Dictionary = raw.duplicate(true)
 		value.erase("kind")
 		if key=="then":
@@ -133,8 +141,13 @@ static func validate(record: Variant, base: Dictionary, key: String) -> Dictiona
 		if not record.only_victim is bool or not record.only_victim or plain.kind in ["link","point"]:
 			return {"code":"VICTIM_LOCK"}
 	if record.has("cue"):
-		error = C._check(C._object(cue()),record.cue,"cue")
+		var located: bool = record.cue is Dictionary and record.cue.has("anchor")
+		error = C._check(C._object(signal_shape() if located else cue()),record.cue,"cue")
 		if not error.is_empty(): return error
+		if located:
+			if record.cue.requires!="any" and record.cue.when not in ["hit","crossing"]: return {"code":"CUE_PAYMENT"}
+			if record.cue.when=="crossing" and record.kind!="link": return {"code":"CUE_LINK"}
+			if record.cue.anchor=="recipient" and record.cue.when not in ["hit","crossing","touch"]: return {"code":"CUE_RECIPIENT"}
 	if record.has("utility"):
 		error = C._check(C._kind(Utility.options()),record.utility,"utility")
 		if not error.is_empty(): return error

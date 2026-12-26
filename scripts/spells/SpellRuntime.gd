@@ -381,6 +381,11 @@ func resolve(item: Dictionary) -> void:
 		# from this body is never a substitute for that first subject.
 		if not b.has("first_foe"): b.first_foe = item.subject
 		e.first_foe = b.first_foe
+	# A physical touch is separate from a paid hit. At most one
+	# non-executable presentation marker per instance, even on immunity.
+	if item.event in ["contact","enter"] and not e.gate and item.subject<0 and not b.has("touched") and b.def.get("cue",{}).get("when")=="touch":
+		b.touched = true
+		record("touch",{"id":h,"pos":item.pos,"target":-item.subject,"recipient_at":pos(item.subject),"actor_at":b.pos})
 	var before_hits: int = b.get("paid_hits",0)
 	dispatch(e)
 	if not exists(h): return
@@ -422,6 +427,7 @@ func finish() -> void:
 				publish(event(b,"miss",0,b.pos))
 			if tick>=b.end:
 				if monitor: monitor.note(b.id,"expired")
+				if b.def.get("cue",{}).get("when")=="expiry": record("expiry",{"id":b.id,"pos":b.pos})
 				publish(event(b, "expire", 0, b.pos))
 		elif b.get("outside", false) or b.get("wall_end",false): retire(b.id)
 	_drain()

@@ -1,0 +1,252 @@
+extends RefCounted
+## An applied effect is a receipt from the resolver. The matching animation
+## is a read-only consumer of that receipt, never a trigger for more power.
+const W := preload("res://tests/Weaving.gd")
+const A := preload("res://tests/ArenaCase.gd")
+const M := preload("res://scripts/spells/WishMeasure.gd")
+const Witness := preload("res://scripts/spells/ActionWitness.gd")
+const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
+const Weave := preload("res://scripts/prayer/Weave.gd")
+const V := preload("res://tests/CompositionSamples.gd")
+var t
+
+static func fx(when: String,kind: String,at := "actor") -> Dictionary:
+	return {"when":when,"pattern":kind,"anchor":at}
+
+static func measured(plan: Dictionary, signals: Array, profile := "far") -> Dictionary:
+	var calls := W.calls(plan,profile)
+	calls[1][1].signals = signals
+	return {"compact":calls}
+
+static func checked(plan: Dictionary, signals: Array, profile := "far") -> Dictionary:
+	var p := Weave.start(plan,"typed",Compiler.blank(),{},0,{})
+	if not p.ok: return p
+	var art: Dictionary = W.art(signals.size(),profile)
+	art.signals = signals
+	return Weave.illustrate(art,p.plan,p.draft,1,{})
+
+static func active(arena, stamp: int) -> Array:
+	return arena.wm.spell_view.cues.filter(func(c):return c.get("tick",-1)==stamp)
+
+func _limits() -> void:
+	var plan := W.idea(W.part("shot","straight_at_enemy",["damage","panic"]))
+	var checked_fx := checked(plan,[fx("second_enemy_effect","flash")])
+	var plain := checked(plan,[fx("effect","none")])
+	t.check(checked_fx.ok and plain.ok,"priced signal "+str(checked_fx.feedback.get("code","")))
+	if not checked_fx.ok or not plain.ok: return
+	var changed: Dictionary = checked_fx.review.data
+	var base: Dictionary = plain.review.data
+	t.check(changed.mechanics==base.mechanics and changed.bounds==base.bounds and changed.draw_key==base.draw_key and changed.id!=base.id,"cosmetic timing keeps budget, branch rolls and mechanics")
+	var cue: Dictionary = changed.effective.bodies[0].cue
+	t.check(cue.when=="hit" and cue.requires=="panic" and cue.anchor=="actor","require the selected successful status")
+	for patch in [{"when":"script"},{"requires":"infinite"},{"anchor":"anywhere"},{"pattern":"file"},{"arbitrary":"unsafe"}]:
+		var forged: Dictionary = checked_fx.draft.duplicate(true)
+		forged.bodies[0].cue.merge(patch,true)
+		t.check(not Compiler.compile(forged,true).has("spell"),"recompiled cue rejects "+str(patch))
+	var unsupported := checked(plan,[fx("hurt","shatter")])
+	t.check(unsupported.ok and unsupported.feedback.not_shown.size()==1 and "appearance_only" in unsupported.plan.actions.cannot_do and
+		not unsupported.draft.bodies[0].has("cue"),"no invented wounds or silent visual substitution")
+	var altered := plan.duplicate(true)
+	altered.first.traits = ["cross_only"]
+	var result := Weave.start(altered,"typed",Compiler.blank(),{},0,{})
+	t.check(not result.ok or result.plan.has("alternative"),"non-links cannot quietly grant a crossing")
+	var plain_child := W.part("shot","straight_at_enemy",["damage"])
+	var parent := W.part("living_helper","stay_here",["damage"])
+	var shared := W.part("shot","straight_at_enemy",["copy_parent_attack"])
+	var moved := W.part("shot","straight_at_enemy",["carry_parent_attack"])
+	var free := [fx("effect","none"),fx("effect","none")]
+	var a := checked(W.idea(parent,[W.after("half_second_later",shared)]),free)
+	var b := checked(W.idea(parent,[W.after("half_second_later",moved)]),free)
+	var c := checked(W.idea(parent,[W.after("half_second_later",plain_child)]),free)
+	t.check(a.ok and b.ok and c.ok,"three equivalent attack expressions compile")
+	if a.ok and b.ok and c.ok:
+		var copy: Dictionary = a.review.data
+		var transfer: Dictionary = b.review.data
+		t.check(copy.mechanics==c.review.data.mechanics and copy.bounds==c.review.data.bounds,"copy pays same maximum as two explicit attacks")
+		t.check(transfer.bounds.damage>0 and copy.bounds.damage>transfer.bounds.damage and
+			copy.bounds.power>transfer.bounds.power,"carrying moves the payment instead of duplicating it")
+		print("CHARGES duplicate=",copy.bounds.power," move=",transfer.bounds.power," damage=",copy.bounds.damage,"/",transfer.bounds.damage)
+
+func _hit(arena) -> bool:
+	for boss in [false,true]:
+		var first := W.part("shot","straight_at_enemy",["damage","panic"])
+		if not await arena.begin("effect/payment-"+str(boss),measured(W.idea(first),[fx("second_enemy_effect","flash")])): return false
+		var enemy = arena.unit(1,Vector2(155,0),180.0,boss)
+		var flashes := []
+		for tick in 31:
+			await arena.step()
+			for item in active(arena,tick):
+				if item.kind!="flash": continue
+				flashes.append(tick)
+				var hit: Dictionary = arena.events("hit").back()
+				t.check(item.source==hit.id and item.target==enemy.serial and item.payment=="panic" and item.pos==hit.actor_at,
+					"flash at actual carrier on successful panic")
+				var frame: Dictionary = arena.wm.spell_view.frames.get(item.source,{})
+				t.check(not frame.is_empty() and frame.track=="impact" and frame.tint.r>1.0,"live actor highlights its pixels in the hit pose")
+		t.check(arena.ticks("hit").size()==1 and enemy.hp<180 and flashes==arena.ticks("panic") and
+			flashes.size()==(0 if boss else 1),"a damage receipt alone cannot fake panic "+str(flashes))
+		print("EFFECT immune=",boss," paid=",arena.ticks("hit")," panic=",arena.ticks("panic")," flash=",flashes)
+		await arena.finish()
+		t.check(arena.wm.spell_view.highlights.is_empty(),"highlight lifetime ends")
+	return true
+
+func _transfer(arena) -> bool:
+	for transfer in [true,false]:
+		var first := W.part("living_helper","stay_here",["slow"])
+		var child := W.part("shot","straight_at_enemy",["carry_parent_attack" if transfer else "copy_parent_attack"])
+		var offer := W.idea(first,[W.after("half_second_later",child)])
+		var request := measured(offer,[fx("emit","pulse"),fx("effect","shatter","recipient")])
+		if not await arena.begin("effect/dispatch-"+str(transfer),request): return false
+		var near = arena.unit(1,Vector2(15,0))
+		var far = arena.unit(2,Vector2(180,0))
+		arena.rt.monitor = Witness.new()
+		var effects := []
+		for tick in 57:
+			if tick==20: arena.place(1,Vector2(-315,0),false)
+			await arena.step()
+			for item in active(arena,tick):
+				effects.append([tick,item.kind])
+				if item.kind=="pulse":
+					var launch: Dictionary = arena.events("spawn").back()
+					t.check(launch.type==2 and launch.parent==item.source and launch.tick==tick and arena.wm.spell_view.frames[item.source].track=="action",
+						"source animation on the child's actual birth")
+				if item.kind=="shatter":
+					var hit: Dictionary = arena.events("hit").back()
+					t.check(item.source==hit.id and item.target==far.serial and item.pos==hit.recipient_at and item.tick==hit.tick,
+						"child's receipt owns the target animation")
+		var ids: Array = arena.events("slow").map(func(e):return e.target)
+		t.check(ids==([far.serial] if transfer else [near.serial,far.serial]),"carrier identity, original and remote targets "+str(ids))
+		t.check(effects.size()==2 and effects[0]==[30,"pulse"] and effects[1][0]>30 and effects[1][1]=="shatter","deferred attack and recipient feedback "+str(effects))
+		print("DISPATCH moved=",transfer," slow=",arena.ticks("slow")," cues=",effects)
+		await arena.finish()
+	return true
+
+func _thread(arena) -> bool:
+	for crosses in [false,true]:
+		var pair := W.part("line_between_posts","between_hero_and_closest_enemy",["slow"],{"traits":["cross_only"]})
+		var plan := W.idea(pair)
+		var request := measured(plan,[fx("crossing","ripples","recipient")],"lasting")
+		if not await arena.begin("effect/cross-"+str(crosses),request): return false
+		arena.rt.monitor = Witness.new()
+		var target = arena.unit(1,Vector2(250,0))
+		await arena.step()
+		var placed: Array = arena.events("placed")
+		if placed.size()!=2: return false
+		var x: float = (placed[0].pos.x+placed[1].pos.x)*0.5-arena.origin.x
+		arena.place(1,Vector2(x+15,0),false)
+		for i in 4: await arena.step()
+		t.check(arena.events("hit").is_empty(),"touching the edge does not cross")
+		arena.place(1,Vector2(x+(-16 if crosses else 3),0))
+		await arena.step()
+		var signals := active(arena,arena.rt.tick)
+		t.check(signals.size()==int(crosses) and arena.ticks("slow").size()==int(crosses),"only crossing pays or signals "+str(signals))
+		if crosses and not signals.is_empty():
+			t.check(signals.front().target==target.serial and signals.front().source==arena.events("hit").front().id and
+				signals.front().kind=="ripples" and arena.events("hit").front().crossed,"the live segment owns the crossing")
+		await arena.finish()
+		var compared := M.assess(arena.game.book.design.reading,arena.rt.monitor.result(),[1])
+		t.check(compared.unconfirmed.is_empty()==crosses,"physical transition measured "+str(compared))
+	return true
+
+func run(runner):
+	t = runner
+	_limits()
+	var arena := A.new(t)
+	if not await _hit(arena): return false
+	if not await _transfer(arena): return false
+	if not await _thread(arena): return false
+	if not await _center(arena): return false
+	if not await _lifecycle(arena): return false
+	return await _travel(arena)
+
+static func strike() -> Dictionary:
+	var plan := W.idea(W.part("living_helper","chase_nearest_enemy",["repel_from_object"]),[],{"core":"capsule"})
+	var cast := measured(plan,[fx("effect","pulse")])
+	cast.compact[1][1].appearance = {"aspect":"tall","palette":"rose","motion":"walk","emphasis":"long_neck","details":[
+		V.detail("head","ellipse","front_top","breathe","accent"),
+		V.detail("limb","capsule","front_bottom","extend","glow"),
+		V.detail("eye","ellipse","face","blink","dark","small"),
+		V.detail("tail","fork","back","sway","accent","small")]}
+	return cast
+
+func _center(arena) -> bool:
+	if not await arena.begin("effect/actor-gesture",strike()): return false
+	var enemy = arena.unit(1,Vector2(225,-65))
+	var triggered := -1
+	var observed := []
+	var moving := false
+	var limb_moved := false
+	for i in 58:
+		await arena.step()
+		var view = arena.wm.spell_view
+		if arena.targets(1).is_empty(): continue
+		var body: Dictionary = arena.targets(1)[0]
+		if body.def.kind!="actor": continue
+		var frame: Dictionary = view.frames[body.id]
+		if frame.track=="walk": moving = true
+		for e in arena.rt.events:
+			if e.kind!="push": continue
+			triggered = i
+			t.check(e.id==body.id and e.from.distance_to(body.pos)<12 and e.from.distance_to(arena.origin)>120 and e.target==enemy.serial,
+				"impulse source is the real moving companion at contact")
+			t.check(active(arena,i).size()==1 and active(arena,i)[0].pos==frame.at and frame.track=="action","striking joint and event agree")
+		if triggered!=-1 and i-triggered<15:
+			if frame.frame not in observed: observed.append(frame.frame)
+			var art: Dictionary = arena.rt.spell.art[0]
+			var layers: Dictionary = Weave.D.Layout.Raster.raster(art).tracks
+			if layers.action[frame.frame].pixels!=layers.action[0].pixels: limb_moved = true
+	t.check(moving and triggered>0 and observed.size()==4 and limb_moved and enemy.global_position.distance_to(arena.origin)>249,
+		"walking body, moving pixels on actual impact and real knockback "+str([moving,triggered,observed,limb_moved]))
+	print("CONTACT tick=",triggered," frames=",observed," impulse_px=",arena.rt.stats.displacement)
+	await arena.finish()
+	# The same contact animation can be authored on a weapon or a trap.
+	for shape in ["swing","disk"]:
+		var first := W.part(shape,"own_gesture" if shape=="swing" else "stay_here",["repel_from_object"])
+		var request := measured(W.idea(first),[fx("first_enemy_effect","recolor","actor")])
+		if not await arena.begin("effect/"+shape,request): return false
+		arena.unit(1,Vector2(48,0))
+		var frames := []
+		for i in 45:
+			await arena.step()
+			for item in active(arena,i):
+				t.check(item.kind=="recolor" and item.payment=="push" and item.source==arena.events("push").back().id,
+					"same paid effect "+shape)
+				frames.append(i)
+		t.check(frames==arena.ticks("push") and frames.size()==1 and arena.rt.stats.displacement>0,
+			"same reaction on "+shape+" "+str(frames))
+		await arena.finish()
+	return true
+
+func _lifecycle(arena) -> bool:
+	for branch in ["hurt","destroyed","expiry"]:
+		var plan := W.idea(W.part("living_helper","stay_here",["slow"],{"traits":["destructible"]}))
+		if not await arena.begin("effect/life-"+branch,measured(plan,[fx(branch,"shatter")],"quick")): return false
+		var enemy = arena.unit(1,Vector2(19,0))
+		enemy.damage_timer = 0
+		enemy.damage = 0 if branch=="expiry" else 8
+		var markers := []
+		for i in 55:
+			await arena.step()
+			for item in active(arena,i): markers.append(item.tick)
+		var expected := [1,31] if branch=="hurt" else [31] if branch=="destroyed" else [48]
+		t.check(markers==expected and arena.ticks("destroyed").size()==(0 if branch=="expiry" else 1),"finite lifetime and early death differ "+str([branch,markers]))
+		await arena.finish()
+	return true
+
+func _travel(arena) -> bool:
+	for marker in ["launch","arrival","touch"]:
+		var plan := W.idea(W.part("shot","arc_then_land",["slow"]))
+		var signal_fx := fx(marker,"trail" if marker=="launch" else "swell")
+		if not await arena.begin("effect/flight-"+marker,measured(plan,[signal_fx])): return false
+		arena.unit(1,Vector2(240,0))
+		var markers := []
+		var length := 0
+		for tick in 88:
+			await arena.step()
+			for item in active(arena,tick): markers.append(item.tick)
+			for item in arena.wm.spell_view.cues:
+				if item.kind=="trail": length = maxi(length,item.path.size())
+		t.check(markers==([0] if marker=="launch" else arena.ticks("land")) and markers.size()==1,"flight cue clock "+str([marker,markers,arena.ticks("land")]))
+		if marker=="launch": t.check(length==9,"bounded recent trail "+str(length))
+		await arena.finish()
+	return true

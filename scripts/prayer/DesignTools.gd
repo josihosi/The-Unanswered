@@ -443,17 +443,7 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 	if name=="compose_action":
 		if not plan.has("actions") or plan.has("behavior"): return _reject({"code":"PHASE"})
 		var parts := Actions.translate(plan.actions,args.profile,args.element,args.get("appearances",[]),args.flourishes)
-		if parts.has("code"): return _reject(parts)
-		# The ordinary schema, compiler and budget independently recheck
-		# the complete expansion, including any new child drawings.
-		var staged := edit(draft,plan,revision,"compose",parts.merged({"drawing":args.drawing}),prior)
-		if staged.ok:
-			staged.plan.profile = args.profile
-			staged.plan.profiles.erase(args.profile)
-			staged.plan.execution = args.duplicate(true)
-			staged.feedback.erase("compiled")
-			staged.feedback.cannot_do = plan.actions.cannot_do
-		return staged
+		return finish_action(draft,plan,revision,args,parts,prior)
 	if name=="retune_action":
 		if not plan.get("retune",false) or not args.profile in plan.get("profiles",[]): return _reject({"code":"PHASE"})
 		var revision_plan := plan.duplicate(true)
@@ -606,3 +596,17 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 		verified.hints = Intent.hints({"interactions":missing})
 		verified.next = "These interactions do not match the compiled forms and triggers. Keep the parts that work. Correct the missing interaction in compose if available. Otherwise offer the closest playable version with omissions."
 	return {"ok":true,"draft":result.draft,"review":result.spell,"plan":state,"feedback":verified}
+
+# All compact editors finish through the same graph and budget pass.
+static func finish_action(draft: Dictionary, plan: Dictionary, revision: int, args: Dictionary, parts: Dictionary, prior: Dictionary) -> Dictionary:
+	if parts.has("code"): return _reject(parts)
+	# The ordinary schema, compiler and budget independently recheck
+	# the complete expansion, including any new child drawings.
+	var staged := edit(draft,plan,revision,"compose",parts.merged({"drawing":args.drawing}),prior)
+	if staged.ok:
+		staged.plan.profile = args.profile
+		staged.plan.profiles.erase(args.profile)
+		staged.plan.execution = args.duplicate(true)
+		staged.feedback.erase("compiled")
+		staged.feedback.cannot_do = plan.actions.cannot_do
+	return staged

@@ -142,7 +142,10 @@ static func apply(engine, root: Dictionary, e: Dictionary, target: int, payload:
 				elif loss.applied>0: engine.observe(-payload,"share")
 		elif not engine.reserve(root, "applications"): return
 	if engine.stopped or not engine.world.valid(): return
-	if total>0: engine.observe(-payload,"damage")
+	var applied := []
+	if total>0:
+		engine.observe(-payload,"damage")
+		applied.append("damage")
 	if p.leech and total > 0 and engine.exists(e.source):
 		var gain := floori(total * p.leech / 10.0)
 		var bank: Dictionary = engine.bodies[e.source].banks
@@ -156,7 +159,9 @@ static func apply(engine, root: Dictionary, e: Dictionary, target: int, payload:
 			var effect := Graph.named(p.effects, kind)
 			if effect.is_empty(): continue
 			var result := _apply_status(engine, root, receipt, target, effect, origin, payload)
-			if result>0 and kind!="burn": engine.observe(-payload,kind,e.source)
+			if result>0:
+				applied.append(kind)
+				if kind!="burn": engine.observe(-payload,kind,e.source)
 			accepted = accepted or result > 0
 			threshold = threshold or result == 2
 	if accepted:
@@ -206,7 +211,8 @@ static func apply(engine, root: Dictionary, e: Dictionary, target: int, payload:
 			body.boost = 0
 			engine.record("reset_speed",{"id":e.source,"pos":receipt.pos,"speed":body.def.path.speed})
 		engine.record("hit", {"id": e.source, "target": -target, "pos": receipt.pos, "amount": total,
-			"payload": payload, "ordinal": e.ordinal, "leg": e.leg, "packet": packet, "element": p.element})
+			"payload": payload, "ordinal": e.ordinal, "leg": e.leg, "packet": packet, "element": p.element,
+			"applied":applied,"recipient_at":impact_site,"actor_at":body.get("pos",receipt.pos),"crossed":e.name=="cross"})
 		engine.publish(receipt)
 		if threshold:
 			var change := receipt.duplicate()

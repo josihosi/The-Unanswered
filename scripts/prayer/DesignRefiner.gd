@@ -34,18 +34,18 @@ static func schema(handle: int, composition: Dictionary, motif: Dictionary, coun
 
 static func _option(part: Dictionary, key: String) -> Variant:
 	for option in part.options:
-		if option.kind==key:
+		if option.kind==key or key=="cue" and option.kind=="cue_at":
 			var fields: Dictionary = option.duplicate(true)
 			fields.erase("kind")
 			return fields
 	return null
 
 static func _set_option(part: Dictionary, key: String, value: Variant) -> void:
-	var old: int = part.options.find_custom(func(item):return item.kind==key)
+	var old: int = part.options.find_custom(func(item):return item.kind==key or key=="cue" and item.kind=="cue_at")
 	if value==null:
 		if old!=-1: part.options.remove_at(old)
 	else:
-		var row := {"kind":key}.merged(value.duplicate(true))
+		var row := {"kind":"cue_at" if key=="cue" and value.has("anchor") else key}.merged(value.duplicate(true))
 		if old==-1: part.options.append(row)
 		else: part.options[old] = row
 
