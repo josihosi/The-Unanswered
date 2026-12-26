@@ -27,6 +27,20 @@ static func _implement(art: Dictionary,sketch: Dictionary,key: String,step: int)
 	var end := _index(sketch,["edge","jaw","head","appendage","crest","tail","ornament","effect"])
 	var stem := _index(sketch,["shaft"])
 	var grip := _index(sketch,["grip"])
+	# A face or other broad core with a separate top piece is
+	# not itself a handle. Let the end widen without erasing the body,
+	# converting a head into fringe, or splitting an authored pair.
+	if stem<0 and grip<0 and (sketch.details.any(func(d):return d.role=="head") or
+			(end>0 and sketch.details[end-1].place.ends_with("_pair"))):
+		if sketch.aspect in ["round","broad","wide"]:
+			_box(root,0,2,18-step,14-step)
+		for i in sketch.details.size():
+			var d: Dictionary = sketch.details[i]
+			var p: Dictionary = art.parts[i+1]
+			if d.role=="shell" and d.place=="top":
+				_box(p,0,-7,21-step,5)
+				p.turn = 0
+		return true
 	# A hanging accent has a different axis from a grip and working end.
 	# Retain the broad core instead of flattening it to a handle.
 	if end>0 and stem<0 and grip<0 and sketch.details[end-1].place in ["top","bottom"]:
@@ -163,7 +177,7 @@ static func _panel(art: Dictionary, sketch: Dictionary, key: String, step: int) 
 	_stroke(base)
 	# Facets can describe the finish on a solid. Preserve the requested
 	# outer cut and aspect. The explicit facets primitive remains a panel.
-	if key=="facets" and base.shape in ["diamond","rectangle","trapezoid"]:
+	if key=="facets" and base.shape in ["diamond","rectangle","trapezoid","wedge","taper","triangle","drop"]:
 		var dims := Vector2i(22,22)
 		if sketch.aspect in ["wide","slender","broad"]: dims = Vector2i(26,17)
 		if sketch.aspect in ["tall","upright"]: dims = Vector2i(17,26)
@@ -178,7 +192,7 @@ static func _panel(art: Dictionary, sketch: Dictionary, key: String, step: int) 
 				_box(p,(7 if p.x>=0 else -7),0,6,9)
 		return true
 	if key=="flared" and sketch.aspect in ["wide","slender","broad"] and _index(sketch,["grip","shaft"])>0:
-		var end := _index(sketch,["edge","effect"])
+		var end := _index(sketch,["edge","effect","appendage"])
 		if end>0 and sketch.details[end-1].shape=="flared":
 			# Keep an end-mounted flare facing out along the chosen axis.
 			_box(base,-1,0,16-step,8)
@@ -195,8 +209,25 @@ static func _panel(art: Dictionary, sketch: Dictionary, key: String, step: int) 
 				p.turn = (p.turn+8)%16
 			return true
 	var dims: Vector2i = SPANS[key]
+	# Emphasis is a contour constraint, not a fixed-size stamp. Leave
+	# space for the chosen outer features, especially negative space.
+	if sketch.aspect in ["tall","upright"]:
+		dims = Vector2i(14 if sketch.aspect=="upright" else 17,24)
+	elif sketch.aspect in ["wide","broad","slender"]:
+		dims.y = mini(dims.y,{"broad":18,"wide":15,"slender":10}[sketch.aspect])
+		if key=="splayed": dims.y = maxi(19,dims.y)
+		if key=="open_bars": dims.y = maxi(17,dims.y)
+	elif sketch.aspect=="compact":
+		dims = Vector2i(16,16)
+	if key=="lobes":
+		if sketch.details.any(func(d):return d.place=="bottom"): dims.y = mini(15,dims.y)
+		if sketch.details.any(func(d):return d.place=="side_pair"): dims.x = mini(17,dims.x)
 	base.shape = key
 	var shift := 2 if key in ["open_bars","flared"] and _index(sketch,["crest","head"])>0 else 0
+	if key=="lobes" and sketch.details.any(func(d):return d.place=="bottom"): shift = -3
+	if key=="lobes" and sketch.silhouette in ["crescent","arc","ring"]:
+		# A lobed finish should not fill in a requested opening.
+		base.shape = sketch.silhouette
 	_box(base,0,shift,dims.x-2*step,dims.y-2*step)
 	var head := _index(sketch,["head"])
 	for id in sketch.details.size():
@@ -209,7 +240,14 @@ static func _panel(art: Dictionary, sketch: Dictionary, key: String, step: int) 
 			_box(p,2 if p.mirror=="part" else 1,0,2,2)
 			continue
 		p.parent = 1
-		if key=="crossbar" and input.role=="head":
+		if key=="lobes" and input.place=="bottom":
+			_box(p,3 if input.role=="effect" and input.shape=="drop" else 0,12-step,
+				mini(p.w,10),mini(p.h,7))
+			p.z = -1
+		elif key=="lobes" and input.place=="side_pair":
+			_box(p,10,0,9-step,mini(p.h,7))
+			p.z = -1
+		elif key=="crossbar" and input.role=="head":
 			_stroke(p)
 			_box(p,0,-8,8,7)
 			p.z = 2
@@ -254,7 +292,15 @@ static func fit(art: Dictionary,sketch: Dictionary,key: String,step: int) -> boo
 			_box(root,0,0,span,span)
 			if key=="ring": root.shape = "ring"
 			if key=="curved_strip" and root.shape not in ["arc","crescent"]: root.shape = "crescent"
-			if key=="round_core": root.shape = "ellipse"
+			if key=="round_core" and root.shape not in ["lobes","ellipse"]: root.shape = "ellipse"
+			if key=="curved_strip" and sketch.aspect in ["slender","wide"]:
+				_box(root,0,0,23-step,10 if sketch.aspect=="slender" else 15)
+			if key=="ring":
+				var rim := _index(sketch,["edge"])
+				if rim>0 and sketch.details[rim-1].place in ["front","back"]:
+					_box(root,-1 if art.parts[rim].x>0 else 1,0,20-step,20-step)
+				elif _index(sketch,["ornament"])>0:
+					_box(root,0,0,15-step,15-step)
 		"radiating":
 			var edge := _index(sketch,["effect","tail","crest"])
 			if edge<0: return false

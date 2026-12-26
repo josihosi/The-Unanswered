@@ -89,8 +89,37 @@ func _landmarks(t) -> void:
 	t.check(tool.tracks.action[1].sockets.emit[0]>tool.tracks.action[0].sockets.emit[0] and
 		tool.tracks.action[1].sockets.grip==tool.tracks.action[0].sockets.grip,"extend the active end on the action frame without moving the grip")
 
+func _assembly(t):
+	var panels := {}
+	for aspect in ["upright","slender","round"]:
+		var face: Dictionary = V.sketch("invoke","lobes","still","copper").figure
+		face.aspect = aspect
+		var fit := Layout.layout(face,"lobes")
+		var limits: Array = fit.silhouette.bounds
+		panels[aspect] = Vector2i(limits[2]-limits[0],limits[3]-limits[1])
+	t.check(panels.upright.y>panels.upright.x and panels.slender.x>panels.slender.y and
+		absi(panels.round.x-panels.round.y)<4,"one contour respects three requested proportions")
+	var roles := [V.detail("head","ellipse","top","breathe"),V.detail("eye","rectangle","eye_pair","blink","dark"),
+		V.detail("crest","taper","horn_pair","sway","glow","normal","up"),V.detail("limb","capsule","feet_pair","stride")]
+	var sketch: Dictionary = V.sketch("invoke","ellipse","walk","amber",roles).figure
+	var before := sketch.duplicate(true)
+	var rig := Layout.layout(sketch,"legs")
+	var p: Array = rig.drawing.parts
+	t.check(p[2].parent==2 and p[3].parent==2 and p[4].parent==1 and p[3].mirror=="part",
+		"eyes and paired crown follow their head while feet follow the torso")
+	t.check(p[3].y<0 and p[4].y>0 and not rig.compact and before==sketch,"preserve relative height and input data")
+	var cut: Dictionary = V.sketch("invoke","wedge","bank","jade",[V.detail("shell","facets","center","still")]).figure
+	var face := Layout.layout(cut,"facets")
+	t.check(face.drawing.parts[0].shape=="wedge","do not replace a directional cut by a rectangular panel")
+	var bar: Dictionary = V.sketch("invoke","capsule","still","gold",[V.detail("head","ellipse","top","breathe"),
+		V.detail("crest","fringe","top","sway"),V.detail("appendage","line","side_pair","extend")]).figure
+	var cap := Layout.layout(bar,"fringed_end")
+	t.check(cap.drawing.parts[1].shape=="ellipse" and cap.drawing.parts[2].shape=="fringe" and
+		cap.drawing.parts[3].mirror=="part","accent around a face must not reshape the head or erase reflected limbs")
+
 func run(t):
 	_landmarks(t)
+	_assembly(t)
 	var contours := {}
 	var art := figures().merged(surfaces())
 	for key in art:

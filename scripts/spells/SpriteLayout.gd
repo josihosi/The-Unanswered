@@ -65,7 +65,7 @@ static func _dimensions(d: Dictionary, fit: int) -> Vector2i:
 	if d.shape in ["arc","fork","ring","crescent","star"]: span.y = maxf(span.y,span.x*0.84)
 	var width := roundi(span.x*scale)
 	var height := roundi(span.y*scale)
-	var minimum := 5 if d.shape in ["ring","arc","star","fork","chevron"] else 3
+	var minimum := 5 if d.shape in ["ring","arc","star","fork","chevron"] or d.shape in Raster.Tiles.PARTS else 3
 	return Vector2i(clampi(width,minimum,19),clampi(height,minimum,16))
 
 static func _turn(d: Dictionary, v: Vector2) -> int:
@@ -110,6 +110,15 @@ static func _span(sketch: Dictionary) -> Vector2i:
 	if sketch.silhouette in ["line","taper","wedge"] and sketch.aspect=="wide": base.y -= 2
 	if sketch.silhouette in ["ring","crescent","arc"]: base.y = maxi(base.y,13)
 	if sketch.silhouette=="capsule" and base.x==base.y: base += Vector2i(2,-1)
+	if sketch.aspect in ["upright","tall"] and sketch.details.any(func(d):return d.place=="center" and d.role in ["effect","ornament","shell"]):
+		# Reserve a face for a central mark, even if one edge also has a handle.
+		base.x = maxi(base.x,12)
+		if sketch.silhouette=="rectangle": base.y = mini(base.y,18)
+	if sketch.silhouette in ["splayed","open_bars","crossbar"]:
+		# Keep narrow gaps between prongs or rails at pixel scale.
+		base.x = maxi(19,base.x)
+		base.y = maxi(14,base.y)
+		open_x = mini(2,open_x)
 	base.x -= mini(maxi(base.x-9,0),open_x)
 	base.y -= mini(maxi(base.y-9,0),open_y)
 	return base
@@ -165,87 +174,151 @@ static func _figure(sketch: Dictionary, slots: Array, fit: int) -> Dictionary:
 # The ordinary layout remains available if a requested combination clips
 # or occludes another joint in any of the action or recoil frames.
 static func _articulate(art: Dictionary, sketch: Dictionary, key: String, step: int) -> void:
-	if key not in ["free","paired_wings","legs","long_tail","curved_strip"]: return
+	if key not in ["free","paired_wings","legs","long_tail","curved_strip","round_core","fringed_end","lobes","upright"]: return
 	var face := -1
-	var paired := key=="paired_wings"
+	var wings := false
 	var feet := false
+	var high := false
+	var forelimbs := false
 	for i in sketch.details.size():
 		var part: Dictionary = sketch.details[i]
 		if part.role=="head" and not part.place.ends_with("_pair"): face = i
-		if part.role=="wing" and part.place.ends_with("_pair"): paired = true
+		if part.role=="wing" and part.place.ends_with("_pair"): wings = true
 		if part.role=="limb" and part.place in ["feet_pair","lower_pair"]: feet = true
+		if part.role in ["limb","appendage"] and part.place in ["side_pair","upper_pair"]: forelimbs = true
+		if part.place=="horn_pair" or (part.place=="top" and part.role=="crest"): high = true
 	if face<0: return
 	var root: Dictionary = art.parts[0]
 	var head: Dictionary = art.parts[face+1]
 	var landmark: Dictionary = sketch.details[face]
-	var top: bool = landmark.place=="top" or (key=="paired_wings" and landmark.place=="front" and
-		sketch.details.any(func(d):return d.role=="wing" and d.place.ends_with("_pair")))
+	var top: bool = landmark.place in ["top","face"]
 	var side := -1 if landmark.place.begins_with("back") else 1
-	var size := clampi(roundi(10*WEIGHT[landmark.size]),8,12)-step
+	var size := clampi(roundi(11*WEIGHT[landmark.size]),9,14)-step
+	var wide: bool = sketch.aspect in ["wide","slender","broad"]
+	var narrow: bool = sketch.aspect in ["tall","upright"]
 	if top:
-		root.y = 2
+		# Divide the vertical budget between the crown, face, torso and
+		# stance. A short, wide torso is distinct from a vertical one.
+		root.y = 3 if not feet or high else 1
+		root.w = (14 if wide else (8 if narrow else 12)) if wings else (18 if wide else 15)
+		if forelimbs: root.w = mini(root.w,13)
+		root.h = (10 if wide else 14) if feet else (14 if wide else 16)
 		head.x = 0
-		head.y = -9
+		head.y = (-4 if high else -7)-root.y
 	elif landmark.place in ["front","front_top","back","back_top"]:
-		head.x = side*(9-step)-root.x
-		head.y = -3 if feet or landmark.place.ends_with("_top") else -1
+		root.x = -3*side
+		if feet: root.y = -1
+		head.x = side*(7-step)-root.x
+		head.y = -3 if feet or high or landmark.place.ends_with("_top") else -1
+		# Leave room for a profile without turning a directional face
+		# into a forward-facing mask.
+		size = mini(size,11)
 	else: return
 	head.w = size
-	head.h = size-1
+	head.h = size-1 if not high else mini(9,size-1)
 	head.travel = mini(1,head.travel)
-	if feet: root.y = -1 if not top else 1
+	# A turn applied to the whole head would rotate its children as
+	# well. Use an upright facial plane for round symmetric shapes.
+	if head.shape in ["ellipse","capsule","rectangle","trapezoid","diamond"]: head.turn = 0
 	for i in sketch.details.size():
 		var d: Dictionary = sketch.details[i]
 		var p: Dictionary = art.parts[i+1]
+		var attached: bool = i>face and head.turn==0
+		if attached and (d.place=="horn_pair" or (d.role=="crest" and d.place=="top")):
+			p.parent = face+2
+			p.x = maxi(3,size/2-1) if p.mirror!="none" else 0
+			p.y = -head.h/2
+			p.w = (8 if d.size=="large" else 7)-step
+			p.h = 7 if d.shape in ["crescent","arc"] else 4
+			if p.mirror=="none":
+				p.h = 10
+			p.z = 1
+			p.travel = mini(1,p.travel)
+			p.swing = mini(1,p.swing)
+			continue
 		match d.role:
 			"eye":
 				if i<face or d.place not in ["eye_pair","face"]: continue
 				p.parent = face+2
 				p.w = 3
-				p.h = 3
-				p.x = 2 if p.mirror!="none" else side
+				p.h = 4 if size>=10 else 3
+				p.x = clampi(size/4,2,3) if p.mirror!="none" else side
 				p.y = 0
 				p.z = 4
+			"jaw":
+				if not attached or d.place!="face": continue
+				p.parent = face+2
+				p.x = 0 if top else side*4
+				p.y = 3
+				p.w = 7
+				p.h = 5
+				p.z = 3
 			"wing":
-				if not paired or p.mirror=="none": continue
-				p.turn = 14 if top else 15
+				if p.mirror=="none": continue
+				# A diagonal shoulder, a horizontal pair and a low wing
+				# have different spans, even with the same primitive.
+				p.turn = 14 if d.place=="upper_pair" else (2 if d.place=="lower_pair" else 0)
 				p.x = 9-step
-				p.y = -2 if top else -6
-				p.w = 12-step
-				p.h = 8-step
+				p.y = -3 if top else -5
+				p.w = (11 if d.size in ["large","huge"] else 9)-step
+				p.h = (8 if d.shape in ["flared","plume","splayed"] else 7)-step
 				p.z = -2
 				p.travel = 2-step if p.pose=="flap" else 0
 				p.swing = 1 if p.pose!="still" else 0
-			"limb":
-				if d.place not in ["lower_pair","feet_pair"]: continue
-				p.x = 5
-				p.y = 8-step
-				p.turn = 3 if d.direction in ["auto","out"] else p.turn
-				p.w = 10-step
-				p.h = 5 if p.shape in ["segments","splayed"] else 4
-				p.swing = mini(1,p.swing)
-				p.travel = mini(2-step,p.travel)
-				p.z = -1
-			"ornament","crest":
-				if top and d.place=="top":
-					p.x = 0
-					p.y = -14+step
-					p.w = 10-step
-					p.h = 4
-					p.z = 3
-					p.turn = 0
-					p.travel = 0
-					p.swing = 0
+			"limb","appendage":
+				if d.place in ["lower_pair","feet_pair"]:
+					p.x = clampi(root.w/3,3,6)
+					p.y = 9-root.y-step
+					p.turn = 3 if d.direction in ["auto","out"] else p.turn
+					p.w = (9 if high else 10)-step
+					p.h = 5 if p.shape in ["segments","splayed","line"] else 4
+					p.swing = mini(1,p.swing)
+					p.travel = mini(2-step,p.travel)
+					p.z = -1
+				elif d.place in ["upper_pair","side_pair"]:
+					p.x = 9-step
+					p.y = -3 if d.place=="upper_pair" else 0
+					p.w = (10 if d.size in ["large","huge"] else 8)-step
+					p.h = 6
+					p.swing = mini(1,p.swing)
+					p.travel = mini(1,p.travel)
 			"shell":
-				if d.place in ["center","back"] and (feet or paired):
-					p.x = -3*side
+				if d.place in ["center","back"] and (feet or wings or high):
+					p.x = -4*side if d.place=="back" else 0
 					p.y = 0
-					p.w = 13-step
-					p.h = 10-step
+					p.w = mini(14,root.w-3)-step
+					p.h = mini(11,root.h-2)-step
 					p.z = 1
-	if top and paired:
-		root.w = 10
-		root.h = 14
+			"tail":
+				if d.place=="bottom":
+					p.y = 10-root.y
+					p.w = mini(8,p.w)
+					p.travel = mini(1,p.travel)
+				if d.place=="back":
+					p.x = -10*side-root.x
+					p.y = -1
+					p.w = 9-step
+					p.h = 7
+					p.swing = mini(1,p.swing)
+					p.travel = mini(1,p.travel)
+
+# The middle of an arc or a crescent contains no surface. Use the
+# shoulder of the cut to seat structural accents. Preserve empty space
+# between the tips and do not turn particles into a solid fill.
+static func _seat(art: Dictionary) -> void:
+	var root: Dictionary = art.parts[0]
+	if root.turn or root.shape not in ["crescent","arc"]: return
+	for p in art.parts.slice(1):
+		if p.parent!=1 or p.role=="eye": continue
+		if root.shape=="arc":
+			if p.y>0 and p.shape=="line": p.y = 1
+		elif p.x>0:
+			if p.role=="wing" and p.mirror!="none":
+				p.x = mini(p.x,7)
+				p.y = -roundi(root.h*0.35)
+			elif p.role=="appendage" and absi(p.y)<3:
+				p.y = -roundi(root.h*0.32)
+				p.x = mini(p.x,roundi(root.w*0.31))
 
 static func _inlay(art: Dictionary, sketch: Dictionary) -> void:
 	# Preserve an outer border around the identifying mark. A large
@@ -323,6 +396,7 @@ static func layout(sketch: Dictionary, emphasis := "free") -> Dictionary:
 		if preferred and not preload("res://scripts/spells/SpriteEmphasis.gd").fit(art,sketch,emphasis,fit): continue
 		if not preferred and fit<2: _inlay(art,sketch)
 		if fit<2: _articulate(art,sketch,emphasis if preferred else "free",fit)
+		if fit<2: _seat(art)
 		var image := Raster.raster(art)
 		if image.has("code"): continue
 		var positions := []
