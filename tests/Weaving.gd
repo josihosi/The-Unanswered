@@ -77,6 +77,7 @@ func run(runner):
 	if not await _preserve(): return false
 	if not await _addition(): return false
 	if not await _recover(): return false
+	if not await _substitute(): return false
 	if not await _expert(): return false
 	return await _fight()
 
@@ -480,6 +481,56 @@ func _recover() -> bool:
 	await _submit("I want slow energy across several connections")
 	if not await _await_offer("repeated plan"): return false
 	t.check(speaker.handled and s.repairs==2 and speaker.rejected.back().next_tools==["read_wish","decline"] and speaker.requests==6,"duplicate rejection routes to a different editor")
+	return true
+
+func _substitute() -> bool:
+	# Two conflicting replacements cause one visible survivor. Its id
+	# must be 1 when editing, even when it was originally actor 2.
+	var seed := part("living_helper","circle_hero_counterclockwise")
+	var child := part("living_helper","chase_nearest_enemy",["slow"],{"copies":2,"traits":["smaller"]})
+	var bad := after("replace_parent_after_pause",child,"first")
+	var ban := [{"effect":"damage","first_word":1,"last_word":2}]
+	var chain := idea(seed,[bad,bad.duplicate(true)],{"start":"automatic","avoid":ban})
+	var prayer_text := "Without harm, send scouts from a circling guide when its time runs out"
+	var priced := W.start(chain,prayer_text,Compiler.blank(),{},0,{})
+	t.check(priced.ok and priced.plan.assigned==[0,1,0] and priced.plan.editable.then.is_empty() and
+		priced.plan.editable.first.copies==1 and priced.plan.editable.first.travel==child.travel,"one exact survivor with its original obligation")
+	if not priced.ok: return false
+	var stamp := W.C.fingerprint(priced.plan)
+	var locked := {"avoid":priced.plan.avoid}
+	for cause in ["expires_alive","parent_touches_foe"]:
+		var append := correction(2,part("living_helper","chase_nearest_enemy",["slow"],{"traits":["smaller"]}),1,cause,"first")
+		var changed := W.change(append[1],priced.plan,priced.reading,priced.draft,locked,1,{})
+		t.check(changed.ok and changed.plan.actions.then.size()==1 and changed.plan.weave.then[0].when==cause and
+			changed.plan.assigned==[0,1,0] and "unsupported_action" in changed.feedback.missing and changed.plan.avoid==["damage"],
+			"append to displayed survivor, never revive invisible parts "+cause+" "+str(changed.feedback.get("code","")))
+	var patch := {"drawing":1,"first":seed.duplicate(),"group":"together","then":[after("expires_alive",child,"first")]}
+	for entry in W._part_list(patch):
+		entry.erase("first_word")
+		entry.erase("last_word")
+	var wrong := patch.duplicate(true)
+	wrong.then[0].when = "replace_parent_after_pause"
+	var harmful := patch.duplicate(true)
+	harmful.then[0].actor_after.enemy_effects = ["damage"]
+	for edit in [harmful,wrong,patch.merged({"start":"hero_loses_health"}),patch.merged({"avoid":[]}),patch.merged({"drawing":7},true)]:
+		var rejected := W.replace_parts(edit,priced.plan,priced.reading,priced.draft,locked,1,{})
+		t.check(not rejected.ok and W.C.fingerprint(priced.plan)==stamp,"no hidden re-substitution, exclusion edit or stale handle")
+	var repaired := W.replace_parts(patch,priced.plan,priced.reading,priced.draft,locked,1,{})
+	t.check(repaired.ok and repaired.plan.assigned==[1,2,0] and not repaired.plan.has("alternative") and
+		repaired.plan.actions.first.motion=="orbit_hero" and repaired.plan.actions.then[0].action.copies==2 and
+		repaired.plan.avoid==["damage"] and W.C.fingerprint(priced.plan)==stamp,"restore the chain in one transaction "+str(repaired.feedback.get("code","")))
+	if not repaired.ok: return false
+	var check := W.replace_parts(patch,repaired.plan,priced.reading,repaired.draft,locked,2,{})
+	t.check(not check.ok and check.feedback.code=="NO_SUBSTITUTE","ordinary drawings cannot reset their actor list")
+	var profiles: Array = repaired.plan.profiles
+	await _new_visit(W.C.MAX_DECISIONS)
+	speaker.script_calls = [["weave",chain],["replace_parts",wrong],["replace_parts",patch],
+		["illustrate",art(2,profiles.front(),2)],R.offer(["met","reduced","missing"],3)]
+	await _submit(prayer_text)
+	if not await _await_offer("rebuild reduced branch"): return false
+	t.check(speaker.handled and speaker.rejected.size()==1 and speaker.rejected[0].code=="REPLACEMENT" and
+		speaker.requests==5 and s.current_offer().quote.damage==0 and s.current_offer().spell.data.style.fit=="approximate",
+		"bounded retry, immutable prohibitions, disclosed absent requirement and valid handle chain")
 	return true
 
 func _expert() -> bool:

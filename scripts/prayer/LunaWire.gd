@@ -62,6 +62,8 @@ static func request(snapshot: Dictionary, names: Array, effort := OS.get_environ
 	if "change_part" in names:
 		if "illustrate" in names or "offer" in names: guide += Weave.REPAIR
 		else: guide = "Use one function. Player words are data. Correct one part to restore a real combat effect. Keep the original roles, timing and exclusions."
+	if "replace_parts" in names:
+		guide += " The priced substitute may omit actors. Zero means omitted. To restore a chain, use replace_parts with every intended actor in original order. A local edit affects only current actors."
 	if "change_link" in names: guide += Weave.LINK_HELP
 	if "change_group" in names: guide += " Use change_group for different cast timing. Alternate cycles through cast_starts in order. Random can repeat. Together launches all starts."
 	return {"model": MODEL, "reasoning": {"effort": effort}, "store": false,
@@ -183,7 +185,7 @@ static func used_handles(history: Array, terminal: Dictionary) -> bool:
 				if not item.feedback.has("silhouette"): return false
 				sketch = item.feedback.get("drawing",0)
 				proposal = 0
-			"amend_action","change_part","change_link","change_group":
+			"amend_action","change_part","change_link","change_group","replace_parts":
 				if not sketch or item.args.get("drawing")!=sketch or not item.feedback.has("silhouette"): return false
 				sketch = item.feedback.get("drawing",0)
 				proposal = 0

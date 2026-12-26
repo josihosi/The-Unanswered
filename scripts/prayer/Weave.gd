@@ -93,11 +93,12 @@ const REPAIR := " Correct a wrong action before illustration if possible. Use ch
 const LINK_HELP := " Check links before drawing. Declares is the raw attack, applies is its owner after transfer. Use change_link to fix both paths and the event together. Parent_born starts both at once. Replace retires the source after 0.8s or on touch. Use stay_here for a motionless stage. Transform_enemy changes the foe."
 const SIGNALS := ["effect","first_enemy_effect","second_enemy_effect","launch","touch","emit","hurt","destroyed","expiry","arrival","crossing","block","retrieve","wall","return"]
 const FX := preload("res://scripts/spells/SpellOptions.gd")
-const NAMES := ["weave","expert","illustrate","change_part","change_link","change_group"]
+const NAMES := ["weave","expert","illustrate","change_part","change_link","change_group","replace_parts"]
 const DESCRIPTIONS := {
 	"weave":"Choose the first actor, then up to three triggered actions. Keep the defining interaction.",
 	"expert":"Open detailed tools for connections, paired gates, custom timing or state.",
 	"illustrate":"Draw actors in order. Test the requested profile in combat.",
+	"replace_parts":"Replace the entire substitute in one edit. Supply every actor and edge in original phrase order. Remove duplicate edges. Omitted end slots stay unassigned. Original start, requirements and prohibitions remain locked.",
 	"change_part":"Correct one actor or cause. Preserve the original requirements. Test it again.",
 	"change_group":"Change which listed cast_starts launch together or one per cast. Detach only the listed simultaneous children. Keep each branch's follow-ups. This consumes the one correction.",
 	"change_link":"Edit an existing source and child together, keeping both actors and their effects. Use keep for every correct choice. Test the new order."}
@@ -158,9 +159,10 @@ static func schema(name: String, s: Dictionary, wire := false) -> Dictionary:
 	match name:
 		"expert":
 			return C._object({"editor":_about(C._enum(["graph","precision"]),"Graph for connections, pulses and custom timing. Precision for paired gates, shared state or replaying a previous cast.")})
-		"weave":
-			var first := _part(end,true,avoid,false)
-			var later := _part(end,true,avoid,true)
+		"weave","replace_parts":
+			var initial := name=="weave"
+			var first := _part(end,initial,avoid,false)
+			var later := _part(end,initial,avoid,true)
 			var defs := _factor(first,later) if wire else {}
 			var edge := C._object(parent.merged({"actor_after":later}))
 			var span := {"first_word":{"$ref":"#/$defs/first_word"},"last_word":{"$ref":"#/$defs/last_word"}} if wire else _cite(end)
@@ -170,6 +172,9 @@ static func schema(name: String, s: Dictionary, wire := false) -> Dictionary:
 				"group":_about(C._enum(GROUP.keys().filter(func(k):return "random" not in avoid or k!="random_one_each_cast")),"Together launches all roots. Alternate cycles in order, random can repeat, choose is a manual toggle. For these give 2–4 cast starts including part 1 (exactly 2 for manual). Attach each follow-up to its own start."),
 				"avoid":_about(C._list(C._object(span.merged({"effect":C._enum(D.Evidence.AVOID)})),3,0),"Only explicit prohibitions. Otherwise []."),
 				"missing":_about(C._list(C._object(span.merged({"limit":C._enum(A.LIMITS)})),4,0),"Only a real limitation of the chosen design. Leave [] when supported.")})
+			if not initial:
+				var fields: Dictionary = result.properties
+				result = C._object({"drawing":C._enum([handle]),"first":first,"then":fields.then,"group":fields.group})
 			if wire: result["$defs"] = defs
 			return result
 		"change_part":
@@ -516,7 +521,7 @@ static func _cost_hint(score: Dictionary, failure: Dictionary, draft: Dictionary
 static func _representation(score: Dictionary, proposed: Dictionary, sketch: Dictionary, request: Dictionary,
 		draft: Dictionary, requirements: Dictionary, revision: int, prior: Dictionary, repairing: bool) -> Dictionary:
 	var assigned := []
-	for i in request.facts.essential.size(): assigned.append(i+1)
+	for i in request.facts.essential.size(): assigned.append(i+1 if i<=sketch.then.size() else 0)
 	var result := D.edit(draft,requirements,revision,"sketch_action",sketch,prior)
 	# Evaluate an explicit, priced counterproposal locally. Never change
 	# the cited obligations. No provider round is spent correcting sockets,
@@ -550,8 +555,9 @@ static func _representation(score: Dictionary, proposed: Dictionary, sketch: Dic
 	var feedback: Dictionary = result.feedback
 	if not proposal.is_empty():
 		state.alternative = proposal
+		state.editable = _editable_score(state)
 		feedback.counteroffer = proposal
-		feedback.next = "A smaller option has been priced. The original facts are still required. Illustrate to test this substitute or change one part to restore the missing action."
+		feedback.next = "A smaller option has been priced. Illustrate to test it or replace_parts to resubmit all actors and their connections. Keep the original requirements."
 	else:
 		feedback.next = "Use illustrate to choose the art and send this plan to trials. Change a part only for a material mismatch."
 	feedback.activation = START.find_key(state.trigger)
@@ -740,11 +746,60 @@ static func _addition(plan: Dictionary, score: Dictionary, next: Dictionary, rea
 	if extra.is_empty(): return {}
 	return {"part":i+1,"requires":extra,"tests":C.freeze(tests)}
 
+# The editor must operate on exactly what the model sees. Keep the
+# original input for attribution and for a complete resubmission only.
+# A compact actor can have inherited effects and no longer have a parent.
+# Only enable a local edit if this declaration expands to the priced graph.
+static func _editable_score(plan: Dictionary) -> Dictionary:
+	if not plan.actions.then.is_empty(): return {}
+	var id: int = plan.assigned.find(1)
+	if id<0: return {}
+	var live: Dictionary = plan.weave.duplicate(true)
+	var saved: Dictionary = plan.actions.first
+	var item: Dictionary = _part_list(live)[id]
+	item.erase("parent_attack")
+	item.copies = saved.copies
+	item.enemy_effects = saved.foes.map(func(k):return IMPACT.find_key(k))
+	item.traits = saved.traits.filter(func(k):return k in MODS)
+	item.support = "none" if saved.hero=="nothing" else BENEFIT.find_key(saved.hero)
+	live.first = item
+	live.then = []
+	live.start = START.find_key(plan.trigger)
+	live.group = GROUP.find_key(plan.actions.cast_parts)
+	if not _guard("weave",live,{}).is_empty(): return {}
+	var expansion := _expand(live)
+	if not expansion.ok or expansion.sketch.first!=saved: return {}
+	return live
+
+static func replace_parts(args: Variant, plan: Dictionary, reading: Dictionary, draft: Dictionary,
+		requirements: Dictionary, revision: int, prior: Dictionary) -> Dictionary:
+	if not plan.has("alternative"): return _error("NO_SUBSTITUTE","Only a priced substitute can be rebuilt.")
+	var error := _guard("replace_parts",args,{"handle":plan.handle,"avoid":plan.avoid})
+	if not error.is_empty(): return error
+	var score: Dictionary = plan.weave.duplicate(true)
+	var spans := _part_list(score)
+	for key in ["first","then","group"]: score[key] = args[key].duplicate(true) if key!="group" else args[key]
+	var items := _part_list(score)
+	for i in items.size():
+		var cite: Dictionary = spans[mini(i,spans.size()-1)]
+		items[i].first_word = cite.first_word
+		items[i].last_word = cite.last_word
+	var expansion := _expand(score)
+	if not expansion.ok: return expansion
+	var proposed: Dictionary = expansion.sketch
+	if proposed.first==plan.actions.first and proposed.then==plan.actions.then and proposed.cast_parts==plan.actions.cast_parts:
+		return _error("UNCHANGED","The substitute already performs those actions. Test it and disclose its limits.")
+	# Same price, same evidence and no second automatic substitution.
+	var result := _representation(score,expansion,proposed,reading,draft,requirements,revision,prior,true)
+	if result.ok: result.plan.amended = true
+	return result
+
 static func change(args: Variant, plan: Dictionary, reading: Dictionary, draft: Dictionary,
 		requirements: Dictionary, revision: int, prior: Dictionary) -> Dictionary:
 	var error := _guard("change_part",args,{"handle":plan.handle,"parts":1+plan.actions.then.size()})
 	if not error.is_empty(): return error
-	var score: Dictionary = plan.weave.duplicate(true)
+	var score: Dictionary = plan.get("editable",plan.weave).duplicate(true)
+	if score.is_empty(): return _error("REBUILD","Use replace_parts for this substitute. Supply all actors and edges.")
 	var items := _part_list(score)
 	var index: int = args.part-1
 	if index>items.size(): return _error("PART","Replace a supplied actor or append the next actor.")
@@ -766,9 +821,18 @@ static func change(args: Variant, plan: Dictionary, reading: Dictionary, draft: 
 	var proposal := expansion.sketch as Dictionary
 	if proposal.first==plan.actions.first and proposal.then==plan.actions.then:
 		return _error("UNCHANGED","The same action is already priced. Keep the current version and disclose remaining gaps.")
+	var trimmed: bool = plan.has("alternative") and 0 in plan.assigned
+	if trimmed: proposal.cannot_do = plan.actions.cannot_do.duplicate()
 	var result := _representation(score,expansion,proposal,reading,draft,requirements,revision,prior,true)
 	if result.ok:
 		result.plan.amended = true
+		if trimmed:
+			# An append adds a new actor. It cannot grant a discarded
+			# obligation to the survivor by silently renumbering the facts.
+			result.plan.assigned = plan.assigned.duplicate()
+			result.feedback.assigned = result.plan.assigned
+			result.plan.actions.adjusted_by = plan.actions.adjusted_by
+			return result
 		var addition := _addition(plan,score,result.plan,reading,index)
 		if not addition.is_empty(): result.plan.addition = addition
 	return result

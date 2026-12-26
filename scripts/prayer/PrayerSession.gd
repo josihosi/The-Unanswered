@@ -370,7 +370,7 @@ func submit(raw: String) -> bool:
 	if mode=="counter" and selected>=0: _plan = _offer_plans[selected].duplicate(true)
 	elif mode=="reshape": _plan = book.design.duplicate(true)
 	if mode in ["counter","reshape"]:
-		for key in ["assigned","observations","reading","direct","weave","transfers","alternative","relation"]: _plan.erase(key)
+		for key in ["assigned","observations","reading","direct","weave","transfers","alternative","editable","relation"]: _plan.erase(key)
 	_page = "design" if not _plan.is_empty() or draft.cast.is_empty() else "edit"
 	if mode=="counter": _pending_change = text
 	if mode in ["reply","continue"] and not _resume.is_empty():
@@ -419,7 +419,8 @@ func _surface(left: int) -> Dictionary:
 			elif left>=2 and not _plan.profiles.is_empty():
 				options.append("illustrate")
 			if not _attempted_fix and not _plan.get("amended",false) and left>=3:
-				options.append("change_part")
+				if not _plan.has("editable") or not _plan.editable.is_empty(): options.append("change_part")
+				if _plan.has("alternative"): options.append("replace_parts")
 				# Before illustration leave room to re-test the original
 				# drawing if the proposed sequence cannot be demonstrated.
 				if (left>=4 or "offer" in options) and not Weave.links(_plan).is_empty():
@@ -532,12 +533,15 @@ func _next() -> void:
 			request.context.cast_starts = menu.cast_starts
 			if not menu.detach_from_parent.is_empty(): request.context.detach_from_parent = menu.detach_from_parent
 			request.groups = menu.groups
-		if not _plan.get("alternative",{}).is_empty(): request.context.substitute = _plan.alternative.changes
+		if _plan.has("alternative"):
+			request.context.substitute = {"changes":_plan.alternative.changes,"original_failure":_plan.alternative.original_failure,
+				"original_to_current":_plan.assigned,"zero":"omitted"}
+			if "change_part" in _legal: request.context.substitute.current_first = _plan.editable.first
 		if _plan.has("trial"):
 			request.context.tested_proposal = _plan.handle
 			if mode=="continue":
 				request.context.checked = _plan.observations
-				request.context.actors = _plan.weave
+				request.context.actors = _plan.get("editable",_plan.weave)
 	if "weave" in _legal or request.get("direct",false):
 		request.context.arena = {"wave":_context.next_wave,"boss":_context.boss,
 			"party":"One hero, ordinary weapons, one spell slot. Bring other helpers in this same spell.",
@@ -620,7 +624,7 @@ func _complete(ticket: Dictionary, reply: Dictionary) -> void:
 		_feedback(reply,{"ok":true,"draft":draft,"feedback":{"ok":true,"section":_page}})
 		return
 	var prior_plan := _plan.merged(_requirements,true) if reply.name in ["sketch","sketch_action"] else _plan
-	var direct_edit: bool = reply.name in ["change_part","change_link","change_group"]
+	var direct_edit: bool = reply.name in ["change_part","change_link","change_group","replace_parts"]
 	var correcting: bool = (direct_edit or reply.name=="amend_action") and _plan.has("behavior") and not _reading.is_empty() and _start_draft!=draft
 	if correcting and not direct_edit: _attempted_fix = true
 	var result: Dictionary
@@ -631,6 +635,8 @@ func _complete(ticket: Dictionary, reply: Dictionary) -> void:
 			_protect()
 			_context.locked = _reading
 			wish_read.emit(_reading.facts.duplicate(true))
+	elif reply.name=="replace_parts":
+		result = Weave.replace_parts(args,_plan,_reading,draft,_requirements,revision,book.history)
 	elif reply.name=="change_part":
 		result = Weave.change(args,_plan,_reading,draft,_requirements,revision,book.history)
 	elif reply.name=="change_link":
@@ -649,7 +655,7 @@ func _complete(ticket: Dictionary, reply: Dictionary) -> void:
 		# once if the existing turn still covers a trial and an offer.
 		_attempted_fix = result.ok or _rejected_edit or result.feedback.get("code")=="UNCHANGED"
 		if not result.ok: _rejected_edit = true
-	if result.ok and (correcting or reply.name in ["change_link","change_group"]):
+	if result.ok and (correcting or reply.name in ["change_link","change_group","replace_parts"]):
 		_retained = {"draft":draft,"plan":_plan,"requirements":_requirements.duplicate(true),"gaps":_checked_gaps,
 			"evidence":_evidence.duplicate(true),"history_size":_transcript.size()}
 	if not comparison.is_empty(): result.comparison = comparison
@@ -734,7 +740,7 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 			if reply.name=="precision_cast": _context.previous_launch = _previous_launch(false)
 			if result.has("plan"):
 				_plan = result.plan
-				if reply.name in ["sketch","sketch_action","accept_adjustment","amend_action","weave","change_part","change_link","change_group"]: _lock_intent(_plan)
+				if reply.name in ["sketch","sketch_action","accept_adjustment","amend_action","weave","change_part","change_link","change_group","replace_parts"]: _lock_intent(_plan)
 				_page = "design"
 			_record_evidence(reply,feedback)
 	else:
@@ -784,12 +790,12 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 			if repairs>=3 or previous.get("name","")=="weave" and previous.args==reply.args:
 				_advanced = "graph"
 				feedback.hint = feedback.get("hint","")+" The plan failed again. Use the detailed editor to preserve those relationships."
-		if reply.name in ["change_part","change_link","change_group"] and not _attempted_fix and turn_limit-decisions>=3:
+		if reply.name in ["change_part","change_link","change_group","replace_parts"] and not _attempted_fix and turn_limit-decisions>=3:
 			feedback.drawing = _plan.handle
 			if _plan.has("trial"): feedback.proposal = _plan.handle
 			var advice := " One retry. Keep the declared attack. Correct the linked paths and event together." if feedback.get("code")=="IMPACT_SOURCE" and "change_link" in _surface(turn_limit-decisions).names else " One retry. Change the invalid selection or keep the current drawing."
 			feedback.hint = feedback.get("hint","")+advice
-		elif reply.name in ["amend_action","change_part","change_link","change_group"] and _plan.has("trial") and draft!=_start_draft:
+		elif reply.name in ["amend_action","change_part","change_link","change_group","replace_parts"] and _plan.has("trial") and draft!=_start_draft:
 			feedback.proposal = _plan.handle
 			feedback.hint = "The tested proposal is intact. Offer that proposal now with honest limitations."
 		if reply.name in ["compose_action","illustrate"] and _limitation in ["NO_PAYOFF","OUTLIER","UNPAID_BANK"] and _plan.has("profiles"):
@@ -800,7 +806,7 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 			feedback.hint = C.HINTS[feedback.code]
 		if reply.name=="present" and feedback.get("code")!="INCOMPLETE": _page = "edit"
 	decision_complete.emit(reply.name,feedback.get("code","OK"))
-	if result.ok and reply.name in ["sketch_action","accept_adjustment","amend_action","weave","change_part","change_link","change_group"]:
+	if result.ok and reply.name in ["sketch_action","accept_adjustment","amend_action","weave","change_part","change_link","change_group","replace_parts"]:
 		# Only the game's normalized, closed action facts. Never include
 		# raw model arguments, drawings, supplied identifiers or player text.
 		action_preview.emit({"revision":revision,"trigger":_plan.trigger,"choices":_plan.actions.cast_parts,
@@ -836,7 +842,7 @@ func _record_evidence(reply: Dictionary, feedback: Dictionary) -> void:
 	# Keep only accepted reference edges. A new sketch starts a fresh proof.
 	var item := {"id":reply.id,"name":reply.name,"model":reply.get("model",""),"args":{},"feedback":{"ok":true}}
 	match reply.name:
-		"amend_action","change_part","change_link","change_group":
+		"amend_action","change_part","change_link","change_group","replace_parts":
 			item.args.drawing = reply.args.drawing
 			item.feedback.drawing = feedback.drawing
 			item.feedback.silhouette = feedback.silhouette
