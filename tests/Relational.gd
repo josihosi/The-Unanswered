@@ -9,7 +9,56 @@ func run(runner) -> bool:
 	_doses()
 	_regions()
 	_swap_form()
+	_release()
 	return true
+
+func _release() -> void:
+	for when in ["half_second_later","after_one_whole_orbit"]:
+		var timed: bool = when=="half_second_later"
+		var first := V.part("shot","approach_then_circle_foe")
+		var next := [V.after(when,V.part("disk","stay_here",["slow"],{"traits":["larger"]}))]
+		var q := W.start(V.idea(first,next),"Timing",V.Compiler.blank(),{},0,{})
+		t.check(q.ok and not q.plan.has("alternative"),"direct timer and full winding")
+		if not q.ok: continue
+		var fact: Dictionary = W.compact("weave",q.feedback).actors[1]
+		t.check(("165 degrees" in fact.get("timing",""))==timed and (fact.begins=="after_360_degrees")!=timed,"show the actual timing constraint")
+		var p := _compile(first,next,"far")
+		if p.is_empty(): continue
+		for lost in [false,true]:
+			if lost and timed: continue
+			var world := World.new()
+			world.add(9,world.caster+Vector2(166,-18),400)
+			var rt := Runtime.new(p.review,world)
+			rt.monitor = Monitor.new()
+			var angle := 0.0
+			var last := Vector2.ZERO
+			var child := -1
+			var orbit := -1
+			var degrees := -1.0
+			var paid := -1
+			for tick in 153:
+				if tick==36 and lost: world.foes.erase(9)
+				if world.foes.has(9): world.foes[9].pos.y += 0.12
+				rt.step(tick==0)
+				for b in rt.bodies.values():
+					if b.type==1 and not b.approach and world.foes.has(9):
+						var ray: Vector2 = b.pos-world.foes[9].pos
+						if last.length()>0.1: angle += last.angle_to(ray)
+						last = ray
+				for e in rt.events:
+					if e.kind=="orbit": orbit = tick
+					if e.kind=="spawn" and e.type==2:
+						child = tick
+						degrees = rad_to_deg(angle)
+					if e.kind=="slow": paid = tick
+			t.check(not rt.fault and orbit>1,"real approach")
+			if lost:
+				t.check(child<0 and paid<0,"no effect after losing the moving pivot, even if the timer elapsed")
+			else:
+				t.check(paid>child and child>orbit and (child==30 if timed else child>60),"separate actual release times and consequence")
+				t.check((degrees>0 and degrees<166) if timed else degrees>=359.9,"measured signed sweep "+str(degrees))
+				print("RELEASE ",when," acquired=",orbit," release=",child," slow=",paid," degrees=",degrees)
+			rt.stop()
 
 func _swap_form() -> void:
 	for move_first in [false,true]:

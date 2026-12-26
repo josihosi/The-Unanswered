@@ -164,7 +164,9 @@ func _wire(opening: Dictionary) -> void:
 			t.check(art_fields.first_actor_art.properties.has("silhouette") and
 				art_fields.keys().find("first_actor_art")<art_fields.keys().find("later_actors_art") and
 				art_fields.signals.minItems==2,"draw front actor before successor and request two signal slots")
-	var hint := W.hint({"code":"NO_TRIGGER_FOE"})
+	var invalid := W.start(idea(part("disk","chase_struck_enemy_then_return_to_hero",["damage"])),"Input",Compiler.blank(),{},0,{})
+	t.check(not invalid.ok and invalid.feedback.field=="first.travel","refuse a reference that needs a parent at launch")
+	var hint: String = invalid.feedback.hint
 	t.check("chase_hit_then_return_to_hero" in hint and "chase_hit_then_return_to_launch" in hint,"keep both reachable turns on repair")
 	for home in ["hero","launch"]:
 		for turn in ["hit","timed"]:
