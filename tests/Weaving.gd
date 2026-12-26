@@ -168,7 +168,7 @@ func _wire(opening: Dictionary) -> void:
 		extra.travel.anyOf[0]==p.properties.first.properties.travel,"shared first and later choices")
 	for path in W.CHILD_PATHS:
 		t.check(path not in d.travel.enum and path in extra.travel.anyOf[1].enum,"child-only reference "+path)
-	for code in ["chase_smallest_enemy","chase_largest_enemy","chase_strongest_enemy","chase_hit_then_return_to_launch","chase_hit_then_return_to_hero","chase_then_timed_return_to_hero","chase_then_timed_return_to_launch"]:
+	for code in ["rain_at_aim","arc_to_aim","rise_at_aim","straight_away_from_enemy","chase_smallest_enemy","chase_largest_enemy","chase_strongest_enemy","chase_hit_then_return_to_launch","chase_hit_then_return_to_hero","chase_then_timed_return_to_hero","chase_then_timed_return_to_launch"]:
 		t.check(code in d.travel.enum,"explicit launch relationship "+code)
 	for code in ["heal_hero_if_inside","heal_hero_at_birth","heal_nearby_other_helper"]:
 		t.check(code in d.support.enum and code not in d.enemy_effects.items.enum,"explicit support "+code)
@@ -302,6 +302,16 @@ func _links() -> bool:
 	return true
 
 func _groups() -> bool:
+	var manual := idea(part("shot","straight_at_enemy",["damage"]),[after("independent_cast",part("disk","on_hero",["heal_hero_at_birth"]))],
+		{"group":"choose_A_or_B"})
+	var selection := W.start(manual,"choice",Compiler.blank(),{},0,{})
+	t.check(selection.ok and "persists" in W.compact("weave",selection.feedback).get("mode",""),
+		"tell the artist which selector already preserves deliberate player choice")
+	manual.then.clear()
+	var missing := W.start(manual,"choice",Compiler.blank(),{},0,{})
+	var failure: Dictionary = missing.feedback.get("counteroffer",{}).get("original_failure",{})
+	t.check(failure.get("code")=="CHOICE_COUNT" and "independent_cast" in failure.get("hint",""),
+		"give the actual ordinary launch option, not the compiler spelling")
 	var steps := [after("parent_born",part("shot","straight_at_enemy",["damage"])),
 		after("parent_born",part("shot","straight_at_enemy",["poison"]))]
 	var bundle := idea(part("shot","straight_at_enemy",["slow"]),steps,

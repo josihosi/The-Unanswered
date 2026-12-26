@@ -65,7 +65,7 @@ static func request(snapshot: Dictionary, names: Array, effort := OS.get_environ
 	if "replace_parts" in names:
 		guide += " The priced substitute may omit actors. Zero means omitted. To restore a chain, use replace_parts with every intended actor in original order. A local edit affects only current actors."
 	if "change_link" in names: guide += Weave.LINK_HELP
-	if "change_group" in names: guide += " Use change_group for different cast timing. Alternate cycles through cast_starts in order. Random can repeat. Together launches all starts."
+	if "change_group" in names: guide += " Use change_group only if the player requested different control. Keep choose_A_or_B for player choice. Alternate cycles automatically. Random can repeat. Together launches all starts."
 	return {"model": MODEL, "reasoning": {"effort": effort}, "store": false,
 		"instructions":guide,
 		"input": input, "tools":tools, "tool_choice": "required",
