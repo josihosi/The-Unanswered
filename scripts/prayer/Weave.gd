@@ -123,12 +123,12 @@ static func _part(end: int, cited: bool, avoid: Array, child: bool) -> Dictionar
 	fields.actor = _about(C._enum(actors),"A living_helper can move and strike. A disk overlaps foes. Inside/outside test enemy centers within the circle or in the next 48 px beyond it. Ring_edge touches both sides of the rim.")
 	fields.travel = _about(C._enum(paths),"Chase pursues. Straight fires toward or away from the nearest foe once. Fan_out spreads copies (one goes right). Arc, rain and rise track an enemy unless _at_aim or _to_aim fixes the landing on the player’s selected point. Largest/smallest compare collision radius, strongest compares current HP. Launch stays fixed, hero moves. Hit turns on effect, timed turns even on a miss. Use own_gesture for melee or default movement.")
 	fields.enemy_effects = _about(C._list(C._enum(impacts),2,0),"[] for a sensor or emitter. Stun stops foes. Repel_from_object pushes outward from the source. Push_along_path uses heading, even on a ring. Transform_enemy changes the victim. Carry, drain or intercept each needs its own contact. Intercept catches bullets on a disk or helper.")
-	fields.support = _about(C._enum(["none"]+benefits),"Hero unless named otherwise. Steer adds speed along walking input. Glide adds motion along aim. Nearby healing requires 0.2s inside a disk or helper halo. Supply a second living_helper with destructible to receive allied healing. Absorb_hits shields the hero. Guard_helper protects the other helper nearest/farthest from the hero at each hit. Include two living_helper recipients in the same cast (copies 2 works).")
+	fields.support = _about(C._enum(["none"]+benefits),"Hero unless named otherwise. Steer adds speed along walking input. Glide adds motion along aim. Nearby healing requires 0.2s inside a disk or helper halo. Supply a second living_helper with destructible to receive allied healing. Absorb_hits shields the hero. Guard_helper protects ONE of TWO other helpers at each hit. Use one guard, then independent_cast living_helper copies=2, support=none. Copies of the guard cannot receive its shield.")
 	if child:
 		fields.parent_attack = _about(C._enum(["none"]+INHERIT),"Copy leaves the ordinary enemy attack on both. Carry moves that attack onto this child. Its parent can still emit on birth or touch, but loses its hit.")
 	fields.only_when = _about(C._enum(gates),"Hero state and source proximity gate creation. Foe_moving and foe_still check the enemy’s own motion at contact. Use recipient glow to mark the affected foe. Moving/still are ongoing states. Front/back use hero facing. Near hero = 128 px, near source = 96 px.")
 	fields.copies = _about(C._integer(1,3),"Copies on approach_then_circle_foe spread out before striking in orbit.")
-	fields.traits = _about(C._list(C._enum(MODS),3,0),"Repeat_on_contact can hit one foe again. Pierce is for straight or seeking shots, never landing. Divide_power halves a heal or barrier only. Faster/slower_on_hero_damage changes active followers, seekers or straight shots per surviving wound (15%, max 3). Use automatic so they exist before injury. Turn_on_hit makes an out-and-back trip depend on a hit. Delay holds back creation. Destructible gives a living_helper HP.")
+	fields.traits = _about(C._list(C._enum(MODS),3,0),"Repeat_on_contact can hit one foe again. Pierce is for straight or seeking shots, never landing. Divide_power halves one heal, hero barrier or ally shield. Faster/slower_on_hero_damage changes active followers, seekers or straight shots per surviving wound (15%, max 3). Use automatic so they exist before injury. Turn_on_hit makes an out-and-back trip depend on a hit. Delay holds back creation. Destructible gives a living_helper HP.")
 	return C._object(fields)
 
 # Share common fields while keeping the smaller launch vocabulary separate.
@@ -530,6 +530,9 @@ static func _cost_hint(score: Dictionary, failure: Dictionary, draft: Dictionary
 			var support: String = parts[row.part-1].support
 			if support!="none": keep.append("part %d %s"%[row.part,support])
 		var reserve := " Keep "+", ".join(keep)+"." if not keep.is_empty() else ""
+		# Keep a machine-readable version of the exact edit we just tested.
+		# An optional confirmation avoids retyping every unrelated property.
+		failure.quoted_edit = {"part":edit[0]+1,"key":edit[1],"value":edit[2],"change":edit[3]}
 		var detail := "Checked option for part %d. Set %s=%s to %s." % [edit[0]+1,edit[1],JSON.stringify(edit[2]),edit[3]]
 		return summary+detail+reserve+" If that preserves the request, resend all parts with only this edit. Disclose any tradeoff."
 	return summary+"No checked single edit found. Keep required actors, recipient and order. Scale optional extras first and disclose any loss."
@@ -634,6 +637,41 @@ static func start(args: Variant, source: String, draft: Dictionary, requirements
 	if charged.ok: charged.reading = reading
 	else: charged.excluded = reading.facts.avoid.duplicate()
 	return charged
+
+# This is a quote only. Never infer a missing companion, attack or trigger.
+# The model must explicitly select the staged edit on its very next call.
+static func adjustment(args: Variant, source: String, draft: Dictionary, requirements: Dictionary,
+		revision: int, number: int, prior: Dictionary, problem: Dictionary) -> Dictionary:
+	var edit: Dictionary = problem.get("quoted_edit",{})
+	var shortage: bool = problem.get("code")=="NO_GUARD_PAIR"
+	if edit.is_empty() and not shortage: return {}
+	if not _guard("weave",args,{"word_count":Terms.words(source).size()}).is_empty(): return {}
+	var amended: Dictionary = args.duplicate(true)
+	var parts := _part_list(amended)
+	var note := ""
+	if shortage:
+		# Only double an existing independent recipient, never the source.
+		if amended.group!="together" or parts.size()!=2 or amended.then[0].when!="independent_cast": return {}
+		var giver := parts.find_custom(func(p):return BENEFIT.get(p.support,"") in A.GUARDS)
+		if giver<0: return {}
+		var recipient: Dictionary = parts[1-giver]
+		if recipient.actor!="living_helper" or recipient.copies!=1 or recipient.support!="none": return {}
+		edit = {"part":2-giver,"key":"copies","value":2,"change":"two recipients share one guard, the selected one is protected per hit"}
+		note = "GUARD_COUNT"
+	elif edit.key=="traits":
+		note = "SPLIT_DOSE" if "divide_power" in edit.value and "divide_power" not in parts[edit.part-1].traits else (
+			"REMOVE_HP" if "destructible" in parts[edit.part-1].traits and "destructible" not in edit.value else "FEWER_CONTACTS")
+	elif edit.key=="copies": note = "FEWER_COPIES"
+	else: return {} # Never silently drop a requested effect.
+	parts[edit.part-1][edit.key] = edit.value
+	var staged := start(amended,source,draft,requirements,revision,prior)
+	if not staged.ok or staged.plan.has("alternative"): return {}
+	staged.feedback.adjustment = number
+	staged.plan.actions.adjusted_by = note
+	staged.plan.carry = ["effect" if note=="REMOVE_HP" else "scale"]
+	return {"number":number,"staged":staged,"direct":true,
+		"public_info":{"adjustment":number,"only_change":edit,"actors":staged.feedback.actors,
+			"available_profiles":staged.plan.profiles,"group":staged.feedback.group}}
 
 # Only a set of independent starts or plain simultaneous actions can
 # change selection. A trail, donor, dependent subject, timed trigger or
@@ -937,7 +975,7 @@ static func timeline(resolved: Array) -> Array:
 # as a substitute for actual motion, recipients and event timing.
 static func compact(name: String,feedback: Dictionary) -> Dictionary:
 	var result := {}
-	var keys := ["ok","next_tools","decisions_left","drawing","activation","group","mode","assigned","missing","transfers","counteroffer","link","periodic"]
+	var keys := ["ok","adjustment","next_tools","decisions_left","drawing","activation","group","mode","assigned","missing","transfers","counteroffer","link","periodic"]
 	if name=="illustrate":
 		keys += ["proposal","example_cast","one_trial","cannot_do","coverage","unmatched","binding_conflict","cues","not_shown","outline_fit","inactive_next_wave","advice"]
 		if feedback.has("simulation"):
@@ -1058,7 +1096,7 @@ static func hint(feedback: Dictionary) -> String:
 		"LURE_FORM": return "Use enemies_chase_this on a disk or living_helper. Leave its travel stay_here for a stationary decoy."
 		"PIERCE_PATH": return "Remove pierce from the landing, ricochet or stationary part. Keep its effects and follow-ups. Only use pierce on a traveling shot that can pass through foes."
 		"RETURN_BANK": return "Drain needs a return to the moving hero. For a fixed launch point keep that path and use an ordinary effect."
-		"NO_GUARD_PAIR": return "Include two other living helpers together, e.g. independent_cast with living_helper copies 2. Both get 8 HP. Only one is shielded per hit."
+		"NO_GUARD_PAIR": return "The guard cannot guard itself. Set its copies=1. Give a separate independent_cast living_helper copies=2, support=none, group=together. Recipients get 8 HP each. No intercept or link is needed."
 		"NO_PATIENT": return "There is one spell slot. Include another living_helper with destructible, e.g. independent_cast in group together. A healer cannot heal itself."
 		"REGION": return "Inside and outside circles affect enemy centers. Put an enemy effect on a disk or use a contact child. Choose disk for a hero benefit or interception."
 		"SANCTUARY": return "Use a living_helper or a disk to heal a nearby hero or a distinct wounded helper. A ring_edge touches only the rim."

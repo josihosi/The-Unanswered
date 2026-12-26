@@ -540,7 +540,9 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 			var conflict := Actions.contrast(state.behavior)
 			if not conflict.is_empty(): return _reject(conflict)
 		state.erase("previous")
-		state.erase("carry")
+		# A priced direct correction is the current agreement. Drawing it
+		# must not clear the disclosure before the player sees the offer.
+		if not state.get("direct",false): state.erase("carry")
 	elif name=="adjust_cast" and state.has("behavior"):
 		state.trigger = args.trigger
 		state.cadence = args.cadence

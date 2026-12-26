@@ -76,6 +76,7 @@ func run(runner):
 	if not await _checked(): return false
 	if not await _preserve(): return false
 	if not await _addition(): return false
+	if not await _priced_edit(): return false
 	if not await _recover(): return false
 	if not await _substitute(): return false
 	if not await _expert(): return false
@@ -394,6 +395,47 @@ func _checked() -> bool:
 	if not await _await_offer("shared attack"): return false
 	t.check(speaker.handled and s.repairs==0 and speaker.largest_echo<65536 and speaker.shapes.size()==3,"two actors fit even with echoed tools "+str(speaker.shapes))
 	print("DIRECT PAIRED ",speaker.shapes," total_request_bytes=",speaker.transmitted)
+	return true
+
+func _priced_edit() -> bool:
+	var child := after("independent_cast",part("living_helper","follow_behind_hero"))
+	for guard in ["guard_helper_nearest_hero","guard_helper_farthest_from_hero"]:
+		var giver := part("living_helper","follow_behind_hero",[guard])
+		var quote := idea(giver,[child.duplicate(true)])
+		var nearest: bool = guard=="guard_helper_nearest_hero"
+		if nearest:
+			giver.traits = ["destructible"]
+			quote.then[0].actor_after.traits = ["destructible"]
+			quote.then[0].actor_after.copies = 2
+		var stamp := W.C.fingerprint(quote)
+		await _new_visit(4)
+		speaker.script_calls = [["weave",quote],["accept_adjustment",{"adjustment":1}],
+			["illustrate",art(2,"quick")],R.offer(["reduced","reduced"])]
+		await _submit("An escort and its charges")
+		if not await _await_offer("approved recipient correction"): return false
+		var card: Dictionary = s.current_offer()
+		var feedback: Dictionary = speaker.rejected[0]
+		var edit: Dictionary = feedback.proposed.only_change
+		var cause := "SPLIT_DOSE" if nearest else "GUARD_COUNT"
+		t.check(speaker.handled and speaker.requests==4 and speaker.valid_request and speaker.rejected.size()==1 and
+			feedback.next_tools==["accept_adjustment","weave","decline"] and edit.part==(1 if nearest else 2) and
+			feedback.proposed.actors[0].support==guard and W.C.fingerprint(quote)==stamp,
+			"specific single correction without changing the submitted actors")
+		t.check(card.report.adjusted_by==cause and Lines.change_note(cause)!="" and card.report.blocked>0 and
+			card.spell.data.style.fit=="approximate" and "scale" in card.spell.data.style.omissions and
+			card.quote.vitality==(24 if nearest else 16) and card.quote.barrier==(4 if nearest else 8) and
+			card.report.action_check.unverified.is_empty(),"paid shield, recipients and disclosed cost "+str(card.report.action_check))
+	var missing := idea(part("living_helper","stay_here",["guard_helper_nearest_hero"]))
+	var denied := W.start(missing,"A",Compiler.blank(),{},0,{})
+	t.check(not denied.ok and W.adjustment(missing,"A",Compiler.blank(),{},0,1,{},denied.feedback).is_empty(),
+		"no silent addition of a missing recipient")
+	await _new_visit(5)
+	var short := idea(missing.first,[child])
+	speaker.script_calls = [["weave",short],["accept_adjustment",{"adjustment":99}]]+example()
+	await _submit("One active shape")
+	if not await _await_offer("expired quote"): return false
+	t.check(speaker.rejected[1].code=="STALE_ADJUSTMENT" and s.current_offer().quote.barrier==0 and
+		not s.current_offer().report.has("adjusted_by"),"an invalid handle cannot commit the proposed helper")
 	return true
 
 func _preserve() -> bool:

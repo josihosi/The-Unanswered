@@ -406,6 +406,10 @@ func _make_ticket() -> Dictionary:
 		"revision":revision,"provider":provider.generation}
 
 func _surface(left: int) -> Dictionary:
+	if _adjustment.get("direct",false) and left>=3:
+		var names := ["accept_adjustment","decline"]
+		if not _adjustment.get("repeated",false): names.insert(1,"weave")
+		return {"names":names,"sections":[]}
 	if _read_before_design and _reading.is_empty():
 		if _advanced=="" and _plan.is_empty() and _page=="design" and mode in ["new","reply","continue"] and provider.starts_direct():
 			if left<3: return {"names":["ask","decline"],"sections":[]}
@@ -478,7 +482,7 @@ func _history() -> Array:
 		var item: Dictionary = _transcript[i]
 		if item.feedback.ok or i==_transcript.size()-1 or (_reading.is_empty() and item.name!="weave"):
 			var copy: Dictionary = item.duplicate(true)
-			if copy.name in Weave.NAMES and copy.feedback.ok:
+			if (copy.name in Weave.NAMES or copy.name=="accept_adjustment" and copy.feedback.has("actors")) and copy.feedback.ok:
 				copy.feedback = Weave.compact(copy.name,copy.feedback)
 			history.append(copy)
 	return history
@@ -508,7 +512,8 @@ func _next() -> void:
 	var request := {"context":_context,"history":_history(),"sections":_sections,
 		"design":_page=="design","handle":_plan.get("handle",0),"avoid":_requirements.get("avoid",[]),
 		"parts":1+_plan.get("behavior",{}).get("reactions",[]).size()}
-	if "weave" in _legal:
+	if _adjustment.get("direct",false): request.direct_quote = true
+	if "weave" in _legal or request.get("direct_quote",false):
 		request.context = {"prayer":_source,"numbered_words":Reading.numbered(_source),"language":_language,
 			"enemy_shots_this_wave":_context.incoming_enemy_shots}
 		request.word_count = Reading.words(_source).size()
@@ -542,7 +547,7 @@ func _next() -> void:
 			if mode=="continue":
 				request.context.checked = _plan.observations
 				request.context.actors = _plan.get("editable",_plan.weave)
-	if "weave" in _legal or request.get("direct",false):
+	if "weave" in _legal or request.get("direct",false) or request.get("direct_quote",false):
 		request.context.arena = {"wave":_context.next_wave,"boss":_context.boss,
 			"party":"One hero, ordinary weapons, one spell slot. Bring other helpers in this same spell.",
 			"time":"60 ticks/s. Automatic or triggered casts share a cooldown."}
@@ -604,6 +609,11 @@ func _complete(ticket: Dictionary, reply: Dictionary) -> void:
 			_feedback(reply,{"ok":false,"feedback":{"ok":false,"code":"STALE_ADJUSTMENT",
 				"hint":"That change was not accepted. Start a corrected sketch_action."}})
 			return
+		if pending.get("direct",false):
+			_reading = pending.staged.reading
+			_protect()
+			_context.locked = _reading
+			wish_read.emit(_reading.facts.duplicate(true))
 		_feedback(reply,pending.staged)
 		return
 	if reply.name in ["advanced_tools","expert"]:
@@ -787,7 +797,14 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 					if key not in excluded: excluded.append(key)
 				_requirements.avoid = excluded
 			var previous: Dictionary = _transcript.back() if not _transcript.is_empty() else {}
-			if repairs>=3 or previous.get("name","")=="weave" and previous.args==reply.args:
+			var stuck: bool = repairs>=3 or previous.get("name","")=="weave" and previous.args==reply.args
+			if turn_limit-decisions>=3:
+				_adjustment = Weave.adjustment(reply.args,_source,draft,_requirements,revision,_wish_calls,book.history,feedback)
+			if not _adjustment.is_empty():
+				_adjustment.repeated = stuck
+				feedback.proposed = _adjustment.public_info
+				feedback.hint = "This single checked change fits the limit. Use accept_adjustment with its number to preserve all other choices. You still need to illustrate, test and disclose the change."
+			elif stuck:
 				_advanced = "graph"
 				feedback.hint = feedback.get("hint","")+" The plan failed again. Use the detailed editor to preserve those relationships."
 		if reply.name in ["change_part","change_link","change_group","replace_parts"] and not _attempted_fix and turn_limit-decisions>=3:
