@@ -193,6 +193,21 @@ static func _modes(s: Dictionary) -> String:
 		modes.append("ABCD"[i]+" · "+label)
 	return lead+"  "+" / ".join(modes)+"."
 
+static func _distinctive(b: Dictionary) -> String:
+	if b.has("hinge"): return say(" The blades close inward."," Клинки смыкаются.")
+	if b.has("pair_center"): return say(" The field targets the chosen pair."," Поле выбирает пару врагов.")
+	if b.has("handoff"): return say(" Seeks a new foe after each hit."," После попадания ищет новую цель.")
+	if b.has("layout"):
+		return say(" Side by side."," В шеренгу.") if b.layout=="row" else say(" In single file."," В колонну.")
+	if b.has("orbit_shift"):
+		return say(" Widens as you run."," Расширяется на ходу.") if b.orbit_shift=="out" else say(" Tightens as you run."," Сужается на ходу.")
+	if b.has("flight"): return say(" Contact starts on landing."," Касания после приземления.")
+	if b.has("recoverable"): return say(" Walk back to pick it up."," Вернись и подбери.")
+	match b.get("ramp",{}).get("on",""):
+		"distance": return say(" Grows in flight."," Растёт в полёте.")
+		"hit_streak": return say(" Hits extend reach until a miss."," Попадания увеличивают дальность до промаха.")
+	return ""
+
 static func brief(s: Dictionary) -> String:
 	# Describe verified components, never the user's wish or a suggested name.
 	var actions := _actions(s.effective)
@@ -226,7 +241,9 @@ static func brief(s: Dictionary) -> String:
 				description = description.trim_suffix(".")+say(", newest first." if newest else ", oldest first.",
 					", начиная с новых." if newest else ", начиная со старых.")
 				break
-	elif s.copy_id=="" and s.get("choice",{}).is_empty(): description += _reaction(s.effective)
+	elif s.copy_id=="" and s.get("choice",{}).is_empty():
+		if guards.is_empty(): description += _distinctive(s.effective.bodies[0])
+		description += _reaction(s.effective)
 	if s.copy_id!="": description += say(" Echoes your last cast."," Повторяет прошлое заклинание.")
 	if not guards.is_empty(): description += " "+" ".join(guards.slice(0,3))
 	if guards.size()>3: description += say(" More conditions in Details."," Другие условия см. в подробностях.")

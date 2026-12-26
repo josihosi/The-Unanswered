@@ -70,9 +70,17 @@ route. Magic can react to charging toward a foe or retreating. Some forms
 grow or accelerate after actual hits, returns, blocks or collections within
 one wave. The card gives the trigger and the limit.
 
+For an arcing attack, point at the place where you want it to land. A circle
+shows the destination, up to 480 pixels away. You can also ask for a drop
+over an enemy, a row of allies or an orbit that expands while you run.
+To recover a dropped form marked with a gold ring, move more than 44 pixels
+away and come back within 24 pixels before it expires.
+
 Homing can start after a delay or midair pause. Ask for the nearest, farthest,
 healthiest or weakest foe when pursuit starts. With a target lock, the spell
 passes through bystanders. A short ring marks the foe it picks.
+Follow-up attacks can be restricted to the original enemy or sent to a
+different one. A relay pauses on each recipient before seeking another.
 
 Utility spells can be useful without dealing damage. A barrier pays the remaining
 incoming damage after dodge and armor until its capacity runs out or its source
@@ -82,12 +90,22 @@ take existing loose crystals, and each crystal can pay out only once.
 Backtracking retraces up to one second of your recent walk. You can still be hit.
 Your health, crystals and the passage of time stay in the present.
 
+Recoil pushes you opposite the launch direction. A glide carries you for
+0.8 seconds. A rechargeable barrier can use actual crystal pickups to recover
+up to four protection points at a time. A veil sends a few ordinary enemies
+toward your last visible position. You must stay inside, and enemies can
+still hurt you on contact. If a spell needs a boss or shots that won't appear
+in the next wave, the card warns you.
+
 Fear sends a foe away from you. Panic makes it change direction repeatedly.
 Charm temporarily recruits one living enemy per application for up to one
 six-damage attack against another ordinary foe. Your weapons skip allies until
 they turn back. Bosses resist all three effects. Spreading a spell across
 more targets or copies shortens these effects. Check **Details** for the
-duration of each one. A vulnerable companion has a
+duration of each one. Shrinking halves an ordinary enemy's size and speed
+and prevents attacks briefly. Transfiguration replaces its appearance with
+the striking form and leaves it motionless and harmless for a moment. Both
+wear off. The same enemy keeps its remaining health. A vulnerable companion has a
 visible HP bar and can be destroyed by ordinary enemies or incoming shots of
 up to 16 damage. Reaching the end of its lifetime is a separate trigger.
 

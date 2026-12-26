@@ -171,6 +171,35 @@ func _threats() -> bool:
 		"a real practice interception does not imply hostile shots in the next wave")
 	return true
 
+func _enact(tester) -> bool:
+	var profile := V.sketch()
+	profile.interactions = [need("companion","contact","slow"),need("companion","cast","fire_projectile")]
+	var bird := V.piece("companion","fixed",V.PASSIVE,{"aim":"radial","options":[{"kind":"placement","offset":60,"spacing":"normal"}]})
+	var shot := V.piece("projectile","straight",V.touch(1,["push"]),{"aim":"radial"})
+	var request := {"compact":V.steps(profile,V.behavior(bird,[V.child("on_cast",shot,"arc")]))}
+	var before := request.duplicate(true)
+	var a := A.new(tester)
+	if not await a.begin("intent/carrier",request): return false
+	var at = a.unit(1,Vector2(60,10))
+	for j in 6: await a.step()
+	var births := a.events("spawn")
+	tester.check(births.size()==2 and births[1].parent==births[0].id and births[1].pos==births[0].pos and
+		births[0].pos.distance_to(a.origin)>55 and at.slow_factor<1 and request==before and a.rt.stats.displacement>0,
+		"typed obligations materialize both a contact and a physical parent, raw arguments untouched")
+	await a.finish()
+	var cold := V.piece("companion","homing",V.touch(1,["slow"]))
+	for probe in [
+			{"avoid":["damage"],"interactions":[need("companion","hit","burn")]},
+			{"interactions":[need("companion","any","damage")]},
+			{"interactions":[need("field","hit","fear")]}]:
+		var no := V.behavior(cold.duplicate(true))
+		tester.check(Tools.Bindings.enact(no,probe).is_empty() and no.main==cold,
+			"no invention from an exclusion, vague timing, or unrelated form")
+	var ambiguous := V.behavior(cold,[V.child("on_cast",cold.duplicate(true))])
+	tester.check(Tools.Bindings.enact(ambiguous,{"interactions":[need("companion","contact","push")]}).is_empty(),
+		"two candidates require an explicit assignment")
+	return true
+
 func _bindings() -> bool:
 	var sk := V.sketch()
 	for invalid in [[{"rule":"script","part":1}],[{"rule":"return","part":0}],
@@ -249,4 +278,5 @@ func run(runner):
 	if not await _bindings() or not await _threats(): return false
 	shop.continue_btn.pressed.emit()
 	await _frame()
-	return game.game_state=="fight"
+	if game.game_state!="fight": return false
+	return await _enact(t)

@@ -34,10 +34,10 @@ Pause with **Esc**.
   cancellation, deadlines, stale replies and English/Russian offer cards.
   The game writes the displayed dialogue from validated information.
 * The usual route in `DesignTools.gd` is three decisions. `sketch` identifies
-  up to two defining interactions, six other essential features and three
-  explicit exclusions. It sets activation, recharge and an animated figure.
-  `compose` references that
-  drawing and supplies a main body, relative reactions and optional links.
+  up to four constraints on particular parts, two defining interactions,
+  six other essentials and three exclusions. It sets activation, recharge
+  and an animated figure. `compose` references that drawing and supplies a
+  main body, relative reactions and optional links.
   `offer` references a tested proposal and declares any omissions. A timing
   change can reuse the whole design. `precision_cast` opens the detailed
   editor for custom channels, gates, shared damage and previous launches.
@@ -57,6 +57,20 @@ Pause with **Esc**.
 * Guided bodies can select by current distance or HP when pursuit starts.
   An optional lock ignores every other collision with enemies, including on the
   way out. Plain rebounds redirect once, guided rebounds continue steering.
+  Reactions can keep or exclude the exact triggering enemy. A relay waits
+  twelve ticks on each recipient before seeking an unvisited enemy.
+* `SpellBindings.gd` applies typed constraints before the graph is priced.
+  For an unambiguous carrier it can attach a named contact effect or connect
+  a child to the emitter specified in the sketch. An incompatible sketch
+  can fall back to the original composition only if it independently passes
+  the same checks. Trial results flag the missing relationships. This code
+  has no access to player text.
+* `SpellGeometry.gd` samples a world point for arcing flights and drops.
+  Ground contact begins on landing. Other placements include parallel rows,
+  columns, paired closing blades and the midpoint of two ordinary enemies.
+  Recovery of a dropped object requires leaving and approaching it again.
+  A short veil diverts pursuit to a last visible location. Transformations
+  preserve the existing foe's identity, health, immunity and reward path.
 * A single cast can select a branch by seeded draw, cycle or player input. The
   compiler prices the most expensive full branch, limits each resource by its
   worst case, and rechecks the entire set after an upgrade. Pending actions
@@ -93,6 +107,8 @@ Pause with **Esc**.
   owns the practice targets, projectiles, health and crystals. No inventory,
   binding authority, provider or reward channel is passed to the room.
 * `SpriteCompiler.gd` builds articulated pixel art from bounded components.
+  A compact figure has a 32-pixel canvas with independently sized and
+  oriented details, articulated joints, aspect ratio and motion.
   Palette and pose are independent of collisions and damage. `SpellView.gd` reads
   combat events to draw cast cues. The renderer cannot award an effect.
 * `Grimoire.gd` owns the run's binding, prior launch and upgrade choices. It

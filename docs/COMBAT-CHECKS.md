@@ -47,17 +47,34 @@ when the pilot loses the wave or never triggers a conditional effect.
 
 The recorder attaches as soon as the shop closes. It refuses to save if a
 physics tick is missing, including the first or last tick. The check script
-records at 30 FPS, replays at 120 FPS, then alters a single event count and
-requires the altered record to fail. The physics rate stays at 60 Hz.
+records at 30 FPS, replays at 120 FPS, then independently changes the event
+count and aim digest. Both altered records must fail. The physics rate stays
+at 60 Hz.
+
+Open prayers use one common route. After a seven-second opening in wave two,
+the pilot alternates between keeping distance, standing still, approaching
+and withdrawing. It does not inspect the wish or the spell. It supplies a
+world-space point directly at the same input boundary as the physical mouse.
+This keeps camera shake from changing the trajectory on another display rate.
 
 The private JSON includes the game-owned checked design, selected upgrade,
 seed, route, model label, paid request count, combat totals, observed events
 and bounded samples. It excludes user messages, credentials, provider IDs,
 raw calls and provider responses. The first 12 occurrences per kind are
 sampled, up to 256 total. Vector coordinates in the samples use thousandths
-of a pixel. Separate digests cover the ordered combat facts and each tick's
-player and weapon positions. Preserve the original live log for provenance.
+of a pixel. Format 4 stores separate digests of ordered combat facts,
+positions, and world aim including cursor distance. Older receipts require
+their original checkout. Preserve the original live log for provenance.
 A local JSON file alone cannot authenticate its origin.
+
+The `CHECKED` lines identify game-applied constraints, incompatible bindings
+and remaining gaps by part. Compare the sketch's requested interactions and
+signature against `unverified_in_wave`, the checked graph and observed hits.
+For target choices, check foe serials and HP at acquisition. For flight, check
+the landing location, timing and the source of the follow-up. For walls or
+close-up attacks, inspect the actual displacement. These diagnostics cannot
+tell whether Luna understood the original prayer. Evaluate that separately
+against the criteria recorded before the live run.
 
 Use the same source revision and Godot Standard 4.7.2. The offline replayer
 validates the file, recompiles the design, runs the paired trials, generates

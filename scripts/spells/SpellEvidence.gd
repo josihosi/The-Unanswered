@@ -36,7 +36,7 @@ static func payoff(proof: Dictionary) -> bool:
 static func piercing(body: Dictionary, rule: Dictionary) -> bool:
 	return body.kind=="shot" and rule.event=="contact" and rule.select.kind=="subject" and \
 		rule.each>1 and rule.quota>1 and rule.policy=="once" and body.path.kind!="rebound" and \
-		not body.get("only_victim",false) and body.get("guidance",{}).get("contact")!="locked" and \
+		not body.has("flight") and not body.get("only_victim",false) and body.get("guidance",{}).get("contact")!="locked" and \
 		not rule.actions.any(func(a):return a.kind=="retire" and a.ref=="source")
 
 static func features(d: Dictionary) -> Dictionary:
@@ -125,6 +125,9 @@ static func unobserved(d: Dictionary, proof: Dictionary) -> Array:
 		if not proof.seen.has(i+1):
 			out.append([i+1,"spawn"])
 			continue
+		if b.has("flight"):
+			_check(out,seen,i+1,b.flight,"arc_to_aim" if b.flight=="lob" else "fall_from_above")
+		if b.has("hinge"): _check(out,seen,i+1,"hinge","close_inward")
 		if b.has("walls"):
 			_check(out,seen,i+1,"reflection" if b.walls.bounces else "wall","wall_bounce" if b.walls.bounces else "wall_impact")
 		if Options.returns(b): _check(out,seen,i+1,"return","return")

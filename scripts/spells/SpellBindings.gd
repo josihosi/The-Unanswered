@@ -100,6 +100,62 @@ static func _ramp(p: Dictionary, rule: String) -> void:
 		if o.kind=="ramp": levels = o.levels
 	_option(p,{"kind":"ramp","on":pair[0],"stat":pair[1],"levels":levels})
 
+const CARRIERS := {"projectile":["projectile","retrace"],"field":["field","ring","trail"],
+	"melee":["sweep","closing_sweep","thrust"],"companion":["companion"]}
+const OUTPUTS := {"fire_projectile":["projectile"],"melee":["sweep","closing_sweep","thrust"],
+	"leave_trail":["trail"],"create_field":["field","ring"],"spawn_companion":["companion"]}
+const CAUSAL := {"any":"on_spawn","cast":"on_spawn","hit":"on_hit","contact":"on_touch",
+	"periodic":"drop_three","expiry":"on_expiry","defeat":"on_defeat","return":"on_return",
+	"destroyed":"on_destroyed","block":"on_first_block","landing":"on_land","pickup":"on_reclaim"}
+const IMPACT := ["damage","slow","burn","stun","fear","charm","panic","shrink","transfigure","push","pull"]
+const HARD := ["stun","fear","charm","panic","shrink","transfigure"]
+
+# Materialize a typed contact on its sole matching carrier. Do not guess
+# between bodies, replace another effect, change an alternative, or infer a
+# physical behavior from a name, color or text.
+static func enact(behavior: Dictionary, plan: Dictionary) -> Array:
+	var parts := [behavior.main]
+	for r in behavior.reactions: parts.append(r.part)
+	if behavior.main.options.any(func(o):return o.kind=="choice"): return []
+	var applied := []
+	var avoid: Array = plan.get("avoid",[])
+	for need in plan.get("interactions",[]):
+		if not CARRIERS.has(need.via): continue
+		var candidates := []
+		for i in parts.size():
+			if parts[i].form.kind in CARRIERS[need.via]: candidates.append(i)
+		if candidates.size()!=1: continue
+		var parent: int = candidates[0]
+		var p: Dictionary = parts[parent]
+		var verb: String = need.outcome
+		if verb in IMPACT and need.when in ["contact","hit"]:
+			if "damage" in avoid and verb in ["damage","burn","charm"]: continue
+			if parts.any(func(part):return verb in part.contact.get("effects",[])): continue
+			if p.contact.kind=="passive":
+				p.contact = {"kind":"touch","hits":1,"effects":[verb],"element":"neutral"}
+			elif p.contact.kind in ["touch","repeat"] and p.contact.effects.size()<3:
+				if verb in HARD and p.contact.effects.any(func(k):return k in HARD): continue
+				if verb in ["push","pull"] and p.contact.effects.any(func(k):return k in ["push","pull"]): continue
+				p.contact.effects.append(verb)
+			else: continue
+			applied.append({"part":parent+1,"effect":verb,"via":need.via})
+		elif OUTPUTS.has(verb) and CAUSAL.has(need.when) and p.form.kind not in OUTPUTS[verb]:
+			# A stated emitter plus one independent child referencing it
+			# has one legal edge. Preserve all selected parts.
+			var matches := []
+			for i in behavior.reactions.size():
+				var r: Dictionary = behavior.reactions[i]
+				if r.part.form.kind not in OUTPUTS[verb] or (0 if r.from=="main" else i)!=parent: continue
+				if r.when=="on_cast" and not r.part.options.any(func(o):return o.kind=="only_if"):
+					matches.append(i)
+			if matches.size()!=1: continue
+			var index: int = matches[0]
+			if plan.get("signature",[]).any(func(lock):return lock.part==index+2 and AFTER.has(lock.rule)): continue
+			var r: Dictionary = behavior.reactions[index]
+			r.when = CAUSAL[need.when]
+			applied.append({"part":index+2,"trigger":r.when,"via":need.via})
+	return applied
+
 # Bind only the named part and operation. Incompatibilities remain visible as
 # missing requirements. No unnamed parts, damage, cooldowns or targets added.
 static func bind(behavior: Dictionary, locks: Array) -> Array:

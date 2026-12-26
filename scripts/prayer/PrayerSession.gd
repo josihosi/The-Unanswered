@@ -6,6 +6,7 @@ signal focus_requested(place: String)
 # The optional integration runner observes only closed status codes. No text,
 # function arguments, correlation IDs or raw envelopes enter this signal.
 signal decision_complete(operation: String, outcome: String)
+signal constraints_checked(facts: Dictionary)
 
 const Waves := preload("res://scripts/WaveManager.gd")
 const Adapter := preload("res://scripts/prayer/ModelAdapter.gd")
@@ -366,7 +367,7 @@ func _surface(left: int) -> Dictionary:
 		var revising := mode in ["reply","continue"] and accepted==0
 		# A no-op repair cannot invalidate a previously tested composition
 		# in the same wish. An unchanged prior card is still not an edit.
-		var edited: bool = _start_draft!=draft and (_limitation!="UNCHANGED" or _plan.get("repair_once",false))
+		var edited: bool = _start_draft!=draft and (_limitation!="UNCHANGED" or _plan.get("repair_once",false) or _plan.get("retry_fit",false))
 		return Design.surface(_plan,edited,left,_limitation,revising)
 	var legal := Compiler.legal(draft,book.history)
 	if not _start_draft.cast.is_empty() and _start_draft==draft: legal.erase("present")
@@ -504,6 +505,12 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 			feedback.hint = C.HINTS[feedback.code]
 		if reply.name=="present" and feedback.get("code")!="INCOMPLETE": _page = "edit"
 	decision_complete.emit(reply.name,feedback.get("code","OK"))
+	if result.ok and reply.name=="compose":
+		# Expose only closed, game-generated operations. Keep the raw
+		# request, provider output, user text and credentials private.
+		constraints_checked.emit({"proposal":revision,"applied":feedback.get("bound",[]).duplicate(true),
+			"conflict":feedback.get("binding_conflict",{}).get("reason",""),
+			"missing":_checked_gaps.get("missing",[]).duplicate(),"unmatched":_checked_gaps.get("unmatched",[]).duplicate(true)})
 	feedback.revision = revision
 	feedback.decisions_left = turn_limit-decisions
 	feedback.next_tools = _surface(feedback.decisions_left).names

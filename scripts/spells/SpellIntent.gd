@@ -16,6 +16,8 @@ const CAUSES := {"contact":"contact","hit":"contact","timer":"delay","return":"r
 	"death":"defeat","destroyed":"destroyed","phase":"block","absorb":"block","catch":"block",
 	"slam":"enemy_wall","wall":"body_wall","land":"landing","reclaim":"pickup","cast":"cast"}
 const TIPS := {
+	"melee":"Use a sweep, thrust or closing_sweep. For a blade swung by a moving emitter, react from it and attach to source.",
+	"orbit":"To stay in orbit as movement changes, use a single form. To adjust the orbit continuously use widen_on_move or tighten_on_move.",
 	"veil":"Give a fixed disk at your feet or a follow_owner disk the veil utility. A few ordinary foes pursue your last visible position while you stay inside. Contact and shots still hurt.",
 	"shrink":"For a temporary size change use shrink on a paid hit. It halves an ordinary foe’s size and speed and suppresses attacks. Highest HP is not a boss restriction.",
 	"transfigure":"Choose transfigure on touch. The changed foe temporarily takes the hitting form's drawing, cannot move or attack and keeps its HP. Use a separate figure for the transforming part.",
@@ -85,6 +87,13 @@ static func hints(plan: Dictionary) -> Array:
 		advice.append("No damage includes burn, drain and attacks by charmed foes. Use movement, control, shielding or collection. Do not retry excluded effects.")
 	for need in plan.get("interactions",[]):
 		var verb: String = need.outcome
+		if need.via in ["companion","melee","projectile","field"]:
+			var link := ""
+			if verb in ["fire_projectile","create_field","leave_trail","melee","spawn_companion"]:
+				link = "For "+need.via+" → "+verb+", give each its own form. Emit the child from its parent on the requested trigger. Independent on_cast forms do not prove this link."
+			elif _contact_result(verb):
+				link = "Make the "+need.via+" itself apply "+verb+" on contact, or emit the hitting form from it."
+			if link!="" and link not in advice: advice.append(link)
 		var text: String = TIPS.get(verb,"")
 		if text=="" and verb in ["stun","push","pull","panic","fear"]: text = "Select "+verb+" in contact effects."
 		if text!="" and text not in advice: advice.append(text)

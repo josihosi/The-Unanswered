@@ -36,10 +36,10 @@ static func instructions(names: Array) -> String:
 Usually sketch → compose → offer. Imagine what someone watching should see happen. Identify the unusual verb, who or what changes, the cause, target, order, and how it ends. A bare object suggests a characteristic action. Keep that action even if scaled down. Separate the thing that emits from what it emits. Each active object deserves a visible part with its own role. An element is cosmetic unless you choose its physical effect.
 Draw the outline before decoration. Use long thin axes for long implements, upright or broad bodies for different profiles. Give 1–2 identifying features large or huge size. For creatures include face and articulated limbs or wings. For tools include working end and grip. Emphasize moving anatomy over sparkles. Only mirrored pairs duplicate.
 First choose the signature rules that enforce the wish on each part, or [] for ordinary effects. A rule can be a path, sequence, recipient or special interaction. They are executable commitments. Part 1 acts first. Parts 2–4 are its reactions in order. Each rule fixes one property. Distinguish sticking with a foe, moving to a different foe, transferring one object among many foes, and independent targets. Growth over distance differs from hitting more enemies. Use no more than one path and one timing rule per part.
-In interactions, specify 1-2 distinctive outcomes with their cause and acting form. Prefer the payoff over generic casting or damage. Use any only where unstated. Essentials holds other defining properties and limitations. Avoid contains explicit prohibitions only. auto acts by itself, invoke uses a key, hurt requires actual damage. Prefer adaptive. Reserve precision_cast for gates, shared damage, custom channels or copying a prior cast."""
+In interactions, specify 1-2 distinctive outcomes with their cause and acting form. A contact or hit effect on a single named carrier and an explicit emitter → child dependency can be enforced automatically. Prefer the payoff over generic casting or damage. Use companion for effects the companion itself causes, player only for the hero. Choose hit for a paid enemy hit, block when the owner is protected. Use any only where unstated. Essentials holds other defining properties and limitations. Avoid contains explicit prohibitions only. auto acts by itself, invoke uses a key, hurt requires actual damage. Prefer adaptive. Reserve precision_cast for gates, shared damage, custom channels or copying a prior cast."""
 	if "compose" in names:
 		result += """
-Use the sketch's binding_rules first. Part 1 is main. Parts 2–4 are reactions in list order. Each binding overrides that one setting, so include the right form and contact and leave redundant options out. Include every required part. Link the payoff to its real cause. Avoid unrelated extra forms. Affinity and art alone do nothing.
+Honor binding_rules and interactions first. Part 1 is main. Parts 2–4 are reactions in list order. Each binding overrides that one setting, so include the right form and contact and leave redundant options out. Include every required part. Link the payoff to its real cause. Avoid unrelated extra forms. Affinity and art alone do nothing.
 Parent timing: on_cast is independent. on_spawn fires from each parent at birth. on_touch is first contact, even for a passive sensor. on_hit fires per successful paid hit, sometimes_on_hit rolls 50% per such hit. on_defeat follows a kill. drop_three or drop_five emits at intervals along the parent's path. Use fixed pools for persistent ground effects. Pins are passive. A passive form needs a utility, children or connections. Pulses spread once nodes are placed or after their maker expires.
 Closing_sweep is exactly two blades closing inward to a common point. Use between_foes with one fixed field to affect exactly two nearby ordinary foes. Touch 2 with pull and force to draw them together.
 Aim nearest for attacks or cursor without a foe. Away opposes nearest threat, backward opposes movement. follow_owner sticks to hero, follow_behind pursues behind. For a follow-up aim same_foe or another_foe. Homing follows, strongest ranks by HP, locked never switches. Bounce redirects on impact, relay pauses then hands off to unvisited foes. Both need 2–4 hits. on_last_hit means the declared hit count. For stages start straight or homing, then change up to twice before expiry, return last.
@@ -151,6 +151,7 @@ static func tools(names: Array, sections: Array, handle: int, count := 4, answer
 static func surface(plan: Dictionary, changed: bool, left: int, error := "", revising := false) -> Dictionary:
 	var names := []
 	if plan.has("behavior") and changed:
+		if not revising and error=="UNCHANGED": return {"names":["offer","ask","decline"],"sections":[]}
 		if plan.get("repair_once",false) and not revising:
 			if error=="" and left>=2: return {"names":["compose","ask","decline"],"sections":[]}
 			return {"names":["offer","ask","decline"],"sections":[]}
@@ -308,6 +309,7 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 		state.behavior = args.duplicate(true)
 		state.behavior.erase("drawing")
 		applied = Bindings.bind(state.behavior,state.get("signature",[]))
+		applied.append_array(Bindings.enact(state.behavior,state))
 		var checked := check("compose",state.handle,state.behavior.merged({"drawing":state.handle}))
 		if not checked.is_empty(): return _reject(checked)
 		state.erase("previous")
