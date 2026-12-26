@@ -635,6 +635,38 @@ static func change_link(args: Variant, plan: Dictionary, reading: Dictionary, dr
 	result.feedback.link = links(result.plan).filter(func(pair):return pair.child==i+1).front()
 	return result
 
+# A first reading can omit an effect completely. In particular, a passive
+# actor may get a priced fallback the player never requested. An additive
+# correction must keep every original test, nominate an existing actor and
+# require a *new* combat fact on that same actor. Never count a reprice,
+# different shape, new target, different condition or swapped role as gain.
+static func _addition(plan: Dictionary, score: Dictionary, next: Dictionary, reading: Dictionary, i: int) -> Dictionary:
+	if not plan.has("observations") or i>=reading.facts.essential.size(): return {}
+	if plan.assigned[i]!=i+1 or plan.assigned!=next.assigned: return {}
+	var old: Dictionary = plan.weave.duplicate(true)
+	var prior: Dictionary = _part_list(old)[i]
+	var replacement: Dictionary = _part_list(score)[i]
+	if prior.support!="none" and prior.support!=replacement.support: return {}
+	for key in prior.enemy_effects:
+		if key not in replacement.enemy_effects: return {}
+	prior.support = replacement.support
+	prior.enemy_effects = replacement.enemy_effects
+	if old!=score: return {}
+	var before := A.steps(plan.actions)
+	var after := A.steps(next.actions)
+	if before.size()!=after.size() or i>=after.size(): return {}
+	if before[i].hero==after[i].hero and before[i].foes==after[i].foes: return {}
+	var tests: Dictionary = reading.facts.duplicate(true)
+	var required: Array = tests.essential[i].observations
+	var previous := D.Proof._required(plan.actions,before[i],i)
+	var extra := []
+	for fact in D.Proof._required(next.actions,after[i],i):
+		if fact in required or fact in previous: continue
+		required.append(fact)
+		extra.append(fact)
+	if extra.is_empty(): return {}
+	return {"part":i+1,"requires":extra,"tests":C.freeze(tests)}
+
 static func change(args: Variant, plan: Dictionary, reading: Dictionary, draft: Dictionary,
 		requirements: Dictionary, revision: int, prior: Dictionary) -> Dictionary:
 	var error := _guard("change_part",args,{"handle":plan.handle,"parts":1+plan.actions.then.size()})
@@ -662,7 +694,10 @@ static func change(args: Variant, plan: Dictionary, reading: Dictionary, draft: 
 	if proposal.first==plan.actions.first and proposal.then==plan.actions.then:
 		return _error("UNCHANGED","The same action is already priced. Keep the current version and disclose remaining gaps.")
 	var result := _representation(score,expansion,proposal,reading,draft,requirements,revision,prior,true)
-	if result.ok: result.plan.amended = true
+	if result.ok:
+		result.plan.amended = true
+		var addition := _addition(plan,score,result.plan,reading,index)
+		if not addition.is_empty(): result.plan.addition = addition
 	return result
 
 static func illustrate(args: Variant, plan: Dictionary, draft: Dictionary, revision: int, prior: Dictionary) -> Dictionary:

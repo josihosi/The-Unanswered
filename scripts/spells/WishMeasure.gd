@@ -336,6 +336,11 @@ static func linked(pair: Dictionary, measured: Dictionary, trial: Dictionary, wi
 				return true
 	return false
 
+static func added(addition: Dictionary, measured: Dictionary, trial: Dictionary) -> bool:
+	if addition.part not in trial.verified_parts: return false
+	var row: Dictionary = measured.items[addition.part-1]
+	return row.state=="seen" and row.part==addition.part and addition.requires.all(func(k):return k in row.observed)
+
 static func assess(wish: Dictionary,witness: Dictionary, assigned := []) -> Dictionary:
 	if wish.is_empty(): return {}
 	var previous := {}

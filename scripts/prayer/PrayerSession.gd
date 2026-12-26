@@ -946,7 +946,13 @@ func _balanced(proof: Dictionary) -> void:
 					edit.feedback.next = "Offer the measured action chain. Compare with the original wish and disclose differences."
 			if not _reading.is_empty():
 				var link: Dictionary = edit.plan.get("relation",{})
-				var measured := Measure.assess(link.get("tests",_reading.facts),proof.get("witness",{}),edit.plan.get("assigned",[]))
+				var addition: Dictionary = edit.plan.get("addition",{})
+				var tests: Dictionary = link.get("tests",addition.get("tests",_reading.facts))
+				var measured := Measure.assess(tests,proof.get("witness",{}),edit.plan.get("assigned",[]))
+				if not addition.is_empty() and not Measure.added(addition,measured,edit.plan.trial):
+					_feedback(call,{"ok":false,"feedback":{"ok":false,"code":"ADDITION_UNSEEN",
+						"difference":{"part":addition.part,"requires":addition.requires}}})
+					return
 				var revised := []
 				if not link.is_empty():
 					if not Measure.linked(link,measured,edit.plan.trial,proof.witness):
@@ -999,11 +1005,13 @@ func _balanced(proof: Dictionary) -> void:
 	if not checked.coverage.unseen.is_empty(): caveats.append("effect")
 	if not _reading.is_empty():
 		var link: Dictionary = _plan.get("relation",{})
-		var tests: Dictionary = link.get("tests",_reading.facts)
+		var addition: Dictionary = _plan.get("addition",{})
+		var tests: Dictionary = link.get("tests",addition.get("tests",_reading.facts))
 		var reading_check := Measure.assess(tests,proof.get("witness",{}),_plan.get("assigned",[]))
-		if not link.is_empty():
+		if not link.is_empty() or not addition.is_empty():
 			checked.original_check = Measure.assess(_reading.facts,proof.get("witness",{}),_plan.assigned)
-			checked.revised_link = [link.source,link.child]
+		if not link.is_empty(): checked.revised_link = [link.source,link.child]
+		if not addition.is_empty(): checked.added_effect = {"part":addition.part,"requires":addition.requires}
 		checked.wish_check = reading_check
 		checked.comparison = edit.get("comparison",[])
 		checked.tradeoffs = []
@@ -1022,6 +1030,10 @@ func _balanced(proof: Dictionary) -> void:
 		caveats.append("appearance_only")
 	if _requirements.has("actions"):
 		var check := Design.Proof.assess(_requirements.actions,proof.witness)
+		if checked.has("added_effect") and not Measure.added(_plan.addition,checked.wish_check,check):
+			_feedback(call,{"ok":false,"feedback":{"ok":false,"code":"ADDITION_UNSEEN",
+				"hint":"The added effect was not confirmed on its original actor. Do not claim it."}})
+			return
 		checked.action_check = check
 		if checked.has("revised_link") and not Measure.linked(_plan.relation,checked.wish_check,check,proof.witness):
 			_feedback(call,{"ok":false,"feedback":{"ok":false,"code":"LINK_UNSEEN",

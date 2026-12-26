@@ -74,6 +74,7 @@ func run(runner):
 	if not await _links(): return false
 	if not await _checked(): return false
 	if not await _preserve(): return false
+	if not await _addition(): return false
 	if not await _recover(): return false
 	if not await _expert(): return false
 	return await _fight()
@@ -338,6 +339,37 @@ func _preserve() -> bool:
 	if not await _await_offer("unchanged amendment"): return false
 	t.check(speaker.handled and speaker.rejected.size()==1 and speaker.rejected[0].code=="UNCHANGED" and
 		speaker.rejected[0].next_tools==["illustrate","decline"],"a duplicate correction closes the correction path")
+	return true
+
+func _addition() -> bool:
+	# One effect was missing from the first selection. The trial must
+	# now demonstrate both, including the actor and its original motion.
+	for support in [true,false]:
+		await _new_visit(W.C.MAX_DECISIONS)
+		var actor := "living_helper" if support else "shot"
+		var travel := "follow_behind_hero" if support else "straight_at_enemy"
+		var first := part(actor,travel,[] if support else ["damage"],{"last_word":2})
+		var second := part(actor,travel,["heal_hero_if_inside"] if support else ["damage","slow"])
+		var plan := idea(first,[],{"start":"automatic"})
+		var profile := "lasting" if support else "far"
+		speaker.script_calls = [["weave",plan],["illustrate",art(1,profile)],correction(1,second,2),
+			["illustrate",art(1,profile,3)],R.offer(["met"],4)]
+		await _submit("A companion trailing me restores health nearby" if support else "Flying shard that also chills on impact")
+		if not await _await_offer("tested additive edit"): return false
+		var report: Dictionary = s.current_offer().report
+		var fact := "sanctuary" if support else "slow"
+		t.check(speaker.handled and speaker.rejected.is_empty() and speaker.requests==5 and
+			report.get("added_effect",{})=={"part":1,"requires":[fact]} and
+			report.original_check.unconfirmed.is_empty() and report.wish_check.unconfirmed.is_empty() and
+			fact not in report.original_check.items[0].observed and fact in report.wish_check.items[0].observed,
+			"old contract plus a new paid observation on its original actor "+str(speaker.rejected))
+		if not report.has("added_effect"): return false
+		var changed: Dictionary = report.wish_check.duplicate(true)
+		changed.items[0].part=2
+		t.check(not Measure.added(report.added_effect,changed,report.action_check) and
+			not Measure.added(report.added_effect,report.original_check,report.action_check) and
+			not Measure.added(report.added_effect,report.wish_check,{"verified_parts":[]}),
+			"a different actor, old observation or unproven action cannot satisfy an addition")
 	return true
 
 func _recover() -> bool:
