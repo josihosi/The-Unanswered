@@ -851,7 +851,8 @@ static func _effects(p: Dictionary, channels := []) -> String:
 	var pieces := PackedStringArray()
 	for e in p.effects:
 		var label := _effect(p,e)
-		if e.kind=="burn" and e.channel<=channels.size():
+		# Isolated effect summaries can omit the compiled status channel.
+		if e.kind=="burn" and e.get("channel",0)>0 and e.channel<=channels.size():
 			label += say(" per foe and source"," на цель и источник") if channels[e.channel-1].stack=="source" else say(" per foe"," на цель")
 			label += say(" · repeat hits refresh expiry only"," · повтор продлевает срок без новых доз")
 		pieces.append(label)

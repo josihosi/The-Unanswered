@@ -186,6 +186,12 @@ func _details() -> bool:
 	var fire := F.packet([{"kind":"burn","ticks":4,"amount":2,"interval":15}],{"element":"ember"})
 	t.check(Lines._effects(stun).begins_with("Stun ") and Lines._effects(fire).begins_with("Burn "),
 		"real stun and fire retain their own labels")
+	var plain := Lines._effects(fire)
+	var source := [{"stack":"source"}]
+	t.check(Lines._effects(fire,source)==plain and "refresh" not in plain,"a partial effect cannot borrow an unrelated clock")
+	fire.effects[0].channel = 1
+	t.check(Lines._effects(fire)==plain and "per foe and source" in Lines._effects(fire,source),
+		"state the stacking rule only when the channel is available")
 	return true
 
 func _exhausted() -> bool:
