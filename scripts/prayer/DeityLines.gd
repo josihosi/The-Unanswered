@@ -94,6 +94,7 @@ const WORDS := {
 	"frost":["frost","лёд"],"venom":["venom","яд"],
 	"ice":["ice blue","голубой"],"amber":["amber","янтарный"],"violet":["violet","фиолетовый"],"jade":["jade","зелёный"],
 	"rose":["rose pink","розовый"],"gold":["gold","золотой"],"ash":["ash grey","пепельный"],"scarlet":["scarlet","алый"],
+	"prism":["prismatic","переливчатый"],"linen":["cream","кремовый"],"copper":["copper","медный"],
 	"shape":["shape","форма"],"motion":["movement","движение"],"effect":["effect","эффект"],
 	"timing":["timing","время"],"scale":["magnitude","сила"],"history":["prior cast","прошлое заклинание"],
 	"target":["target","цель"],"cast":["on cast","при запуске"],"spawn":["on creation","при появлении"],

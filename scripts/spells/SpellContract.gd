@@ -12,7 +12,7 @@ const HZ := 60
 const RATE := 14
 const MAX_DECISIONS := 20
 const MAX_ART := 4
-const PALETTES := ["ice","amber","violet","jade","rose","gold","ash","scarlet"]
+const PALETTES := ["ice","amber","violet","jade","rose","gold","ash","scarlet","prism","linen","copper"]
 const MAX_HORIZON := 480
 const LIMITS := {"bodies": 12, "payloads": 12, "rules": 24, "channels": 8, "drawings": 4}
 const ROOT := {"created": 48, "live": 24, "actors": 8, "sensors": 12, "shots": 16,
@@ -142,7 +142,7 @@ static func _rig() -> Dictionary:
 	var part := _object({"parent": _integer(0, 23).merged({"description":"Only the first part has parent 0. Part N>1 must use an earlier ID in 1..N-1. Use 1 to attach to the body."}), "role": _enum(["body", "head", "limb", "eye", "wing",
 		"tail", "shell", "crest", "appendage", "ornament", "effect"]),
 		"shape": _enum(["ellipse", "rectangle", "capsule", "diamond", "wedge", "triangle",
-		"crescent", "arc", "line", "taper","ring","fork","star","trapezoid","chevron","drop","fringe","plume"]), "w": _integer(1, 32), "h": _integer(1, 32),
+		"crescent", "arc", "line", "taper","ring","fork","star","trapezoid","chevron","drop","fringe","plume"]+preload("res://scripts/spells/ShapeInk.gd").PARTS), "w": _integer(1, 32), "h": _integer(1, 32),
 		"turn": _integer(0, 15), "pivot": _integer(0, 8), "socket": _integer(0, 8),
 		"x": xy, "y": xy, "z": _integer(-8, 8), "ink": _integer(0, 3),
 		"mirror": _enum(["none", "part", "tree"]).merged({"description":"Always none on the first part and inside a mirrored subtree. Mirror only a child."}),

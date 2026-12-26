@@ -2,10 +2,14 @@ extends RefCounted
 ## Pixel art is independent of every gameplay radius and damage calculation.
 ## Frames store ink indices 1..4. Zero is transparent.
 const Contract := preload("res://scripts/spells/SpellContract.gd")
-const VERSION := "joint-7"
+const VERSION := "joint-8"
+const Tiles := preload("res://scripts/spells/ShapeInk.gd")
 const X := [1024, 946, 724, 392, 0, -392, -724, -946, -1024, -946, -724, -392, 0, 392, 724, 946]
 const WAVE := [0, 1, 0, -1]
 const PALETTES := {
+	"prism": [Color("291f49"),Color("f95886"),Color("36d9ff"),Color("ffdb5f")],
+	"linen": [Color("50333a"),Color("cf8047"),Color("f8d08d"),Color("fff8d8")],
+	"copper": [Color("442c39"),Color("975041"),Color("dc8f58"),Color("ffe3a6")],
 	"ice": [Color("31569f"), Color("48aad6"), Color("8bebff"), Color("f5ffff")],
 	"amber": [Color("983248"), Color("f36b36"), Color("ffbc58"), Color("fff5be")],
 	"violet": [Color("573783"), Color("9b72e9"), Color("eea2ff"), Color("fff2fa")],
@@ -123,6 +127,8 @@ static func _pixels(art: Dictionary, track: String, frame: int) -> Dictionary:
 	var clipped_part := 0
 	for layer in layers:
 		var p: Dictionary = layer.part
+		var panel: bool = p.shape in Tiles.PARTS and mini(p.w,p.h)>=5
+		var shape: String = "ellipse" if not panel and p.shape in Tiles.PARTS else p.shape
 		var pos: Vector2 = layer.pos
 		var radius := ceili(Vector2(p.w, p.h).length() / 2.0) + 1
 		var a: int = X[posmod(layer.angle, 16)]
@@ -135,12 +141,20 @@ static func _pixels(art: Dictionary, track: String, frame: int) -> Dictionary:
 				# Resolve half-pixel ties toward the lower index.
 				var u: float = ((dx*a + dy*b) / 512.0 + 0.0001) * layer.hand / p.w
 				var v: float = ((dy*a - dx*b) / 512.0 + 0.0001) / h
-				if not _inside(p.shape, u, v, p.w, p.h): continue
+				var pigment: int = p.ink+1
+				if panel:
+					pigment = Tiles.paint(shape,u,v,pigment)
+					if not pigment: continue
+				elif not _inside(shape,u,v,p.w,p.h): continue
+				elif art.palette=="prism" and p.ink>0:
+					# Split light on the object, so each part keeps its
+					# pattern when the joint rotates or animation advances.
+					pigment = 2+posmod(floori((u-v)*1.55),3)
 				if x < 0 or x >= size_px or y < 0 or y >= size_px:
 					off += 1
 					clipped_part = layer.id
 					continue
-				pixels[y*size_px+x] = p.ink + 1
+				pixels[y*size_px+x] = pigment
 				visible[y*size_px+x] = layer.id
 	if off > 0:
 		return {"code": "CLIPPED", "part": clipped_part, "track": track, "frame": frame, "pixels": off,
@@ -179,6 +193,7 @@ static func _pixels(art: Dictionary, track: String, frame: int) -> Dictionary:
 					elif layer.role=="eye":
 						if (top or left) and not (bottom or right): outline[index] = 4
 						elif not (top or left or bottom or right): outline[index] = 1
+					elif layer.shape in Tiles.PARTS or art.palette=="prism": pass
 					elif top and left: outline[index] = mini(4,pixels[index]+2)
 					elif (top and not bottom) or (left and not right): outline[index] = mini(4,pixels[index]+1)
 					elif (bottom and not top) or (right and not left): outline[index] = maxi(1,pixels[index]-1)

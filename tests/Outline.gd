@@ -24,6 +24,28 @@ static func figures() -> Dictionary:
 		"round_core":V.sketch("auto","diamond","still","ice").figure,
 		"curved_strip":V.sketch("auto","ellipse","still","rose").figure}
 
+static func surfaces() -> Dictionary:
+	var ends := [V.detail("crest","ring","top","sway","glow"),V.detail("ornament","diamond","bottom","extend","accent")]
+	var raised := [V.detail("head","ellipse","top","breathe","glow"),V.detail("limb","taper","side_pair","sway","accent"),
+		V.detail("crest","trapezoid","top","still","dark"),V.detail("eye","ellipse","eye_pair","blink","dark","small")]
+	var jointed := [V.detail("head","ellipse","front","breathe","accent"),V.detail("limb","capsule","feet_pair","stride","dark"),
+		V.detail("eye","ellipse","face","blink","dark","small")]
+	return {"open_bars":V.sketch("auto","ring","still","gold",ends.slice(0,1)).figure,
+		"courses":V.sketch("auto","rectangle","still","ash").figure,
+		"facets":V.sketch("auto","diamond","bank","prism").figure,
+		"lobes":V.sketch("auto","ellipse","bank","linen").figure,
+		"segments":V.sketch("auto","capsule","crawl","jade",jointed).figure,
+		"splayed":V.sketch("auto","ellipse","still","rose",[V.detail("grip","capsule","bottom","extend","glow")]).figure,
+		"flared":V.sketch("auto","trapezoid","still","gold",ends).figure,
+		"crossbar":V.sketch("auto","rectangle","walk","copper",raised).figure,
+		"rimmed":V.sketch("auto","trapezoid","still","copper",[V.detail("ornament","diamond","center","blink","glow")]).figure}
+
+static func islands(pixels: PackedByteArray, y: int) -> int:
+	var total := 0
+	for x in 32:
+		if pixels[32*y+x]>1 and (x==0 or pixels[32*y+x-1]<=1): total += 1
+	return total
+
 static func column(pixels: PackedByteArray, x: int) -> int:
 	var total := 0
 	for y in 32:
@@ -32,7 +54,7 @@ static func column(pixels: PackedByteArray, x: int) -> int:
 
 func run(t):
 	var contours := {}
-	var art := figures()
+	var art := figures().merged(surfaces())
 	for key in art:
 		var result := Layout.layout(art[key],key)
 		if not result.has("drawing"):
@@ -49,6 +71,20 @@ func run(t):
 		var span: int = bounds[2]-bounds[0]+1
 		var height: int = bounds[3]-bounds[1]+1
 		match key:
+			"open_bars":
+				t.check(islands(first,17)>=4 and first[17*32+16]==0,"four separate uprights with visible gaps")
+			"facets":
+				var sheet := Raster.image(result.drawing,first)
+				var true_colors := {}
+				for j in 32:
+					for i in 32:
+						var rgba := sheet.get_pixel(i,j)
+						if rgba.a>0: true_colors[rgba.to_html(false)] = true
+				t.check(true_colors.size()==4 and true_colors.has("36d9ff") and true_colors.has("f95886"),"lit cells retain distinct hues")
+			"segments","crossbar":
+				t.check(span>22 and image.tracks[art[key].motion][1].pixels!=image.tracks[art[key].motion][3].pixels,"moving articulated joints on a structural core")
+			"splayed": t.check(islands(first,10)>=4,"separate raised tips")
+			"flared": t.check(column(first,16)>column(first,7),"flared body over a narrower rim")
 			"narrow_shaft","fringed_end","broad_head":
 				t.check(span>=24 and column(first,14)<=7 and column(first,24)>column(first,14),key+" narrow middle and wide working end "+str([span, column(first,14), column(first,24)]))
 			"long_neck","beak":

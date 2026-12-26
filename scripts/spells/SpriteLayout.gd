@@ -4,7 +4,7 @@ extends RefCounted
 ## Sprite space never supplies a reach, collision shape or gameplay anchor.
 const Raster := preload("res://scripts/spells/SpriteCompiler.gd")
 const SHAPES := ["ellipse","diamond","capsule","triangle","wedge","crescent","arc","rectangle","taper","line",
-	"ring","fork","star","trapezoid","chevron","drop","fringe","plume"]
+	"ring","fork","star","trapezoid","chevron","drop","fringe","plume"]+preload("res://scripts/spells/ShapeInk.gd").PARTS
 const PLACES := ["face","top","bottom","front","back","upper_pair","side_pair","lower_pair","feet_pair","horn_pair",
 	"front_top","back_top","front_bottom","back_bottom","eye_pair","center"]
 const SLOTS := [Vector2i(3,-1),Vector2i(0,-7),Vector2i(0,7),Vector2i(7,0),Vector2i(-7,0),

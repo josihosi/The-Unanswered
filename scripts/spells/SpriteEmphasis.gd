@@ -24,10 +24,18 @@ static func _stroke(p: Dictionary) -> void:
 
 static func _implement(art: Dictionary,sketch: Dictionary,key: String,step: int) -> bool:
 	var root: Dictionary = art.parts[0]
-	var end := _index(sketch,["edge","jaw","head","appendage","crest"])
+	var end := _index(sketch,["edge","jaw","head","appendage","crest","tail","ornament","effect"])
 	var stem := _index(sketch,["shaft"])
 	var grip := _index(sketch,["grip"])
-	if end<0 and key!="narrow_shaft": return false
+	if end<0 and key!="narrow_shaft":
+		var tip: Dictionary = root.duplicate()
+		tip.role = "appendage"
+		tip.parent = 1
+		tip.shape = "rectangle"
+		tip.ink = 2
+		tip.pose = "extend"
+		art.parts.append(tip)
+		end = art.parts.size()-1
 	_stroke(root)
 	_box(root,-2,0,20-step,3 if stem<0 else 4)
 	if root.shape in ["ellipse","diamond","star","ring","triangle","arc","crescent","fork"]: root.shape = "capsule"
@@ -44,7 +52,7 @@ static func _implement(art: Dictionary,sketch: Dictionary,key: String,step: int)
 	if end>0:
 		var tip: Dictionary = art.parts[end]
 		var wide := key!="narrow_shaft"
-		var n := 2 if sketch.details[end-1].size in ["large","huge"] else 0
+		var n := 2 if end<=sketch.details.size() and sketch.details[end-1].size in ["large","huge"] else 0
 		_stroke(tip)
 		if key=="fringed_end": tip.shape = "fringe"
 		elif tip.shape=="wedge" and wide: tip.turn = 8
@@ -113,7 +121,67 @@ static func _animal(art: Dictionary,sketch: Dictionary,key: String,step: int) ->
 		art.parts.append(span)
 	return true
 
+# The contour is a structural property of a single joint. Accent joints
+# remain authored independently. Several silhouettes have intentional voids
+# or bars. Reserve that negative space instead of filling it with a generic
+# solid body under an ornament.
+const SPANS := {"open_bars":Vector2i(21,19),"courses":Vector2i(24,17),"facets":Vector2i(18,23),
+	"lobes":Vector2i(23,21),"segments":Vector2i(23,13),"splayed":Vector2i(24,23),
+	"flared":Vector2i(22,20),"crossbar":Vector2i(24,20),"rimmed":Vector2i(22,16)}
+
+static func _panel(art: Dictionary, sketch: Dictionary, key: String, step: int) -> bool:
+	var base: Dictionary = art.parts[0]
+	_stroke(base)
+	var dims: Vector2i = SPANS[key]
+	base.shape = key
+	var shift := 2 if key in ["open_bars","flared"] and _index(sketch,["crest","head"])>0 else 0
+	_box(base,0,shift,dims.x-2*step,dims.y-2*step)
+	var head := _index(sketch,["head"])
+	for id in sketch.details.size():
+		var input: Dictionary = sketch.details[id]
+		var p: Dictionary = art.parts[id+1]
+		p.travel = mini(1,p.travel)
+		p.swing = mini(1,p.swing)
+		if input.role=="eye" and head>0 and id+1>head:
+			p.parent = head+1
+			_box(p,2 if p.mirror=="part" else 1,0,2,2)
+			continue
+		p.parent = 1
+		if key=="crossbar" and input.role=="head":
+			_stroke(p)
+			_box(p,0,-8,8,7)
+			p.z = 2
+		elif key=="crossbar" and input.role in ["crest","shell"] and head>0:
+			_stroke(p)
+			_box(p,0,-12,12,3)
+			p.z = 3
+		elif key=="crossbar" and input.role=="limb" and p.mirror!="none":
+			_box(p,9,-4,8,3)
+			p.turn = 0
+			p.z = 1
+		elif key=="segments" and input.role=="head":
+			_stroke(p)
+			_box(p,10,-2,9,10)
+		elif key=="segments" and p.mirror!="none" and p.role=="limb":
+			_box(p,5,6,7,3)
+			p.turn = 4
+		elif input.place in ["top","bottom"] and input.role not in ["shaft","grip"]:
+			p.turn = 0
+			var above: bool = input.place=="top"
+			var y := 9 if key=="segments" else 10
+			_box(p,0,-y if above else y-shift,mini(10,p.w),mini(6,p.h))
+			p.z = 1
+		elif input.place=="center" and input.role in ["ornament","shell","effect"]:
+			_box(p,0,0,mini(p.w,6),mini(p.h,6))
+		elif input.place in ["front","back","side_pair"]:
+			p.x = -10 if input.place=="back" else 10
+			p.w = mini(7,p.w)
+			p.h = mini(7,p.h)
+			p.z = 1
+	return true
+
 static func fit(art: Dictionary,sketch: Dictionary,key: String,step: int) -> bool:
+	if key in SPANS: return _panel(art,sketch,key,step)
 	var root: Dictionary = art.parts[0]
 	match key:
 		"narrow_shaft","broad_head","fringed_end": return _implement(art,sketch,key,step)
