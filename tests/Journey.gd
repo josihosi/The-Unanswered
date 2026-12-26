@@ -262,7 +262,10 @@ func _wave() -> void:
 	var wave: int = game.wave
 	pilot.mixed = open_prayer and wave==2
 	var runtime = wm.magic
-	if runtime!=null and open_prayer and wave==2 and (game.book.design.has("actions") or game.book.design.has("reading")):
+	# Defeat resets the book synchronously, before the observer sees the
+	# final tick. Keep the design that *entered* this wave for comparison.
+	var plan: Dictionary = game.book.design.duplicate(true) if runtime!=null and open_prayer and wave==2 else {}
+	if plan.has("actions") or plan.has("reading"):
 		runtime.monitor = preload("res://scripts/spells/ActionWitness.gd").new()
 	if runtime!=null and runtime.spell.id!=promise:
 		abort = "wrong binding"
@@ -359,7 +362,6 @@ func _wave() -> void:
 		var unobserved := Evidence.unobserved(runtime.spell.effective,{"seen":spawned,"evidence":runtime.evidence})
 		_note("EVIDENCE branches=%s paid_or_observed=%s unconfirmed=%s"%[
 			JSON.stringify(slots),JSON.stringify(runtime.evidence.keys()),JSON.stringify(unobserved)])
-		var plan: Dictionary = game.book.design
 		var trace: Dictionary = runtime.monitor.result() if runtime.monitor else {}
 		_note("EVIDENCE graph_coverage="+JSON.stringify(Evidence.coverage(runtime.spell.effective,spawned,trace)))
 		if plan.has("reading") and runtime.monitor:
