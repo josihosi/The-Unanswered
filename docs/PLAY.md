@@ -54,6 +54,9 @@ For a chain, say if the next effect should hit the same enemy or a different
 one. A helper can deliver an attack itself, send it with a projectile, or
 keep a copy. You can ask for a visual cue when the effect actually lands.
 
+A spell that costs too much may fit if each effect keeps a smaller dose.
+The offer shows the original and revised amounts. You can ask to keep a
+particular effect strong, or choose whether to accept the proposed trade.
 A partial offer lists requested features that changed or were left out.
 An unconfirmed effect appears in the design, but the short combat trials
 couldn't verify the whole interaction. For example, a projectile might hit
@@ -112,8 +115,12 @@ an enemy toward you. A push away from you uses your position instead.
 
 Utility spells can be useful without dealing damage. A barrier pays the remaining
 incoming damage after dodge and armor until its capacity runs out or its source
-expires. Spell healing shares an eight HP limit over three seconds. A dash takes
-six physics ticks and leaves you vulnerable. Exchanges skip bosses. Collectors
+expires. You and your helpers can recover up to eight HP from spells in any
+three seconds, even across waves. A simple healing spell can wait for that
+allowance to return. A mixed spell can still attack when no healing is
+available. Check **Details** for advice on spacing your casts.
+
+A dash takes six physics ticks and leaves you vulnerable. Exchanges skip bosses. Collectors
 take existing loose crystals, and each crystal can pay out only once.
 A fetching familiar flies to a drop and looks for another if you get
 there first. A familiar can also remember two nearby places where ordinary
@@ -155,6 +162,9 @@ then **Tab** to reach the buttons. These keys keep their usual editing
 functions while typing. An upper damage limit
 assumes successful hits. A spell can still miss. By default, the game picks
 an affordable recharge between 1.5 and 6 seconds for a new simple design.
+Repeated hits can refresh a single ongoing burn or poison on the same enemy.
+An extra hit can still trigger its own follow-up attack. Power is a ceiling
+on the priced effects. It does not predict how much damage enemies will take.
 If a conditional effect never appeared in trial fights, the card warns you.
 To change an offer, describe
 the change and press **Send**. Use **Earlier** and **Latest** to compare.

@@ -600,7 +600,15 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 		if not state.has("carry"):
 			var inferred: Array = Evidence.difference(draft,plan).missing.map(Evidence.category)
 			state.carry = draft.style.get("omissions",[]).filter(func(k):return k not in inferred)
-	var result := Composer.new().build(state.behavior,drawing,state.trigger,state.cadence,false,fit_amounts)
+	# A narrow edit starts from the agreed amounts. The compact form
+	# contains the original nominal strengths, so rebuild its allocation
+	# deterministically and reject any drift in an unrelated field.
+	var keep_amounts: bool = name in ["adjust_cast","refine"] and plan.has("reduction")
+	var result := Composer.new().build(state.behavior,drawing,state.trigger,state.cadence,false,fit_amounts or keep_amounts)
+	if keep_amounts and not result.has("code"):
+		for key in ["changes","support"]:
+			if result.get("reduction",{}).get(key,[])!=plan.reduction[key]:
+				return _reject({"code":"PRICE_CHANGED","hint":"That edit changes the agreed strengths. Keep the existing timing or make a new full proposal with the new amounts disclosed."})
 	var conflict := {}
 	if result.has("code") and not applied.is_empty():
 		# A legal composition may conflict with a sketch commitment. Only

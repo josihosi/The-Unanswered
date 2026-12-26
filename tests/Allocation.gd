@@ -2,6 +2,8 @@ extends "res://tests/Audience.gd"
 ## Resolve complete proposals through the player UI as well as the exact
 ## integer allocator. Only the model's transport is scripted.
 const V := preload("res://tests/Weaving.gd")
+const Edit := preload("res://tests/Edits.gd")
+const Design := preload("res://scripts/prayer/DesignTools.gd")
 const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
 const World := preload("res://scripts/spells/Battlefield.gd")
 const Runtime := preload("res://scripts/spells/SpellRuntime.gd")
@@ -68,6 +70,18 @@ func _complete(volley: bool) -> bool:
 	if not quote.ok or not quote.plan.has("price_options"): return false
 	var menu: Dictionary = quote.plan.price_options.quick
 	if not volley: t.check(menu.changes==[[2,"damage",12,10]] and menu.support.is_empty(),"change just two HP")
+	var priced := V.W.illustrate(V.art(4,"quick",quote.plan.handle),quote.plan,quote.draft,1,{})
+	t.check(priced.ok,"illustrate the priced proposal for follow-up")
+	if not priced.ok: return false
+	var id: int = priced.plan.handle
+	var recolor := Edit.adjust(id,[Edit.set_field(1,"palette","ash")])
+	for task in [["adjust_cast",{"proposal":id,"trigger":"auto","cadence":"adaptive"}],recolor]:
+		var follow := Design.edit(priced.draft,priced.plan,2,task[0],task[1],{})
+		t.check(follow.ok and follow.feedback.reduction==menu and follow.draft.payloads==priced.draft.payloads and
+			follow.draft.rules==priced.draft.rules,"narrow edit keeps every previously approved amount "+task[0])
+	var rejected := Design.edit(priced.draft,priced.plan,2,"adjust_cast",{"proposal":id,"trigger":"invoke","cadence":"4s"},{})
+	t.check(not rejected.ok and rejected.feedback.code=="PRICE_CHANGED" and priced.plan.reduction==menu,
+		"timing alone cannot purchase a faster spell by silently reducing the existing budget")
 	await _new_visit(8)
 	speaker.script_calls = V.calls(score,"quick",["met","reduced","met","met"])
 	await _submit("Two auras for slowing and healing. Two shots with different effects in opposite directions.")

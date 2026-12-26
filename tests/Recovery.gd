@@ -8,6 +8,7 @@ const V := preload("res://tests/CompositionSamples.gd")
 const World := preload("res://scripts/spells/Battlefield.gd")
 const Runtime := preload("res://scripts/spells/SpellRuntime.gd")
 const Lines := preload("res://scripts/prayer/DeityLines.gd")
+const Weave := preload("res://scripts/prayer/Weave.gd")
 var t
 
 func _field(hp: int, kind := "restore") -> Dictionary:
@@ -62,6 +63,8 @@ func _cadence() -> void:
 	t.check(mixed.ok and mixed.review.data.cooldown==162 and not mixed.review.data.bounds.recovery.only and
 		mixed.review.data.bounds.recovery.wait_ticks==180 and "space casts" in Lines.limits(mixed.review.data),"mixed spell advises without removing offense")
 	if mixed.ok:
+		var advice := Weave.compact("illustrate",mixed.feedback)
+		t.check("180 ticks" in advice.get("recovery",""),"the compact wire keeps the mixed-action recovery advice")
 		field = World.new()
 		field.hp = 10
 		field.add(1,field.caster+Vector2(20,0))
