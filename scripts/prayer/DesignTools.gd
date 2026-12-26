@@ -48,7 +48,7 @@ Ticks 60/s. Brief, medium, lasting are 48,90,150 ticks except blades. delay prec
 options=[] unless needed. One utility per form. Barrier protects during life. Veil on a fixed or follow_owner field hides you from a few ordinary foes while inside. They pursue your last seen position, still dangerous on contact. refill_barrier alone collects crystals to repair itself. Restore heals on creation. Drain requires a paid hit and physical return. Dash moves hero along aim for 6 ticks. Recoil pushes the hero opposite the attack. Glide carries the hero along aim for 48 ticks. None grants immunity. Backtrack reverses recent footsteps and needs walking. Exchange swaps with an ordinary foe. Retrieve collects materials.
 Ordinary foes can flee (fear), zigzag (panic), join your side and attack once (charm), shrink to half size and lose attacks, transfigure into an immobile harmless version of the hitting part’s artwork, or be stunned. These wear off and bosses resist. One per hit. Capture and vitality require companions. convert_defeat raises an ally. on_destroyed needs real HP loss. Intercept needs a companion or disk field. on_first_block follows first absorption or interception.
 Walls require straight disk motion. on_wall means the form hit a wall. on_slam needs push or pull forcing a foe to a wall. Ramp changes speed, radius or melee reach. Distance is actual flight this cast. hit_streak extends the next melee strike until a miss. widen_on_move and tighten_on_move adjust an orbit continuously.
-For alternatives put choice on main. Each on_cast becomes an alternative. Sequence cycles, seeded varies reproducibly, manual switches A/B with shared cooldown. only_if guards creation or contact. Approaching and retreating refer to PLAYER walking, never enemy motion. A fixed ambush activates by ordinary contact without a guard. For proximity at the emitter use source_clear (zero foes within 96 px) or source_near. on_reclaim removes a fixed or landed parent when the player walks back to it after leaving. No automatic return. Still needs 18 ticks. Use strongest for large foes. Avoid boss-only unless explicitly asked. When incoming_enemy_shots is false, interception does nothing next wave. For protection use barrier. For an explicitly requested specialty keep it and consider a separate ordinary payoff."""
+For alternatives put choice on main. Each on_cast becomes an alternative. Sequence cycles, seeded varies reproducibly, manual switches A/B with shared cooldown. only_if guards creation or contact. Approaching and retreating refer to PLAYER walking, never enemy motion. A fixed ambush activates by ordinary contact without a guard. For proximity at the emitter use source_clear (zero foes within 96 px) or source_near. on_reclaim removes a fixed or landed parent when the player walks back to it after leaving. No automatic return. Still needs 18 ticks. Use largest for physical size. Strongest ranks HP. Avoid boss-only unless explicitly asked. When incoming_enemy_shots is false, interception does nothing next wave. For protection use barrier. For an explicitly requested specialty keep it and consider a separate ordinary payoff."""
 	if "adjust_cast" in names:
 		result += "\nUse adjust_cast for activation or recharge only. Copy the latest proposal number or editing.handle."
 	if "refine" in names:
@@ -82,14 +82,14 @@ static func _composition(handle: int, wire: bool, avoid := []) -> Dictionary:
 	var forms := {"projectile":motion,"companion":motion,"field":motion,"ring":motion,"trail":motion,
 		"sweep":{},"closing_sweep":{},"thrust":{},"pin":{},"retrace":{}}
 	if "companion" in avoid: forms.erase("companion")
-	var part := C._object({"form":C._kind(forms),"aim":C._enum(["nearest","strongest","between_foes","same_foe","another_foe","away","cursor","movement","backward","forward","radial"]),
+	var part := C._object({"form":C._kind(forms),"aim":C._enum(["nearest","strongest","largest","up","down","left","right","between_foes","same_foe","another_foe","away","cursor","movement","backward","forward","radial"]),
 		"copies":C._enum([1,2,3]),"size":C._enum(["small","medium","large"]),
 		"duration":C._enum(["brief","medium","lasting"]),"contact":C._kind(contacts),"options":Options.schema(avoid)})
 	var reference := {"$ref":"#/$defs/part"} if wire else part
 	var appearance := C._kind({"reuse":{},"tint":{"palette":C._enum(C.PALETTES)},
 		"accent":{"shape":C._enum(Layout.SHAPES),"palette":C._enum(["inherit"]+C.PALETTES)},
 		"figure":_motif().properties})
-	var events := ["on_spawn","on_cast","on_touch","on_hit","sometimes_on_hit","on_defeat","convert_defeat","on_expiry","on_return","on_release",
+	var events := ["on_spawn","on_cast","on_touch","on_hit","sometimes_on_hit","on_defeat","convert_defeat","nearby_birth","nearby_defeat","on_expiry","on_return","on_release",
 		"on_first_block","on_land","on_reclaim","on_wall","on_slam","on_blocked","on_destroyed","on_second_hit","on_third_hit","on_fourth_hit","on_last_hit","after_half_second","drop_three","drop_five"]
 	if "random" in avoid: events.erase("sometimes_on_hit")
 	var reaction := C._object({"from":C._enum(["main","previous"]),

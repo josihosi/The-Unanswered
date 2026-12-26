@@ -47,7 +47,7 @@ static func action(b: Dictionary, a: Dictionary) -> String:
 		return "PAIR_CENTER"
 	if b.has("flight"):
 		if a.kind!="create" or a.frame!="world" or a.offset!=0 or a.angle!=0 or \
-				(a.heading not in ["strongest","nearest","aim"] and b.get("recipient")!="same_foe"):
+				(a.heading not in ["strongest","largest","nearest","aim"] and b.get("recipient")!="same_foe"):
 			return "FLIGHT_AIM"
 	if b.has("layout") and (a.kind!="create" or a.count<2 or a.count>3 or a.spread!=0):
 		return "FORMATION"
@@ -116,9 +116,14 @@ static func advance(engine, b: Dictionary, age: int) -> void:
 
 # Keep both ranked candidates in the event. One foe, or a tie broken by
 # proximity, cannot demonstrate a choice based specifically on HP.
-static func rank(engine,b: Dictionary,picks: Array) -> void:
+static func rank(engine,b: Dictionary,picks: Array,order := "strongest") -> void:
 	b.erase("rank")
 	if picks.size()<2: return
+	if order=="largest":
+		var first: float = engine.world.foes[-picks[0]].radius
+		var other: float = engine.world.foes[-picks[1]].radius
+		if first>other: b.rank = {"selected_radius":first,"runner_up":-picks[1],"other_radius":other}
+		return
 	var hp: float = engine.world.foes[-picks[0]].hp
 	var second: float = engine.world.foes[-picks[1]].hp
 	if hp>second:

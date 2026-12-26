@@ -200,7 +200,7 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 					boss_hits += 1
 				if e.kind in ["arrival","spawn","hit","threshold","recovery","catch","slow","stun","push","pull","stage","turn","return","release","rebound","wall","slam","reset_speed","grow","accelerate","absorb","dash","backtrack","blocked","exchange","retrieve","ally_hit","fear","panic","charm","wound","destroyed",
 						"handoff","follow_hit","miss_reset","orbit_shift","refill","shrink","transfigure",
-						"land","divert","reclaim","close","converge","formation","recoil","glide"]:
+						"land","divert","reclaim","close","converge","formation","recoil","glide","steer","grapple","pursue"]:
 					cues[e.kind] = cues.get(e.kind,0)+1
 				if e.kind == "spawn":
 					appearance[e.type] = appearance.get(e.type,0)+1

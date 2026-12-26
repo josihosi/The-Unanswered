@@ -3,7 +3,7 @@ extends RefCounted
 ## aftermath is revoked by body loss or the generation boundary.
 const C := preload("res://scripts/spells/SpellContract.gd")
 const World := preload("res://scripts/spells/Battlefield.gd")
-const DRIVES := ["dash","recoil","glide"]
+const DRIVES := ["dash","recoil","glide","steer","grapple"]
 const ACTIONS := ["barrier","refill_barrier","veil","restore","backtrack","exchange","retrieve"]+DRIVES
 const REFILL := 4
 const LIMITS := {"barrier":16,"travel":180,"swaps":1,"retrievals":6,"collectors":2,"vitality":24,"veils":1}
@@ -12,13 +12,14 @@ const TRAIL_TICKS := 60
 const MAX_RETURN_STEP := 15.0
 
 static func duration(u: Dictionary) -> int:
-	return 48 if u.kind=="glide" else STEPS
+	return 48 if u.kind in ["glide","steer"] else STEPS
 
 static func options() -> Dictionary:
 	return {"veil":{"ticks":C._enum([24,36,48]),"limit":C._enum([1,2,3])},
 		"barrier":{"hp":C._enum([4,8,12])},"restore":{"hp":C._enum([2,4,6,8])},
 		"refill_barrier":{"hp":C._enum([4,8]),"radius":C._enum([96,160,240]),"limit":C._enum([1,2])},
 		"dash":{"distance":C._enum([60,90,120,150])},"recoil":{"distance":C._enum([60,90,120,150])},
+		"steer":{"distance":C._enum([60,90,120,150])},"grapple":{"distance":C._enum([60,90,120,150])},
 		"glide":{"distance":C._enum([60,90,120,150])},"backtrack":{"distance":C._enum([60,90,120,150])},
 		"exchange":{"reach":C._enum([120,180,240])},
 		"retrieve":{"radius":C._enum([96,160,240]),"limit":C._enum([1,2,3])}}
@@ -50,7 +51,7 @@ static func price(total: Dictionary, u: Dictionary, count: int) -> void:
 		"restore":
 			total.heal10 += 10*u.hp*count
 			total.power += C.WEIGHTS.heal*u.hp*count
-		"dash","recoil","glide","backtrack":
+		"dash","recoil","glide","steer","grapple","backtrack":
 			total.travel += u.distance*count
 			# At the base rate a dash adds at most 35 px/s on average.
 			# Repeated travel can otherwise outrun an entire pack unaided.
@@ -78,11 +79,13 @@ static func start(engine, root: Dictionary, b: Dictionary) -> void:
 			var actual: float = engine.world.rolling_heal(10*u.hp)
 			engine.stats.healing += actual
 			engine.record("recovery",{"id":b.id,"pos":engine.world.caster,"amount":actual,"bank":0})
-		"dash","recoil","glide":
+		"dash","recoil","glide","grapple","steer":
 			if not engine.reserve(root,"travel",u.distance): return
 			var ticks := duration(u)
 			var direction: Vector2 = -b.dir if u.kind=="recoil" else b.dir
 			b.dash = {"left":ticks,"step":direction.normalized()*(u.distance/float(ticks))}
+			if u.kind=="grapple":
+				engine.record("latch",{"id":b.id,"parent":b.parent,"target":-b.trigger_foe,"pos":engine.world.caster})
 		"backtrack":
 			if not engine.reserve(root,"travel",u.distance): return
 			# Snapshot positions only. Health, resources, other objects and
@@ -170,6 +173,9 @@ static func _return_step(engine, b: Dictionary) -> void:
 	engine.record("backtrack",{"id":b.id,"pos":engine.world.caster,"from":origin,"left":trip.left})
 
 static func move(engine) -> void:
+	# Sample normal walking once. Another spell's contribution cannot steer
+	# the player or turn an idle character into a moving one here.
+	var walk: Vector2 = engine.world.caster-engine.world.before
 	for b in engine.bodies.values():
 		if b.born>=engine.tick or b.gone: continue
 		if b.has("backtrack"):
@@ -178,12 +184,25 @@ static func move(engine) -> void:
 		if not b.has("dash") or b.dash.left<=0: continue
 		var start_pos: Vector2 = engine.world.caster
 		var offset: Vector2 = b.dash.step
+		var key: String = b.def.utility.kind
+		var info := {}
+		if key=="steer":
+			offset = walk.normalized()*offset.length()
+		if key=="grapple":
+			if not engine.exists(b.trigger_foe):
+				b.dash.left = 0
+				continue
+			var anchor: Vector2 = engine.pos(b.trigger_foe)
+			var toward: Vector2 = anchor-start_pos
+			var margin: float = 18+engine.world.foes[-b.trigger_foe].radius
+			offset = toward.limit_length(minf(offset.length(),maxf(0,toward.length()-margin)))
+			info = {"target":-b.trigger_foe,"at":anchor,"parent":b.parent}
 		engine.world.move_owner(start_pos+offset)
 		var actual: float = start_pos.distance_to(engine.world.caster)
 		engine.stats.travel += actual
 		b.dash.left -= 1
 		if actual>0.0001:
-			engine.record(b.def.utility.kind,{"id":b.id,"pos":engine.world.caster,"from":start_pos,"left":b.dash.left})
+			engine.record(key,{"id":b.id,"pos":engine.world.caster,"from":start_pos,"left":b.dash.left}.merged(info))
 		if not engine.world.caster.is_equal_approx(start_pos+offset):
 			b.dash.left = 0
 			engine.record("blocked",{"id":b.id,"pos":engine.world.caster,"dir":offset.normalized()})

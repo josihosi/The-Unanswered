@@ -105,7 +105,7 @@ const WORDS := {
 	"self":["source","источник"],"owner":["you","ты"],"subject":["contact","объект"],"parent":["parent","создатель"],
 	"carried":["captive","пленник"],"stored":["saved target","сохранённая цель"],"members":["group","группа"],
 	"incident":["adjacent threads","соседние нити"],"partner":["partner","пара"],"endpoints":["ends","концы"],
-	"connected":["linked targets","связанные цели"],"first":["oldest","старые"],"last":["newest","новые"],"nearest":["nearest","ближайшие"],"strongest":["strongest","сильнейшие"],
+	"connected":["linked targets","связанные цели"],"first":["oldest","старые"],"last":["newest","новые"],"nearest":["nearest","ближайшие"],"strongest":["strongest","сильнейшие"],"largest":["largest by size","наибольший размер"],
 	"other":["different","другие"],"unvisited":["unvisited","новые"],"nonadjacent":["unlinked","несвязанные"],
 	"free":["free","свободные"],"out":["outbound","туда"],"back":["inbound","обратно"],
 	"world":["ground","земля"],"source":["source","источник"],"impact":["impact","точка удара"],
@@ -356,6 +356,7 @@ static func _feature(key: String) -> String:
 		"intercept":["shot interception","перехват снарядов"],"barrier":["shield absorption","поглощение щитом"],
 		"refill":["recharging the shield with pickups","восстановление щита кристаллами"],
 		"retrieve":["crystal collection","сбор кристаллов"],"exchange":["a position swap","обмен местами"],
+		"steer":["a speed boost","ускорение героя"],"grapple":["pulling you toward a foe","рывок к врагу"],
 		"recoil":["recoil","отдача"],"glide":["gliding","полёт"],"dash":["a dash","рывок"],"backtrack":["retracing your steps","возврат по твоим следам"],
 		"veil":["hiding from enemies","укрытие от врагов"],
 		"shrink":["temporary shrinking","временное уменьшение"],
@@ -585,7 +586,9 @@ static func _action(d: Dictionary, a: Dictionary) -> String:
 			var loc: String = term(a.at)
 			if a.at.begins_with("out") or a.at.begins_with("slot"): loc = say("saved position","сохранённое место")
 			var heading := term(a.heading)
-			if a.angle==8 and a.heading=="nearest": heading = say("away from nearest foe","от ближайшего врага")
+			if a.heading=="radial" and a.angle in [4,8,12]:
+				heading = {4:say("down","вниз"),8:say("left","влево"),12:say("up","вверх")}[a.angle]
+			elif a.angle==8 and a.heading=="nearest": heading = say("away from nearest foe","от ближайшего врага")
 			elif a.angle==8 and a.heading=="move": heading = say("backward","назад")
 			elif a.angle: heading += " +%s°"%str(a.angle*22.5)
 			if a.offset: heading += say(" · start %d px out"," · отступ %d пкс")%a.offset
@@ -618,6 +621,9 @@ static func _guard(test: String) -> String:
 		"half_hp":["half health or less","половина здоровья или меньше"],"healthy":["full health","полное здоровье"],
 		"still":["standing still for 0.3s","стоять 0,3 с"],"moving":["movement","движение"],
 		"approaching":["moving toward the nearest foe","движение к ближайшему врагу"],
+		"every_second_cast":["every second cast","каждое второе применение"],
+		"every_third_cast":["every third cast","каждое третье применение"],
+		"every_fourth_cast":["every fourth cast","каждое четвёртое применение"],
 		"retreating":["moving away from the nearest foe","движение от ближайшего врага"],
 		"walked":["a recent path to retrace","недавний путь для возврата"],
 		"near_wall":["a wall within 96 px","стена ближе 96 пкс"],"crowded":["3+ foes within 128 px","3+ врага в радиусе 128 пкс"],
@@ -648,6 +654,8 @@ static func _utility(u: Dictionary) -> String:
 		"restore": return say("restore up to %d HP","восстановить до %d HP")%u.hp
 		"recoil": return say("push you back up to %d px opposite the attack","оттолкнуть тебя назад до %d пкс")%u.distance
 		"glide": return say("carry you up to %d px over 0.8s","пронести тебя до %d пкс за 0,8 с")%u.distance
+		"steer": return say("boost your movement by up to %d px over 0.8s while you steer","ускорить тебя в выбранном направлении, до %d пкс за 0,8 с")%u.distance
+		"grapple": return say("pull you toward the struck foe by up to %d px","подтянуть тебя к задетому врагу на расстояние до %d пкс")%u.distance
 		"veil": return say("hide you from up to %d ordinary foes for %s while inside, contact still hurts","скрыть тебя в поле от обычных врагов (до %d) на %s, касание опасно")%[u.limit,Ui.seconds(u.ticks)]
 		"dash": return say("dash up to %d px","сделать рывок до %d пкс")%u.distance
 		"backtrack": return say("retrace up to %d px of your last second of movement","пройти обратно до %d пкс своего пути за секунду")%u.distance
@@ -681,6 +689,7 @@ static func _body(d: Dictionary, id: int) -> String:
 		parts.append(change+say(" after %s, up to %d levels"," после %s, до %d уровней")%[cause,b.ramp.levels])
 		if b.ramp.on=="hit_streak": parts.append(say("a miss resets reach","промах сбрасывает дальность"))
 		if b.ramp.on=="distance": parts.append(say("starts fresh each flight","заново при запуске"))
+		if b.ramp.on=="return": parts.append(say("automatic return powers later flights","автовозврат усиливает следующие полёты"))
 	if b.has("orbit_shift"):
 		parts.append(say("widens as you move","расширяется при движении") if b.orbit_shift=="out" else say("narrows as you move","сужается при движении"))
 	if b.has("vitality"): parts.append(say("%d HP · vulnerable to contact and shots ≤ 16","%d HP · уязвим при контакте и для выстрелов ≤ 16")%b.vitality)
@@ -693,7 +702,7 @@ static func _body(d: Dictionary, id: int) -> String:
 		parts.append(term(_motion(d,id)))
 		if b.get("only_victim",false): parts.append(say("only the attached foe","только выбранный враг"))
 		if b.has("guidance") and b.get("recipient")!="same_foe":
-			var order := {"nearest":term("nearest"),"strongest":say("highest HP","больше всего HP"),
+			var order := {"nearest":term("nearest"),"largest":term("largest"),"strongest":say("highest HP","больше всего HP"),
 				"weakest":say("lowest HP","меньше всего HP"),"farthest":say("farthest","самый дальний")}
 			parts.append(say("when pursuit starts · ","при начале погони · ")+order[b.guidance.order])
 			if b.guidance.contact=="locked": parts.append(say("hits only its chosen foe","бьёт только выбранную цель"))

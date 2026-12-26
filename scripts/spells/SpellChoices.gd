@@ -5,7 +5,9 @@ const C := preload("res://scripts/spells/SpellContract.gd")
 const Arena := preload("res://scripts/spells/Battlefield.gd")
 const MODES := ["seeded","sequence","manual"]
 const FOE := ["ordinary","boss","wounded","ahead","behind","close","distant"]
-const GENERAL := ["injured","half_hp","healthy","still","moving","approaching","retreating","near_wall","crowded","isolated","foe_near","source_clear","source_near"]
+const PERIOD := {"every_second_cast":2,"every_third_cast":3,"every_fourth_cast":4}
+const GENERAL := ["injured","half_hp","healthy","still","moving","approaching","retreating","near_wall","crowded","isolated","foe_near","source_clear","source_near",
+	"every_second_cast","every_third_cast","every_fourth_cast"]
 
 static func inspect(d: Dictionary) -> Dictionary:
 	var mode := ""
@@ -20,7 +22,7 @@ static func inspect(d: Dictionary) -> Dictionary:
 		if r.source==0 and r.event=="cast":
 			if branches.has(slot): return {"code":"DUPLICATE_CHOICE"}
 			branches[slot] = true
-			needed[slot] = r.select.kind=="near" or r.actions.any(func(a):return a.get("heading") in ["nearest","strongest"])
+			needed[slot] = r.select.kind=="near" or r.actions.any(func(a):return a.get("heading") in ["nearest","strongest","largest"])
 		for a in r.actions:
 			var handle: int = a.get("body",-a.get("payload",0))
 			if handle:

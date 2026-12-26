@@ -189,7 +189,7 @@ static func _supports(d: Dictionary, id: int, need: Dictionary, proof: Dictionar
 				if b.ramp.on=="hit_streak": triggers.append("hit")
 				witness = verb
 		"barrier","veil","move_player","exchange","backtrack","retrieve","heal","refill":
-			applies = (u in ["dash","glide","recoil","exchange","backtrack"]) if verb=="move_player" else (u==("restore" if verb=="heal" else verb))
+			applies = (u in Options.Utility.DRIVES or u in ["exchange","backtrack"]) if verb=="move_player" else (u==("restore" if verb=="heal" else verb))
 			if u=="refill_barrier" and verb in ["barrier","refill","retrieve"]: applies = true
 			if applies:
 				carriers.append("player")

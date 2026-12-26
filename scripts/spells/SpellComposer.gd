@@ -217,8 +217,8 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 	if not _problem.is_empty(): return
 	if extra.has("then"): body.steps = extra.then
 	if extra.has("guidance"): body.guidance = extra.guidance
-	elif Options.seeks(body) and part.aim=="strongest" and extra.get("attach",{}).get("to")!="victim_only":
-		body.guidance = {"order":"strongest","contact":"any"}
+	elif Options.seeks(body) and part.aim in ["strongest","largest"] and extra.get("attach",{}).get("to")!="victim_only":
+		body.guidance = {"order":part.aim,"contact":"any"}
 	if extra.has("walls"): body.walls = extra.walls
 	if extra.has("ramp"):
 		body.ramp = extra.ramp.duplicate()
@@ -250,6 +250,9 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 		"heading":{"cursor":"aim","movement":"move","backward":"move","away":"nearest","forward":"tangent"}.get(part.aim,part.aim),
 		"angle":8 if part.aim in ["away","backward"] else 0,"offset":0,"count":part.copies,"spread":0,"exclude":false}
 	if part.copies>1 and part.aim!="radial": action.spread = 40
+	if part.aim in ["up","right","down","left"]:
+		action.heading = "radial"
+		action.angle = {"up":12,"right":0,"down":4,"left":8}[part.aim]
 	if part.copies>1 and (path in ["fixed","follow_owner","follow_behind"] or body.kind=="point"): action.offset = 36
 	if extra.has("placement"):
 		if when=="convert_defeat" or form.kind=="retrace":
@@ -285,7 +288,7 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 	var last := 0
 	var origin_end := 0
 	if when=="on_cast":
-		if action.heading in ["nearest","strongest"]: _d.cast.requires_target = true
+		if action.heading in ["nearest","strongest","largest"]: _d.cast.requires_target = true
 	else:
 		_used[parent.id] = true
 		source = parent.id
@@ -337,6 +340,14 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 				event = "hit"
 				source = -parent.packet
 				if index>1: opts.hit_number = index
+				last += owner.life
+			"nearby_defeat","nearby_birth":
+				if owner.kind in ["point","blade"] or owner.shape.kind!="disk":
+					_fail("LOCAL_SENSOR","when","Use a disk field, companion or projectile. Only ordinary foes within the parent's reach count.")
+					return
+				# A local receipt can come from another weapon. It supplies a
+				# position, never a second kill reward or a live death target.
+				event = "arena_death" if when=="nearby_defeat" else "arena_birth"
 				last += owner.life
 			"on_defeat","convert_defeat":
 				if not parent.get("packet",0) or not parent.damaging:
@@ -435,9 +446,16 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 		if to=="source" and (source<=0 or event in ["expire","destroyed","return","release"]):
 			_fail("ATTACH_SOURCE","options","Choose a living parent such as on_touch or drop_three, or attach to ground.")
 			return
-		if to in ["victim","victim_only"]:
+		if to=="until_pickup":
+			body.recoverable = true
+			action.frame = "world"
+			action.at = "impact"
+		elif to=="launch_from_owner":
+			action.frame = "world"
+			action.at = "owner"
+		elif to in ["victim","victim_only"]:
 			if when=="on_cast":
-				select = {"kind":"near","body":0,"order":"strongest" if part.aim=="strongest" else "nearest","radius":480,"limit":1}
+				select = {"kind":"near","body":0,"order":part.aim if part.aim in ["strongest","largest"] else "nearest","radius":480,"limit":1}
 				action.frame = "target"
 				_d.cast.requires_target = true
 			elif event in ["contact","hit","slam"]:

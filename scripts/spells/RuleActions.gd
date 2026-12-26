@@ -62,7 +62,11 @@ static func _body(engine, ctx: Dictionary, h: int) -> Dictionary:
 static func _filters(engine, root: Dictionary, r: Dictionary, e: Dictionary, target: int) -> bool:
 	if r.has("condition"):
 		var foe: int = e.subject if r.select.kind=="self" else target
-		if not Choices.permits(engine,r.condition,foe,e.pos): return false
+		# Later and overlapping deliveries retain the ordinal of the spell
+		# that launched them. Neither waiting nor a missed input is a cast.
+		if Choices.PERIOD.has(r.condition):
+			if (root.cast_ordinal+1)%Choices.PERIOD[r.condition]!=0: return false
+		elif not Choices.permits(engine,r.condition,foe,e.pos): return false
 	if r.has("hit_number") and e.get("hit_number",0)!=r.hit_number: return false
 	for test in r.tests:
 		match test.kind:
@@ -268,14 +272,14 @@ static func _heading(engine, root: Dictionary, ctx: Dictionary, a: Dictionary, a
 	match a.heading:
 		"move": aim = engine.world.heading
 		"radial": aim = Vector2.RIGHT
-		"nearest", "strongest":
+		"nearest", "strongest", "largest":
 			# Exclude the triggering enemy *before* ranking successors. Picking
 			# first and filtering at impact can send the entire flight astray.
 			var skip: Dictionary = ctx.e.exclude
 			if a.get("exclude",false) and ctx.e.subject:
 				skip = skip.duplicate()
 				skip[ctx.e.subject] = true
-			var targets: Array = engine.world.pick(at, 480, 2 if a.heading=="strongest" else 1, a.heading, skip)
+			var targets: Array = engine.world.pick(at, 480, 2 if a.heading in ["strongest","largest"] else 1, a.heading, skip)
 			if targets.is_empty(): return Vector2.ZERO
 			ctx.selection = targets
 			aim = Motion.direction(engine.pos(targets[0])-at, aim)
@@ -369,7 +373,7 @@ static func _prepare(engine, root: Dictionary, r: Dictionary, e: Dictionary, tar
 						var selected: int = ctx.selection.front() if not ctx.selection.is_empty() else 0
 						var site: Vector2 = engine.pos(selected) if selected else root.focus
 						Dynamics.Geometry.plan(b,center,site,selected,j,n)
-						if a.heading=="strongest": Dynamics.Geometry.rank(engine,b,ctx.selection)
+						if a.heading in ["strongest","largest"]: Dynamics.Geometry.rank(engine,b,ctx.selection,a.heading)
 					if a.get("heading") == "toward" and target < 0 and target != engine.OWNER:
 						b.lock = target
 					if a.kind == "link":

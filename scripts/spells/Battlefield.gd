@@ -179,6 +179,7 @@ func pick(at: Vector2, reach: float, limit: int, mode := "nearest", skip := {}, 
 		var weight := 0.0
 		match mode:
 			"strongest": weight = f.hp
+			"largest": weight = f.radius
 			"weakest": weight = -f.hp
 			"farthest": weight = d
 		var i := 0

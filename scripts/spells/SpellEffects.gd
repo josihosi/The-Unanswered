@@ -168,12 +168,16 @@ static func apply(engine, root: Dictionary, e: Dictionary, target: int, payload:
 			if body.get("landed",false) and engine.tick==body.born+body.airtime:
 				engine.observe(-payload,"landing_hit")
 			if body.has("rank") and (body.get("lock",0)==target or body.get("selected",0)==target):
-				engine.observe(body.type,"ranked_hit")
+				engine.observe(body.type,"largest_hit" if body.rank.has("selected_radius") else "ranked_hit")
 			receipt.hit_number = body.paid_hits
 			if body.has("trigger_foe"):
 				var same: bool = target==body.trigger_foe
 				if same==(body.def.recipient=="same_foe"):
 					engine.observe(body.type,body.def.recipient)
+					if body.get("lock",0)==target and body.travelled>=24 and engine.tick-body.born>=5:
+						engine.observe(body.type,"pursuit_hit")
+						engine.record("pursue",{"id":body.id,"target":-target,"parent":body.parent,
+							"from":body.origin,"pos":receipt.pos,"duration":engine.tick-body.born,"travel":body.travelled})
 					engine.record("follow_hit",{"id":body.id,"parent":body.parent,"source":-body.trigger_foe,"target":-target,"pos":receipt.pos})
 			if body.has("previous_foe") and target!=body.previous_foe and not body.visited.has(target):
 				engine.observe(body.type,"handoff")

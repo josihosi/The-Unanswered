@@ -8,7 +8,7 @@ const Progress := preload("res://scripts/spells/SpellProgress.gd")
 const Geometry := preload("res://scripts/spells/SpellGeometry.gd")
 const AGES := [6,12,18,24,30,36,45,60,75,90,120]
 const PHASES := ["straight","homing","dwell","return"]
-const ORDERS := ["nearest","strongest","weakest","farthest"]
+const ORDERS := ["nearest","strongest","weakest","farthest","largest"]
 const MARKERS := ["spawn","hit","catch","turn","return","retire","wall","absorb","blocked","retrieve","destroyed","acquire"]
 const EXTRA_EVENTS := ["wall","blocked","destroyed","absorb","slam","land","reclaim"]
 const LIFE := [8,16,24]
@@ -36,7 +36,7 @@ static func schema(avoid := []) -> Dictionary:
 		"delay":{"ticks":C._enum(AGES)},
 		"placement":{"offset":C._enum([0,36,60,96,144,180]),"spacing":C._enum(["normal","wide","circle","row","column"])},
 		"force":{"distance":C._enum([10,15,20,25,30])},
-		"attach":{"to":C._enum(["ground","owner","source","victim","victim_only"])},
+		"attach":{"to":C._enum(["ground","owner","source","victim","victim_only","launch_from_owner","until_pickup"])},
 		"then":phase(),
 		"guidance":guidance(),
 		"walls":walls(),
@@ -122,8 +122,10 @@ static func validate(record: Variant, base: Dictionary, key: String) -> Dictiona
 		if plain.kind=="link": return {"code":"UTILITY_BODY"}
 		if record.utility.kind=="veil" and (plain.kind!="zone" or plain.shape.kind!="disk" or plain.path.kind!="fixed" or plain.life<record.utility.ticks):
 			return {"code":"VEIL_FORM","hint":"Use veil on one field, fixed at your feet or follow_owner. You must start inside it."}
-		if record.utility.kind=="glide" and plain.life<48:
-			return {"code":"GLIDE_LIFE","hint":"Glide needs a body lasting at least 48 ticks. Use a non-melee form."}
+		if record.utility.kind in ["glide","steer"] and plain.life<48:
+			return {"code":"GLIDE_LIFE","hint":"Glide or steer needs a body lasting at least 48 ticks. Use a non-melee form."}
+		if record.utility.kind=="grapple" and record.get("recipient")!="same_foe":
+			return {"code":"NO_LATCH","hint":"Pull the player on contact or hit with aim same_foe. The enemy must still be alive."}
 	if record.has("vitality"):
 		error = C._check(C._enum(LIFE),record.vitality,"vitality")
 		if not error.is_empty(): return error

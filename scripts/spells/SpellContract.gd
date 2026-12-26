@@ -47,6 +47,7 @@ const DESCRIPTIONS := {
 # mutate a draft, add rules or choose a behavior on the player's behalf.
 const HINTS := {
 	"COOLDOWN_GRID":"Use a cooldown divisible by 6 in 60..360 ticks.",
+	"CAST_INTERVAL":"Put this cast count on a reaction, for instance on_spawn. The main form must be able to launch on earlier casts.",
 	"SECTOR_BODY":"Use a sector only with a blade. Other bodies use a point, disk, annulus or strip.",
 	"SECTOR_PATH":"Pair sector with swing or thrust. Other shapes need another path.",
 	"SWEEP_TIME":"Set life to windup + active + recovery.",
@@ -212,14 +213,14 @@ static func _rule() -> Dictionary:
 		"shot": {"max_hp": _integer(1, 40)}, "distance": {"reach": _integer(16, 480)}})
 	var selector := _kind({"self": {}, "owner": {}, "subject": {}, "parent": {}, "carried": {},
 		"stored": {"channel": channel}, "near": {"body": _integer(0, 12),
-			"order": _enum(["nearest", "strongest", "other", "unvisited", "nonadjacent", "free"]),
+			"order": _enum(["nearest", "strongest", "largest", "other", "unvisited", "nonadjacent", "free"]),
 			"radius": _integer(16, 480), "limit": num},
 		"members": {"body": body, "order": _enum(["first", "last"]), "limit": num},
 		"incident": {"group": group, "limit": num}, "partner": {"group": group},
 		"endpoints": {}, "connected": {"group": group, "hops": num, "limit": num}})
 	var action := _kind({
 		"create": {"body": body, "at": refs, "frame": _enum(["world", "owner", "source", "target", "subject"]),
-			"heading": _enum(["aim", "move", "nearest", "strongest", "tangent", "radial", "toward"]),
+			"heading": _enum(["aim", "move", "nearest", "strongest", "largest", "tangent", "radial", "toward"]),
 			"offset": _integer(0, 180), "angle": _integer(0, 15), "count": _integer(1, 6),
 			"spread": _integer(0, 150), "exclude": {"type": "boolean"}},
 		"convert": {"body": body}, "link": {"body": body, "a": refs, "b": refs},

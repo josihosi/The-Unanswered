@@ -178,11 +178,11 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 		for a in r.actions:
 			if a.has("body"):
 				counts[a.body] = mini(65, counts.get(a.body, 0) + r.quota * a.get("count", 1))
-				# Find HP-based aim before pricing any receiving rule. A later
-				# homing leg can acquire by HP even after a radial launch.
+				# Find ranked aim before pricing any receiving rule. A later
+				# homing leg can acquire by rank even after a radial launch.
 				if a.body>0 and a.body<=d.bodies.size():
 					var order: String = d.bodies[a.body-1].get("guidance",{}).get("order","nearest")
-					if a.get("heading")=="strongest" or order in ["strongest","weakest"]:
+					if a.get("heading") in ["strongest","largest"] or order in ["strongest","weakest","largest"]:
 						live_types[a.body] = true
 			if a.kind == "transfer":
 				routes[r.source] = routes.get(r.source, 0) + r.quota
@@ -282,7 +282,7 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 						total[key] += quota * price_info[key]
 					total.queued += quota * price_info.payments
 					if r.select.get("radius", 0) > 300: total.power += quota
-					if r.select.get("order") == "strongest" or live_types.has(r.source): total.power += quota
+					if r.select.get("order") in ["strongest","largest"] or live_types.has(r.source): total.power += quota
 					var m: String = source.get("path", {}).get("kind", "")
 					if r.event == "contact" and (m in ["seek", "sortie", "rebound", "return"] or Options.guided(source) or Options.returns(source) \
 							or source.get("path", {}).get("approach", 0) > 0 or action_flags.has(r.source)):
