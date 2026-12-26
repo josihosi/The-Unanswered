@@ -38,6 +38,12 @@ for a new wish and 240 for a follow-up. When Luna asks a question, write your
 own answer or select **Suggest a reply**. You can edit that suggestion before
 pressing **Send**. Your draft stays available while you switch shop tabs.
 
+You can specify details that change the fight. Tell Luna whether a spell
+should start when you lose health or when a normal weapon hurts an enemy.
+For a chain, say if the next effect should hit the same enemy or a different
+one. A helper can deliver an attack itself, send it with a projectile, or
+keep a copy. You can ask for a visual cue when the effect actually lands.
+
 A partial offer lists requested features that changed or were left out.
 An unconfirmed effect appears in the design, but the short combat trials
 couldn't verify the whole interaction. For example, a projectile might hit
@@ -158,9 +164,9 @@ a prayer or a command line. The only service destination is
 through `HTTPS_PROXY` with an HTTP host and port. TLS verification stays enabled.
 
 Open **Pray**, select **Enable Luna**, then **Send**. Enable alone sends nothing.
-The short design route takes four calls when it works on the first try.
-Luna identifies your essential requests before designing anything. The
-game checks the proposed spell in twelve trial fights. Check any warning on
+The short route takes three calls when it works on the first try. Luna
+selects the actions and their appearance. The game runs twelve trial fights
+before Luna compares the result with your request. Check any warning on
 the card and try the spell before binding. The game can verify a hit or
 a completed orbit, but only you can judge whether the shape looks right.
 One wish and its clarifications share a limit of 20 billable API calls. A new

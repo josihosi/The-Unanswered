@@ -33,29 +33,35 @@ Pause with **Esc**.
 * `scripts/prayer/` manages the audience, strict Responses function calls,
   cancellation, deadlines, stale replies and English/Russian offer cards.
   The game writes the displayed dialogue from validated information.
-* The short route takes four decisions. Before any design tools appear,
-  `read_wish` records one to five essential events in order. Each entry
-  cites a span of the actual request and names the recipient, the action,
-  its physical carrier, reference point, timing and extent. The game locks
-  the cited words for the conversation. Only bounded terms and word indices
-  can enter diagnostics. A revision cannot rewrite the original reading.
-  `sketch_action` assigns a part number to each phrase and
-  describes one actor and up to three related actions. Each names its
-  movement, recipient, trigger, conditions, effect on foes and effect on
-  the hero. It also sets activation, exclusions, omissions and an animated
-  figure. The game resolves defaults and prices complete options.
-  `compose_action` chooses a legal profile and optional secondary artwork.
-  `offer` references a tested proposal, compares it to the original phrases
-  in order and declares any further omissions. A model's own assessment
-  can add a caveat. It cannot override a failed measurement.
-* The model can amend a resolved action before or after testing. Some conflicting
-  choices return a priced adjustment. It takes an explicit decision to
-  accept that change, which the card discloses. A trial with missing evidence
-  can prompt one new profile. The game keeps the earlier proposal if the
-  change loses a proven effect. `advanced_tools` opens one editor at a time.
-  The `sketch` and `compose` route supports custom stages and links.
-  `precision_cast` opens the detailed editor for channels, gates, shared
-  damage and prior launches.
+* The short route takes three decisions on a first pass. In `weave`, Luna
+  cites the player's words as it chooses who acts, what starts the action,
+  who it affects and what happens next. One actor can have up to three
+  related parts. The compiler fills in technical IDs and graph connections,
+  then prices only complete options. `illustrate` chooses a priced profile,
+  articulated features and optional visual effects. The game runs twelve
+  combat trials. `offer` compares the tested proposal with the original
+  phrases and declares any further omissions. Luna can add a caveat.
+  It cannot override a failed measurement.
+* The original choice and citation stay locked through one `change_part`
+  correction. A failed change or a loss of proven behavior restores the
+  earlier tested version. Budget reductions are disclosed on the card.
+  The detailed editors remain available via `expert` for linked actors,
+  gates, channels and custom timing. These use `read_wish` for a separate
+  interpretation before design. Neither route infers mechanics by searching
+  the prayer for keywords. A test of the chosen actions can still miss what
+  the player meant.
+* `copy_parent_attack` adds the emitter's enemy effects to a child.
+  `carry_parent_attack` moves them to that child. Both compile into ordinary
+  effects with the same recipient rules, immunity checks and prices as
+  individually specified effects. These are choices made at design time.
+  They cannot steal abilities dynamically during a fight. A flash or gesture
+  can be tied to an actual paid effect, including a particular one of two
+  effects. A blocked effect cannot trigger that signal.
+* The game distinguishes losing player health from a normal weapon dealing
+  damage. Spell hits cannot trigger another normal weapon cast. Orbit
+  measurements use the moving center and signed angular travel. A follow-up
+  on the same enemy requires its identity to survive the first effect.
+  Hero-relative and object-relative forces use distinct origins.
 * `WishBinding.gd` applies compatible relational constraints to the assigned
   forms before pricing. Examples include the direction of a force, a full
   turn before release, a player's continuous stay inside a field, and the
