@@ -29,6 +29,7 @@ func run(t):
 	complete.usage = {"input_tokens":13000,"output_tokens":54}
 	t.check(_decode(complete).status=="CALL","provider echo with every native schema fits in 64 KiB")
 	_transport(t,body,call)
+	_response_size(t,body,call)
 	_surfaces(t,body)
 	var history := []
 	var draft := Compiler.blank()
@@ -84,7 +85,42 @@ func _transport(t, body: Dictionary, call: Dictionary) -> void:
 			[HTTPRequest.RESULT_SUCCESS,401,"HTTP_AUTH"],[HTTPRequest.RESULT_SUCCESS,400,"HTTP_REQUEST"]]:
 		var error := Adapter.classify(triple[0],triple[1],"untrusted_trace".to_utf8_buffer(),["ask"])
 		t.check(error.get("cause")==triple[2] and not str(error).contains("untrusted_trace"),"safe transport "+triple[2])
-	t.check(Wire.decode("x".repeat(65537).to_utf8_buffer(),["ask"]).cause=="ENVELOPE_SIZE","cap the entire envelope")
+	t.check(Wire.decode("x".repeat(Wire.RESPONSE_BYTES+1).to_utf8_buffer(),["ask"]).cause=="ENVELOPE_SIZE","cap the entire envelope")
+
+func _response_size(t,body: Dictionary,call: Dictionary) -> void:
+	var names := ["compose","ask","decline"]
+	var menus := Wire.request({"context":{},"history":[],"handle":1,"design":true,"term_count":3},names)
+	var large := body.duplicate(true)
+	large.tools = menus.tools
+	large.instructions = menus.instructions
+	large.usage = {"input_tokens":100,"output_tokens":9}
+	large.output.push_front({"type":"reasoning","content":null,"summary":[],"encrypted_content":"private"})
+	var echo := JSON.stringify(large,"    ",false).to_utf8_buffer()
+	var r := Adapter.classify(HTTPRequest.RESULT_SUCCESS,200,echo,names)
+	t.check(echo.size()>Strict.BODY_BYTES and echo.size()<Wire.RESPONSE_BYTES and not Strict.decode(echo).ok,
+		"only the Responses envelope has the larger allowance")
+	t.check(r.status=="CALL" and r.args=={"axis":"timing"} and r.usage==large.usage and "private" not in str(r),
+		"a valid call and usage survive a large schema echo")
+	var client := HTTPRequest.new()
+	Adapter.configure_client(client,1.0)
+	t.check(client.body_size_limit==Wire.RESPONSE_BYTES and not client.accept_gzip and client.max_redirects==0,
+		"transport and decoder share one bounded allowance")
+	client.free()
+	var padded := echo.get_string_from_utf8()+" ".repeat(Wire.RESPONSE_BYTES-echo.size())
+	t.check(Wire.decode(padded.to_utf8_buffer(),names).status=="CALL" and
+		Wire.decode((padded+" ").to_utf8_buffer(),names).cause=="ENVELOPE_SIZE","honor the exact outer byte limit")
+	for bad in [[call.arguments+" ".repeat(Strict.CALL_BYTES),"ARGUMENT_SIZE"],
+			['{"n":1.25}',"ARGUMENT_INTEGER"],['{"x":0,"x":1}',"ARGUMENT_DUPLICATE"],
+			["[".repeat(13)+"0"+"]".repeat(13),"ARGUMENT_COMPLEXITY"]]:
+		large.output[1] = call.merged({"arguments":bad[0]},true)
+		var rejected := Wire.decode(JSON.stringify(large,"    ",false).to_utf8_buffer(),names)
+		t.check(rejected.get("cause","")==bad[1] and not rejected.has("args") and rejected.usage==large.usage,
+			"no inner contract relaxation "+bad[1])
+	large.output[1] = call
+	large.output.append(call)
+	t.check(Wire.decode(JSON.stringify(large,"    ",false).to_utf8_buffer(),names).cause=="MULTIPLE_CALLS",
+		"a large reply cannot sneak in a second decision")
+	print("ENVELOPE detailed echo=",echo.size()," limit=",Wire.RESPONSE_BYTES," arguments=",Strict.CALL_BYTES)
 
 func _surfaces(t,body: Dictionary) -> void:
 	var all := C.DESCRIPTIONS.keys()
@@ -103,4 +139,4 @@ func _surfaces(t,body: Dictionary) -> void:
 		for other in shown.sections: reachable.append_array(C.surface(all,other,7).names)
 		t.check(all.all(func(tool):return tool in reachable),"no operation lost on "+page)
 		t.check("browse" not in C.surface(all,page,2).names,"no navigation on last edit")
-	print("WIRE maximum padded echo bytes=",largest," cap=",Strict.BODY_BYTES)
+	print("WIRE maximum padded echo bytes=",largest," cap=",Wire.RESPONSE_BYTES)

@@ -38,7 +38,7 @@ func capabilities() -> Dictionary:
 static func configure_client(client: HTTPRequest, seconds: float) -> Dictionary:
 	client.accept_gzip = false
 	client.max_redirects = 0
-	client.body_size_limit = Json.BODY_BYTES
+	client.body_size_limit = Json.RESPONSE_BYTES
 	client.timeout = seconds
 	var proxy := OS.get_environment("HTTPS_PROXY")
 	if proxy.is_empty(): proxy = OS.get_environment("https_proxy")
