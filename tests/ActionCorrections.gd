@@ -44,6 +44,11 @@ func _pricing() -> void:
 		for price in saved.plan.profiles:
 			var compiled := D.edit(saved.draft,saved.plan,1,"compose_action",V.selection(price,original.then.size()),{})
 			t.check(compiled.ok and D.Evidence.difference(compiled.draft,saved.plan).conflicts.is_empty(),key+" complete legal option "+price)
+			if not compiled.ok: continue
+			var quoted := Compiler.price_preview(compiled.draft)
+			t.check(not quoted.has("spell") and quoted.bounds==compiled.review.data.bounds and
+				compiled.draft.cast.cooldown==saved.feedback.profiles[price].recharge_ticks,
+				"preview is nonplayable and agrees with full independent pricing")
 	var bad: Dictionary = examples.NO_FLIGHT.duplicate(true)
 	bad.first.foes = ["hurt"]
 	t.check(D.adjustment(Compiler.blank(),{},0,7,bad,{"code":"NO_FLIGHT","field":"reactions[0].when"},{}).is_empty(),

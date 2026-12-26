@@ -342,7 +342,7 @@ static func preview(plan: Dictionary, drawing: Dictionary, trigger: String, cade
 			continue
 		if parts in known: continue
 		known.append(parts)
-		var built := Composer.new().build(parts,drawing,trigger,cadence)
+		var built := Composer.new().build(parts,drawing,trigger,cadence,true)
 		if built.has("code"):
 			if problem.is_empty(): problem = built
 			continue

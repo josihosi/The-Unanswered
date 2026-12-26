@@ -232,6 +232,20 @@ static func _copy(d: Dictionary, prior: Dictionary) -> Dictionary:
 	for key in C.LIMITS: d[key].append_array(old[key])
 	return {}
 
+## A price preview for closed, original drafts. It cannot return a spell,
+## accept a copy or grant an upgrade. Check every rule and dependency with
+## final semantics, without rasterizing the same drawing for each price.
+## Actual composition, simulation and offer still require full compilation.
+static func price_preview(spec: Dictionary) -> Dictionary:
+	var error := _validate(spec,true)
+	if not error.is_empty(): return error
+	if not spec.copy.is_empty(): return {"code":"COPY"}
+	var graph := Graph.check(spec,true,false)
+	if graph.has("code"): return graph
+	var cost := Budget.new().price(spec,graph,spec.cast.cooldown,0,true)
+	if cost.has("code"): return cost
+	return {"bounds":cost}
+
 static func compile(spec: Dictionary, final := true, prior := {}, upgrades := [], check_art := true) -> Dictionary:
 	var error := _validate(spec, final)
 	if not error.is_empty(): return error
