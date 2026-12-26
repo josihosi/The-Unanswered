@@ -17,6 +17,7 @@ var reduced := false
 var peak_usec := 0
 var last_usec := 0
 var sheets := []
+var unfolding_art := {}
 var poses := {}
 var accents := {}
 var highlights := {}
@@ -31,7 +32,9 @@ func setup(runtime: Runtime, quiet := false) -> void:
 	reduced = quiet
 	z_index = 1
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	for art in game.spell.art: sheets.append(Art.atlas(art))
+	for art in game.spell.art:
+		sheets.append(Art.atlas(art))
+		if art.parts.any(func(p):return p.pose=="unfold"): unfolding_art[sheets.size()] = true
 
 func consume() -> void:
 	if contact_layer!=null:
@@ -71,7 +74,7 @@ func consume() -> void:
 					"chime": AudioBus.play("chime")
 					"crack": AudioBus.play("crack")
 			"spawn":
-				_animate(e.parent,"action",12)
+				_animate(e.parent,"action",12,true)
 				if e.parent and game.exists(e.parent):
 					var connection := {"parent":e.parent}
 					if game.d.bodies[e.type-1].kind=="shot":
@@ -166,11 +169,18 @@ func _still_visible(cue: Dictionary) -> bool:
 	cue.pos = foe.pos
 	return true
 
-func _animate(h: int, track: String, length: int) -> void:
+func _animate(h: int, track: String, length: int, emits := false) -> void:
 	if h <= 0 or not game.exists(h): return
 	var prev: Dictionary = poses.get(h,{})
-	if track == "action" and prev.get("track") == "impact" and prev.until > game.tick: return
+	# A hit can launch several children in the very same tick. Keep the
+	# flash, but let an explicitly hinged emitter finish opening once.
+	# A hit without a launch and older drawings retain impact priority.
+	var opens := emits and unfolding_art.has(game.bodies[h].def.get("art",0))
+	if prev.get("until",-1)>game.tick:
+		if prev.get("opening",false): return
+		if not opens and track=="action" and prev.track=="impact": return
 	poses[h] = {"track":track,"start":game.tick,"until":game.tick+length,"length":length}
+	if opens: poses[h].opening = true
 
 func _cue(kind: String, e: Dictionary, length: int, extra := {}) -> void:
 	if not e.has("pos"): return

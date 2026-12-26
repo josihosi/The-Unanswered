@@ -149,6 +149,55 @@ func _transfer(arena) -> bool:
 		await arena.finish()
 	return true
 
+func _opening(arena) -> bool:
+	var controls := ["unfold","still","no_launch"]
+	var compared := []
+	for label in controls:
+		var helper := W.part("living_helper","stay_here",["slow"])
+		var reactions := []
+		if label!="no_launch":
+			reactions.append(W.after("parent_touches_foe",W.part("shot","up",["damage"])))
+		var request := W.calls(W.idea(helper,reactions))
+		var art: Dictionary = request[1][1].first_actor_art
+		art.silhouette = "capsule"
+		var pose := "still" if label=="still" else "unfold"
+		art.details = [V.detail("wing","fringe","side_pair",pose,"glow","wide_panel","out")]
+		if not await arena.begin("effect/opening-"+label,{"compact":request}): return false
+		arena.unit(1,Vector2(8,0))
+		var seen := []
+		var launch := -1
+		var flash := false
+		for tick in 20:
+			await arena.step()
+			var view = arena.wm.spell_view
+			for e in arena.rt.events:
+				if e.kind=="spawn" and e.type==2: launch = tick
+			var id: int = arena.events("spawn").front().id
+			if not view.frames.has(id): continue
+			var frame: Dictionary = view.frames[id]
+			seen.append([frame.track,frame.frame])
+			if view.cues.any(func(c):return c.kind=="flash"): flash = true
+		var contacts := []
+		for e in arena.events("hit"):
+			if e.id==arena.events("spawn").front().id: contacts.append(e.tick)
+		if contacts.is_empty() or seen.size()<15:
+			t.check(false,"fixture must contact the foe and remain visible")
+			return false
+		t.check(flash and (launch==-1 if label=="no_launch" else launch==contacts[0]),
+			"contact cue remains even with an opening child emission "+label)
+		if label=="unfold":
+			t.check(seen[launch]==["action",0] and seen[launch+3]==["action",1] and
+				seen[launch+6]==["action",2] and seen[launch+9]==["action",3] and
+				seen[launch+12][0]!="action","open, hold and settle on the exact release event")
+		else:
+			t.check(seen[contacts[0]][0]=="impact" and not seen.any(func(p):return p[0]=="action"),
+				"no gesture on contact without both an unfolding part and an emission "+label)
+		await arena.finish()
+		if label!="no_launch":
+			compared.append([arena.rt.spell.mechanics,arena.ticks("spawn"),arena.ticks("hit"),arena.rt.stats.damage])
+	t.check(compared[0]==compared[1],"unfold is visual only, including contact and paid launches")
+	return true
+
 func _thread(arena) -> bool:
 	for crosses in [false,true]:
 		var pair := W.part("line_between_posts","between_hero_and_closest_enemy",["slow"],{"traits":["cross_only"]})
@@ -184,6 +233,7 @@ func run(runner):
 	if not await _distinct(arena): return false
 	if not await _hit(arena): return false
 	if not await _transfer(arena): return false
+	if not await _opening(arena): return false
 	if not await _thread(arena): return false
 	if not await _center(arena): return false
 	if not await _lifecycle(arena): return false
