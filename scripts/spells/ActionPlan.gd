@@ -407,6 +407,21 @@ static func translate(plan: Dictionary, profile: String, element: String, art :=
 	var issue := contrast(result)
 	return result if issue.is_empty() else issue
 
+static func _consequences(items: Array) -> String:
+	var result := PackedStringArray()
+	for item in items:
+		if item is Array:
+			result.append(_consequences(item[1]))
+			continue
+		var contact: Dictionary = item.contact
+		for effect in contact.get("effects",[]):
+			if effect=="burn":
+				result.append("%d doses every %d ticks"%[contact.periodic.ticks,contact.periodic.interval])
+			else: result.append(effect)
+		for option in item.options:
+			if option.kind in Composer.Utility.ACTIONS: result.append(option.kind)
+	return ", ".join(result) if not result.is_empty() else "same movement and contact"
+
 static func contrast(behavior: Dictionary) -> Dictionary:
 	# Alternatives and mutually exclusive guards must differ mechanically.
 	# Include descendants so two identical carriers may still emit different
@@ -414,6 +429,7 @@ static func contrast(behavior: Dictionary) -> Dictionary:
 	var parts: Array = [behavior.main]+behavior.reactions.map(func(r):return r.part)
 	var branches := []
 	var mode: bool = behavior.main.options.any(func(o):return o.kind=="choice")
+	var looks: bool = behavior.main.options.any(func(o):return o.kind=="choice" and o.mode=="cycle_looks")
 	var signs := {}
 	for i in parts.size():
 		var p: Dictionary = parts[i].duplicate(true)
@@ -426,6 +442,7 @@ static func contrast(behavior: Dictionary) -> Dictionary:
 		if when=="on_cast":
 			p.options = p.options.filter(func(o):return o.kind not in ["only_if","choice","cue","art_extent"] or (o.kind=="only_if" and o.on=="hit"))
 		else: p.options = p.options.filter(func(o):return o.kind not in ["cue","art_extent"])
+		if "burn" in p.contact.get("effects",[]): p.contact.periodic = Composer.doses(p.contact.element)
 		p.contact.erase("element")
 		branches.append({"when":when,"guard":guard,"mechanics":[p]})
 	if signs.size()>1:
@@ -439,8 +456,13 @@ static func contrast(behavior: Dictionary) -> Dictionary:
 		for j in i:
 			if branches[j].when!="on_cast": continue
 			if not mode and (branches[i].guard=="" or branches[j].guard=="" or branches[i].guard==branches[j].guard): continue
+			if looks:
+				if branches[i].mechanics!=branches[j].mechanics:
+					return {"code":"LOOKS_DIFFER","hint":"These change gameplay. Use sequence instead."}
+				continue
 			if branches[i].mechanics==branches[j].mechanics:
-				return {"code":"SAME_BRANCH","parts":[j+1,i+1],"hint":"These alternatives do exactly the same thing. Change an action, its recipient or its path. Use together for simultaneous effects."}
+				var hint := "Parts %d and %d both give %s. Change the effect, target or path. Color and sparks alone do not change gameplay."%[j+1,i+1,_consequences(branches[i].mechanics)]
+				return {"code":"SAME_BRANCH","parts":[j+1,i+1],"hint":hint}
 	return {}
 
 static func preview(plan: Dictionary, drawing: Dictionary, trigger: String, cadence: String, avoid: Array) -> Dictionary:

@@ -3,7 +3,7 @@ extends RefCounted
 ## same root. All random information is public run state, never global RNG.
 const C := preload("res://scripts/spells/SpellContract.gd")
 const Arena := preload("res://scripts/spells/Battlefield.gd")
-const MODES := ["seeded","sequence","manual"]
+const MODES := ["seeded","sequence","manual","cycle_looks"]
 const FOE := ["ordinary","boss","wounded","ahead","behind","close","distant","foe_moving","foe_still"]
 const PERIOD := {"every_second_cast":2,"every_third_cast":3,"every_fourth_cast":4}
 const STEPS := {"every_third_step":3,"every_fifth_step":5}
@@ -40,12 +40,23 @@ static func inspect(d: Dictionary) -> Dictionary:
 		if r.source and owners.get(r.source)!=r.branch.slot: return {"code":"CROSS_CHOICE"}
 		if r.has("peer") and owners.get(r.peer)!=r.branch.slot: return {"code":"CROSS_CHOICE"}
 		if r.select.get("body",0)>0 and owners.get(r.select.body)!=r.branch.slot: return {"code":"CROSS_CHOICE"}
+	if mode=="cycle_looks":
+		var seen := []
+		for index in branches.size():
+			var appearances := []
+			for body in d.bodies.size():
+				if owners.get(body+1)==index+1:
+					var art: int = d.bodies[body].art
+					if art<1 or art>d.drawings.size(): return {"code":"DRAWING"}
+					appearances.append(d.drawings[art-1])
+			if appearances in seen: return {"code":"SAME_LOOK","hint":"Give each alternate form a different drawing."}
+			seen.append(appearances)
 	return {"mode":mode,"count":branches.size(),"needs":needed}
 
 static func slot(choice: Dictionary, seed_value: int, key: String, ordinal: int, manual: int) -> int:
 	if choice.is_empty(): return 0
 	match choice.mode:
-		"sequence": return 1 + ordinal % choice.count
+		"sequence","cycle_looks": return 1 + ordinal % choice.count
 		"manual": return manual
 	var token := C.fingerprint([seed_value,key,ordinal])
 	return 1 + token.left(7).hex_to_int() % choice.count

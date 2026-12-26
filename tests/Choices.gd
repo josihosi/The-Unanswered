@@ -34,7 +34,48 @@ func _sample(t, spell, value: int) -> Array:
 	rt.stop()
 	return order
 
+func _schedules(t) -> void:
+	var first := pulse(["burn"],[mode("sequence")])
+	first.contact.element = "ember"
+	var other := pulse(["burn"])
+	other.contact.element = "venom"
+	var priced := X.compose(first,[V.child("on_cast",other)])
+	t.check(priced.ok,"different periodic schedules fit "+str(priced.get("feedback",{})))
+	if not priced.ok: return
+	var arena := World.new()
+	arena.add(1,arena.caster+Vector2(6,0),1000)
+	var rt := Runtime.new(priced.review,arena)
+	var charge_at := 0
+	var payments := {}
+	for tick in 2*rt.spell.cooldown:
+		rt.step(true)
+		for event in rt.events:
+			if event.kind=="hit":
+				charge_at = tick
+				payments[event.element] = []
+			if event.kind=="payment" and event.periodic:
+				var element: String = rt.d.payloads[event.payload-1].element
+				payments[element].append([tick-charge_at,event.amount])
+	t.check(payments=={"ember":[[12,2.0],[24,2.0],[36,2.0]],"venom":[[15,2.0],[30,2.0],[45,2.0],[60,2.0]]},
+		"confirmed alternating ticks and amounts "+str(payments))
+	rt.stop()
+	other.contact.element = "neutral"
+	var duplicate := X.compose(first,[V.child("on_cast",other,"diamond")])
+	t.check(not duplicate.ok and duplicate.feedback.code=="SAME_BRANCH" and "3 doses every 12" in duplicate.feedback.hint,
+		"palette or nominal element cannot invent a schedule")
+	first.contact = V.touch(1,["damage"])
+	other.contact = V.touch(1,["damage"],"storm")
+	t.check(X.compose(first,[V.child("on_cast",other)]).feedback.code=="SAME_BRANCH","electric sparks are still direct damage")
+	first.options = [mode("cycle_looks")]
+	other.contact = V.touch(1,["damage"])
+	var cosmetic := X.compose(first,[V.child("on_cast",other,"diamond")])
+	t.check(cosmetic.ok and "2 looks" in Lines.brief(cosmetic.review.data)
+		and _sample(t,cosmetic.review,7).slice(0,4)==[1,2,1,2],"explicit alternate art remains a visual option")
+	t.check(X.compose(first,[V.child("on_cast",other)]).feedback.code=="SAME_LOOK","no fabricated visual difference")
+	t.check(X.compose(first,[V.child("on_cast",pulse(["slow"]),"diamond")]).feedback.code=="LOOKS_DIFFER","cosmetic-only does not silently change the action")
+
 func _bounds(t) -> void:
+	_schedules(t)
 	var more := [V.child("on_cast",pulse(["damage","slow"])),V.child("on_cast",pulse(["burn"])),
 		V.child("on_cast",pulse(["push"]))]
 	var first := pulse(["damage"],[mode("seeded")])

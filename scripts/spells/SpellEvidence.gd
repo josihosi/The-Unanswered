@@ -80,7 +80,7 @@ static func features(d: Dictionary) -> Dictionary:
 			if e.kind in ["burn","charm"]: tags.damage = true
 		if p.share: tags.share = true
 	for r in d.rules:
-		if r.has("branch"): tags[{"manual":"manual_modes","sequence":"sequence","seeded":"random"}[r.branch.mode]] = true
+		if r.has("branch"): tags[{"manual":"manual_modes","sequence":"sequence","cycle_looks":"sequence","seeded":"random"}[r.branch.mode]] = true
 		if r.has("one_in"): tags.random = true
 		_has(tags,r.has("condition"),"conditional")
 		_has(tags,r.has("hit_number"),"hit_count")

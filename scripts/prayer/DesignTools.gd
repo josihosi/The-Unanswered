@@ -73,7 +73,7 @@ Choose from the priced profiles. Prefer reach and lasting contact for sustained 
 Main 1, reactions 2–4. Follow binding_rules. Affinity colors only. on_cast independent, on_spawn each parent's birth, on_touch first touch even passive, on_hit every paid hit, sometimes_on_hit 50%, on_defeat kill. Passive needs utility, child or link. Pulses spread along links. Span makes two fixed posts. Use touch on the line with [] or cross_only. Every on_spawn child fires from BOTH ends. No separate endpoint selection. For passive posts use pin and connections. push_direction needs push in the SAME part's contact.effects. force needs push or pull. cue_at needs a matching marker and payment.
 Nearest by distance, strongest by HP, largest/smallest by radius. Away opposes nearest, backward opposes hero motion. After hits use same_foe or another_foe. Fixed + victim_only + repeat locks one victim. Bounce redirects, relay pauses then transfers. Both need 2–4 hits. Use on_last_hit after all. Start stages straight or homing, return last. lob/fall land in 24–42 ticks within 480px. on_land needs no foe. Rows across aim, columns along. Retrace one brief/medium form on expiry.
 60 ticks/s. Brief/medium/lasting=48/90/150 except blades. One utility. Barrier absorbs, veil hides occupants, restore heals at birth, drain on paid return. Recoil moves hero backwards. No immunity. Bosses resist control. Use one control per hit. Capture and vitality need companions. on_destroyed means lethal hit. Intercept needs companion or disk field plus incoming shots. on_first_block after absorb or catch. on_wall straight disks, on_slam displace foe into wall.
-Choice on main turns on_cast parts into alternatives. Sequence cycles, seeded random, manual A/B share recharge. only_if gates birth or contact. Approaching/retreating test HERO motion, still needs 18 ticks. on_reclaim takes a fixed or landed parent when you return. Give situational branches an ordinary payoff too."""
+Choice on main turns on_cast parts into alternatives. Use sequence for different effects, cycle_looks for different drawings of the same action, seeded for random, manual for A/B. All share recharge. Burn pays three doses 12 ticks apart, venom burn four at 15. Storm damage has sparks, no stun. only_if gates birth or contact. Approaching/retreating test HERO motion, still needs 18 ticks. on_reclaim takes a fixed or landed parent when you return. Give situational branches an ordinary payoff too."""
 	if "adjust_cast" in names:
 		result += "\nUse adjust_cast for activation or recharge only. Copy the latest proposal number or editing.handle."
 	if "refine" in names:
@@ -563,9 +563,6 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 		applied.append_array(Bindings.enact(state.behavior,state))
 		var checked := check("compose",state.handle,state.behavior.merged({"drawing":state.handle}))
 		if not checked.is_empty(): return _reject(checked)
-		if state.get("signature",[]).any(func(s):return s.rule=="switch_with_movement"):
-			var conflict := Actions.contrast(state.behavior)
-			if not conflict.is_empty(): return _reject(conflict)
 		state.erase("previous")
 		# A priced direct correction is the current agreement. Drawing it
 		# must not clear the disclosure before the player sees the offer.
@@ -607,6 +604,11 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 	if result.has("code"):
 		if not applied.is_empty(): result.bound = applied
 		return _reject(result)
+	# Use the same final, post-binding comparison for expert graph edits,
+	# fallback compositions and refinements as for the compact route.
+	if state.behavior.main.options.any(func(o):return o.kind=="choice") or state.get("signature",[]).any(func(s):return s.rule=="switch_with_movement"):
+		var duplicate := Actions.contrast(state.behavior)
+		if not duplicate.is_empty(): return _reject(duplicate)
 	if result.draft==draft.merged({"style":result.draft.style},true): return _reject({"code":"UNCHANGED"})
 	if changes.get("art_only",false):
 		var existing := Compiler.compile(draft,true,prior)

@@ -209,6 +209,7 @@ static func _actions(d: Dictionary, slot := 0, body := 0) -> PackedStringArray:
 static func _modes(s: Dictionary) -> String:
 	var lead := say("One random mode per cast. It can repeat.","Каждый раз случайный вариант. Возможны повторы.")
 	match s.choice.mode:
+		"cycle_looks": lead = say("Cycles through %d looks.","Чередует %d облика.")%s.choice.count
 		"sequence": lead = say("Cycles through %d modes.","Чередует %d режима.")%s.choice.count
 		"manual": lead = say("%s switches A/B. Shared cooldown.","%s меняет A/B. Общая перезарядка.")%Ui.action("switch_spell")
 	var modes := PackedStringArray()
