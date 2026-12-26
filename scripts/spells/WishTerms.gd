@@ -31,10 +31,10 @@ const EVENTS := {
 	"object_emits_another":"creation.emit","object_explodes":"creation.burst","object_swings":"creation.swing",
 	"object_thrusts":"creation.thrust","object_grows_wider":"creation.grow","melee_reach_extends":"creation.extend",
 	"object_tightens_or_shrinks":"creation.shrink","object_warns":"creation.warn","object_vanishes":"creation.vanish",
-	"object_forms_wall":"creation.wall","object_shatters_into_fragments":"creation.shatter",
+	"object_forms_wall":"creation.wall","object_shatters_into_fragments":"offspring.shatter",
 	"child_appears":"offspring.appear","child_flies":"offspring.fly","child_explodes":"offspring.burst",
 	"child_is_living_helper":"offspring.helper","wave_spreads_outward":"creation.wave",
-	"effect_between_two_objects":"creation.bridge","light_changes_color":"creation.multicolor",
+	"effect_between_two_objects":"creation.bridge","multicolored_light":"creation.multicolor",
 	"custom_sound":"environment.sound","other_world_change":"environment.other",
 	"theme_only_invent_action":"creation.appearance_only","other_object_action":"creation.other"}
 # Name the physical actor only when the prayer specified one. This keeps
@@ -133,7 +133,8 @@ static func hints(wish: Dictionary) -> Array:
 		"placed_behind":"For a stationary drop behind the caster use stay_here, toward against_movement and trait in_front. For a moving trail use follow_behind.",
 		"sound":"Custom sounds are unavailable. Disclose custom_audio. Keep the visible action and use a timed flourish.",
 		"appearance_only":"An open theme invites a playful distinctive behavior. No unstated permanence, player transformation or outside features.",
-		"shatter":"Use a moving child projectile with copies 2 or 3 and a real contact. The parent emits it on contact, landing or expiry.",
+		"shatter":"Bind to the child fragments. Give the parent a short life, choose on_timeout, then 2 or 3 moving projectile children with their own nontrivial effect. Children must split when the parent ends.",
+		"multicolor":"Prism splits a single drawing into several colors. Use that palette on the luminous parts.",
 		"flee":"fear_this_object sends foes away from this actor. scare_away sends them away from the hero.",
 		"guard":"Use protect on a visible actor. Split a shared budget among multiple guards with divide_power.",
 		"be_pulled":"For pulling YOU use pull_me_to_hit_enemy on a child toward only_struck_enemy. pull_here moves enemies instead.",

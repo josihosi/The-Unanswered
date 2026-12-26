@@ -46,6 +46,13 @@ static func suggest(original: Dictionary, problem: Dictionary) -> Dictionary:
 				else: _amend(edits,k,a,"foes",["slow"])
 				cost = "unsupported_action"
 				reason = "ACTIVE_ROLE"
+		"OVER_VEILS":
+			for k in parts.size():
+				var a: Dictionary = parts[k]
+				if "chase_this_actor" not in a.foes and a.hero!="hide": continue
+				_amend(edits,k,a,"copies",1)
+				_amend(edits,k,a,"traits",a.traits.filter(func(key):return key not in ["parallel_row","single_file"]))
+			cost = "reduced_count"
 		"OVER_HEAL10","OVER_BARRIER","OVER_COLLECTORS","OVER_RETRIEVALS":
 			var targets := ["heal","heal_inside"] if reason=="OVER_HEAL10" else ["protect","repair_shield_with_loot"] if reason=="OVER_BARRIER" else ["collect_loot","repair_shield_with_loot"]
 			var collectors: bool = reason in ["OVER_COLLECTORS","OVER_RETRIEVALS"]

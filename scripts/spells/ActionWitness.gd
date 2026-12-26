@@ -112,6 +112,9 @@ func birth(b: Dictionary, root: Dictionary) -> void:
 	var cluster: Array = _casts[b.root]
 	var owner: int = _objects.get(b.parent,{}).get("index",-1)
 	var row := {"index":cluster.size(),"actor":b.type,"parent":owner,"facts":{},"origin":root.born,"at":{}}
+	if owner>=0 and b.get("cause") in ["expire","destroyed","wall","contact","hit","land","lap"]:
+		row.start = b.pos
+		row.emitter = b.parent
 	if b.has("nearest_seen"): row.nearest = -b.nearest_seen
 	if b.def.get("push_direction","")=="away_from_owner": row.hero_impulse = true
 	if b.has("last_holder"): row.holder = b.last_holder
@@ -236,6 +239,8 @@ func movement(b: Dictionary, mode: String, age: int) -> void:
 	if b.travelled>=16 and not facts.has("forward"):
 		note(b.id,"travel")
 		var delta: Vector2 = b.pos-b.origin
+		if _objects[b.id].has("start") and not _objects[b.id].has("outgoing") and delta.length()>12:
+			_objects[b.id].outgoing = delta.normalized()
 		_direction(b,delta)
 		if delta.dot(_bearings[b.id])>=12: note(b.id,"forward")
 		if absf(delta.x)>=12: note(b.id,"left" if delta.x<0 else "right")
@@ -258,6 +263,7 @@ func event(kind: String, data: Dictionary) -> void:
 	if not _objects.has(id): return
 	if kind in ["fled","push","pull"]: _recipient(id,"foe",data.pos-data.origin)
 	elif kind in ["dash","recoil","glide","grapple","backtrack","steer","exchange","evade"]: _recipient(id,"player",data.pos-data.from)
+	if kind=="retire": _objects[id].departed = now
 	if kind=="handoff" and _objects[id].facts.has("handoff"): note(id,"many_handoffs")
 	if kind=="grow" and data.has("reach") and data.level>1: note(id,"stacked_reach")
 	if kind=="retrieve":
@@ -348,6 +354,18 @@ func result() -> Dictionary:
 	for volley in _volleys.values():
 		if volley.size() not in [1,2,3]: continue
 		for item in volley: item.facts["copies_"+str(volley.size())] = true
+		# A split is the disappearance of a particular emitter and
+		# diverging trajectories from a shared point. A simultaneous
+		# cast, a row, or an emitter that survives is not a shatter.
+		if volley.size()<2 or not volley.front().has("emitter"): continue
+		var origin: Dictionary = volley.front()
+		var emitter: Dictionary = _objects[origin.emitter]
+		if emitter.get("departed",-1)!=origin.origin+origin.at.get("present",-2): continue
+		if not volley.all(func(obj):return obj.form=="projectile" and obj.get("emitter")==origin.emitter and obj.has("outgoing") and obj.start.distance_to(origin.start)<4): continue
+		if not volley.any(func(obj):return obj.outgoing.dot(origin.outgoing)<0.75): continue
+		for item in volley:
+			item.facts.fragmented = true
+			item.at.fragmented = item.at.travel
 	for rows in _casts.values():
 		var episode := []
 		for row in rows:

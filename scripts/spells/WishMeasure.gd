@@ -12,7 +12,7 @@ const PLAYER := {"heal":"heal","guard":"absorb|catch","collect":"retrieve|reclai
 const OBJECT := {"appear":"present","wall":"link_stun|link_owner_push","bridge":"link_paid","fly":"travel","move":"travel","stay":"stationary","extend":"reach_on_hit|hit_streak","land":"land","rise":"rise","wave":"ring_expanded","visit":"visited",
 	"rebound":"rebound|reflection","vulnerable":"has_hp","helper":"form_familiar","circle":"orbit_arc",
 	"follow":"follow_motion","pursue":"pursue|homing","return":"return","pass_on":"handoff","carry":"hold",
-	"release":"release","emit":"emitted","burst":"paid","swing":"form_sweep|form_closing_pair","thrust":"form_thrust",
+	"release":"release","emit":"emitted","burst":"paid","swing":"form_sweep|form_closing_pair","thrust":"form_thrust","shatter":"fragmented",
 	"guard":"absorb|catch","catch":"catch","collect":"retrieve","take_damage":"wound","become_ally":"ally",
 	"grow":"grow|ring_expanded|widen_running|narrow_running","shrink":"widen_running|narrow_running",
 	"change_form":"replacement","vanish":"destroyed|expired","swap":"exchange","heal":"heal"}
@@ -186,7 +186,7 @@ static func _variety(witness: Dictionary, needs: Array) -> Dictionary:
 
 static func _one(c: Dictionary, witness: Dictionary, previous: Dictionary, hits: Dictionary, part: int, linked := false) -> Dictionary:
 	var verb := _action(c)
-	if c.action=="appearance_only": return {"state":"visual","observed":[],"missing":["recognition"]}
+	if c.action in ["appearance_only","multicolor"]: return {"state":"visual","observed":[],"missing":["recognition"]}
 	if verb=="" or c.action in UNSUPPORTED or c.when in UNSUPPORTED or c.extent in UNSUPPORTED:
 		return {"state":"unavailable","observed":[],"missing":[c.when if c.when in UNSUPPORTED else c.extent if c.extent in UNSUPPORTED else c.action]}
 	if part==0: return {"state":"unassigned","observed":[],"missing":["unassigned"]}
@@ -267,7 +267,7 @@ static func sample(witness: Dictionary) -> Array:
 
 static func category(c: Dictionary) -> String:
 	# Match the existing host omission vocabulary.
-	if c.action=="appearance_only": return "freehand"
+	if c.action in ["appearance_only","multicolor"]: return "freehand"
 	if c.reference in CONTROLS or c.reference in ["original_victim","nearest_foe","new_victim"]: return "victim_only"
 	if c.when!="any" or c.extent=="permanent": return "delay"
 	if c.action in MOTION: return "movement"

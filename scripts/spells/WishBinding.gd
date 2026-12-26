@@ -93,6 +93,14 @@ func _medium(i: int, via: String) -> void:
 func _lower_event(i: int, c: Dictionary) -> void:
 	var a: Dictionary = parts[i]
 	_medium(i,c.get("via","any"))
+	if c.action=="multicolor":
+		_assign(i,sketch.figure,"palette","prism")
+	if c.action=="shatter" and i>0:
+		_assign(i,a,"actor","projectile")
+		_assign(i,a,"copies",2 if c.extent=="two" else 3)
+		_assign(i,a,"motion","fly")
+		_assign(i,a,"toward","all_sides")
+		_trait(i,"",["pierce","parallel_row","single_file","destructible","in_front"])
 	if c.action in ["bridge","wall","blocked"] or c.get("via")=="connecting_line":
 		_assign(i,a,"actor","linked_pair")
 		_assign(i,a,"copies",2)
@@ -261,6 +269,10 @@ func _edge(i: int, n: int, c: Dictionary) -> void:
 		if previous.action in ["land","rise"]: trigger = "after_landing"
 		if previous.action=="circle": trigger = "after_full_turn"
 		if previous.action=="pass_on": trigger = "after_handoffs"
+	if c.action=="shatter" and trigger in ["any","after_previous","on_expiry"] and incoming.when in ["when_parent_appears","after_half_second","also_on_cast"]:
+		_assign(i,incoming,"when","on_timeout")
+		if parent.actor in MOVERS and parent.motion in ["fly","seek","fly_pause_return"] and parent.foes.is_empty() and not _requires(p,"creation","fly"):
+			_assign(p,parent,"motion","stay_here")
 	if trigger=="after_arrival" and parent.motion=="visit_defeat_sites":
 		_assign(i,incoming,"when","on_arriving")
 	elif trigger=="if_survives" and "companion" not in forbidden:

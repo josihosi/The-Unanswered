@@ -473,6 +473,7 @@ static func _interaction(need: Dictionary) -> String:
 static func change_note(reason: String) -> String:
 	match reason:
 		"ACTIVE_ROLE": return say("The extra form now guards you or slows foes on contact.","Дополнительная форма защищает тебя или замедляет врагов при касании.")
+		"OVER_VEILS": return say("One distraction per cast.","Одна приманка за применение.")
 		"SLOW_CONTACT": return say("One form remains. It slows foes it touches.","Остаётся одна форма. Она замедляет врагов при касании.")
 		"SINGLE_ACTION": return say("I could keep just one action from that combination.","Из этого сочетания я могу сохранить только одно действие.")
 		"OVER_HEAL10": return say("Each healing dose is smaller.","Каждая порция лечения уменьшена.")
@@ -538,6 +539,7 @@ static func _tradeoff(item: Dictionary) -> String:
 	if phrase=="" and item.extent!="any": phrase = say("the exact scale or count","точный размер или количество")
 	if phrase=="":
 		match item.action:
+			"shatter": phrase = say("splitting into flying fragments","раскол на летящие осколки")
 			"evade": phrase = say("a safer landing spot","безопасное место приземления")
 			"visit": phrase = say("a visit to a fallen foe","посещение места гибели врага")
 			"extend": phrase = say("a longer reach","увеличение дальности")

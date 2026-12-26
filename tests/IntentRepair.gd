@@ -187,8 +187,42 @@ func _chain() -> bool:
 	t.check(a.events("handoff").size()==2 and a.events("hit").size()==3 and proof.unconfirmed.is_empty(),"repeated transfer uses three distinct living recipients even on the quick profile "+str(proof))
 	return true
 
+func _shatter() -> bool:
+	var pieces := R.clause("offspring","shatter","any","any","three")
+	pieces.via = "flying_shot"
+	var magic := R.read([pieces,R.clause("creation","multicolor")],["damage"],"facets")
+	var base := V.act("area","stay_here")
+	var shards := V.act("projectile","natural",["slow"])
+	var input := V.sketch(base,[V.after("when_parent_appears",shards)])
+	var flow := R.flow(magic,input,["met","not_testable"],"quick",[2,1])
+	flow[2][1].appearances[0] = {"kind":"accent","shape":"diamond","palette":"inherit"}
+	var a := A.new(t)
+	if not await a.begin("repair/fragment",{"compact":flow}): return false
+	a.rt.monitor = Observer.new()
+	for i in 3: a.unit(i,Vector2.RIGHT.rotated(i*TAU/3.0)*86)
+	await a.finish()
+	var result: Dictionary = M.assess(magic,a.rt.monitor.result(),[2,1])
+	t.check(a.events("slow").size()==3 and a.rt.stats.damage==0 and a.ticks("spawn")==[0,48,48,48] and a.ticks("retire")[0]==48,"three harmless physical trajectories at expiry "+str(a.ticks("spawn")))
+	t.check(result.items[0].state=="seen" and result.items[1].state=="visual","mechanical split separate from color judgment "+str(result))
+	for shape in a.rt.spell.art:
+		var frames := preload("res://scripts/spells/SpriteCompiler.gd").raster(shape)
+		var mask: PackedByteArray = frames.tracks.idle.front().pixels
+		t.check(shape.palette=="prism" and mask.has(2) and mask.has(3) and mask.has(4),"separate light pigments on emitted art")
+	# A permanent base shooting the same three projectiles does not split.
+	var basic := V.build(V.sketch(base,[V.after("when_parent_appears",V.act("projectile","fly",["slow"],"nothing",{"toward":"all_sides","copies":3}))]))
+	t.check(basic.ok,"sibling control compiles")
+	if not basic.ok: return false
+	var w := World.new()
+	var rt := Runtime.new(basic.review,w)
+	rt.monitor = Observer.new()
+	for i in 180: rt.step(i==0)
+	t.check(M.assess(magic,rt.monitor.result(),[2,1]).unconfirmed.has(1),"an intact emitter with three shots fails the split requirement")
+	rt.stop()
+	return true
+
 func run(runner) -> bool:
 	t = runner
+	if not await _shatter(): return false
 	if not await _approach(): return false
 	if not await _chain(): return false
 	if not await _gather(): return false
