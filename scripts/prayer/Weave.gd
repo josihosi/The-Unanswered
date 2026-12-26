@@ -32,6 +32,7 @@ const PATH := {
 	"arc_to_aim":["arc_to_target","cursor"],"rain_at_aim":["drop_from_above","cursor"],"rise_at_aim":["rise_from_below","cursor"],
 	"ricochet_on_foes":["bounce_between_foes"],"pause_on_each_foe_then_transfer":["pass_between_foes"],
 	"ricochet_off_walls":["bounce_off_walls"],"figure_eight":["figure_eight"],"ellipse":["ellipse"],
+	"arc_around_hero":["orbit_hero","all_sides"],"arc_around_foe":["orbit_foe"],
 	"circle_hero_clockwise":["orbit_hero","all_sides","clockwise"],
 	"circle_hero_counterclockwise":["orbit_hero","all_sides","counterclockwise"],
 	"circle_nearest_foe":["orbit_foe"],"approach_then_circle_foe":["fly_into_orbit"],
@@ -121,7 +122,7 @@ static func _part(end: int, cited: bool, avoid: Array, child: bool) -> Dictionar
 	var gates := GATES.keys().filter(func(k):return child or GATES[k] not in A.Choices.PERIOD)
 	var fields := _cite(end) if cited else {}
 	fields.actor = _about(C._enum(actors),"A living_helper can move and strike. A disk overlaps foes. Inside/outside test enemy centers within the circle or in the next 48 px beyond it. Ring_edge touches both sides of the rim.")
-	fields.travel = _about(C._enum(paths),"Chase flies toward a foe. Stay_on_enemy starts on the foe and moves with it, without an approach. Straight fires toward or away from the nearest foe once. Fan_out spreads copies (one goes right). Arc, rain and rise track an enemy unless _at_aim or _to_aim fixes the landing on the player’s selected point. Largest/smallest compare collision radius, strongest compares current HP. Launch stays fixed, hero moves. Hit turns on effect, timed turns even on a miss. Use own_gesture for melee or default movement.")
+	fields.travel = _about(C._enum(paths),"Circle means a complete turn. For a partial sweep choose arc_around_hero or arc_around_foe with a direction trait. Chase flies toward a foe. Stay_on_enemy starts on the foe and moves with it, without an approach. Straight fires toward or away from the nearest foe once. Fan_out spreads copies (one goes right). Arc, rain and rise track an enemy unless _at_aim or _to_aim fixes the landing on the player’s selected point. Largest/smallest compare collision radius, strongest compares current HP. Launch stays fixed, hero moves. Hit turns on effect, timed turns even on a miss. Use own_gesture for melee or default movement.")
 	fields.enemy_effects = _about(C._list(C._enum(impacts),2,0),"[] for a sensor or emitter. Electric_hit deals direct damage with sparks, no extra status. Stun stops foes. Repel_from_object pushes outward from the source. Push_along_path uses heading, even on a ring. Transform_enemy changes the victim. Carry, drain or intercept each needs its own contact. Intercept catches bullets on a disk or helper.")
 	fields.support = _about(C._enum(["none"]+benefits),"Hero unless named otherwise. Steer adds speed along walking input. Glide adds motion along aim. Nearby healing requires 0.2s inside a disk or helper halo. Supply a second living_helper with destructible to receive allied healing. Absorb_hits shields the hero. Guard_helper protects ONE of TWO other helpers at each hit. Use one guard, then independent_cast living_helper copies=2, support=none. Copies of the guard cannot receive its shield.")
 	if child:
@@ -372,6 +373,10 @@ static func _claim(plan: Dictionary, raw: Dictionary, part: Dictionary, i: int) 
 	var amount: String = ["","one","two","three"][part.copies]
 	var needs := D.Proof._required(plan,part,i).duplicate()
 	if part.copies==1: needs.append("copies_1")
+	# Count and extent are independent. A short arc proves rotation and
+	# direction, but only the actual continuous sweep proves a circuit.
+	if raw.travel in ["circle_hero_clockwise","circle_hero_counterclockwise","circle_nearest_foe","approach_then_circle_foe"]:
+		needs.append("full_turn")
 	if part.motion=="fly":
 		needs.append("travel")
 		if part.toward in ["nearest","away_from_enemy"]:
@@ -605,6 +610,14 @@ static func _representation(score: Dictionary, proposed: Dictionary, sketch: Dic
 		if row["if"] in A.Choices.PERIOD: periods.append(row.part)
 	if not periods.is_empty():
 		feedback.periodic = {"parts":periods,"note":"Intervals stack on matching casts. The ordinary launch still runs. For one different effect each cast, use independent_cast alternatives and alternate_on_successive_casts."}
+	for row in feedback.resolved:
+		if row.motion not in ["orbit_hero","orbit_foe","orbit_parent","fly_into_orbit"]: continue
+		var degrees := {}
+		for key in feedback.profiles:
+			var part: Array = feedback.profiles[key].parts[row.part-1]
+			degrees[key] = floori(absi(part[2])*part[1]/60.0)
+		feedback.actors[row.part-1].max_degrees = degrees
+		feedback.actors[row.part-1].turn = "A full turn needs at least 360. Approach and loss of the pivot can shorten this."
 	# A timer and a completed orbit are not interchangeable. Report the
 	# maximum allowed by the priced angular speeds, including a possible
 	# approach. This is a bound, never an observation or a rewritten event.

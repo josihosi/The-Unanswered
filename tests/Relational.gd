@@ -12,6 +12,7 @@ func run(runner) -> bool:
 	_regions()
 	_swap_form()
 	_release()
+	_sweep()
 	_formation()
 	_injury_rate()
 	return true
@@ -109,6 +110,35 @@ func _formation() -> void:
 		t.check(paid>0 and paid<=p.review.data.bounds.damage and world.foes[19].hp==500,"bounded payments and no premature collision")
 		print("FORMATION copies=",count," entered=",entered," hit=",hit," damage=",paid," budget=",p.review.data.bounds.damage)
 		rt.stop()
+
+func _sweep() -> void:
+	for travel in ["circle_hero_clockwise","arc_around_hero"]:
+		var first := V.part("living_helper",travel,["damage"])
+		var q := W.start(V.idea(first),"Typed input",V.Compiler.blank(),{},0,{})
+		t.check(q.ok and q.feedback.actors[0].max_degrees.quick==168 and q.feedback.actors[0].max_degrees.lasting==525,
+			"priced angular ceilings "+travel)
+		for timing in ["quick","lasting"]:
+			var p := _compile(first,[],timing)
+			if p.is_empty(): continue
+			var w := World.new()
+			w.add(1,w.caster+Vector2(72,0),500)
+			var rt := Runtime.new(p.review,w)
+			rt.monitor = Monitor.new()
+			var swept := 0.0
+			var last := Vector2.ZERO
+			for tick in 154:
+				rt.step(tick==0)
+				for b in rt.bodies.values():
+					var ray: Vector2 = b.pos-w.caster
+					if not last.is_zero_approx(): swept += absf(last.angle_to(ray))
+					last = ray
+			var measured := M.assess(p.facts,rt.monitor.result(),p.assigned)
+			var partial: bool = timing=="quick"
+			var need_turn: bool = travel=="circle_hero_clockwise"
+			t.check((swept>=TAU)!=partial and rt.stats.damage>0,"angle and real contact "+str([travel,timing,rad_to_deg(swept)]))
+			t.check(measured.unconfirmed.is_empty()==(not partial or not need_turn),"a partial sweep is not a complete turn "+str(measured))
+			if partial and need_turn: t.check(measured.items[0].missing==["full_turn"],"precise unmet requirement")
+			rt.stop()
 
 func _release() -> void:
 	for when in ["half_second_later","after_one_whole_orbit"]:

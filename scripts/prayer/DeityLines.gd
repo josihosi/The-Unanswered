@@ -233,6 +233,9 @@ static func _distinctive(b: Dictionary) -> String:
 	if b.has("hinge"): return say(" The blades close inward."," Клинки смыкаются.")
 	if b.has("pair_center"): return say(" The field targets the chosen pair."," Поле выбирает пару врагов.")
 	if b.get("path",{}).get("approach",0)>0 and b.path.kind=="orbit": return say(" Flies to the orbit first."," Сначала летит к орбите.")
+	if b.get("path",{}).get("kind")=="orbit" and not b.has("curve") and not b.has("orbit_shift"):
+		var degrees := floori(absi(b.path.angular)*b.life/60.0)
+		if degrees<360: return say(" It sweeps up to %d°."," Дуга до %d°.")%degrees
 	if b.has("handoff"): return say(" Seeks a new foe after each hit."," После попадания ищет новую цель.")
 	if b.has("fetch"): return say(" It must reach each drop."," Оно должно добраться до каждого кристалла.")
 	if b.has("visits"): return say(" It follows you and detours to up to two fallen foes."," Оно следует за тобой, посещая до двух мест гибели врагов.")
@@ -597,6 +600,7 @@ static func _tradeoff(item: Dictionary) -> String:
 		if gap=="fetched": phrase = say("physically reaching the drops","движение к кристаллам")
 		if gap=="form_familiar": phrase = say("a separate helper","отдельного помощника")
 		if gap=="form_projectile": phrase = say("a flying projectile","летящий снаряд")
+		if gap=="full_turn": phrase = say("a complete orbit","полный оборот")
 		if gap=="stationary": phrase = say("staying where placed","остановку на месте появления")
 		if gap in ["between_hero_and_nearest","beyond_nearest"]: phrase = _axis_site({"axis_site":gap})
 		if gap in ["same_recipient_later","foreign_followup"]: phrase = say("the follow-up on the same foe","повторное действие по тому же врагу")
@@ -989,6 +993,8 @@ static func _body(d: Dictionary, id: int) -> String:
 		elif path.has("speed"): parts.append(say("%d px/s","%d пкс/с")%path.speed)
 		if path.kind=="follow": parts.append(say("%d px behind","позади на %d пкс")%path.distance)
 		if path.has("angular"): parts.append(say("%d°/s","%d°/с")%path.angular)
+		if path.kind=="orbit" and not b.has("curve") and not b.has("orbit_shift"):
+			parts.append(say("up to %d°","до %d°")%floori(absi(path.angular)*b.life/60.0))
 		if path.has("legs"): parts.append(say("up to %d legs","до %d отрезков")%path.legs)
 		if b.has("walls"):
 			parts.append(say("wall reflections ≤ %d","отражения от стен ≤ %d")%b.walls.bounces)
