@@ -72,6 +72,7 @@ static func hints(wish: Dictionary) -> Array:
 		"arena_middle":"arena_center fixes an object at the arena midpoint. stay_here fixes it where cast.",
 		"only_behind_player":"Use only_when behind on every affected enemy action. A trailing emitter alone can also hit ahead.",
 		"only_in_front":"Use only_when ahead to exclude targets behind the player.",
+		"in_danger":"For an approaching threat use foe_near or when_enemy_closes. Injured means any HP missing. Reserve half_hp for an explicit low-health threshold.",
 		"inside":"heal_inside pays once after 12 consecutive ticks within a disk area. heal pays at birth.",
 		"original_victim":"For the original victim use only_struck_enemy on a contact reaction. A generic nearest choice may reacquire someone else.",
 		"nearest_foe":"Use nearest as the initial target. Preserve identity for follow-ups.",

@@ -45,6 +45,8 @@ static func contrasts() -> Dictionary:
 		"reset":[V.sketch(sharpen),[R.clause("creation","grow","any","hit_streak_until_miss")],[1]],
 		"running":[V.sketch(branches),[R.clause("creation","grow","hero","while_running"),R.clause("creation","shrink","hero","while_still")],[1,1]],
 		"stopped":[V.sketch(branches),[R.clause("creation","grow","hero","while_still"),R.clause("creation","shrink","hero","while_running")],[1,1]],
+		"injury":[V.sketch(V.act("familiar","orbit_hero",[],"protect",{"only_when":"injured"})),
+			[R.clause("creation","appear","hero","in_danger","three")],[1]],
 		"triple":[V.sketch(V.act("familiar","follow_behind",[],"protect")),[R.clause("creation","guard","hero","in_danger","three")],[1]],
 		"size":[V.sketch(V.act("familiar","seek",["hurt"])),[R.clause("creation","appear","any","automatic","bigger")],[1]]}
 
@@ -72,7 +74,19 @@ func _test(key: String,data: Array) -> void:
 		var repeated: Dictionary = result.witness.duplicate(true)
 		repeated.episodes = repeated.episodes.filter(func(e):return not e.any(func(r):return "branch_2" in r[2]))
 		t.check(M.assess(wish,repeated,[2]).unconfirmed==[1],"one random branch cannot prove periodic variety")
-	if key=="triple": t.check(action.review.data.bounds.barrier==12,"three real shields share a finite pool")
+	if key=="injury": t.check(result.witness.gates.get("1.injured")==3,"test the injured guard with and without missing HP")
+	if key=="triple":
+		t.check(action.review.data.bounds.barrier==12,"three real shields share a finite pool")
+		t.check(priced.plan.actions.first.only_when=="foe_near","default danger responds to a nearby threat")
+		for gate in ["injured","half_hp"]:
+			var specified := input.duplicate(true)
+			specified.first.only_when = gate
+			specified.erase("bind_parts")
+			var changed := D.Relations.new().propose(specified,wish,[1])
+			t.check(changed.args.first.only_when==gate,"preserve the chosen threshold "+gate)
+		var double_guard := V.sketch(V.act("area","stay_here"),[V.after("when_enemy_closes",input.first)])
+		var linked := D.Relations.new().propose(double_guard,wish,[2])
+		t.check(linked.args.then[0].action.only_when=="always","a proximity event needs no second condition")
 	if key in ["behind","front","actor","player","running","stopped"]:
 		var other: String = {"behind":"front","front":"behind","actor":"player","player":"actor","running":"stopped","stopped":"running"}[key]
 		var negative := M.assess(R.read(contrasts()[other][1]),result.witness)

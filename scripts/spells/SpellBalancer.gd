@@ -257,7 +257,11 @@ func evaluate(spell: Compiler.Compiled) -> Dictionary:
 	for layout in LAYOUTS:
 		var warnings := 0
 		var setting: String = {"lone":"healthy","line":"still","pack":"near_wall"}.get(layout,"")
-		if not spell.data.effective.rules.any(func(r):return r.get("condition","")==setting): setting = ""
+		# Also test the negative side of injury and movement guards. A
+		# trial that always starts with HP missing or always walks cannot
+		# establish the promise that the effect waits for that condition.
+		var gates: Array = {"healthy":["healthy","injured"],"still":["still","moving"],"near_wall":["near_wall"]}.get(setting,[])
+		if not spell.data.effective.rules.any(func(r):return r.get("condition","") in gates): setting = ""
 		# Start one long traversal at full health. The player can leave a
 		# sanctuary before a dose is needed. The other trials start wounded.
 		if layout=="returns" and spell.data.effective.bodies.any(func(b):return b.get("utility",{}).get("kind")=="sanctuary"):

@@ -84,7 +84,7 @@ static func _tests(c: Dictionary,action: String) -> Array:
 			axis = c.subject+"_"+axis
 		tests.append(axis)
 	if CAUSES.has(c.when): tests.append(CAUSES[c.when])
-	if c.when=="in_danger": tests.append("alarm_source|surrounded_source|guard_half_hp|guard_crowded|guard_foe_near|hurt_cast")
+	if c.when=="in_danger": tests.append("alarm_source|surrounded_source|guard_injured|guard_half_hp|guard_crowded|guard_foe_near|hurt_cast")
 	if c.when in PERIODS: tests.append("guard_"+c.when)
 	if c.when in ["while_running","while_still"] and c.action not in ["grow","shrink"]:
 		tests.append("guard_moving" if c.when=="while_running" else "guard_still")
@@ -173,7 +173,7 @@ static func _one(c: Dictionary, witness: Dictionary, previous: Dictionary, hits:
 	var needs := _tests(c,verb)
 	var require_variety: bool = c.when in PERIODS and c.extent=="random" and c.subject in BODY
 	var alternatives := _variety(witness,needs) if require_variety else {}
-	var best := {"state":"unseen","observed":[],"missing":["present"]+needs}
+	var best := {"state":"unseen","observed":[],"missing":needs if "present" in needs else ["present"]+needs}
 	var wrong := _rejects(c,witness)
 	var best_score := -100
 	var episodes: Array = witness.get("episodes",[])

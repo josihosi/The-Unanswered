@@ -87,8 +87,12 @@ func _pose(i: int, c: Dictionary) -> void:
 			_trait(i,"grow_as_it_flies",["grow_after_hit"])
 	if c.when in PERIODS and i>0 and sketch.then[i-1].when!="also_on_cast" and a.only_when=="always":
 		_assign(i,a,"only_when",c.when)
-	if c.when=="in_danger" and a.only_when in ["injured","always"] and sketch.trigger!="hurt":
-		_assign(i,a,"only_when","half_hp")
+	# Prefer a nearby live threat when no danger signal was chosen.
+	# An authored injury or low-health threshold is a different choice.
+	# Never tighten it silently or add a second guard to an alarm.
+	if c.when=="in_danger" and a.only_when=="always" and sketch.trigger!="hurt":
+		if i==0 or sketch.then[i-1].when not in ["when_enemy_closes","when_three_close"]:
+			_assign(i,a,"only_when","foe_near")
 	if a.hero in SHAREABLE and a.copies>=3: _trait(i,"divide_power")
 
 func _edge(i: int, n: int, c: Dictionary) -> void:
