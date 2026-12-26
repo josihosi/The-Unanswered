@@ -127,12 +127,13 @@ static func _figure(sketch: Dictionary, slots: Array, fit: int) -> Dictionary:
 	var span := _span(sketch)
 	if fit==3: span = Vector2i(mini(14,span.x),mini(14,span.y))
 	var base := _part("body",sketch.silhouette,span.x,span.y,Vector2i.ZERO,1)
-	base.pose = "breathe"
+	base.pose = "perform"
 	base.travel = 1
 	if sketch.motion=="bank" and fit==0: base.swing = 1
 	var art := {"size":32,"scale":150,"palette":sketch.palette,"motion":sketch.motion,"period":24,
 		"stride":16,"parts":[base],"sockets":[{"name":"grip","part":1,"x":0,"y":0}]}
 	var emitter := 1
+	var action_part := 0
 	var gaze := 1
 	var trail := 1
 	var head := 0
@@ -166,6 +167,8 @@ static func _figure(sketch: Dictionary, slots: Array, fit: int) -> Dictionary:
 		if role=="eye": gaze = i+2
 		if role in ["appendage","head","effect"]: emitter = i+2
 		if role in ["tail","wing"]: trail = i+2
+		if p.pose=="extend" and role not in ["grip","eye"]: action_part = i+2
+	if action_part: emitter = action_part
 	art.sockets.append_array([{"name":"emit","part":emitter,"x":0,"y":0},
 		{"name":"gaze","part":gaze,"x":0,"y":0},{"name":"trail","part":trail,"x":0,"y":0}])
 	return art

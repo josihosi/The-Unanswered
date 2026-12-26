@@ -50,6 +50,35 @@ static func _pose(p: Dictionary, track: String, frame: int, motion: String) -> V
 		if p.role == "body" and motion == "bank": return Vector3i(0, 0, angle)
 	return Vector3i.ZERO
 
+# Opt in on the root, which is included in the drawing fingerprint.
+# Already equipped drawings use their original poses and inks verbatim.
+# Action frames follow the committed event, independent of gait phase.
+static func _perform(p: Dictionary, track: String, frame: int, motion: String) -> Vector3i:
+	if p.pose=="perform":
+		if track=="idle": return Vector3i(0,-p.travel*WAVE[frame],0)
+		return _pose(p,track,frame,motion)
+	if track=="idle" or track==motion: return _pose(p,track,frame,motion)
+	var beat: int = [0,1,1,0][frame] if track=="action" else [0,-1,0,0][frame]
+	if not beat: return Vector3i.ZERO
+	var travel: int = p.travel*beat
+	var swing: int = mini(1,p.swing)*beat
+	match p.pose:
+		"extend":
+			# The socket may be above or behind the body. Move outward
+			# along that joint instead of translating every pose right.
+			var axis := Vector2(p.x,p.y).normalized()
+			if axis==Vector2.ZERO: axis = Vector2.RIGHT
+			return Vector3i(roundi(axis.x*travel),roundi(axis.y*travel),0)
+		"stride": return Vector3i(travel,-travel,swing)
+		"flap": return Vector3i(0,-travel,-swing)
+		"sway": return Vector3i(0,travel,swing)
+		"rotate": return Vector3i(0,0,swing)
+		"breathe":
+			# Heads nod; a child face remains in its local coordinates.
+			if p.role=="head": return Vector3i(travel,0,0)
+			return Vector3i(0,clampi(travel,-1,1),0)
+	return Vector3i.ZERO
+
 static func _joint(p: Dictionary, parent: Dictionary, shift: Vector3i, mirrored: bool, id: int) -> Dictionary:
 	var hand := -1 if mirrored else 1
 	var attach := _socket(p.socket, parent.span) + Vector2(p.x + shift.x, p.y + shift.y)
@@ -106,14 +135,21 @@ static func _pixels(art: Dictionary, track: String, frame: int) -> Dictionary:
 	var joints := [{"pos": Vector2.ONE * (size_px * 0.5), "span": Vector2.ZERO, "angle": 0}]
 	var reflected := {}
 	var layers := []
+	var perform: bool = art.parts[0].pose=="perform"
 	for i in art.parts.size():
 		var p: Dictionary = art.parts[i]
-		var pose := _pose(p, track, frame, art.motion)
+		var pose := _perform(p,track,frame,art.motion) if perform else _pose(p,track,frame,art.motion)
+		# Mirrored legs take turns bearing weight. They do not
+		# both leave the floor on the same stride.
+		var opposite := pose
+		if perform and p.pose=="stride" and track==art.motion and p.mirror!="none":
+			if pose.x<0: pose.y = 0
+			else: opposite.y = 0
 		var joint := _joint(p, joints[p.parent], pose, false, i + 1)
 		joints.append(joint)
 		layers.append(joint)
 		if p.mirror != "none" or reflected.has(p.parent):
-			var mirror := _joint(p, reflected.get(p.parent, joints[p.parent]), pose, true, i + 1)
+			var mirror := _joint(p, reflected.get(p.parent, joints[p.parent]), opposite, true, i + 1)
 			if p.mirror == "tree" or reflected.has(p.parent): reflected[i + 1] = mirror
 			layers.append(mirror)
 	if layers.size() > 24:
@@ -157,7 +193,7 @@ static func _pixels(art: Dictionary, track: String, frame: int) -> Dictionary:
 				elif shape=="taper" and mini(p.w,p.h)>=5 and art.palette!="prism":
 					if v< -0.12: pigment = mini(4,pigment+1)
 					elif v>0.45: pigment = maxi(1,pigment-1)
-				elif art.palette=="prism" and p.ink>0:
+				elif art.palette=="prism" and p.ink>0 and (not perform or p.role=="body"):
 					# Split light on the object, so each part keeps its
 					# pattern when the joint rotates or animation advances.
 					pigment = 2+posmod(floori((u-v)*1.55),3)
@@ -202,10 +238,15 @@ static func _pixels(art: Dictionary, track: String, frame: int) -> Dictionary:
 					var layer: Dictionary = art.parts[part_id-1]
 					if layer.role=="eye" and layer.pose=="blink" and frame==2 and track=="idle": pass
 					elif layer.role=="eye":
-						if top and left: outline[index] = 4
+						if perform and layer.ink==3: outline[index] = 4 if not (bottom or right) else 1
+						elif top and left: outline[index] = 4
 						elif bottom or right: outline[index] = 1
 						elif top or left: outline[index] = 3
 						else: outline[index] = 1
+					elif perform and layer.role in ["ornament","head","shell","appendage","limb","wing"] and ((bottom and visible[index+size_px]) or (right and visible[index+1])):
+						# A moving landmark needs an ink boundary against
+						# the torso, even on a multicolored surface.
+						outline[index] = 1
 					elif layer.ink==0 and (top or left) and not (bottom and right):
 						# Isolate dark joints from their own dark outer stroke.
 						outline[index] = 3 if top else 2
@@ -260,6 +301,8 @@ static func raster(art: Dictionary) -> Dictionary:
 			if p.parent!=0: return _joint_error("ROOT_PARENT",i,"parent",p.parent,0)
 			if p.role!="body": return _joint_error("ROOT_ROLE",i,"role",p.role,"body")
 			if p.mirror!="none": return _joint_error("ROOT_MIRROR",i,"mirror",p.mirror,"none")
+		elif p.pose=="perform":
+			return _joint_error("JOINT_POSE",i,"pose","perform","root only")
 		elif p.parent==0 or p.parent>i:
 			var cause := "EXTRA_ROOT" if p.parent==0 else ("SELF_PARENT" if p.parent==i+1 else "FORWARD_PARENT")
 			return _joint_error(cause,i,"parent",p.parent,{"min":1,"max":i})

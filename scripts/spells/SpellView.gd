@@ -73,7 +73,13 @@ func consume() -> void:
 			"spawn":
 				_animate(e.parent,"action",12)
 				if e.parent and game.exists(e.parent):
-					_cue("thread",e,10,{"parent":e.parent})
+					var connection := {"parent":e.parent}
+					if game.d.bodies[e.type-1].kind=="shot":
+						# Keep the actual birth point and heading. The parent
+						# and child can move away (or die) in the next tick.
+						connection.child = e.id
+						connection.direction = e.dir
+					_cue("thread",e,10,connection)
 			"swap":
 				for partner in [e.a,e.b]:
 					_animate(partner,"action",12)
@@ -506,6 +512,22 @@ func _draw_cue(cue: Dictionary) -> void:
 						var pt := at+direction*(8+age*(30+j%3*5))+Vector2(0,age*age*40-age*32)
 						draw_line(pt,pt+direction.rotated(age*TAU)*5,color,3)
 		"thread":
+			if cue.has("child"):
+				# An emitter can trigger a remote launch. Never draw a
+				# projectile path back to it when the shot started elsewhere.
+				if reduced:
+					draw_circle(at,2,Color(WARM,life))
+					return
+				var heading: Vector2 = cue.direction
+				var offset := heading.orthogonal()
+				var front := at+heading*(5.0+5.0*(1.0-life))
+				var tint := Color(WARM,life)
+				for side in [-1,1]:
+					var base: Vector2 = at+offset*side*5.0
+					draw_line(base,front,Color(INK,life),4)
+					draw_line(base,front,tint,2)
+				draw_circle(at,2.0,Color(FRIEND,life))
+				return
 			if not frames.has(cue.parent): return
 			var socket: Vector2 = frames[cue.parent].sockets.get("emit",game.pos(cue.parent))
 			draw_line(socket,at,Color(FRIEND,life),2)

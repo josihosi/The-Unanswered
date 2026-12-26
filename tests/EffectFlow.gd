@@ -114,6 +114,10 @@ func _transfer(arena) -> bool:
 					var launch: Dictionary = arena.events("spawn").back()
 					var view = arena.wm.spell_view
 					var emitter: Dictionary = view.frames[item.source]
+					var arrows: Array = view.cues.filter(func(e):return e.get("child")==launch.id)
+					t.check(arrows.size()==1 and arrows[0].parent==launch.parent and arrows[0].pos==launch.pos and
+						arrows[0].direction==launch.dir and arrows[0].until-arrows[0].length==tick,
+						"one birth marker begins at the real muzzle with the child's actual heading")
 					t.check(launch.type==2 and launch.parent==item.source and launch.tick==tick and emitter.track=="action",
 						"source animation on the child's actual birth")
 					t.check(emitter.at==launch.pos and item.pos==launch.pos and launch.pos==arena.origin,
@@ -129,6 +133,7 @@ func _transfer(arena) -> bool:
 		t.check(ids==([far.serial] if transfer else [near.serial,far.serial]),"carrier identity, original and remote targets "+str(ids))
 		t.check(effects.size()==2 and effects[0]==[30,"pulse"] and effects[1][0]>30 and effects[1][1]=="shatter","deferred attack and recipient feedback "+str(effects))
 		print("DISPATCH moved=",transfer," slow=",arena.ticks("slow")," cues=",effects)
+		t.check(not arena.wm.spell_view.cues.any(func(e):return e.has("child")),"launch markers expire")
 		await arena.finish()
 	return true
 

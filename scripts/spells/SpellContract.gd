@@ -150,7 +150,8 @@ static func _rig() -> Dictionary:
 		"turn": _integer(0, 15), "pivot": _integer(0, 8), "socket": _integer(0, 8),
 		"x": xy, "y": xy, "z": _integer(-8, 8), "ink": _integer(0, 3),
 		"mirror": _enum(["none", "part", "tree"]).merged({"description":"Always none on the first part and inside a mirrored subtree. Mirror only a child."}),
-		"pose": _enum(["still", "breathe", "blink", "stride", "sway", "flap", "extend", "rotate"]),
+		"pose": _enum(["still", "breathe", "blink", "stride", "sway", "flap", "extend", "rotate", "perform"]).merged(
+			{"description":"Perform is for the root only. It coordinates moving joints during a strike or recoil."}),
 		"travel": _integer(0, 3), "swing": _integer(0, 2), "phase": _integer(0, 3)})
 	var socket := _object({"name": _enum(["grip", "gaze", "emit", "trail"]),
 		"part": _integer(1, 24), "x": _integer(-4, 4), "y": _integer(-4, 4)})

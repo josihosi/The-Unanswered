@@ -117,7 +117,39 @@ func _assembly(t):
 	t.check(cap.drawing.parts[1].shape=="ellipse" and cap.drawing.parts[2].shape=="fringe" and
 		cap.drawing.parts[3].mirror=="part","accent around a face must not reshape the head or erase reflected limbs")
 
+func _performance(t):
+	for side in ["bottom","back","front","top"]:
+		var hand := [V.detail("appendage","taper",side,"extend","accent","normal","out")]
+		var sketch: Dictionary = V.sketch("invoke","capsule","walk","linen",hand).figure
+		var rig := Layout.layout(sketch).drawing as Dictionary
+		var frames := Raster.raster(rig)
+		var idle: Array = frames.tracks.idle[0].sockets.emit
+		var action: Array = frames.tracks.action[1].sockets.emit
+		var axis: Vector2i = {"front":Vector2i.RIGHT,"bottom":Vector2i.DOWN,"back":Vector2i.LEFT,"top":Vector2i.UP}[side]
+		t.check(Vector2i(action[0]-idle[0],action[1]-idle[1]).sign()==axis and
+			frames.tracks.action[3].sockets.emit==idle,"extend on the requested side, then settle "+side)
+		# Original drawings saved before coordinated action retain
+		# their original rightward motion, including vertical sockets.
+		rig.parts[0].pose = "breathe"
+		var previous := Raster.raster(rig)
+		if previous.has("tracks"):
+			var prior: Array = previous.tracks.action[1].sockets.emit
+			t.check(prior[0]>idle[0] and prior[1]==idle[1],"original saved pose still plays")
+		rig.parts[1].pose = "perform"
+		t.check(Raster.raster(rig).get("code")=="JOINT_POSE","opt-in belongs to the root")
+	var decals := []
+	for shape in ["ring","star"]:
+		var badge := [V.detail("ornament",shape,"center","still","glow","large")]
+		var inner: Dictionary = V.sketch("invoke","rectangle","still","prism",badge).figure
+		var drawn := Raster.raster(Layout.layout(inner).drawing)
+		decals.append(drawn.tracks.idle[0].pixels)
+	var changed := 0
+	for i in decals[0].size():
+		if decals[0][i]!=decals[1][i]: changed+=1
+	t.check(changed>=10,"a multicolor surface cannot wash out the emblem")
+
 func run(t):
+	_performance(t)
 	_landmarks(t)
 	_assembly(t)
 	var contours := {}
