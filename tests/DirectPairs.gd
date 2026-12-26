@@ -18,7 +18,7 @@ func _compile(first: Dictionary, then := [], profile := "lasting") -> Dictionary
 	var test := W.illustrate(V.art(1+then.size(),profile),p.plan,p.draft,1,{})
 	t.check(test.ok,"price "+str(test.feedback.get("code","")))
 	if not test.ok: return {}
-	return {"review":test.review,"facts":p.reading.facts,"assigned":p.plan.assigned}
+	return {"review":test.review,"facts":p.reading.facts,"assigned":p.plan.assigned,"links":W.links(p.plan)}
 
 func _take(tag: String, p: Dictionary, rt: RefCounted, sample: Variant) -> void:
 	var witness: Dictionary = rt.monitor.result()
@@ -148,6 +148,7 @@ func run(runner) -> bool:
 	_location()
 	_weapon()
 	_mobile()
+	_emitters()
 	return true
 
 func _location() -> void:
@@ -222,3 +223,46 @@ func _mobile() -> void:
 		t.check(not targets.is_empty() and targets.front()==(7 if path=="follow_behind_hero" else 1),"position and actual first contact "+str([path,targets]))
 		_take(path,p,rt,targets)
 	_compare()
+
+# The trigger picks a time, the source picks a point and the target picks
+# a recipient. A moving hero and a late decoy distinguish all three.
+func _emitters() -> void:
+	for actor in ["living_helper","disk"]:
+		for when in ["parent_touches_foe","one_enemy_approaches","parent_hits"]:
+			var paid: bool = when=="parent_hits"
+			var warning: bool = when=="one_enemy_approaches"
+			var parent := V.part(actor,"chase_nearest_enemy" if actor=="living_helper" else "placed_ahead",["damage"] if paid else [])
+			var child := V.part("shot","chase_struck_enemy",["slow"])
+			var p := _compile(parent,[V.after(when,child)])
+			if p.is_empty(): continue
+			var expected := "parent_at_detection" if warning else ("hero" if paid else "parent_at_contact")
+			t.check(p.links[0].get("pursuit_starts_at")==expected and p.links[0].get("follows")=="triggering_enemy",
+				"report the actual launch origin separately from the recipient")
+			var w := World.new()
+			w.add(3,w.caster+Vector2(278,0),500)
+			var rt := Runtime.new(p.review,w)
+			var launches := 0
+			var source_gap := INF
+			var owner_gap := INF
+			var target_gap := INF
+			var birth := -1
+			for tick in 159:
+				w.caster.y += 0.25
+				if tick>17 and w.foes[3].pos.x>w.caster.x+35: w.foes[3].pos.x -= 3.5
+				rt.step(tick==0)
+				for e in rt.events:
+					if e.kind!="spawn" or e.type!=2: continue
+					launches += 1
+					if birth!=-1: continue
+					birth = tick
+					source_gap = rt.pos(e.parent).distance_to(e.pos)
+					owner_gap = w.caster.distance_to(e.pos)
+					target_gap = w.foes[3].pos.distance_to(e.pos)
+					w.add(4,e.pos+Vector2.DOWN,500)
+			print("EMISSION ",actor," ",when," ",[launches,birth,source_gap,owner_gap,target_gap,rt.stats.slow])
+			t.check(birth>17 and launches>=1 and (paid or launches==1),"no early warning on still foe or duplicate on contact")
+			t.check(owner_gap<0.01 and source_gap>25 if paid else owner_gap>25 and source_gap<7,
+				"world launch point stays with its trigger, paid-hit hero follow-up stays separate")
+			t.check(not warning or target_gap>48,"approach fires before contact")
+			t.check(rt.stats.slow>0 and w.foes.has(4) and w.foes[4].slow==0,"late decoy cannot take the original foe's effect")
+			rt.stop()

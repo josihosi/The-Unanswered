@@ -246,6 +246,16 @@ static func _contact(a: Dictionary, r: Dictionary, events: Array, i: int, impact
 	elif a.copies==1 and r.target!="only_struck_enemy" and a.actor in ["area","expanding_ring","surrounding_ring","sweep","trail","thrust","linked_pair"] and not "on_hit" in events: hits = impact
 	return {"kind":"repeat" if repeat else "touch","element":element,"effects":effects,"hits":hits}
 
+# Target identity is independent of launch position. A physical touch
+# records the emitter's position at swept contact, a warning records its
+# sensing position. Keep those event points even if the emitter moves or
+# expires. The paid-hit follow-up is a separate shot from the hero.
+static func pursuit_origin(when: String) -> String:
+	match when:
+		"on_touch": return "parent_at_contact"
+		"enemy_closing","group_closing": return "parent_at_detection"
+	return "hero"
+
 static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, element: String) -> Dictionary:
 	var events := _triggers(plan,i)
 	var when: String = "on_cast" if i==0 else WHEN[plan.then[i-1].when]
@@ -333,7 +343,7 @@ static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, elem
 		"stick_to_foe","orbit_foe","fly_into_orbit":
 			options.append({"kind":"attach","to":"victim_only" if r.target=="only_struck_enemy" and "repeat_on_contact" in a.traits else "victim"})
 		"seek","seek_and_return":
-			if r.target=="only_struck_enemy" and when not in ["enemy_closing","group_closing"]: options.append({"kind":"attach","to":"launch_from_owner"})
+			if r.target=="only_struck_enemy" and pursuit_origin(when)=="hero": options.append({"kind":"attach","to":"launch_from_owner"})
 			elif r.target in ["largest_in_size","smallest_in_size","most_hp"]: options.append({"kind":"guidance","order":TARGETS[r.target],"contact":"locked"})
 	if r.path!="bounce_off_walls" and ("on_wall" in events or "gain_speed_on_wall" in a.traits):
 		if r.path!="fly" or "gain_speed_on_wall" in a.traits:

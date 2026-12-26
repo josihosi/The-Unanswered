@@ -154,7 +154,7 @@ static func schema(name: String, s: Dictionary, wire := false) -> Dictionary:
 	var avoid: Array = s.get("avoid",[])
 	var causes := CAUSE.keys().filter(func(k):return ("random" not in avoid or k!="half_chance_per_hit") and ("companion" not in avoid or k!="raise_defeated_foe"))
 	var parent := {"parent":_about(C._enum(["first","previous"]),"Which earlier actor triggers this one. Ignored for independent_cast."),
-		"when":_about(C._enum(causes),"Independent_cast starts on cast. Parent_born emits immediately. Replace retires the parent after 0.8s or on contact. Touch is contact alone. Parent_hits needs an applied effect. Then_same_foe follows that survivor.")}
+		"when":_about(C._enum(causes),"Independent_cast starts on cast. Parent_born emits immediately. Replace retires the parent after 0.8s or on contact. For ranged fire from a helper or disk use one_enemy_approaches + chase_struck_enemy. Touch fires at contact, often too close for flight. Parent_hits needs an applied effect and starts same-foe pursuit from the hero. Then_same_foe follows that survivor.")}
 	match name:
 		"expert":
 			return C._object({"editor":_about(C._enum(["graph","precision"]),"Graph for connections, pulses and custom timing. Precision for paired gates, shared state or replaying a previous cast.")})
@@ -237,6 +237,9 @@ static func links(plan: Dictionary) -> Array:
 		var pair := {"source":p+1,"child":i+1,"when":edge.when,
 			"source_travel":declared[p].travel,"child_travel":declared[i].travel,
 			"parent_attack":declared[i].parent_attack}
+		if actors[i].toward=="only_struck_enemy" and actors[i].motion in ["seek","seek_and_return"]:
+			pair.pursuit_starts_at = A.pursuit_origin(A.WHEN[plan.actions.then[i-1].when])
+			pair.follows = "triggering_enemy"
 		if pair.parent_attack!="none":
 			pair.source_declares = declared[p].enemy_effects.duplicate()
 			pair.child_declares = declared[i].enemy_effects.duplicate()
