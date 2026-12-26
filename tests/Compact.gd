@@ -181,7 +181,20 @@ func _actual_panels() -> bool:
 	await Scripted.until(t,s,Session.WAIT)
 	t.check(s.phase=="clarify" and s.axis=="trade" and s.current_offer().id==changed.id and Lines.question("trade") in _labels(),
 		"ordinary chat asks which part to keep and preserves the previous offer")
-	surface.find_child("Bind",true,false).pressed.emit()
+	var requests: int = speaker.requests
+	var review = surface.find_child("PreviousWish",true,false)
+	t.check(review!=null and not surface.find_child("Bind",true,false) and not s.bind(false),
+		"a trade question does not present a previous answer as the new offer")
+	if review==null: return false
+	review.pressed.emit()
+	await _frame()
+	var accept = surface.find_child("Bind",true,false)
+	t.check(accept!=null and s.showing_offer() and s.current_offer().id==changed.id and
+		speaker.requests==requests and s.previous_wish()=="Offline grouped validation check"
+		and s.current_offer().spell.data.trigger=="auto",
+		"review restores the prior trigger and request without another decision")
+	if accept==null: return false
+	accept.pressed.emit()
 	if not book.settled: return false
 	surface.find_child("Skip",true,false).pressed.emit()
 	var old: String = book.identity()
