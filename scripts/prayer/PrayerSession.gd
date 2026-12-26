@@ -1,5 +1,5 @@
 extends Node
-## Visit-local state machine. Provider traffic exists only between submit()
+## Visit-local state machine. Provider traffic exists only between submit() or retry_delivery()
 ## and a terminal reply, explicit cancellation, visit exit or deadline.
 signal changed
 signal focus_requested(place: String)
@@ -106,6 +106,11 @@ func configure(next: Adapter) -> void:
 		provider.cancel({})
 		provider.queue_free()
 	provider = next
+	if _resume.get("delivery",false):
+		# A different transport cannot issue an earlier provider's draft.
+		_new_intent()
+		mode = "new"
+		notice = "CANCELLED"
 	_resume.erase("evidence")
 	totals = {"input_tokens":0,"output_tokens":0}
 	metered_requests = 0
@@ -117,7 +122,7 @@ func enable(value: bool) -> void:
 	if provider.enabled==value: return
 	if phase in WAIT: cancel()
 	provider.set_enabled(value)
-	_resume.erase("evidence")
+	if not _resume.get("delivery",false): _resume.erase("evidence")
 	changed.emit()
 
 func enter(authority: Book, wave: int, language: String) -> void:
@@ -324,10 +329,23 @@ func _snapshot() -> Dictionary:
 		"pending_change":_pending_change if mode in ["reply","continue"] else "",
 		"answered_axes":_answered.duplicate(),"previous_answers":_answers.duplicate()}
 
+func awaiting_delivery() -> bool:
+	return mode=="continue" and phase=="failed" and _resume.get("delivery",false)
+
 func submit(raw: String) -> bool:
+	# A request for a change is never interpreted as consent to resend
+	# an earlier proposal. The panel presents a separate New wish action.
+	if awaiting_delivery(): return false
+	return _begin(raw,false)
+
+func retry_delivery() -> bool:
+	if not awaiting_delivery(): return false
+	return _begin("",true)
+
+func _begin(raw: String, delivery: bool) -> bool:
 	if not _current() or phase in WAIT or book.settled: return false
 	var text := clean(raw)
-	if text=="" or text.length()>limit() or raw.length()>4096:
+	if not delivery and (text=="" or text.length()>limit() or raw.length()>4096):
 		notice = "LENGTH"
 		changed.emit()
 		return false
@@ -370,8 +388,8 @@ func submit(raw: String) -> bool:
 	if mode in ["new","reshape"] or initial=="":
 		initial = text
 		latest = ""
-	else: latest = text
-	_last_input = text
+	elif not delivery: latest = text
+	if not delivery: _last_input = text
 	draft = base
 	_start_draft = base.duplicate(true)
 	if mode=="counter" and selected>=0: _plan = _offer_plans[selected].duplicate(true)
@@ -393,6 +411,9 @@ func submit(raw: String) -> bool:
 		_answered = _resume.answered.duplicate()
 		_answers = _resume.answers.duplicate()
 		_evidence = _resume.get("evidence",[]).duplicate()
+		if delivery:
+			_requirements = _resume.requirements.duplicate(true)
+			_checked_gaps = _resume.outstanding.duplicate(true)
 		for item in _evidence: _used[item.id] = true
 		if axis!="" and axis not in _answered: _answered.append(axis)
 	if mode in ["new","reshape","counter"] or _source=="":
@@ -1237,6 +1258,16 @@ func _process(_delta: float) -> void:
 		changed.emit()
 		focus_requested.emit("upgrade")
 
+func _checked_handle() -> bool:
+	# A failed redraw leaves the accepted proposal number lower than
+	# the visit revision. Match the draft to its actual accepted proof.
+	# Neither a newer revision nor an untested sketch is that proof.
+	var id: int = _plan.get("handle",0)
+	if id<=0 or id>revision or draft==_start_draft or _reading.is_empty() or _evidence.is_empty(): return false
+	var accepted_step: Dictionary = _evidence.back()
+	return _plan.has_all(["observations","behavior"]) and accepted_step.name in Design.REVIEW and \
+		accepted_step.feedback.get("proposal",0)==id and accepted_step.feedback.get("rules",0)>0
+
 func _fail(reason: String) -> void:
 	_invalidate()
 	phase = "failed"
@@ -1250,16 +1281,14 @@ func _fail(reason: String) -> void:
 	# A checked draft is not an offer. If delivery failed late, keep
 	# only its accepted handle chain for an explicit player follow-up.
 	# No automatic request, reissued allowance or inferred model verdict.
-	if reason in ["BAD_RESPONSE","TIMEOUT","UNAVAILABLE"] and decisions<turn_limit:
+	if reason in ["BAD_RESPONSE","TIMEOUT","UNAVAILABLE","BUSY"] and decisions<turn_limit:
 		_restore_checked()
-		# Both the detailed graph editor and the compact editor store
-		# observations only after the current revision passes combat trials.
-		if _plan.has("observations") and _plan.has("behavior") and _plan.get("handle",0)==revision \
-				and not _evidence.is_empty() and draft!=_start_draft and not _reading.is_empty():
-			var outstanding: Dictionary = _resume.get("outstanding",{}) if _resuming_trial() else _checked_gaps
+		if _checked_handle():
 			_save_draft()
 			_resume.delivery = true
-			_resume.outstanding = outstanding
+			_resume.requirements = _requirements
+			_resume.outstanding = _checked_gaps
+			_resume = _resume.duplicate(true)
 			notice = "DRAFT_SAVED"
 			mode = "continue"
 			axis = ""

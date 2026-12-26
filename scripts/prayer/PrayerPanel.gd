@@ -269,10 +269,10 @@ func _refresh() -> void:
 	for id in modes:
 		modes[id].disabled = not can_edit or (id=="reshape" and session.book.equipped==null)
 		Ui.decor(modes[id],"selected" if id==session.mode else "quiet",15)
-	editor.editable = can_edit
+	editor.editable = can_edit and not session.awaiting_delivery()
 	editor.placeholder_text = Ui.lang("Write a prayer…","Напиши молитву…") if session.mode=="new" else Ui.sentence(session.mode+"_context")
 	if waiting(): editor.placeholder_text = Ui.lang("Listening…","Слушаю…")
-	_composer.visible = not settled and confirm_id==""
+	_composer.visible = not settled and confirm_id=="" and not session.awaiting_delivery()
 	editor.visible = _composer.visible
 	send_btn.visible = _composer.visible
 	pass_btn.disabled = not can_edit
@@ -320,7 +320,13 @@ func _redraw_audience() -> void:
 			if session.mode=="reply" and Lines.suggestion(session.axis)!="":
 				var suggest := Ui.button(audience,"Suggest",Ui.lang("Suggest a reply","Подсказать ответ"),_suggest,"quiet",16)
 				suggest.size_flags_horizontal = SIZE_SHRINK_BEGIN
-			if session.selected>=0: _offer()
+			if session.awaiting_delivery():
+				var recovery := Ui.row(audience,10)
+				var retry := Ui.button(recovery,"RetryDraft",Ui.lang("Retry tested draft","Запросить снова"),session.retry_delivery,"gold",17)
+				retry.disabled = not session.provider.enabled
+				var restart := Ui.button(recovery,"StartOver",Ui.lang("New wish","Новая просьба"),_mode.bind("new"),"quiet",16)
+				_focus_fallback = restart if retry.disabled else retry
+			elif session.selected>=0: _offer()
 			elif session.book.equipped!=null and session.mode!="reply":
 				Ui.label(audience,Ui.sentence("bound"),16,AMBER,true)
 				_card(session.book.equipped.data,false)

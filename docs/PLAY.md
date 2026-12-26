@@ -189,8 +189,9 @@ Your prayer, replies
 for the current draft, relevant spell details and recent combat totals go to
 OpenAI. Keep personal information out. Closing the visit clears the conversation.
 If a reply fails after testing, the game can keep the checked draft during
-the visit. If you see that message, send “continue” to use the remaining
-allowance. Only an offer you accept can equip the spell.
+the visit. **Retry tested draft** asks for the same spell and spends another
+call from the same allowance. Choose **New wish** to enter changes instead.
+Only an offer you accept can equip the spell.
 The game requests `store=false`. Provider retention rules and current API pricing
 still apply. Cancelling cannot undo charges for a request already sent.
 A configured key alone does not establish that live spell synthesis works.

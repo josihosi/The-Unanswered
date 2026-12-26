@@ -61,7 +61,7 @@ static func system_error(code: String) -> String:
 		"TIMEOUT": return say("Luna timed out. Only a new submission will reconnect.","Время ожидания истекло. Для повтора отправь запрос снова.")
 		"BUSY": return say("Luna is busy. Wait before submitting again.","Луна занята. Подожди перед повторной отправкой.")
 		"CANCELLED": return say("Cancelled. A sent request may still incur charges.","Отменено. Отправленный запрос может подлежать оплате.")
-		"DRAFT_SAVED": return say("Luna’s reply failed. I kept the tested draft. Send “continue” to ask for it again.","Ответ Луны не дошёл. Проверенный черновик сохранён. Напиши «продолжить», чтобы запросить его снова.")
+		"DRAFT_SAVED": return say("I kept the tested draft. Retry asks for the same spell and uses another call. Choose New wish to change it.","Проверенный черновик сохранён. Повторный запрос той же магии тратит вызов. Для изменений начни новую просьбу.")
 		"BAD_RESPONSE","INCOMPATIBLE": return say("Luna returned an unsupported response. No changes were applied.","Ответ Луны не поддерживается. Изменений нет.")
 		"REFUSED": return say("Luna declined the request. Your spell is unchanged.","Луна отклонила запрос. Заклинание не изменилось.")
 		"STALE": return say("This offer has expired. Your spell is unchanged.","Срок предложения истёк. Заклинание не изменилось.")

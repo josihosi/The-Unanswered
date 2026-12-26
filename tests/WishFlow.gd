@@ -167,7 +167,9 @@ func _interrupted() -> bool:
 	await _frame()
 	t.check(speaker.requests==4 and not speaker.handled and "tested draft" in _labels(),"visible notice with no automatic retry or provider credit")
 	speaker.script_calls = [offer(["met"])]
-	await _submit("continue")
+	t.check(not s.submit("Reverse direction and remove damage") and speaker.requests==4 and
+		not prayer.editor.is_visible_in_tree() and not prayer.send_btn.is_visible_in_tree(),"no paid call can lose a typed amendment")
+	surface.find_child("RetryDraft",true,false).pressed.emit()
 	if not await _await_offer("resume after failed delivery"): return false
 	t.check(speaker.requests==5 and speaker.handled and speaker.valid_request and s.turn_limit==C.MAX_DECISIONS-4 and speaker.shapes.back().back()<25000,"resume checked chain with the remaining budget and compact tools")
 	return true
@@ -190,7 +192,7 @@ func _graph_interrupted() -> bool:
 	t.check(s.phase=="failed" and s.cause=="BODY_LIMIT" and s.notice=="DRAFT_SAVED" and s.current_offer().is_empty() and
 		speaker.requests==5 and not speaker.handled and not book.settled,"a lost response cannot grant a verified graph")
 	if s.notice!="DRAFT_SAVED": return false
-	await _submit("continue")
+	surface.find_child("RetryDraft",true,false).pressed.emit()
 	if not await _await_offer("resume after lost graph reply"): return false
 	t.check(speaker.requests==6 and speaker.handled and speaker.valid_request and s.turn_limit==C.MAX_DECISIONS-5 and
 		speaker.last_tools==["offer","decline"] and speaker.context.tested_proposal==2 and speaker.context.has("checked") and

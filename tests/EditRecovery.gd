@@ -17,6 +17,7 @@ func run(runner):
 		if not await _edit(kind): return false
 	if not await _exclusion(): return false
 	if not await _precision(): return false
+	if not await _delivery(): return false
 	await _orphan()
 	return true
 
@@ -161,4 +162,50 @@ func _precision() -> bool:
 	if not await _await_offer("precision counter remains precision"): return false
 	t.check(s.current_offer().quote.damage==0 and s.current_offer().report.excluded==["damage"] and
 		s.current_offer().spell.data.cooldown==270,"no compact editor injected into a precision edit")
+	return true
+
+func _delivery() -> bool:
+	for lost in [3,4,5]:
+		await _new_visit(0)
+		var steps := W.example()
+		if lost!=3:
+			steps.insert(2,W.correction(1,W.part("shot","straight_at_enemy",["damage"]),2))
+			steps.insert(3,["illustrate",W.art(1,"far",3)])
+		speaker.script_calls = steps
+		speaker.oversized_at = lost
+		await _submit("A tiny dart must hurt and slow on the same hit")
+		if not await Scripted.until(t,s,Session.WAIT): return false
+		await _frame()
+		var charged: int = s.revision
+		var ready: bool = s.awaiting_delivery() and s.notice=="DRAFT_SAVED" and s._resume.plan.handle==2 and s._resume.evidence.size()==2
+		t.check(ready and charged==(2 if lost==3 else 3) and speaker.requests==lost and s.offers.is_empty(),"interrupted checked revision "+str([lost,s.notice,charged]))
+		if not ready: return false
+		t.check(s._resume.plan.observations.unconfirmed.is_empty() and s._resume.plan.actions.first.foes==["hurt","slow"] and
+			not s.submit("Please remove all damage") and speaker.requests==lost and not prayer.editor.is_visible_in_tree(),"restore checked combination, reject typed instruction locally")
+		speaker.script_calls = [R.offer(["met"],2)]
+		var retry: Button = surface.find_child("RetryDraft",true,false)
+		t.check(retry!=null and retry.is_visible_in_tree() and not s.retry_text().is_empty(),"explicit retry")
+		if retry==null: return false
+		retry.grab_focus()
+		await _key(KEY_ENTER)
+		if not await _await_offer("reissue "+str(lost)): return false
+		var current: Dictionary = s.current_offer()
+		t.check(speaker.handled and speaker.requests==lost+1 and s.turn_limit==Session.C.MAX_DECISIONS-lost and s.revision==charged+1 and
+			speaker.last_tools==["offer","decline"] and speaker.context.tested_proposal==2 and current.report.action_check.unverified.is_empty() and
+			current.report.wish_check.unconfirmed.is_empty() and current.report.damage>0 and current.report.slow>0 and not s.retry_delivery(),
+			"retry uses original proof, matching costs and monotone revision "+str([lost,charged,s.revision]))
+		print("DELIVERY loss=",lost," retained=2 charged=",charged," final=",s.revision," requests=",speaker.requests)
+	await _new_visit(0)
+	speaker.script_calls = W.example()
+	speaker.oversized_at = 3
+	await _submit("Slowing dart with damage")
+	if not await Scripted.until(t,s,Session.WAIT) or not s.awaiting_delivery(): return false
+	surface.find_child("StartOver",true,false).pressed.emit()
+	t.check(s._resume.is_empty() and not s.retry_delivery() and speaker.requests==3 and s.initial=="" and prayer.editor.editable,"new wish abandons the saved draft without retrying")
+	speaker.script_calls = W.calls(W.idea(W.part("shot","straight_at_enemy",["slow"]),[],{"avoid":[{"first_word":1,"last_word":2,"effect":"damage"}]}))
+	speaker.script_calls[1][1].drawing = s.revision+1
+	speaker.script_calls[2][1].proposal = s.revision+2
+	await _submit("No damage. Only chill them.")
+	if not await _await_offer("real new direction"): return false
+	t.check(speaker.context.prayer=="No damage. Only chill them." and s.current_offer().quote.damage==0 and speaker.requests==6,"the first request in a new wish sees the actual text")
 	return true
