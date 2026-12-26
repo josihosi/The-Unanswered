@@ -1194,6 +1194,12 @@ func _balanced(proof: Dictionary) -> void:
 		checked.not_shown = _plan.not_shown.duplicate(true)
 		if "appearance_only" not in checked.missing: checked.missing.append("appearance_only")
 		caveats.append("appearance_only")
+	if _plan.has("reduction"):
+		checked.reduction = _plan.reduction.duplicate(true)
+		checked.reduction.poison = []
+		for change in checked.reduction.changes:
+			if change[1]=="burn" and edit.draft.payloads[change[0]-1].element=="venom":
+				checked.reduction.poison.append(change[0])
 	if _requirements.has("actions"):
 		var check := Design.Proof.assess(_requirements.actions,proof.witness)
 		if checked.has("revised_group") and not Measure.regrouped(_plan.regroup,checked.wish_check,check,proof.witness):

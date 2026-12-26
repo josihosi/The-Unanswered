@@ -436,9 +436,18 @@ static func adjustment(draft: Dictionary, requirements: Dictionary, revision: in
 	# Suggestions have no authority to issue an offer or erase an exclusion.
 	# Only priced and fully validated changes reach the next decision.
 	if not check("sketch_action",0,args).is_empty(): return {}
-	var alternative := Correction.suggest(args,problem)
+	var alternative := {}
 	var result := {"ok":false}
-	if not alternative.is_empty(): result = edit(draft,requirements,revision,"sketch_action",alternative.args,prior)
+	# Offer the same actors, timing, actions and attachments at legal
+	# integer strengths before considering a change to any of those fields.
+	if problem.code in ["OVER_POWER","OVER_HEAL10","OVER_BARRIER"]:
+		result = edit(draft,requirements,revision,"sketch_action",args,prior,true)
+		if result.ok:
+			alternative = {"reason":"INTEGER_FIT","limitation":"scale",
+				"changes":[{"field":"amounts","where":"profiles","units":"changes [effect group, effect, old, new]. support [body, utility, old HP, new HP]. Copies, times and recipients unchanged."}]}
+	if not result.ok:
+		alternative = Correction.suggest(args,problem)
+		if not alternative.is_empty(): result = edit(draft,requirements,revision,"sketch_action",alternative.args,prior)
 	if smaller and not result.ok:
 		alternative = Correction.compact(args,problem,requirements.get("avoid",[]))
 		if not alternative.is_empty(): result = edit(draft,requirements,revision,"sketch_action",alternative.args,prior)
@@ -452,7 +461,7 @@ static func adjustment(draft: Dictionary, requirements: Dictionary, revision: in
 	return {"number":number,"staged":result,"public_info":{"adjustment":number,"changes":alternative.changes,
 		"limitation":alternative.limitation,"reason":alternative.reason,"available_profiles":result.plan.profiles.duplicate()}}
 
-static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: String, args: Variant, prior: Dictionary) -> Dictionary:
+static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: String, args: Variant, prior: Dictionary, fit_amounts := false) -> Dictionary:
 	var error := check(name,plan.get("handle",0),args,plan)
 	if not error.is_empty():
 		if name=="precision_cast" and error.get("field")=="cooldown" and error.code=="OPTION":
@@ -480,10 +489,14 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 			"essentials":[],"interactions":[],"signature":[]}
 		var staged := edit(draft,plan,revision,"sketch",outline,prior)
 		if not staged.ok: return staged
-		var prices := Actions.preview(contract,staged.draft.drawings[0],args.trigger,args.cadence,staged.plan.avoid)
+		var prices := Actions.preview(contract,staged.draft.drawings[0],args.trigger,args.cadence,staged.plan.avoid,fit_amounts)
 		if prices.has("code"): return _reject(prices,true)
 		staged.plan.actions = contract
 		staged.plan.profiles = prices.profiles.keys()
+		if fit_amounts:
+			staged.plan.price_options = {}
+			for profile in prices.profiles:
+				staged.plan.price_options[profile] = prices.profiles[profile].get("amounts",{})
 		staged.feedback = {"ok":true,"drawing":handle,"silhouette":staged.feedback.silhouette,
 			"profiles":prices.profiles,"resolved":prices.resolved,"units":"60 ticks/s. from=0 means cast. Per part [reach or width px, life ticks, speed px/s or angular deg/s, hits per copy]. A growing protective disk without a foe effect can also intercept shots.",
 			"next":"Choose a profile in compose_action with this drawing. Preserve the actor roles."}
@@ -533,6 +546,7 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 		if not difference.conflicts.is_empty():
 			return _reject({"code":"FORBIDDEN_EFFECT","conflicts":difference.conflicts,"hint":"Remove every feature that conflicts with avoid."})
 		var omissions := []
+		if plan.has("reduction"): omissions.append("scale")
 		if not plan.get("not_shown",[]).is_empty(): omissions.append("shape")
 		for id in args.omissions+plan.get("carry",[]):
 			if not id in omissions: omissions.append(id)
@@ -586,7 +600,7 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 		if not state.has("carry"):
 			var inferred: Array = Evidence.difference(draft,plan).missing.map(Evidence.category)
 			state.carry = draft.style.get("omissions",[]).filter(func(k):return k not in inferred)
-	var result := Composer.new().build(state.behavior,drawing,state.trigger,state.cadence)
+	var result := Composer.new().build(state.behavior,drawing,state.trigger,state.cadence,false,fit_amounts)
 	var conflict := {}
 	if result.has("code") and not applied.is_empty():
 		# A legal composition may conflict with a sketch commitment. Only
@@ -627,6 +641,10 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 	if not changes.is_empty():
 		verified.changes = changes.changed
 		verified.art_only = changes.art_only
+	state.erase("reduction")
+	if result.has("reduction"):
+		state.reduction = result.reduction.duplicate(true)
+		verified.reduction = state.reduction
 	if name!="compose":
 		verified.previous_cooldown_ticks = draft.cast.cooldown
 		verified.previous_style = draft.style
@@ -655,8 +673,11 @@ static func finish_action(draft: Dictionary, plan: Dictionary, revision: int, ar
 	if parts.has("code"): return _reject(parts)
 	# The ordinary schema, compiler and budget independently recheck
 	# the complete expansion, including any new child drawings.
-	var staged := edit(draft,plan,revision,"compose",parts.merged({"drawing":args.drawing}),prior)
+	var fitted: bool = plan.has("price_options")
+	var staged := edit(draft,plan,revision,"compose",parts.merged({"drawing":args.drawing}),prior,fitted)
 	if staged.ok:
+		if fitted and staged.plan.get("reduction",{})!=plan.price_options.get(args.profile,{}):
+			return _reject({"code":"PRICE_CHANGED","hint":"The drawing changed the priced actions. Keep the quoted roles and timing or submit a new complete plan."})
 		staged.plan.profile = args.profile
 		staged.plan.profiles.erase(args.profile)
 		staged.plan.execution = args.duplicate(true)

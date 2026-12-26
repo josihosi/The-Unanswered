@@ -771,7 +771,7 @@ func _join(spec: Dictionary) -> void:
 	if not _problem.is_empty(): return
 	_rule(link,"arrival",{"kind":"near","body":0,"order":"nearest","radius":60,"limit":1},[_apply(packet)],edges)
 
-func build(behavior: Dictionary, root: Dictionary, trigger: String, cadence: String, preview := false) -> Dictionary:
+func build(behavior: Dictionary, root: Dictionary, trigger: String, cadence: String, preview := false, fit_amounts := false) -> Dictionary:
 	_d.cast = {"trigger":trigger,"cooldown":cooldown(cadence),"requires_target":false}
 	_d.drawings = [root]
 	_d.style = TEMP_STYLE.duplicate(true)
@@ -800,6 +800,12 @@ func build(behavior: Dictionary, root: Dictionary, trigger: String, cadence: Str
 		if choice.has("code"): return choice
 		_d.cast.requires_target = choice.needs.values().all(func(v):return v)
 	var result := Compiler.price_preview(_d) if preview or cadence=="adaptive" else Compiler.compile(_d,true)
+	var fitted := {}
+	if fit_amounts and result.get("code","") in ["OVER_POWER","OVER_HEAL10","OVER_BARRIER"]:
+		fitted = Compiler.fit(_d,{},true)
+		if not fitted.is_empty():
+			Compiler.Allocation.apply(_d,fitted)
+			result = Compiler.price_preview(_d) if preview or cadence=="adaptive" else Compiler.compile(_d,true)
 	if result.has("code"):
 		if _origins.has(result.get("rule",0)): result.stage = _origins[result.rule]
 		return result
@@ -808,5 +814,8 @@ func build(behavior: Dictionary, root: Dictionary, trigger: String, cadence: Str
 		if _d.cast.cooldown<360 or not preview:
 			result = Compiler.price_preview(_d) if preview else Compiler.compile(_d,true)
 			if result.has("code"): return result
+	if not fitted.is_empty():
+		fitted.budget = result.bounds.budget
+		result.reduction = fitted
 	result.draft = _d
 	return result

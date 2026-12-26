@@ -3,6 +3,7 @@ extends RefCounted
 const C := preload("res://scripts/spells/SpellContract.gd")
 const Graph := preload("res://scripts/spells/SpellGraph.gd")
 const Art := preload("res://scripts/spells/SpriteCompiler.gd")
+const Allocation := preload("res://scripts/spells/SpellAllocation.gd")
 const Budget := preload("res://scripts/spells/SpellBudget.gd")
 const Options := preload("res://scripts/spells/SpellOptions.gd")
 
@@ -75,7 +76,7 @@ static func edit(d: Dictionary, name: String, args: Variant, prior := {}) -> Dic
 	var result := compile(candidate, name == "present", prior, [], feedback.has("drawing"))
 	if result.has("code"):
 		if result.code == "OVER_POWER" and name in ["add_rules", "replace_node", "define_payloads"]:
-			result.weaker = fit(candidate, prior)
+			result.weaker = fit(candidate, prior, true)
 		return _reject(result)
 	for key in ["power", "budget", "remaining", "last", "applications", "min_cooldown"]:
 		feedback[key] = result.bounds[key]
@@ -96,27 +97,15 @@ static func edit(d: Dictionary, name: String, args: Variant, prior := {}) -> Dic
 	result.feedback = feedback
 	return result
 
-static func fit(d: Dictionary, prior: Dictionary) -> Dictionary:
-	# A proposal is a suggested edit, never a silent rewrite.
+static func fit(d: Dictionary, prior: Dictionary, include_support := false) -> Dictionary:
+	# Precision hints are edits to local handles only. A copied predecessor
+	# contributes its full cost but is never rewritten in the new graph.
+	if not _validate(d,false).is_empty(): return {}
 	var copy := d.duplicate(true)
-	var previous := []
-	for percent in range(99, 0, -1):
-		var changes := []
-		for i in d.payloads.size():
-			for j in d.payloads[i].effects.size():
-				var original: Dictionary = d.payloads[i].effects[j]
-				if not original.kind in ["damage", "slow", "burn", "push", "pull", "heal"]: continue
-				var amount := maxi(1, floori(original.amount * percent / 100.0))
-				if original.kind == "slow": amount = maxi(10, amount - amount % 5)
-				copy.payloads[i].effects[j].amount = amount
-				if amount != original.amount:
-					changes.append([i + 1, original.kind, original.amount, amount])
-		if changes == previous: continue
-		previous = changes
-		var check := compile(copy, false, prior, [], false)
-		if not check.has("code"):
-			return {"percent": percent, "power": check.bounds.power, "changes": changes}
-	return {}
+	if not copy.copy.is_empty() and not _copy(copy,prior).is_empty(): return {}
+	var graph := Graph.check(copy,false,not copy.copy.is_empty())
+	if graph.has("code"): return {}
+	return Allocation.fit(copy,graph,d.payloads.size(),d.bodies.size() if include_support else 0)
 
 static func _validate(d: Dictionary, final: bool) -> Dictionary:
 	var shape := blank()

@@ -467,7 +467,7 @@ static func contrast(behavior: Dictionary) -> Dictionary:
 				return {"code":"SAME_BRANCH","parts":[j+1,i+1],"hint":hint}
 	return {}
 
-static func preview(plan: Dictionary, drawing: Dictionary, trigger: String, cadence: String, avoid: Array) -> Dictionary:
+static func preview(plan: Dictionary, drawing: Dictionary, trigger: String, cadence: String, avoid: Array, fit_amounts := false) -> Dictionary:
 	# One price pass per preset, never over subsets of the player's actions.
 	# Only parameters not named in the contract vary. A later action still
 	# needs a real drawing handle and an explicit execution choice.
@@ -482,13 +482,20 @@ static func preview(plan: Dictionary, drawing: Dictionary, trigger: String, cade
 			continue
 		if parts in known: continue
 		known.append(parts)
-		var built := Composer.new().build(parts,drawing,trigger,cadence,true)
-		if built.has("code"):
+		var maker := Composer.new()
+		var built := maker.build(parts,drawing,trigger,cadence,true,fit_amounts)
+		# Magnitudes cannot remove an exclusion. Report a forbidden effect
+		# before a price hint or a compact alternative can hide its cause.
+		var priced: bool = not built.has("code")
+		if not priced and built.code not in ["OVER_POWER","OVER_HEAL10","OVER_BARRIER"]:
 			if problem.is_empty(): problem = built
 			continue
-		var conflicts: Array = Evidence.difference(built.draft,{"avoid":avoid}).conflicts
+		var conflicts: Array = Evidence.difference(maker._d,{"avoid":avoid}).conflicts
 		if not conflicts.is_empty():
 			return {"code":"FORBIDDEN_EFFECT","conflicts":conflicts,"hint":"Respect every explicit exclusion. Damage includes burning, stealing life and charmed enemies. Movement means moving the hero."}
+		if not priced:
+			if problem.is_empty(): problem = built
+			continue
 		var bodies := []
 		var actors := steps(plan)
 		for i in actors.size():
@@ -507,5 +514,6 @@ static func preview(plan: Dictionary, drawing: Dictionary, trigger: String, cade
 					"motion":resolved_step.path if resolved_step.path!="" else action.actor,"toward":resolved_step.target,
 					"foes":action.foes,"hero":action.hero,"copies":p.copies,"traits":action.traits})
 		profiles[profile] = {"recharge_ticks":built.draft.cast.cooldown,"parts":bodies}
+		if built.has("reduction"): profiles[profile].amounts = built.reduction
 	if profiles.is_empty(): return problem
 	return {"profiles":profiles,"resolved":resolved}

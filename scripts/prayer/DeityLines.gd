@@ -514,6 +514,7 @@ static func change_note(reason: String) -> String:
 		"OVER_VEILS": return say("One distraction per cast.","Одна приманка за применение.")
 		"SLOW_CONTACT": return say("One form remains. It slows foes it touches.","Остаётся одна форма. Она замедляет врагов при касании.")
 		"GUARD_COUNT": return say("Two companions share a guard. It protects one at a time.","Два спутника делят одного стража. Он защищает одного из них за раз.")
+		"INTEGER_FIT": return say("The full pattern fits at reduced strength.","Все действия сохранены, но их сила снижена.")
 		"SPLIT_DOSE": return say("I halved the strength of one protective or healing effect.","Я уменьшил вдвое силу одного защитного или лечебного эффекта.")
 		"REMOVE_HP": return say("One companion has no health bar of its own.","У одного спутника нет своей шкалы здоровья.")
 		"FEWER_CONTACTS": return say("One form strikes fewer times.","Одна из форм наносит меньше ударов.")
@@ -663,6 +664,17 @@ static func caution(report: Dictionary, detailed := false) -> String:
 	if report.has("revised_anchor"):
 		parts.insert(0,say("It starts attached to the nearest foe. There’s no approach flight.","Сразу цепляется за ближайшего врага, без подлёта."))
 	if report.has("adjusted_by"): parts.append(change_note(report.adjusted_by))
+	if report.has("reduction"):
+		var fit: Dictionary = report.reduction
+		for d in fit.changes+fit.support:
+			var group := say("Form","Форма") if d in fit.support else say("Effect","Эффект")
+			var label := term(d[1])
+			if d[1]=="burn" and d[0] in fit.get("poison",[]): label = say("Poison","Яд")
+			if d in fit.support: label = term("heal") if d[1] in ["mend","restore","sanctuary"] else say("Shield","Щит")
+			parts.append("%s %d · %s %d → %d"%[group,d[0],label,d[2],d[3]])
+			if not detailed and fit.changes.size()+fit.support.size()>1:
+				parts.append(say("More changes in Details.","Остальные изменения в подробностях."))
+				break
 	if "no_boss" in limits:
 		parts.append(say("Boss-only effects won’t trigger next wave.","В следующей волне нет босса, эффекты против него не сработают."))
 	if "no_shots" in limits:
