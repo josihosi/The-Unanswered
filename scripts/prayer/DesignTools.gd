@@ -86,7 +86,7 @@ Choice on main turns on_cast parts into alternatives. Sequence cycles, seeded ra
 
 static func _motif() -> Dictionary:
 	var detail := C._object({"role":C._enum(["head","eye","limb","wing","crest","tail","shell","appendage","ornament","effect","edge","shaft","grip","jaw"]),
-		"shape":C._enum(Layout.SHAPES),"place":C._enum(Layout.PLACES),
+		"shape":C._enum(Layout.SHAPES),"place":C._enum(Layout.ATTACHMENTS),
 		"size":C._enum(["small","normal","large","huge"]),"direction":C._enum(Layout.DIRECTIONS),
 		"ink":C._enum(["dark","accent","glow"]),
 		"pose":C._enum(["still","breathe","blink","stride","flap","sway","extend","rotate"])})
@@ -162,7 +162,7 @@ static func _composition(handle: int, wire: bool, avoid := []) -> Dictionary:
 			"count":C._enum([1,2,3]),"pace":motion.speed,"pose":Options.cue().pose,
 			"signal_time":Options.signal_shape(avoid).when,"visual":C._enum(Options.PATTERNS),
 			"age":C._enum(Options.AGES),"detail":_motif().properties.details.items.properties.role,
-			"site":C._enum(Layout.PLACES),"pattern":Options.cue().when}
+			"site":C._enum(Layout.ATTACHMENTS),"pattern":Options.cue().when}
 		full = _factor(full,choices)
 		full["$defs"].merge(choices)
 	return full

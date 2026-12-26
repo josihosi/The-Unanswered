@@ -9,7 +9,10 @@ const SHAPES := ["ellipse","diamond","capsule","triangle","wedge","crescent","ar
 # it, including its reflected copy. No name or absolute ID is needed.
 const LINKED := ["previous_tip","previous_center"]
 const PLACES := ["face","top","bottom","front","back","upper_pair","side_pair","lower_pair","feet_pair","horn_pair",
-	"front_top","back_top","front_bottom","back_bottom","eye_pair","center"]+LINKED
+	"front_top","back_top","front_bottom","back_bottom","eye_pair","center"]
+# PLACES is indexed one-to-one with SLOTS. A link references another
+# part, not an independent location that can be packed on the body.
+const ATTACHMENTS := PLACES+LINKED
 const SLOTS := [Vector2i(3,-1),Vector2i(0,-7),Vector2i(0,7),Vector2i(7,0),Vector2i(-7,0),
 	Vector2i(6,-3),Vector2i(7,0),Vector2i(6,3),Vector2i(4,6),Vector2i(4,-6),
 	Vector2i(5,-5),Vector2i(-5,-5),Vector2i(5,5),Vector2i(-5,5),Vector2i(3,0),Vector2i.ZERO]

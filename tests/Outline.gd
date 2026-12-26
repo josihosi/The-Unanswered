@@ -174,10 +174,17 @@ func _linked_details(t):
 	var top := Raster.raster(raised.drawing)
 	t.check(top.metrics.sockets.emit[1]<16 and top.tracks.action[1].sockets.emit[1]<top.metrics.sockets.emit[1],
 		"a change of parent orientation carries the end around the joint")
-	var chain: Array = []
-	for i in 5: chain.append(V.detail("ornament","ellipse","previous_center","still","glow","small"))
-	var deep := Layout.layout(V.sketch("invoke","ellipse","still","amber",chain).figure)
-	t.check(deep.get("code")=="LAYOUT" and deep.get("hint","").contains("four"),"do not flatten or discard an illegal chain")
+	t.check(Layout.PLACES.size()==Layout.SLOTS.size(),"each absolute location has a physical socket")
+	for link in Layout.LINKED:
+		t.check(link in Layout.ATTACHMENTS and link not in Layout.PLACES,"relative joints are not body sockets")
+		var chain: Array = []
+		for i in 5: chain.append(V.detail("ornament","ellipse",link,"still","glow","small"))
+		var deep := Layout.layout(V.sketch("invoke","ellipse","still","amber",chain).figure)
+		t.check(deep.get("code")=="LAYOUT" and deep.get("hint","").contains("four"),"do not flatten or discard an illegal chain")
+		chain[3].place = "top"
+		var pair := Layout.layout(V.sketch("invoke","ellipse","still","amber",chain).figure)
+		t.check(pair.has("drawing") and pair.drawing.parts.size()==6 and pair.drawing.parts[4].parent==1 and
+			pair.drawing.parts[5].parent==5,"a new body anchor resets the chain without dropping parts")
 
 func run(t):
 	_linked_details(t)
