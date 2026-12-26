@@ -454,7 +454,9 @@ static func release(engine, id: int, normal: bool) -> void:
 		var at: Vector2 = engine.pos(state.id) if live else state.pos
 		if engine.bodies.has(state.id): engine.bodies[state.id].carried = 0
 		var ok: bool = engine.world.hold(id, false, at)
-		if ok and engine.world.foes.has(id): state.pos = engine.world.foes[id].pos
+		if ok and engine.world.foes.has(id):
+			state.pos = engine.world.foes[id].pos
+			if engine.monitor: engine.monitor.note(state.id,"release")
 		if normal and live and ok:
 			engine.publish(engine.event(engine.bodies[state.id], "release", -id, state.pos))
 	engine.record("release", {"id": state.id, "target": id, "normal": normal, "pos": state.pos})

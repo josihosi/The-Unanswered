@@ -70,7 +70,8 @@ func _medium(i: int, via: String) -> void:
 			_assign(i,a,"actor","projectile")
 			if a.motion in ["stay_here","wear_on_hero","place_ahead","leave_until_recovered"]: _assign(i,a,"motion","natural")
 		"melee_weapon":
-			if a.actor not in ["sweep","thrust","closing_pair"]: _assign(i,a,"actor","sweep")
+			if a.actor not in ["sweep","thrust","closing_pair"]:
+				_assign(i,a,"actor","thrust" if _requires(i,"creation","extend") else "sweep")
 			_assign(i,a,"motion","natural")
 		"helper","mobile_helper":
 			if "companion" in forbidden: return
@@ -118,6 +119,16 @@ func _lower_event(i: int, c: Dictionary) -> void:
 		_assign(i,a,"hero","collect_loot")
 		_assign(i,a,"motion","fetch_nearby_loot")
 		_assign(i,a,"toward","natural")
+	if (c.subject=="foe" and c.action=="captured" or c.subject in ["creation","offspring"] and c.action=="carry") and "companion" not in forbidden:
+		_assign(i,a,"actor","familiar")
+		_assign(i,a,"foes",["carry_enemy"])
+		_assign(i,a,"copies",1)
+		_trait(i,"",["pierce","repeat_on_contact","single_file","parallel_row"])
+		# Trapping in one place cannot transport the captive. Preserve
+		# authored paths and any explicit stationary restriction.
+		if a.motion in ["stay_here","wear_on_hero","natural"] and not _requires(i,"creation","stay") and c.get("via")!="planted_object":
+			_assign(i,a,"motion","orbit_hero")
+			_assign(i,a,"toward","all_sides")
 	if c.subject=="foe":
 		match c.action:
 			"be_pushed":
@@ -141,11 +152,6 @@ func _lower_event(i: int, c: Dictionary) -> void:
 			"poison","burn":
 				if "damage" not in forbidden:
 					_apply_foe(i,"poison" if c.action=="poison" else "ignite",["poison","ignite"]+([] if _requires(i,"foe","take_damage") else ["hurt"]))
-			"captured":
-				if "companion" not in forbidden:
-					_assign(i,a,"actor","familiar")
-					_assign(i,a,"foes",["carry_enemy"])
-					_trait(i,"",["pierce","repeat_on_contact"])
 	elif c.subject=="player":
 		if c.action=="evade" and "movement" not in forbidden:
 			_assign(i,a,"hero","move_to_safety")

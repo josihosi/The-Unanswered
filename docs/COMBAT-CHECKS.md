@@ -70,8 +70,10 @@ A local JSON file alone cannot authenticate its origin.
 On the action route, inspect the following records in sequence.
 
 * `WISH` records the first interpretation before design choices. Each
-  item cites the original word span with one-based inclusive indices.
-  Use the private, independently authored prompt to check those citations.
+  of up to five items cites the original word span with one-based inclusive
+  indices. The host normalizes each event into a subject and action. `via`
+  identifies the physical carrier. `reference` identifies the center, target
+  or direction. Check all four independently against the private prompt.
   Compare the reading with the player’s words before considering later
   choices. A missing action or a different subject here is a reading error.
 * `RESOLVED` gives the game’s normalized action list, parents, conditions,
@@ -83,11 +85,21 @@ On the action route, inspect the following records in sequence.
   pricing. An amendment may be rolled back if it loses a demonstrated effect.
   In that case, use the last successfully checked revision.
 * `COMPARISON` separates the model's judgments from the engine's measurements.
-  Neither a self-assessment nor a card is a combat result.
+  Neither a self-assessment nor a card is a combat result. During authoring,
+  `example_cast` summarizes a single trial cast with parent indices and first
+  event ticks. It is a repair aid. Inspect each actual wave for the timing
+  and all alternate branches.
 * `EVIDENCE wish_payoffs` checks the original clauses in wave two, including
   explicit negative controls, event order and actor identities. Read the
   underlying trace for contradictions, omissions in the interpretation,
-  and effects that changed after the upgrade.
+  and effects that changed after the upgrade. A `next_swing_reset` follows
+  the miss on the same weapon only when its next live swing uses base reach.
+  `carried_live` requires at least 12 pixels of movement with the same captive.
+  A release requires a living enemy to be restored. Expiring fear cannot meet
+  that condition. A `replacement` requires a new collider or path and less
+  than 85% intersection over union between opaque idle silhouettes normalized
+  to 32 pixels. The threshold distinguishes a recolor from a substantial
+  outline change. It cannot identify what the sprite represents.
 * `CHECKED` includes the selected profile and the action evidence from paired
   trial fights. Look at any missing part and the reason before accepting a
   proposed trade. Effects seen only in trials remain unverified in the wave.
@@ -175,6 +187,7 @@ failure modes. They do not establish creative accuracy on fresh prayers.
 ```bash
 tools/test.sh -- Transactions CastIntegrity ProofGate Negotiation Art
 tools/test.sh -- Movement Consequences Choices Intent Receipts
+tools/test.sh -- WishFlow EventFlow IntentRepair Outline
 tools/arena-check.sh ../checks
 ```
 

@@ -529,6 +529,9 @@ static func _tradeoff(item: Dictionary) -> String:
 		"every_third_step","every_fifth_step": phrase = say("the exact walking cadence","нужный ритм шагов")
 		"every_second_cast","every_third_cast","every_fourth_cast": phrase = say("the requested cast interval","нужный интервал заклинаний")
 	for gap in item.get("missing",[]):
+		if gap=="carried_live": phrase = say("moving the same captive with its carrier","перенос одного и того же пленника вместе с носителем")
+		if gap=="next_swing_reset": phrase = say("the shorter reach after a miss","сокращение дальности после промаха")
+		if gap=="replacement": phrase = say("a new shape and action","смену облика и действия")
 		if gap=="fetched": phrase = say("physically reaching the drops","движение к кристаллам")
 		if gap=="form_familiar": phrase = say("a separate helper","отдельного помощника")
 		if gap=="form_projectile": phrase = say("a flying projectile","летящий снаряд")

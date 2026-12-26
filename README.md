@@ -34,9 +34,11 @@ Pause with **Esc**.
   cancellation, deadlines, stale replies and English/Russian offer cards.
   The game writes the displayed dialogue from validated information.
 * The short route takes four decisions. Before any design tools appear,
-  `read_wish` records one to four essential actions in order, each tied to
-  a span of the actual request. The game preserves those words for the
-  conversation. Only bounded terms and word indices can enter diagnostics.
+  `read_wish` records one to five essential events in order. Each entry
+  cites a span of the actual request and names the recipient, the action,
+  its physical carrier, reference point, timing and extent. The game locks
+  the cited words for the conversation. Only bounded terms and word indices
+  can enter diagnostics. A revision cannot rewrite the original reading.
   `sketch_action` assigns a part number to each phrase and
   describes one actor and up to three related actions. Each names its
   movement, recipient, trigger, conditions, effect on foes and effect on
@@ -50,21 +52,39 @@ Pause with **Esc**.
   choices return a priced adjustment. It takes an explicit decision to
   accept that change, which the card discloses. A trial with missing evidence
   can prompt one new profile. The game keeps the earlier proposal if the
-  change fails to improve the measured result. The separate `sketch` and
-  `compose` route supports custom stages and links. `precision_cast` opens
-  the detailed editor for channels, gates, shared damage and prior launches.
+  change loses a proven effect. `advanced_tools` opens one editor at a time.
+  The `sketch` and `compose` route supports custom stages and links.
+  `precision_cast` opens the detailed editor for channels, gates, shared
+  damage and prior launches.
 * `WishBinding.gd` applies compatible relational constraints to the assigned
   forms before pricing. Examples include the direction of a force, a full
   turn before release, a player's continuous stay inside a field, and the
-  target of a handoff. Unsupported actions and missing measurements remain
+  target of a handoff. It resolves a paid effect before offering a smaller
+  alternative where the original would reverse the intended action. The
+  game still prices every actor and asks for a decision on the adjustment.
+  Unsupported actions and missing measurements remain
   visible on the offer. `WishMeasure.gd` compares the locked clauses directly
   with observed events, independently of the action plan.
 * `ActionWitness.gd` records which spawned actor, target and event actually
   produced a consequence. `ActionProof.gd` checks the model's requested
   relationships against these observations. An attack that lands early
   cannot satisfy a promised effect on return. A paid hit from a different
-  cast cannot fill a gap. Trial coverage is finite. A human reviewer still
-  needs to compare the model's interpretation with the original wish.
+  cast cannot fill a gap. One sampled timeline shows Luna the order and
+  parent of the observed actions. A missing observation gives a specific
+  repair hint when a change is possible. Trial coverage is finite. A human
+  reviewer still needs to compare the interpretation with the original wish.
+* A physical collector travels to loose drops before payment. A companion
+  can remember and visit two nearby defeat sites. A moving carrier must travel
+  with a live captive for the game to confirm transport. A pair of anchors
+  can apply a paid effect between them. A cast can also require real walking
+  distance, or choose one of two periodic reactions by a seeded draw.
+  Extending melee reach can reset on a miss. Confirmation requires observing
+  the next swing at its original reach.
+* The drawing compiler fits geometric masks to individual articulated parts.
+  These include openwork, overlapping lobes, segmented shapes, staggered
+  courses and splayed tips. A transformation needs both a distinct opaque
+  outline and a new motion or collider. Recognizability is for a viewer to
+  judge. It cannot be inferred from a sprite ID or color change.
 * `refine` changes up to four fields together. The game exposes only the part
   numbers on that proposal. A single field from the preceding correction can
   be undone while keeping the other edits. Every change goes through the full
@@ -181,6 +201,7 @@ tools/test.sh
 tools/arena-check.sh ../checks
 tools/test.sh -- Crowd
 tools/test.sh -- Variety
+tools/test.sh -- WishFlow EventFlow IntentRepair Outline
 tools/check-replay.sh
 godot --headless --path . --fixed-fps 60 res://tests/Journey.tscn -- --two-waves
 godot --headless --path . --fixed-fps 60 res://tests/Journey.tscn -- --two-waves-open

@@ -220,6 +220,11 @@ func movement(b: Dictionary, mode: String, age: int) -> void:
 		# The next swing's actual reach, not simply a reset notification.
 		if b.get("blade",b.def.shape).reach==b.def.shape.reach:
 			note(prior,"next_swing_reset")
+	if b.get("carried",0)<0:
+		var carrier: Dictionary = _objects[b.id]
+		if carrier.get("passenger",0)==-b.carried:
+			if not carrier.has("picked_up"): carrier.picked_up = b.pos
+			if b.pos.distance_to(carrier.picked_up)>=12: note(b.id,"carried_live")
 	if age<3: return
 	if age==3 and b.frame==0 and b.pos.distance_to(b.origin)<0.1 and mode=="fixed": note(b.id,"stationary")
 	if age>=60: note(b.id,"lived_second")
@@ -281,6 +286,9 @@ func event(kind: String, data: Dictionary) -> void:
 		entry.materials[data.serial] = true
 		if data.has("carrier") and data.carrier.distance_to(data.from)<=14 and data.start.distance_to(data.from)>20: note(id,"fetched")
 	match kind:
+		"hold":
+			_objects[id].passenger = data.target
+			_objects[id].erase("picked_up")
 		"remember":
 			if not _objects[id].has("sites"): _objects[id].sites = {}
 			_objects[id].sites[data.target] = {"at":data.pos,"from":data.from}
@@ -352,7 +360,7 @@ func event(kind: String, data: Dictionary) -> void:
 		"return":
 			note(id,"returned_hero")
 			note(id,"return")
-		"rebound","attach","land","close","wound","destroyed","handoff","catch","release","converge","ally_hit",\
+		"rebound","attach","land","close","wound","destroyed","handoff","catch","converge","ally_hit",\
 			"turn","retrieve","exchange","backtrack","divert","steer","reclaim","pursue","reset_speed","grow","accelerate","miss_reset":
 			note(id,kind)
 

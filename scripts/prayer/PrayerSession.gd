@@ -843,7 +843,11 @@ func _balanced(proof: Dictionary) -> void:
 				edit.feedback.wish_check = measured
 				edit.feedback.example_cast = Measure.sample(proof.get("witness",{}))
 				if not measured.unconfirmed.is_empty():
-					edit.feedback.next = "These numbered phrases lack independent evidence. Correct a reachable gap with amend_action if possible. Otherwise offer a smaller design and identify each loss, even if action_check passed."
+					var advice := Reading.correction(_reading.facts,measured,1+edit.plan.actions.then.size() if edit.plan.has("actions") else 4)
+					if advice!="" and edit.plan.has("actions") and not _attempted_fix and turn_limit-decisions>=3:
+						edit.feedback.next = advice+" Amend only a reachable mismatch. Preserve proven effects. Disclose all remaining gaps."
+					else:
+						edit.feedback.next = "Offer the tested version and declare remaining gaps. Mark visual recognition not_testable. Missing capabilities cannot be granted by comparison."
 		_feedback(call,edit)
 		return
 	var checked := proof.duplicate(true)

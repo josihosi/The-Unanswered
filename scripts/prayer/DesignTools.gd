@@ -323,9 +323,13 @@ static func interpreted(draft: Dictionary,plan: Dictionary,revision: int,name: S
 	if not error.is_empty(): return _reject(error)
 	if name=="amend_action":
 		if not plan.has("actions") or (plan.get("amended",false) and not plan.has("behavior")): return _reject({"code":"PHASE"})
-		raw = Actions.change(plan,raw)
+		# Correcting the acting part can change the actual operation even
+		# if the proposed actor stays the same. Check the lowered action.
+		raw = Actions.change(plan,raw,true)
 		if raw.has("code"): return _reject(raw)
 	var tx := Relations.new().propose(raw,wish,parts)
+	if name=="amend_action" and tx.args.first==plan.actions.first and tx.args.then==plan.actions.then:
+		return _reject({"code":"UNCHANGED","hint":"Those bindings resolve to the same actions. Keep the existing drawing or proposal."})
 	var style := plan.merged({"emphasis":wish.outline},true)
 	var result := edit(draft,style,revision,"sketch_action",tx.args,prior)
 	if not result.ok and not tx.bound.is_empty():
@@ -341,7 +345,7 @@ static func interpreted(draft: Dictionary,plan: Dictionary,revision: int,name: S
 				result.priced_alternative = priced
 				return result
 		var previous := edit(draft,style,revision,"sketch_action",raw,prior)
-		if previous.ok:
+		if previous.ok and (name!="amend_action" or raw.first!=plan.actions.first or raw.then!=plan.actions.then):
 			previous.feedback.not_applied = {"reason":result.feedback.code,"changes":tx.bound}
 			tx.bound = []
 			tx.parts = parts.map(func(i):return 0 if i>raw.then.size()+1 else i)

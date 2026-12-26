@@ -80,6 +80,8 @@ func _measure() -> void:
 	var verdict := Measure.assess(read(requests),{"episodes":[[[1,-1,wrong]]]})
 	t.check(verdict.unconfirmed==[1,2,3,4],"wrong center, wrong subject, incomplete arc and perpetual growth fail regardless of other damage")
 	var correct := ["fled_object","grapple","orbit_arc","nearest_frame","full_turn","hit_streak","grow","miss_reset"]
+	t.check(Measure.assess(read(requests),{"episodes":[[[1,-1,correct]]]}).unconfirmed==[4],"one miss event alone cannot prove the later swing")
+	correct.append("next_swing_reset")
 	t.check(Measure.assess(read(requests),{"episodes":[[[1,-1,correct]]]}).unconfirmed.is_empty(),"matching causal measurements")
 	var x := clause("creation","burst","any","after_full_turn")
 	var ring := [1,-1,["full_turn"]]
@@ -171,6 +173,30 @@ func _retained_offer() -> bool:
 	t.check("offer" not in V.D.surface(plan,false,15,"UNCHANGED").names,"an unchanged counter request cannot reissue the previous offer")
 	return true
 
+func _rebind() -> bool:
+	await _new_visit(C.MAX_DECISIONS)
+	var facts := read([clause("foe","poison","any","on_contact")])
+	var original := V.sketch(V.act("projectile","seek",["slow"]))
+	var proposed := flow(facts,original,["met"],"lasting",[0])
+	var correction := {"bind_parts":[1],"drawing":2,"replace":{"kind":"first"},"action":original.first}
+	proposed[3] = ["amend_action",correction]
+	proposed.append(["compose_action",V.selection("lasting",0,3)])
+	proposed.append(offer(["met"],4))
+	speaker.script_calls = proposed
+	await _submit("Poison on contact")
+	if not await _await_offer("rebind changes actual action"): return false
+	var card: Dictionary = s.current_offer()
+	var events: Dictionary = card.report.wish_check
+	t.check(speaker.requests==6 and speaker.valid_request and speaker.rejected.is_empty() and events.unconfirmed.is_empty() and
+		"venom_tick" in events.items[0].observed and card.spell.data.effective.payloads.any(func(p):return p.element=="venom"),
+		"reassignment alone can add an independently observed payment after new pricing "+str(events))
+	var empty := Measure.assess(facts,{},[0])
+	t.check("append_after" in Reading.correction(facts,empty,1) and "append_after" not in Reading.correction(facts,empty,4),
+		"only advise an extra reaction where there is a spare slot")
+	var unknown := read([clause("environment","sound")])
+	t.check(Reading.correction(unknown,Measure.assess(unknown,{},[0]),1)=="","no futile amendment for unsupported effects")
+	return true
+
 func _repair() -> bool:
 	await _new_visit(C.MAX_DECISIONS)
 	var requests := read([clause("foe","slow","any","any","any",1,3),clause("player","gain_energy","any","after_previous","any",4)])
@@ -231,5 +257,6 @@ func run(runner):
 	if not await _advanced(): return false
 	if not await _interrupted(): return false
 	if not await _retained_offer(): return false
+	if not await _rebind(): return false
 	if not await _repair(): return false
 	return await _wave()

@@ -70,7 +70,10 @@ are separate events. Bosses resist forced movement.
 A familiar can lag behind you, carry a field or drop separate pools along its
 route. Magic can react to charging toward a foe or retreating. Some forms
 grow or accelerate after actual hits, returns, blocks or collections within
-one wave. The card gives the trigger and the limit.
+one wave. The card gives the trigger and the limit. A melee weapon can gain
+reach on consecutive hits. With a streak, an empty swing resets the next one.
+For walking triggers, a step is 48 pixels of travel. Magic can wait for every
+third or fifth step. Steps during recharge can be skipped.
 
 For an arcing attack, point at the place where you want it to land. A circle
 shows the destination, up to 480 pixels away. You can also ask for a drop
@@ -80,7 +83,8 @@ away and come back within 24 pixels before it expires.
 
 Homing can start after a delay or midair pause. Ask for the nearest, farthest,
 healthiest or weakest foe when pursuit starts. With a target lock, the spell
-passes through bystanders. A short ring marks the foe it picks.
+passes through bystanders. A short ring marks the foe it picks. A spell can also fly to a foe before
+entering orbit. A follow-up can wait for a complete turn.
 Follow-up attacks can be restricted to the original enemy or sent to a
 different one. A relay pauses on each recipient before seeking another.
 You can also ask for a response when an enemy approaches, a burst where two
@@ -93,6 +97,11 @@ incoming damage after dodge and armor until its capacity runs out or its source
 expires. Spell healing shares an eight HP limit over three seconds. A dash takes
 six physics ticks and leaves you vulnerable. Exchanges skip bosses. Collectors
 take existing loose crystals, and each crystal can pay out only once.
+A fetching familiar flies to a drop and looks for another if you get
+there first. A familiar can also remember two nearby places where ordinary
+foes fell, fly to them and trigger a new effect on arrival.
+An evasive dash checks nearby enemies before it moves. It can stay put if
+none of its short paths improves your position. You can still take a hit.
 Backtracking retraces up to one second of your recent walk. You can still be hit.
 Your health, crystals and the passage of time stay in the present.
 Steering lets you turn during a glide. A grapple pulls you toward the
@@ -106,7 +115,10 @@ toward your last visible position. You must stay inside, and enemies can
 still hurt you on contact. If a spell needs a boss or shots that won't appear
 in the next wave, the card warns you.
 
-Fear sends a foe away from you. Panic makes it change direction repeatedly.
+Fear can send a foe away from you or from a summoned object. A lure draws
+up to three ordinary foes toward its source. A line between two posts can
+stun or shove enemies that cross it. You can still walk through it.
+Poison and burning deal damage over time. Panic makes a foe change direction repeatedly.
 Charm temporarily recruits one living enemy per application for up to one
 six-damage attack against another ordinary foe. Your weapons skip allies until
 they turn back. Bosses resist all three effects. Spreading a spell across
@@ -155,6 +167,9 @@ One wish and its clarifications share a limit of 20 billable API calls. A new
 wish or a change to an issued offer starts another allowance. Your prayer, replies
 for the current draft, relevant spell details and recent combat totals go to
 OpenAI. Keep personal information out. Closing the visit clears the conversation.
+If a reply fails after testing, the game can keep the checked draft during
+the visit. If you see that message, send “continue” to use the remaining
+allowance. Only an offer you accept can equip the spell.
 The game requests `store=false`. Provider retention rules and current API pricing
 still apply. Cancelling cannot undo charges for a request already sent.
 A configured key alone does not establish that live spell synthesis works.

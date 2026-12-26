@@ -72,6 +72,7 @@ static func _tests(c: Dictionary,action: String) -> Array:
 	if c.subject=="offspring": tests.append("child")
 	if c.action in ["wall","bridge","blocked"]: tests.append("connected_pair")
 	if c.action=="pass_on": tests.append("attach")
+	if c.action in ["captured","carry"]: tests.append("carried_live")
 	if c.action=="visit": tests.append("traveled_to_site")
 	if c.action=="pursue" and c.subject in BODY: tests.append("travel")
 	if c.action=="burst": tests.append("form_area|form_expanding_ring|form_surrounding_ring|copies_2|copies_3")
@@ -233,7 +234,7 @@ static func _one(c: Dictionary, witness: Dictionary, previous: Dictionary, hits:
 # and to whom. Do not stitch together unrelated casts or serialize the
 # full balance trial, positions, unit IDs or the player's conversation.
 const EFFECTS := ["damage","stun","slow","fire_tick","venom_tick","owner_push","object_push","along_aim","inward","toward_hero",
-	"fled_object","fled_hero","panic","lure","charm","ally_hit","transfigure","shrink","hold","release","catch","absorb","heal",
+	"fled_object","fled_hero","panic","lure","charm","ally_hit","transfigure","shrink","hold","carried_live","release","catch","absorb","heal",
 	"evade","dash","glide","steer","grapple","recoil","exchange","backtrack","retrieve","fetched","refill","divert","link_paid"]
 const PHASES := ["travel","hit_streak","miss_reset","next_swing_reset","distance_gain","grow","trigger_foe","attach","handoff","many_handoffs","rebound",
 	"orbit_arc","approached_orbit","full_turn","land","rise","reclaim","reflection","replacement","destroyed","emitted","remember",

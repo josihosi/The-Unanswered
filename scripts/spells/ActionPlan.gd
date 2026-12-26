@@ -72,7 +72,7 @@ static func change_schema(handle: int,count: int,wire: bool,avoid := []) -> Dict
 	if count<4: targets.append_after = edge
 	return C._object({"drawing":C._enum([handle]),"replace":C._kind(targets),"action":next})
 
-static func change(plan: Dictionary, edit: Dictionary) -> Dictionary:
+static func change(plan: Dictionary, edit: Dictionary, defer_equality := false) -> Dictionary:
 	# Replace exactly one actor and its incoming edge. The game retains
 	# every other actor, drawing, trigger, exclusion and declared limitation.
 	var next: Dictionary = {}
@@ -86,7 +86,7 @@ static func change(plan: Dictionary, edit: Dictionary) -> Dictionary:
 		var r := {"parent":edge.parent,"when":edge.when,"action":edit.action.duplicate(true)}
 		if edge.kind=="then": next.then[edge.number-2] = r
 		else: next.then.append(r)
-	if next.first==plan.actions.first and next.then==plan.actions.then:
+	if not defer_equality and next.first==plan.actions.first and next.then==plan.actions.then:
 		return {"code":"UNCHANGED","hint":"The action is identical. Choose compose_action with the existing drawing."}
 	# The original plan supplies the cumulative exclusions separately.
 	return next.merged({"figure":plan.figure,"cadence":plan.cadence,"trigger":plan.trigger,"avoid":[]})

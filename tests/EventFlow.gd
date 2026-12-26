@@ -214,9 +214,36 @@ func _visits() -> bool:
 	t.check(evidence.unconfirmed.is_empty(),"two serials and their own visits "+str(evidence))
 	return true
 
+func _passenger() -> void:
+	var conditions := [R.clause("creation","carry"),R.clause("foe","release")]
+	for mode in ["moving","stationary","stun"]:
+		var form := V.act("familiar","stay_here",["stun"] if mode=="stun" else ["carry_enemy"],"nothing",{"toward":"right"})
+		if mode=="moving": form = V.act("familiar","fly",["slow"],"nothing",{"toward":"right"})
+		var result := setup(conditions,V.sketch(form),[1,1] if mode=="moving" else [0,0],"lasting")
+		if not _test(result,mode): return
+		var w := World.new()
+		var rt := Runtime.new(result.review,w)
+		rt.monitor = Observer.new()
+		w.add(1,w.caster+Vector2.RIGHT*(45 if mode=="moving" else 2),100)
+		var taken := Vector2.INF
+		var freed := Vector2.INF
+		for n in 110:
+			rt.step(n==0)
+			for e in rt.events:
+				if e.kind=="hold": taken = e.pos
+				if e.kind=="release": freed = e.pos
+		var evidence := M.assess(R.read(conditions),rt.monitor.result(),[1,1])
+		var unseen := [] if mode=="moving" else [1] if mode=="stationary" else [1,2]
+		t.check(evidence.unconfirmed==unseen,"distinguish actual travel, confinement and stun "+mode+" "+str(evidence))
+		t.check(w.foes[1].hp==100 and not w.foes[1].held and freed.is_finite() and
+			(mode!="moving" or (taken.is_finite() and taken.distance_to(freed)>=12 and w.foes[1].pos==freed)),
+			"ordinary live foe restored at the end of the trip "+mode+" "+str([taken,freed]))
+		rt.stop()
+
 func run(runner) -> bool:
 	t = runner
 	_reach()
+	_passenger()
 	if not await _visits(): return false
 	if not await _segment(): return false
 	if not await _walking(): return false
