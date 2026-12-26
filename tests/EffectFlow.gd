@@ -198,6 +198,51 @@ func _opening(arena) -> bool:
 	t.check(compared[0]==compared[1],"unfold is visual only, including contact and paid launches")
 	return true
 
+func _boundary(arena) -> bool:
+	var pair := W.part("line_between_posts","between_hero_and_closest_enemy",["slow"],{"traits":["cross_only"]})
+	var request := measured(W.idea(pair),[fx("crossing","ripples","recipient")],"lasting")
+	if not await arena.begin("effect/boundary",request): return false
+	var foe = arena.unit(1,Vector2(240,0))
+	await arena.step()
+	var placed: Array = arena.events("placed")
+	if placed.size()!=2: return false
+	var mid: Vector2 = placed[0].pos.lerp(placed[1].pos,0.5)-arena.origin
+	var tip: Vector2 = placed[0].pos-arena.origin
+	var unit: Vector2 = (tip-mid).normalized()
+	var off := unit.orthogonal()*2.0
+	# Approach and return, touch a tip, pass beyond it, and change
+	# position without sweeping. None can spend the one crossing.
+	for site in [mid,tip,tip+unit*4,mid]:
+		arena.place(1,site+off,false)
+		await arena.step()
+		arena.place(1,site)
+		await arena.step()
+		arena.place(1,site+off if site==mid else site-off)
+		await arena.step()
+	arena.place(1,mid)
+	await arena.step()
+	arena.place(1,mid+unit*6,false)
+	await arena.step()
+	arena.place(1,mid+unit*6-off)
+	await arena.step()
+	t.check(arena.events("hit").is_empty(),"no tangency, tip, extension or teleport crossing")
+	arena.place(1,mid-off,false)
+	await arena.step()
+	arena.place(1,mid)
+	await arena.step()
+	arena.place(1,mid+unit*4)
+	for tick in 5: await arena.step()
+	t.check(arena.events("hit").is_empty(),"an interior dwell is still undecided")
+	arena.place(1,mid+unit*4+off)
+	await arena.step()
+	var signals := active(arena,arena.rt.tick)
+	t.check(arena.ticks("slow")==[arena.rt.tick] and signals.size()==1 and signals[0].target==foe.serial and
+		arena.events("hit").front().crossed,"leaving across after a long dwell pays once")
+	for tick in 5: await arena.step()
+	t.check(arena.events("hit").size()==1,"no repeat receipt")
+	await arena.finish()
+	return true
+
 func _thread(arena) -> bool:
 	for crosses in [false,true]:
 		var pair := W.part("line_between_posts","between_hero_and_closest_enemy",["slow"],{"traits":["cross_only"]})
@@ -236,6 +281,7 @@ func run(runner):
 	if not await _transfer(arena): return false
 	if not await _opening(arena): return false
 	if not await _thread(arena): return false
+	if not await _boundary(arena): return false
 	if not await _center(arena): return false
 	if not await _lifecycle(arena): return false
 	return await _travel(arena)

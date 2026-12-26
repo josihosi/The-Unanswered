@@ -53,7 +53,28 @@ func _followups(t) -> void:
 		var report := Trials.new().evaluate(A.Compiler.Compiled.new(damaged))
 		t.check(not report.ok and report.code=="LINK_ORIGIN","never issue a proof after a selector fault")
 
+const Motion := preload("res://scripts/spells/SpellMotion.gd")
+
+func _moving_cross(t) -> void:
+	# Move the line itself past a stationary target, then reverse the
+	# same trajectory. An approach side cannot be fabricated on a tie.
+	var p := Vector2.ZERO
+	var a := Vector2(-30,0)
+	var b := -a
+	var up := Vector2(0,-2)
+	for sign_value in [1,-1]:
+		var step: Vector2 = up*sign_value
+		var entering := Motion.cross_boundary(a+step,a,b+step,b,p,p,0)
+		t.check(entering.x==INF and entering.y==sign_value,"moving line arrival")
+		var passing := Motion.cross_boundary(a,a-step,b,b-step,p,p,int(entering.y))
+		var contact := Motion.cross_boundary(a,a+step,b,b+step,p,p,int(entering.y))
+		t.check(passing==Vector2.ZERO and contact.x==INF and contact.y==0,"moving line crossing versus a tangent")
+		t.check(Motion.cross_boundary(a,a-step,b,b-step,p,p,0).x==INF,"starting on a line is not a crossing")
+	t.check(Motion.cross_boundary(a,b,b,a,p,p,1).y==0,"collapsing or inverted endpoints clear the stored side")
+	t.check(Motion.cross_boundary(a,a,b,b,p,b,1).y==0,"no stored side on an endpoint")
+
 func run(t):
+	_moving_cross(t)
 	_followups(t)
 	var a := A.new(t)
 	if not await a.begin("P16",F.lightning()): return false

@@ -26,6 +26,10 @@ static func _item(contacts: Array, b: Dictionary, h: int, name: String, t: float
 		"rule": required, "order": contacts.size()})
 
 static func _link(engine, b: Dictionary, contacts: Array) -> void:
+	# Rebuild a sparse map from this tick's eligible candidates only.
+	# Missing targets, dead lines and discontinuities break continuity.
+	var previous: Dictionary = b.get("on_line",{})
+	b.erase("on_line")
 	var root: Dictionary = engine.roots[b.root]
 	if b.def.sense_until and engine.tick-root.born >= b.def.sense_until: return
 	if b.pa == b.pb or b.lit != "cold": return
@@ -38,15 +42,33 @@ static func _link(engine, b: Dictionary, contacts: Array) -> void:
 	if not crossing and not occupancy: return
 	var fixed: bool = b.pa == b.old_a and b.pb == b.old_b
 	var axis: Vector2 = b.pb-b.pa
+	var old_axis: Vector2 = b.old_b-b.old_a
+	if crossing and not fixed:
+		for h in [b.a,b.b]:
+			if not engine.exists(h): return
+			var prev: Vector2 = b.old_a if h==b.a else b.old_b
+			if h==engine.OWNER and not prev.is_equal_approx(engine.world.before): crossing = false
+			elif h>0 and engine.bodies[h].discontinuous: crossing = false
+			elif h<0 and h!=engine.OWNER and not prev.is_equal_approx(engine.world.foes[-h].previous): crossing = false
 	for id in engine.world.candidates(low-pad, high+pad, false):
 		if -id == b.a or -id == b.b or not engine.world.foes.has(id): continue
 		var f: Dictionary = engine.world.foes[id]
-		# A fixed thread has one linear signed-distance function. The two
-		# moving ends still need the quadratic swept test.
-		var may_cross: bool = crossing and (not fixed or axis.cross(f.previous-b.pa)*axis.cross(f.pos-b.pa) < 0)
+		var start := old_axis.cross(f.previous-b.old_a) if crossing else 0.0
+		var end := axis.cross(f.pos-b.pa) if crossing else 0.0
+		var may_cross: bool = crossing and (not fixed or start*end<=0)
 		if not (may_cross or occupancy) or not engine.world.targetable(id): continue
 		if may_cross:
-			var t := Motion.cross_time(b.old_a,b.pa,b.old_b,b.pb,f.previous,f.pos)
+			var t := INF
+			if start==0 or end==0:
+				var memo: Dictionary = previous.get(id,{})
+				var side: int = memo.side if memo.get("point")==f.previous and memo.tick==engine.tick-1 else 0
+				var boundary := Motion.cross_boundary(b.old_a,b.pa,b.old_b,b.pb,f.previous,f.pos,side)
+				t = boundary.x
+				if boundary.y!=0:
+					if not b.has("on_line"): b.on_line = {}
+					b.on_line[id] = {"point":f.pos,"tick":engine.tick,"side":int(boundary.y)}
+			else:
+				t = Motion.cross_time(b.old_a,b.pa,b.old_b,b.pb,f.previous,f.pos)
 			if t < INF:
 				root.encounters += 1
 				_item(contacts, b, -id, "cross", t, f.previous.lerp(f.pos,t), b.dir, root.encounters)

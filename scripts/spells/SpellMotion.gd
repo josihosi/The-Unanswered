@@ -124,6 +124,45 @@ static func intervals(old: Vector2, now: Vector2, radius0: float, radius1: float
 			else: spans.append(Vector2(a, b))
 	return spans
 
+static func _inside(axis: Vector2, offset: Vector2) -> bool:
+	if axis.length_squared()<0.0001: return false
+	var along := offset.dot(axis)/axis.length_squared()
+	return along>0.0001 and along<0.9999
+
+# An exact endpoint root at a physics tick needs a side from each
+# adjacent step. Return the first crossing time and the side to hold
+# only while the target is on the open interior of this same line.
+static func cross_boundary(old_a: Vector2, a: Vector2, old_b: Vector2, b: Vector2,
+		before: Vector2, now: Vector2, prior: int) -> Vector2:
+	var axis := old_b-old_a
+	var start := before-old_a
+	var finish := now-a
+	var da := b-a-axis
+	var dp := finish-start
+	var d0 := axis.cross(start)
+	var d1 := (b-a).cross(finish)
+	var k := da.cross(dp)
+	var keep := 0
+	var t := INF
+	# Signed area along this step is (1-t)*d0 + t*d1 - k*t*(1-t).
+	# At a known zero the remaining linear factor gives the side just
+	# inside the step, even when a moving line crosses twice.
+	if d1==0 and _inside(b-a,finish):
+		keep = int(signf(d0-k))
+		if not keep: keep = int(signf(d0))
+		if not keep and prior and _inside(axis,start):
+			# Collinear travel through an endpoint ends the approach.
+			if Geometry2D.get_closest_point_to_segment(Vector2.ZERO,start,finish).length_squared()>0.0001 and \
+					Geometry2D.get_closest_point_to_segment(Vector2.ZERO,before-old_b,now-b).length_squared()>0.0001:
+				keep = prior
+	if d0==0 and prior and _inside(axis,start):
+		var leaving := int(signf(d1-k)) if d1!=k else int(signf(d1))
+		if prior*leaving<0: return Vector2(0,keep)
+	if k!=0 and (d0==0)!=(d1==0):
+		var other := d0/k if d1==0 else 1.0-d1/k
+		if other>0 and other<1 and _inside(axis+da*other,start+dp*other): t = other
+	return Vector2(t,keep)
+
 # Both endpoints can move in a tick. Solve the quadratic oriented-area
 # equation, then reject extension, tip, tangent and zero-length contacts.
 static func cross_time(old_a: Vector2, a: Vector2, old_b: Vector2, b: Vector2,
@@ -135,9 +174,7 @@ static func cross_time(old_a: Vector2, a: Vector2, old_b: Vector2, b: Vector2,
 	for t in roots(v.cross(u), ab.cross(u) + v.cross(ap), ab.cross(ap)):
 		var axis: Vector2 = ab + v * t
 		var offset: Vector2 = ap + u * t
-		if axis.length_squared() < 0.0001: continue
-		var along := offset.dot(axis) / axis.length_squared()
-		if along > 0.0001 and along < 0.9999: return t
+		if _inside(axis,offset): return t
 	return INF
 
 static func overlap(spans: Array, count: int) -> Vector2:
