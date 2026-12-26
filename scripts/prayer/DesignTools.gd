@@ -70,16 +70,10 @@ Choose from the priced profiles. Prefer reach and lasting contact for sustained 
 		result += "\nCompare the resolved actions to the wish. Is it the right actor doing the right thing to the right recipient, in the right order and direction? Only for a material mismatch or requested change, use amend_action once. Otherwise proceed directly. Do not change a distinctive action to ordinary damage."
 	if "compose" in names:
 		result += """
-Honor binding_rules and interactions. Main=1, reactions=2–4 in order. Include every required part, correct form and contact. Bindings override individual options. Link each payoff to its real cause. Affinity and art alone do nothing.
-on_cast is independent. on_spawn follows each parent birth, on_touch first contact even passive, on_hit each paid hit, sometimes_on_hit 50% per hit, on_defeat a kill. drop_three/five emits along a path. Fixed pools persist. Passive forms including pins need utility, children or connections. Pulses spread after placement or maker expiry.
-closing_sweep closes two blades inward. between_foes + fixed field + touch 2 + pull + force draws two ordinary foes together.
-Aim nearest for attacks or cursor without a foe. Away opposes nearest, backward opposes movement. follow_owner sticks to hero, follow_behind trails. Follow up at same_foe or another_foe. strongest ranks HP, largest size, locked never switches. Bounce redirects on impact, relay pauses and transfers to unvisited foes. Both need 2–4 hits. on_last_hit needs full hit count. Stages start straight or homing, change up to twice, return last.
-lob rises then falls, fall drops from above. Unattached disks land after 24–42 ticks at cursor or foe within 480px. Contact starts there. on_land needs no hit. For 2–3 copies use placement row across aim or column along it. Group ahead via row, offset 60, follow_owner.
-60 ticks/s. Brief/medium/lasting=48/90/150 except blades. Delay creation. Attach source to ride parent, victim to follow a foe. Fixed + victim_only + repeat for sustained single-target damage. Retrace on_expiry of one brief or medium form.
-options=[] unless needed. One utility per form. Barrier absorbs hits, refill_barrier uses crystals. Veil on fixed or follow_owner field hides occupants from a few ordinary foes who pursue their last seen position and still hurt on contact. Restore heals at birth, drain on paid hit then physical return. Dash/glide move hero along aim for 6/48 ticks, recoil opposite. No immunity. Backtrack reverses recent walking. Exchange swaps with ordinary foe. Retrieve collects materials.
-One temporary control per hit, bosses resist. Fear flees, panic zigzags, charm recruits for one attack, shrink halves size and stops attacks, transfigure turns foes into harmless stationary copies of the hitting art. Capture and vitality need companions. convert_defeat raises an ally. on_destroyed needs HP loss. Intercept needs companion or disk field and incoming_enemy_shots. Prefer barrier for protection. on_first_block follows absorption or interception.
-Straight disks hit walls (on_wall). For on_slam push or pull a foe into a wall. Ramp speed, radius or reach with actual flight distance. hit_streak extends melee until a miss. widen_on_move/tighten_on_move change an orbit continuously.
-Choice on main treats on_cast parts as alternatives. Sequence cycles, seeded varies reproducibly, manual toggles A/B sharing recharge. only_if gates creation or contact. Approaching/retreating test HERO walking. Still needs 18 ticks. Fixed ambush uses contact without a guard. source_clear/near tests foes within 96px of emitter. on_reclaim removes a fixed or landed parent on walking back after leaving. Avoid boss-only unless requested. Pair situational effects with an ordinary payoff."""
+Main 1, reactions 2–4. Follow binding_rules. Affinity colors only. on_cast independent, on_spawn birth, on_touch first touch even passive, on_hit every paid hit, sometimes_on_hit 50%, on_defeat kill. Each passive needs a utility, dependent child or connection. Pins use connections. Pulses spread along links. cross_only needs span. cue_at needs a real marker and matching payment.
+Nearest ranks distance, strongest HP, largest size. Away opposes nearest, backward opposes hero motion. Use same_foe or another_foe after hits. Fixed + victim_only + repeat locks one victim. Bounce redirects, relay pauses then transfers. Both need 2–4 hits. Use on_last_hit after all. Stages start straight or homing, return last. lob/fall land after 24–42 ticks within 480px. on_land needs no enemy. Rows across aim, columns along. Retrace one brief/medium form on expiry.
+60 ticks/s. Brief/medium/lasting=48/90/150 except blades. One utility. Barrier absorbs, veil hides occupants, restore heals at birth, drain on paid return. Recoil moves hero backwards. No immunity. Bosses resist control. Use one control per hit. Capture and vitality need companions. on_destroyed means lethal hit. Intercept needs companion or disk field plus incoming shots. on_first_block after absorb or catch. on_wall straight disks, on_slam displace foe into wall.
+Choice on main turns on_cast parts into alternatives. Sequence cycles, seeded random, manual A/B share recharge. only_if gates birth or contact. Approaching/retreating test HERO motion, still needs 18 ticks. on_reclaim takes a fixed or landed parent when you return. Give situational branches an ordinary payoff too."""
 	if "adjust_cast" in names:
 		result += "\nUse adjust_cast for activation or recharge only. Copy the latest proposal number or editing.handle."
 	if "refine" in names:
@@ -154,7 +148,10 @@ static func _composition(handle: int, wire: bool, avoid := []) -> Dictionary:
 		defs.appearance = C._compact(appearance,defs)
 		full["$defs"] = defs
 		var choices := {"contour":C._enum(Layout.SHAPES),"pigment":C._enum(C.PALETTES),
-			"contact_effect":C._enum(allowed),"affinity":C._enum(ELEMENTS)}
+			"contact_effect":C._enum(allowed),"affinity":C._enum(ELEMENTS),
+			"signal_time":Options.signal_shape().when,"visual":C._enum(Options.PATTERNS),
+			"age":C._enum(Options.AGES),"detail":_motif().properties.details.items.properties.role,
+			"site":C._enum(Layout.PLACES),"pattern":Options.cue().when}
 		full = _factor(full,choices)
 		full["$defs"].merge(choices)
 	return full
