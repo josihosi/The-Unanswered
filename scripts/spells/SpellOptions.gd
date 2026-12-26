@@ -11,7 +11,7 @@ const AGES := [6,12,18,24,30,36,45,60,75,90,120]
 const PHASES := ["straight","homing","dwell","return"]
 const ORDERS := ["nearest","strongest","weakest","farthest","largest"]
 const MARKERS := ["spawn","hit","catch","turn","return","retire","wall","absorb","blocked","retrieve","destroyed","acquire"]
-const EXTRA_EVENTS := ["alarm","surrounded","meet","miss","wall","blocked","destroyed","absorb","slam","land","reclaim","lap"]
+const EXTRA_EVENTS := ["alarm","surrounded","meet","miss","wall","blocked","destroyed","absorb","slam","land","reclaim","lap","visited"]
 const LIFE := [8,16,24]
 # Durations in ticks for up to two, three, or four or more applications.
 # The shortest panic still includes at least two changes of direction.
@@ -112,15 +112,17 @@ static func validate(record: Variant, base: Dictionary, key: String) -> Dictiona
 		return C._check(C._object(spec),record,key)
 	if not record is Dictionary or key!="bodies": return C._check(base,record,key)
 	var plain: Dictionary = record.duplicate()
-	for field in ["steps","cue","only_victim","walls","utility","vitality","guidance","ramp","handoff","recipient","orbit_shift","flight","layout","hinge","pair_center","recoverable","band","curve","push_direction","art_extent","at_site","at_center","fear_center"]: plain.erase(field)
+	for field in ["steps","cue","only_victim","walls","utility","vitality","guidance","ramp","handoff","recipient","orbit_shift","flight","layout","hinge","pair_center","recoverable","band","curve","push_direction","art_extent","at_site","at_center","fear_center","visits"]: plain.erase(field)
 	var error := C._check(base,plain,key)
 	if not error.is_empty(): return error
 	error = Geometry.validate(record)
 	if not error.is_empty(): return error
+	if record.has("visits") and (not record.visits is int or record.visits!=2 or plain.kind not in ["actor","shot","zone"] or plain.get("path",{}).get("kind","")!="follow" or plain.shape.kind!="disk"):
+		return {"code":"WAYPOINT","hint":"Visits require a following disk."}
 	if record.has("art_extent") and (not record.art_extent is int or record.art_extent not in [70,135]): return {"code":"ART_EXTENT"}
 	if record.has("fear_center") and (record.fear_center!="object" or plain.kind in ["link","point"]):
 		return {"code":"FEAR_ORIGIN"}
-	if record.has("push_direction") and (record.push_direction not in AXES or plain.kind in ["point","link"]):
+	if record.has("push_direction") and (record.push_direction not in AXES or plain.kind=="point" or (plain.kind=="link" and record.push_direction!="away_from_owner")):
 		return {"code":"FORCE_AXIS"}
 	if record.has("only_victim"):
 		if not record.only_victim is bool or not record.only_victim or plain.kind in ["link","point"]:

@@ -159,9 +159,66 @@ func _walking() -> bool:
 		await a.finish()
 	return true
 
+func _segment() -> bool:
+	for block in [true,false]:
+		var field := V.act("area","stay_here",["knock_away"] if block else ["slow"],"nothing",{"toward":"right"})
+		var terms := [R.clause("creation","wall","placed_in_front") if block else R.clause("creation","bridge")]
+		var wish := R.read(terms,["damage"])
+		var a := A.new(t)
+		var sketch := V.sketch(field)
+		var result := setup(terms,sketch,[1],"lasting",["damage"])
+		if not _test(result,"link endpoints "+str(result.feedback.get("field",""))): return false
+		if not await a.begin("events/segment-"+str(block),{"compact":R.flow(wish,sketch,["met"])}): return false
+		a.rt.monitor = Observer.new()
+		var x := 88 if block else 0
+		var inside = a.unit(1,Vector2(x,0))
+		var outside = a.unit(2,Vector2(x,130))
+		var start: Vector2 = inside.global_position
+		await a.finish()
+		t.check(a.rt.stats.peak_links==1 and a.events("formation").size()==2 and a.events("formation")[0].pos.distance_to(a.events("formation")[1].pos)==160,"one real connector across two spaced endpoints")
+		t.check(a.events("hit").size()==1 and a.events("hit")[0].target==inside.serial and outside.global_position==a.origin+Vector2(x,130),"effect requires touching the actual line")
+		t.check(a.events("stun").size()==int(block) and a.events("slow").size()==int(not block) and inside.global_position.x-start.x==(30 if block else 0),"contact stopping versus movement reduction")
+		var evidence: Dictionary = a.rt.monitor.result()
+		t.check(M.assess(wish,evidence).unconfirmed.is_empty() and D.Proof.assess(a.game.book.design.actions,evidence).unverified.is_empty(),"proof follows the line to both emitters "+str([M.assess(wish,evidence),D.Proof.assess(a.game.book.design.actions,evidence)]))
+	return true
+
+func _visits() -> bool:
+	var parent := V.act("familiar","follow_behind")
+	var child := V.act("area","stay_here",["slow"])
+	var sketch := V.sketch(parent,[V.after("nearby_death",child)])
+	var terms := [R.clause("creation","visit","any","nearby_death","several"),R.clause("offspring","appear","any","after_arrival")]
+	var wish := R.read(terms)
+	var input := setup(terms,sketch,[1,2],"far")
+	if not _test(input,"compile waypoint visit"): return false
+	var a := A.new(t)
+	if not await a.begin("events/visit",{"compact":R.flow(wish,sketch,["met","met"],"far",[1,2])}): return false
+	a.rt.monitor = Observer.new()
+	var sites := [Vector2(150,0),Vector2(-160,0),Vector2(60,40)]
+	for i in sites.size():
+		a.unit(10+i,sites[i],10)
+		a.unit(20+i,sites[i]+Vector2(0,24))
+	a.unit(60,Vector2.RIGHT*594,10)
+	for i in 13:
+		if i==4: a.units[60].take_hit(10)
+		if i in [5,8,10]: a.units[10+[5,8,10].find(i)].take_hit(10)
+		await a.step()
+	t.check(a.events("remember").size()==2 and a.events("visited").is_empty() and a.events("slow").is_empty(),"storing a site neither targets the removed foe nor casts immediately")
+	await a.finish()
+	var children := a.events("spawn").filter(func(entry):return entry.type==2)
+	var visits := a.events("visited")
+	t.check(children.size()==2 and visits.size()==2 and a.events("slow").size()==2 and a.rt.stats.kills==0,"exactly two visits and no extra kill credit")
+	if children.size()==2 and visits.size()==2:
+		for i in 2:
+			t.check(children[i].tick==visits[i].tick and children[i].pos==a.origin+sites[i] and visits[i].duration>5,"physical arrival before child "+str(i))
+	var evidence := M.assess(wish,a.rt.monitor.result(),[1,2])
+	t.check(evidence.unconfirmed.is_empty(),"two serials and their own visits "+str(evidence))
+	return true
+
 func run(runner) -> bool:
 	t = runner
 	_reach()
+	if not await _visits(): return false
+	if not await _segment(): return false
 	if not await _walking(): return false
 	if not await _escape(): return false
 	if not await _impulse(): return false

@@ -76,7 +76,7 @@ func consume() -> void:
 			"transfer","jump":
 				_cue("rim",e,10)
 				_cue("rim",{"pos":e.from},10)
-			"overlap","threshold","release","grow","accelerate","slam": _cue("rim",e,15)
+			"visited","remember","overlap","threshold","release","grow","accelerate","slam": _cue("rim",e,15)
 			"recovery":
 				if e.amount > 0: _cue("heal",e,32,{"amount":e.amount})
 			"alarm","surrounded":
@@ -85,7 +85,7 @@ func consume() -> void:
 			"pull","push": _cue(e.kind,e,10,{"from":e.origin})
 			"absorb","blocked":
 				if not accents.has(h) or e.kind!=accents[h].when: _cue("rim",e,12)
-			"exchange","dash","recoil","glide","steer","backtrack","retrieve": _cue("beam",e,10,{"from":e.from})
+			"exchange","dash","recoil","glide","steer","evade","backtrack","retrieve": _cue("beam",e,10,{"from":e.from})
 			"grapple": _cue("beam",e,8,{"from":e.at})
 			"wound": _animate(h,"impact",10)
 			"destroyed":
@@ -285,6 +285,11 @@ func _link(b: Dictionary) -> void:
 	if b.def.relation == "pair":
 		draw_dashed_line(b.pa,b.pb,Color(color,0.6),1,6)
 		return
+	if b.def.width>=8 and b.def.degree==1:
+		var edge: Vector2 = (b.pb-b.pa).orthogonal().normalized()*b.def.width
+		draw_line(b.pa,b.pb,Color(color,0.18),b.def.width*2.0)
+		for side in [-1,1]:
+			draw_line(b.pa+edge*side,b.pb+edge*side,Color(color,0.65),1.5)
 	draw_line(b.pa,b.pb,Color(INK,0.6),minf(8,2*b.def.width))
 	draw_line(b.pa,b.pb,color,2 if cold else 1)
 	if b.lit != "spent": draw_dashed_line(b.pa,b.pb,Color.WHITE,1,4)

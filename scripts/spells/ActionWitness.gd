@@ -27,6 +27,7 @@ func stamp(e: Dictionary,tick: int) -> void:
 
 func context(b: Dictionary,a: Dictionary,e: Dictionary,root: Dictionary,arena,selection: Array,at: Vector2) -> void:
 	b.emission = e.get("emission",0)
+	b.facing = arena.heading
 	b.lag = b.born-e.get("event_tick",b.born)
 	b.cause_number = e.get("hit_number",0)
 	if e.get("roll_source",false): b.roll_source = true
@@ -92,6 +93,7 @@ static func _form(def: Dictionary) -> String:
 	# must not inherit another actor's proof merely by keeping its index.
 	var path: String = def.get("path",{}).get("kind","")
 	match def.kind:
+		"point": return "linked_pair" if def.get("layout","")=="span" else "other"
 		"shot": return "retrace" if path=="playback" else "projectile"
 		"actor": return "familiar"
 		"zone":
@@ -120,10 +122,24 @@ func birth(b: Dictionary, root: Dictionary) -> void:
 	row.emission = group[key]
 	if b.has("cause"): _timing(b,row)
 	if b.has("peer"): row.peer = _objects.get(b.peer,{}).get("index",-1)
+	if b.def.kind=="link" and _objects.has(b.a) and _objects.has(b.b) and _objects[b.a].form=="linked_pair" and _objects[b.b].form=="linked_pair":
+		row.ends = [b.a,b.b]
+		# A static line has a measurable facing even when the hero is
+		# standing still. Compare its normal and midpoint, not its travel.
+		var normal: Vector2 = (b.pb-b.pa).orthogonal().normalized()
+		var midpoint: Vector2 = (b.pa+b.pb)*0.5
+		for endpoint in row.ends:
+			note(endpoint,"connected_pair")
+			var dir: Vector2 = _bearings[endpoint]
+			if absf(normal.dot(dir))<0.98: continue
+			if absf(dir.x)>0.7: note(endpoint,"right" if dir.x>0 else "left")
+			if absf(dir.y)>0.7: note(endpoint,"down" if dir.y>0 else "up")
+			if (midpoint-root.origin).dot(dir)>20: note(endpoint,"ahead")
 	_objects[b.id] = row
 	cluster.append(row)
 	_bearings[b.id] = b.dir
 	note(b.id,"present")
+	if b.dir.dot(b.get("facing",Vector2.ZERO))>0.98: note(b.id,"facing")
 	if root.get("stride",0)>0:
 		if root.stride%3==0: note(b.id,"stride_3")
 		if root.stride%5==0: note(b.id,"stride_5")
@@ -174,6 +190,10 @@ func birth(b: Dictionary, root: Dictionary) -> void:
 func note(id: int, key: String) -> void:
 	if _objects.has(id):
 		var row: Dictionary = _objects[id]
+		# Keep the segment's physical receipts separate from a touch
+		# at an endpoint. Only its actual two live endpoints inherit them.
+		if row.has("ends") and key in ["paid","damage","stun","slow","venom_tick","fire_tick","outward","inward","owner_push","away_from_hero","panic","fear","charm","ally_hit","transfigure","shrink"]:
+			for endpoint in row.ends: note(endpoint,"link_"+key)
 		if key=="burn" and row.facts.has(key) and row.at.get(key,-1)<now-row.origin: row.facts.several_ticks = true
 		row.facts[key] = true
 		if not row.at.has(key): row.at[key] = now-row.origin
@@ -242,6 +262,18 @@ func event(kind: String, data: Dictionary) -> void:
 		if not entry.has("materials"): entry.materials = {}
 		entry.materials[data.serial] = true
 	match kind:
+		"remember":
+			if not _objects[id].has("sites"): _objects[id].sites = {}
+			_objects[id].sites[data.target] = {"at":data.pos,"from":data.from}
+			note(id,"remember")
+		"visited":
+			var row: Dictionary = _objects[id]
+			var record: Dictionary = row.get("sites",{}).get(data.target,{})
+			if not record.is_empty() and data.duration>0 and data.pos.distance_to(record.at)<0.1:
+				row.sites.erase(data.target)
+				if row.facts.has("visited"): note(id,"several_visits")
+				note(id,"visited")
+				if record.from.distance_to(data.pos)>20: note(id,"traveled_to_site")
 		"fled":
 			if data.pos.distance_to(data.at)>data.origin.distance_to(data.at):
 				note(id,"fled_object" if data.object else "fled_hero")

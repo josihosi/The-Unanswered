@@ -3,13 +3,13 @@ extends RefCounted
 ## choices enter this check. Only the earlier locked reading and observations
 ## from the actual combat resolver. Never use total damage as a proxy.
 const FOE := {
-	"take_damage":"damage","burn":"fire_tick","poison":"venom_tick","panic":"panic","mark":"mark","captured":"hold","slow":"slow","stop":"stun","flee":"fled_object|fled_hero",
+	"take_damage":"damage","burn":"fire_tick","poison":"venom_tick","panic":"panic","mark":"mark","captured":"hold","blocked":"link_stun|link_owner_push","slow":"slow","stop":"stun","flee":"fled_object|fled_hero",
 	"be_pushed":"outward|along_aim|scatter","be_pulled":"inward|converge",
 	"shrink":"shrink","become_ally":"charm","change_form":"transfigure","move":"outward|inward|fled_object|fled_hero|panic|lure",
 	"follow":"lure","pursue":"lure","swap":"exchange","release":"release"}
 const PLAYER := {"heal":"heal","guard":"absorb|catch","collect":"retrieve|reclaim","swap":"exchange","hide":"divert",
 	"evade":"evade","move":"glide|dash|recoil|steer|grapple|backtrack|evade","be_pulled":"grapple","be_pushed":"recoil","return":"backtrack"}
-const OBJECT := {"appear":"present","fly":"travel","move":"travel","stay":"stationary","extend":"reach_on_hit|hit_streak","land":"land","rise":"rise","wave":"ring_expanded",
+const OBJECT := {"appear":"present","wall":"link_stun|link_owner_push","bridge":"link_paid","fly":"travel","move":"travel","stay":"stationary","extend":"reach_on_hit|hit_streak","land":"land","rise":"rise","wave":"ring_expanded","visit":"visited",
 	"rebound":"rebound|reflection","vulnerable":"has_hp","helper":"form_familiar","circle":"orbit_arc",
 	"follow":"follow_motion","pursue":"pursue|homing","return":"return","pass_on":"handoff","carry":"hold",
 	"release":"release","emit":"emitted","burst":"paid","swing":"form_sweep|form_closing_pair","thrust":"form_thrust",
@@ -21,7 +21,7 @@ const CAUSES := {"automatic":"auto_cast","on_command":"invoke_cast","when_hurt":
 	"on_block":"absorb_source|phase_source|grow_on_absorb|grow_on_catch","on_kill":"death_source",
 	"in_flight":"travel","after_landing":"land_source|landing_hit","after_full_turn":"lap_source",
 	"after_handoffs":"hit_source","after_delay":"timer_source|delay_30|delay_60","on_release":"release_source",
-	"on_expiry":"expire_source","if_survives":"survived_source","nearby_death":"arena_death_source","on_return":"return_source|return_heal","when_destroyed":"destroyed_source",
+	"on_expiry":"expire_source","if_survives":"survived_source","nearby_death":"arena_death_source|remember","after_arrival":"visited_source","on_return":"return_source|return_heal","when_destroyed":"destroyed_source",
 	"on_wall":"wall_source|wall_gain|reflection","on_miss":"miss_source|miss_reset","every_third_step":"stride_3","every_fifth_step":"stride_5"}
 const UNSUPPORTED := ["other","gain_energy","warn","after_drop","every_few_kills","permanent"]
 const PATH := {"arena_middle":"midpoint","cast_site":"cast_site","aim_point":"cursor|aim_site","along_motion":"movement",
@@ -63,7 +63,9 @@ static func _action(c: Dictionary) -> String:
 static func _tests(c: Dictionary,action: String) -> Array:
 	var tests := [action]
 	if c.subject=="offspring": tests.append("child")
+	if c.action in ["wall","bridge","blocked"]: tests.append("connected_pair")
 	if c.action=="pass_on": tests.append("attach")
+	if c.action=="visit": tests.append("traveled_to_site")
 	if c.action=="pursue" and c.subject in BODY: tests.append("travel")
 	if c.action=="burst": tests.append("form_area|form_expanding_ring|form_surrounding_ring|copies_2|copies_3")
 	if c.action=="fly": tests.append("form_projectile|form_familiar")
@@ -96,7 +98,8 @@ static func _tests(c: Dictionary,action: String) -> Array:
 	if c.when=="hit_streak_until_miss": tests.append("miss_reset")
 	if c.reference in CONTROLS: tests.append("guard_behind" if c.reference==CONTROLS[0] else "guard_ahead")
 	if c.extent in CENSUS:
-		if c.action=="pass_on" and c.extent!="one": tests.append("targets_"+c.extent)
+		if c.action=="visit" and c.extent in ["two","several"]: tests.append("several_visits")
+		elif c.action=="pass_on" and c.extent!="one": tests.append("targets_"+c.extent)
 		elif c.action=="collect": tests.append("materials_"+c.extent)
 		elif c.subject in BODY: tests.append(CENSUS[c.extent])
 		elif c.subject=="foe": tests.append("targets_"+c.extent)
@@ -119,6 +122,7 @@ static func _find(test: String, row: Array, witness: Dictionary) -> String:
 			# Testing the allowed side alone cannot prove an exclusion.
 			if witness.get("gates",{}).get(str(row[0])+"."+variant.trim_prefix("guard_"),0)==3: return variant
 		elif variant in row[2]: return variant
+		elif "link_"+variant in row[2]: return "link_"+variant
 	return ""
 
 static func _order(row: Array, index: int, episode: Array, prior: Dictionary, key: String) -> bool:

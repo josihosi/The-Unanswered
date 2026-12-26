@@ -8,7 +8,7 @@ const SOURCES := {"also_on_cast":"cast","when_parent_appears":"spawn","first_tou
 	"chance_per_hit":"hit","second_hit":"hit","third_hit":"hit","last_hit":"hit","on_kill":"death","raise_kill_as_ally":"death",
 	"nearby_death":"arena_death","when_enemy_closes":"alarm","when_three_close":"surrounded","nearby_spawn":"arena_birth","after_half_second":"timer","three_times_along_path":"timer",
 	"five_times_along_path":"timer","on_timeout":"expire","on_destroyed":"destroyed","on_return":"return","on_release":"release","two_parts_meet":"meet","on_miss":"miss",
-	"on_landing":"land","on_pickup":"reclaim","after_full_turn":"lap","on_wall":"wall","on_enemy_slam":"slam","on_blocked_dash":"blocked"}
+	"on_landing":"land","on_arriving":"visited","on_pickup":"reclaim","after_full_turn":"lap","on_wall":"wall","on_enemy_slam":"slam","on_blocked_dash":"blocked"}
 const PATH_PROOF := {"fly":["forward"],"place_ahead":["world_frame","ahead"],"seek":["homing","travel"],"seek_and_return":["homing","turn","return"],
 	"boomerang":["turn","return"],"fly_pause_return":["still_phase","return"],"arc_to_target":["lob","land"],
 	"drop_from_above":["fall","land"],"rise_from_below":["rise","land"],"arena_center":["world_frame","stationary","midpoint"],"place_at_target":["world_frame","placed","stationary"],"bounce_between_foes":["rebound","distinct"],
@@ -16,7 +16,7 @@ const PATH_PROOF := {"fly":["forward"],"place_ahead":["world_frame","ahead"],"se
 	"figure_eight":["left_lobe","right_lobe","cross_center"],"ellipse":["long_axis","short_axis"],"orbit_hero":["hero_frame","orbit_arc"],"orbit_parent":["parent_frame","orbit_arc"],"orbit_foe":["foe_frame","orbit_arc"],
 	"ride_parent":["parent_frame","follow_motion"],"wear_on_hero":["hero_frame","follow_motion"],
 	"widen_when_running":["widen_running"],"tighten_when_running":["narrow_running"],"follow_behind":["follow_motion"],
-	"stick_to_foe":["foe_frame"],"leave_until_recovered":["world_frame","reclaim"],"stay_here":["world_frame"]}
+	"visit_defeat_sites":["remember","visited"],"stick_to_foe":["foe_frame"],"leave_until_recovered":["world_frame","reclaim"],"stay_here":["world_frame"]}
 const TRAIT_PROOF := {"pierce":"pierce","repeat_on_contact":"repeat","destructible":"wound","grow_as_it_flies":"distance_gain",
 	"grow_after_hit":"grow_on_hit","grow_when_blocking":"grow_on_absorb","grow_after_collecting":"grow_on_retrieve",
 	"extend_until_miss":"hit_streak","gain_speed_on_wall":"wall_gain","parallel_row":"row","single_file":"column",
@@ -44,6 +44,7 @@ static func _required(contract: Dictionary, a: Dictionary, i: int) -> Array:
 	if a.actor=="expanding_ring": required.append("ring_expanded")
 	if a.actor=="surrounding_ring": required.append("holds_radius")
 	required.append_array(PATH_PROOF.get(a.motion,[]))
+	var start := required.size()
 	for name in a.foes:
 		match name:
 			"poison": required.append("venom_tick")
@@ -59,6 +60,9 @@ static func _required(contract: Dictionary, a: Dictionary, i: int) -> Array:
 			"pull_here": required.append("inward")
 			"fight_for_me": required.append_array(["charm","ally_hit"])
 			_: required.append(Plan.CONTACTS[name])
+	if a.actor=="linked_pair":
+		for k in range(start,required.size()): required[k] = "link_"+required[k]
+		required.append_array(["connected_pair","link_paid"])
 	if a.hero!="nothing":
 		var u: String = Plan.HERO[a.hero]
 		if u=="refill_barrier": required.append_array(["retrieve","refill","absorb"])
@@ -76,7 +80,7 @@ static func _required(contract: Dictionary, a: Dictionary, i: int) -> Array:
 		"largest_in_size": required.append("largest_hit")
 		"most_hp": required.append("ranked_hit")
 		"up","down","right","left": required.append(a.toward)
-		"movement","against_movement","away_from_enemy": required.append(a.toward)
+		"movement","facing","against_movement","away_from_enemy": required.append(a.toward)
 		"along_parent": required.append("parent_direction")
 		"cursor":
 			if a.motion not in ["arc_to_target","drop_from_above","rise_from_below","place_at_target"]: required.append("cursor")

@@ -71,6 +71,7 @@ var owner_path := PackedVector2Array()
 var has_route := false
 var gains := {}
 var accepts_pickups := false
+var follows_sites := false
 var counts_steps := false
 var strides := 0
 var step_fraction := 0.0
@@ -80,6 +81,7 @@ func _init(compiled: Compiler.Compiled, field: World) -> void:
 	spell = compiled.data
 	d = spell.effective
 	world = field
+	follows_sites = d.bodies.any(func(b):return b.has("visits"))
 	counts_steps = d.rules.any(func(r):return Choices.STEPS.has(r.get("condition","")))
 	if d.bodies.any(func(b):return b.has("utility")):
 		stats.merge({"travel":0.0,"swaps":0,"retrieved":0})
@@ -602,6 +604,14 @@ func _facts() -> void:
 		if fact.boss: continue
 		var name := "arena_death" if fact.kind == "death" else "arena_birth"
 		for b in bodies.values():
+			if follows_sites and b.def.has("visits") and not b.gone and b.born<tick and name=="arena_death":
+				# Copy only a defeat serial and a bounded world position. No
+				# enemy handle, reward, resurrection or reaction at storage.
+				if b.sites_seen.size()<b.def.visits and not b.sites_seen.has(fact.enemy) and fact.get("credit","")!="ally" and b.pos.distance_squared_to(fact.pos)<=480*480:
+					b.sites_seen[fact.enemy] = true
+					var site := Dynamics.Geometry.safe(fact.pos)
+					b.waypoints.append({"pos":site,"defeat":fact.enemy,"tick":tick})
+					record("remember",{"id":b.id,"target":fact.enemy,"pos":site,"from":b.pos})
 			if rules(b.type, name).is_empty() or b.born >= tick or b.gone: continue
 			if not Dynamics.contains(b, fact.pos, tick): continue
 			var e := event(b, name, -fact.enemy, fact.pos)

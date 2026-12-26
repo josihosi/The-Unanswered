@@ -47,6 +47,9 @@ static func install(engine, root: Dictionary, b: Dictionary) -> void:
 	root.members[b.id] = true
 	engine.bodies[b.id] = b
 	if b.def.kind == "link": Links.attach(root, b)
+	if b.def.has("visits"):
+		b.sites_seen = {}
+		b.waypoints = []
 	if b.def.has("vitality"):
 		b.hp = float(b.def.vitality)
 		b.next_bite = {}
@@ -203,6 +206,14 @@ static func _path(engine, b: Dictionary, m: Dictionary, age: int) -> void:
 			if m.turn>0: _seek(engine, b, m)
 			b.pos += carry + b.dir * speed
 		"follow":
+			if b.def.has("visits") and not b.waypoints.is_empty():
+				var site: Dictionary = b.waypoints.front()
+				b.pos = b.pos.move_toward(site.pos,speed)
+				if b.pos.is_equal_approx(site.pos):
+					b.waypoints.pop_front()
+					engine.record("visited",{"id":b.id,"target":site.defeat,"pos":b.pos,"duration":engine.tick-site.tick})
+					engine.publish(engine.event(b,"visited",0,b.pos))
+				return
 			var behind: Vector2 = engine.world.heading * m.distance * maxi(1, b.formation)
 			var target: Vector2 = b.center - behind
 			if b.formation: target = engine.world.caster - behind

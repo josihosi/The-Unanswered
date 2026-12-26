@@ -16,7 +16,7 @@ const RADII := {"small":48,"medium":76,"large":108}
 const SPEED := {"slow":210,"normal":390,"fast":600}
 const ROTATION := {"slow":120,"normal":210,"fast":330}
 const TYPES := {"projectile":"shot","companion":"actor","field":"zone","ring":"zone","band":"zone",
-	"trail":"zone","sweep":"blade","closing_sweep":"blade","thrust":"blade","pin":"point","retrace":"shot"}
+	"trail":"zone","sweep":"blade","closing_sweep":"blade","thrust":"blade","pin":"point","span":"point","retrace":"shot"}
 var _d := Compiler.blank()
 var _nodes := []
 var _problem := {}
@@ -39,7 +39,7 @@ static func _path(form: Dictionary, size: String, life: int, hits: int) -> Dicti
 	var angular: int = ROTATION[form.speed]
 	match form.path:
 		"fixed","follow_owner","target_site","midpoint": return {"kind":"fixed"}
-		"follow_behind": return {"kind":"follow","speed":speed,"distance":RADII[size]}
+		"follow_behind","survey": return {"kind":"follow","speed":speed,"distance":RADII[size]}
 		"straight","lob","fall","rise": return {"kind":"line","speed":speed}
 		"homing": return {"kind":"seek","speed":speed,"turn":540,"reach":480}
 		"bounce","homing_bounce","relay":
@@ -192,13 +192,17 @@ func _drawing(look: Dictionary) -> int:
 
 func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String) -> void:
 	var form: Dictionary = part.form
-	if form.kind=="closing_sweep":
+	if form.kind in ["closing_sweep","span"]:
 		part = part.duplicate(true)
 		part.copies = 2
 	var extra := Options.group(part.options)
 	if extra.has("code"):
 		_fail(extra.code,"options",extra.hint)
 		return
+	if form.kind=="span":
+		if part.contact.kind!="touch" or extra.keys().any(func(k):return k not in ["delay","only_if","art_extent","choice","push_direction","force","cue","placement"]) or extra.get("push_direction",{}).get("basis","away_from_owner")!="away_from_owner":
+			_fail("PAIR_ACTION","contact","Choose touch on a single pair. Use an outward impulse or an ordinary effect without attachments.")
+			return
 	if extra.has("choice"):
 		if not parent.is_empty():
 			_fail("CHOICE_ROOT","options","Put choice on main only. Each other on_cast part becomes an alternative.")
@@ -252,6 +256,7 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 	if path in Options.Geometry.FLIGHTS: body.flight = path
 	if path=="target_site": body.at_site = true
 	if path=="midpoint": body.at_center = true
+	if path=="survey": body.visits = 2
 	if path in ["ellipse","figure_eight"]: body.curve = path
 	if form.kind=="band": body.band = true
 	if path in ["widen_on_move","tighten_on_move"]:
@@ -283,6 +288,12 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 			action.spread = 0
 		elif part.copies>1:
 			action.spread = {"circle":0,"wide":120,"normal":action.spread}[extra.placement.spacing]
+	if form.kind=="span":
+		# The layer between these two anchors owns the contact. Its
+		# separate body is appended after the actor index space is sealed.
+		body.layout = "span"
+		action.offset = 88 if extra.has("placement") else 0
+		action.spread = 0
 	if form.kind=="closing_sweep":
 		body.hinge = true
 		body.path.kind = "swing"
@@ -294,9 +305,9 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 			return
 		body.pair_center = true
 		action.heading = "nearest"
-	if path in ["follow_owner","follow_behind","orbit","reverse_orbit","figure_eight","ellipse","widen_on_move","tighten_on_move","spiral"] or body.kind=="blade":
+	if path in ["follow_owner","follow_behind","survey","orbit","reverse_orbit","figure_eight","ellipse","widen_on_move","tighten_on_move","spiral"] or body.kind=="blade":
 		action.frame = "owner"
-	if path in ["follow_owner","follow_behind"]: action.at = "owner"
+	if path in ["follow_owner","follow_behind","survey"]: action.at = "owner"
 	var source := 0
 	var event := "cast"
 	var opts := {}
@@ -423,8 +434,16 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 					return
 				event = "blocked"
 				last += Utility.duration(owner.utility)
+			"on_visit":
+				if not owner.has("visits"):
+					_fail("VISIT_PARENT","when","on_arriving needs a visit_defeat_sites parent. For an immediate reaction choose nearby_death.")
+					return
+				event = "visited"
+				opts.each = owner.visits
+				calls *= owner.visits
+				last += owner.life
 			"on_lap":
-				if owner.path.kind!="orbit" or owner.has("curve") or owner.life*absi(owner.path.angular)<360*60:
+				if owner.get("path",{}).get("kind")!="orbit" or owner.has("curve") or owner.life*absi(owner.path.angular)<360*60:
 					_fail("NO_LAP","when","Use orbit_hero, orbit_foe or orbit_parent for a full turn. Choose lasting, no contact to spend it prematurely.")
 					return
 				event = "lap"
@@ -566,7 +585,8 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 		if "push" not in effects:
 			_fail("FORCE_AXIS","options","Select push for this direction. Pull always pulls toward the actor.")
 			return
-		body.push_direction = extra.push_direction.basis
+		if form.kind=="span": node.axis = extra.push_direction.basis
+		else: body.push_direction = extra.push_direction.basis
 	if extra.has("force"):
 		if not node.impulse:
 			_fail("NO_FORCE","options","Force tunes an existing push or pull. Add one to the contact effects or remove force.")
@@ -586,7 +606,30 @@ func _emit(part: Dictionary, look: Dictionary, parent: Dictionary, when: String)
 			opts.condition = guard.test
 	_rule(source,event,select,[action],calls,opts)
 	_nodes.append(node)
+	if form.kind=="span":
+		if node.count!=2:
+			_fail("PAIR_REPEATED","copies","Place one pair per cast. Repeated emissions would mix endpoints.")
+			return
+		node.span = part.contact
+		return
 	_contact(node,part.contact)
+
+func _span(node: Dictionary) -> void:
+	_part = node.field
+	_slot = node.slot
+	_used[node.id] = true
+	var pin: Dictionary = _d.bodies[node.id-1]
+	var id: int = _d.bodies.size()+1
+	var link := {"kind":"link","art":pin.art,"life":pin.life,"group":1,
+		"width":10,"span":164,"degree":1,"relation":"both","sense_until":0}
+	if node.has("axis"): link.push_direction = node.axis
+	_d.bodies.append(link)
+	_rule(node.id,"spawn",{"kind":"near","body":node.id,"order":"nonadjacent","radius":164,"limit":1},
+		[{"kind":"link","body":id,"a":"source","b":"target"}],1)
+	var segment := {"id":id,"count":1}
+	for field in ["force","condition"]:
+		if node.has(field): segment[field] = node[field]
+	_contact(segment,node.span)
 
 # Join existing instances of any chosen type. A connection is independent of
 # how its endpoints were created. A pulse requires live edges at every hop.
@@ -641,6 +684,10 @@ func build(behavior: Dictionary, root: Dictionary, trigger: String, cadence: Str
 		_part = "reactions[%d]"%i
 		_emit(r.part,r.appearance,_nodes[0] if r.from=="main" else _nodes.back(),r.when)
 		if not _problem.is_empty(): return _problem
+	for n in _nodes:
+		if n.has("span"):
+			_span(n)
+			if not _problem.is_empty(): return _problem
 	for spec in behavior.connections:
 		_part = "connections"
 		_join(spec)

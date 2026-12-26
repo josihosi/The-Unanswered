@@ -8,16 +8,16 @@ const Choices := preload("res://scripts/spells/SpellChoices.gd")
 const Evidence := preload("res://scripts/spells/SpellEvidence.gd")
 const Layout := preload("res://scripts/spells/SpriteLayout.gd")
 const FORMS := {"projectile":"projectile","familiar":"companion","area":"field","expanding_ring":"ring","surrounding_ring":"band",
-	"trail":"trail","sweep":"sweep","thrust":"thrust","closing_pair":"closing_sweep","retrace":"retrace"}
-const STATIONARY := ["sweep","thrust","closing_pair","retrace"]
+	"trail":"trail","sweep":"sweep","thrust":"thrust","closing_pair":"closing_sweep","retrace":"retrace","linked_pair":"span"}
+const STATIONARY := ["sweep","thrust","closing_pair","retrace","linked_pair"]
 const PATHS := {"fly":"straight","place_ahead":"fixed","seek":"homing","seek_and_return":"seek_return","boomerang":"return",
 	"arc_to_target":"lob","drop_from_above":"fall","rise_from_below":"rise","place_at_target":"target_site","arena_center":"midpoint","bounce_between_foes":"homing_bounce","pass_between_foes":"relay",
 	"orbit_hero":"orbit","figure_eight":"figure_eight","ellipse":"ellipse","widen_when_running":"widen_on_move","tighten_when_running":"tighten_on_move",
-	"spiral_out":"spiral","stay_here":"fixed","wear_on_hero":"follow_owner","follow_behind":"follow_behind",
+	"spiral_out":"spiral","stay_here":"fixed","wear_on_hero":"follow_owner","follow_behind":"follow_behind","visit_defeat_sites":"survey",
 	"ride_parent":"fixed","orbit_parent":"orbit","stick_to_foe":"fixed","orbit_foe":"orbit",
 	"leave_until_recovered":"fixed","fly_pause_return":"straight","bounce_off_walls":"straight"}
 const TARGETS := {"nearest":"nearest","largest_in_size":"largest","most_hp":"strongest","up":"up","down":"down",
-	"left":"left","right":"right","cursor":"cursor","movement":"movement","against_movement":"backward",
+	"left":"left","right":"right","cursor":"cursor","facing":"movement","movement":"movement","against_movement":"backward",
 	"away_from_enemy":"away","all_sides":"radial","along_parent":"forward","two_enemies_together":"between_foes",
 	"closing_enemy":"same_foe","only_struck_enemy":"same_foe","different_enemy":"another_foe"}
 const DIRECTIONS := {"push_along_aim":"along_aim","push_away_from_me":"away_from_owner","fling_randomly":"scatter"}
@@ -32,7 +32,7 @@ const WHEN := {"also_on_cast":"on_cast","when_parent_appears":"on_spawn","first_
 	"last_hit":"on_last_hit","on_kill":"on_defeat","raise_kill_as_ally":"convert_defeat","nearby_death":"nearby_defeat",
 	"when_enemy_closes":"enemy_closing","when_three_close":"group_closing","nearby_spawn":"nearby_birth","after_half_second":"after_half_second","three_times_along_path":"drop_three",
 	"five_times_along_path":"drop_five","on_timeout":"on_expiry","on_destroyed":"on_destroyed","on_return":"on_return",
-	"on_release":"on_release","on_miss":"on_miss","two_parts_meet":"on_meeting","on_block":"on_first_block","on_landing":"on_land","on_pickup":"on_reclaim","after_full_turn":"on_lap",
+	"on_release":"on_release","on_miss":"on_miss","two_parts_meet":"on_meeting","on_block":"on_first_block","on_landing":"on_land","on_pickup":"on_reclaim","on_arriving":"on_visit","after_full_turn":"on_lap",
 	"on_wall":"on_wall","on_enemy_slam":"on_slam","on_blocked_dash":"on_blocked"}
 const MODES := {"together":"","cycle_between_casts":"sequence","switch_A_B":"manual","random_per_cast":"seeded"}
 const TRAITS := ["pierce","repeat_on_contact","destructible","grow_as_it_flies","grow_after_hit","grow_when_blocking",
@@ -161,7 +161,8 @@ static func _resolve(a: Dictionary, timing: String, events: Array, i: int) -> Di
 	elif a.actor in STATIONARY:
 		return _problem(i,"FIXED_GESTURE","The gesture already defines its path. Use motion natural for sweeps, thrusts, closing pairs and retrace. For sustained flight use a projectile.")
 	if target==AUTOMATIC:
-		if a.hero=="pull_me_to_hit_enemy": target = "only_struck_enemy"
+		if a.actor=="linked_pair": target = "facing"
+		elif a.hero=="pull_me_to_hit_enemy": target = "only_struck_enemy"
 		elif path=="arena_center": target = "all_sides"
 		elif path in ["seek","boomerang","seek_and_return","fly","fly_pause_return","arc_to_target","drop_from_above","rise_from_below","place_at_target","stick_to_foe","orbit_foe","bounce_off_walls","place_ahead","pass_between_foes","bounce_between_foes"] or a.actor in ["sweep","thrust","closing_pair"] or "in_front" in a.traits:
 			target = "nearest"
@@ -171,10 +172,12 @@ static func _resolve(a: Dictionary, timing: String, events: Array, i: int) -> Di
 		return _problem(i,"NO_TRIGGER_FOE","Use first_touch or each_paid_hit FROM the striking part to identify an enemy. For a target at cast use nearest.")
 	if a.hero=="pull_me_to_hit_enemy" and target!="only_struck_enemy":
 		return _problem(i,"NO_LATCH","Use a reaction on first_touch, toward only_struck_enemy to pull the hero to the foe.")
-	if target in ["up","down","left","right","cursor","movement","against_movement","away_from_enemy","along_parent"] and path in ["seek","seek_and_return","pass_between_foes","bounce_between_foes"]:
+	if target in ["up","down","left","right","cursor","movement","facing","against_movement","away_from_enemy","along_parent"] and path in ["seek","seek_and_return","pass_between_foes","bounce_between_foes"]:
 		return _problem(i,"TURN_CONFLICT","Homing turns toward a foe. For a fixed bearing choose fly, for pursuit choose nearest.")
 	if path in ["arc_to_target","drop_from_above","rise_from_below","place_at_target"] and target not in ["cursor","nearest","largest_in_size","most_hp","only_struck_enemy","different_enemy"]:
 		return _problem(i,"SITE_AIM","Choose cursor or a foe as the destination. For a fixed heading choose fly or place_ahead.")
+	if path=="visit_defeat_sites" and a.actor not in ["area","familiar","projectile"]:
+		return _problem(i,"WAYPOINT","Use a moving disk or companion to reach the sites of nearby defeats.")
 	if path=="arena_center" and (a.actor not in ["area","expanding_ring","familiar","projectile","surrounding_ring"] or a.copies!=1 or target!="all_sides" or "in_front" in a.traits):
 		return _problem(i,"MIDPOINT","Use one disk or ring at arena_center with natural aim. The arena center never follows the player.")
 	if path=="place_at_target" and (a.copies!=1 or "in_front" in a.traits):
@@ -231,7 +234,7 @@ static func _contact(a: Dictionary, r: Dictionary, events: Array, i: int, impact
 	var hits := minimum
 	if r.target=="two_enemies_together": hits = 2
 	elif repeat or minimum>1: hits = maxi(hits,impact)
-	elif a.copies==1 and r.target!="only_struck_enemy" and a.actor in ["area","expanding_ring","surrounding_ring","sweep","trail","thrust"] and not "on_hit" in events: hits = impact
+	elif a.copies==1 and r.target!="only_struck_enemy" and a.actor in ["area","expanding_ring","surrounding_ring","sweep","trail","thrust","linked_pair"] and not "on_hit" in events: hits = impact
 	return {"kind":"repeat" if repeat else "touch","element":element,"effects":effects,"hits":hits}
 
 static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, element: String) -> Dictionary:
@@ -250,7 +253,7 @@ static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, elem
 	if "smaller" in a.traits: size = "small"
 	if "larger" in a.traits and "smaller" in a.traits: return _problem(i,"SIZE","Choose one relative scale.")
 	var duration: String = {"quick":"brief","wide":"medium","far":"medium","lasting":"lasting"}[profile]
-	if r.path in ["fly_pause_return","figure_eight","ellipse"] or "on_lap" in events or "on_reclaim" in events or "leave_until_recovered"==r.path: duration = "lasting"
+	if r.path in ["fly_pause_return","figure_eight","ellipse","visit_defeat_sites"] or "on_lap" in events or "on_reclaim" in events or "leave_until_recovered"==r.path: duration = "lasting"
 	var options := []
 	if "smaller" in a.traits or "larger" in a.traits:
 		options.append({"kind":"art_extent","percent":70 if "smaller" in a.traits else 135})
@@ -303,9 +306,15 @@ static func _part(plan: Dictionary, a: Dictionary, i: int, profile: String, elem
 		if r.path!="fly" or "gain_speed_on_wall" in a.traits:
 			return _problem(i,"WALL_MOTION","Use bounce_off_walls to keep going after a wall, or fly with on_wall to stop there.")
 		options.append({"kind":"walls","bounces":0,"gain":0,"reset":"cast"})
+	if a.actor=="linked_pair":
+		if a.hero!="nothing" or contact.kind!="touch" or a.copies>2 or "chase_this_actor" in a.foes or "fear_this_object" in a.foes or "push_along_aim" in a.foes or "fling_randomly" in a.foes:
+			return _problem(i,"PAIR_ACTION","A linked_pair is two stationary anchors. Use ordinary foe contact on the line, not a hero utility or shot interception. Choose natural motion.")
+		if a.traits.any(func(v):return v not in ["in_front","delay_half_second","delay_one_second","larger","smaller"]):
+			return _problem(i,"PAIR_TRAIT","The pair arranges itself. Keep in_front, one size or a delay. Each crossing can affect a different enemy.")
+		contact.hits = {"quick":1,"wide":3,"far":2,"lasting":2}[profile]
 	if a.actor=="closing_pair" and a.copies==3:
 		return _problem(i,"PAIR_COUNT","A closing pair is always two blades.")
-	return {"form":form,"aim":TARGETS[r.target],"copies":2 if a.actor=="closing_pair" else a.copies,
+	return {"form":form,"aim":TARGETS[r.target],"copies":2 if a.actor in ["closing_pair","linked_pair"] else a.copies,
 		"size":size,"duration":duration,"contact":contact,"options":options}
 
 # A visual accent is tied to an engine event, never an invented hit.
@@ -328,7 +337,9 @@ static func translate(plan: Dictionary, profile: String, element: String, art :=
 		if not flourishes.is_empty() and flourishes[i]!="none":
 			if part.options.size()==6:
 				return _problem(i,"FLOURISH_LIMIT","This part is full. Set its flourish to none, keeping its appearance and actions.")
-			part.options.append(_flourish(part,all[i],flourishes[i]))
+			var cue := _flourish(part,all[i],flourishes[i])
+			if all[i].actor=="linked_pair": cue.when = "spawn"
+			part.options.append(cue)
 		if i==0: result.main = part
 		else:
 			var r: Dictionary = plan.then[i-1]
@@ -400,9 +411,10 @@ static func preview(plan: Dictionary, drawing: Dictionary, trigger: String, cade
 		for i in actors.size():
 			var p: Dictionary = parts.main if not i else parts.reactions[i-1].part
 			var b: Dictionary = built.draft.bodies[i]
-			var geometry: Dictionary = b.shape
+			var geometry: Dictionary = b.get("shape",{})
 			var reach: int = geometry.get("radius",geometry.get("reach",geometry.get("end",geometry.get("width",0))))
-			bodies.append([reach,b.life,b.path.get("speed",b.path.get("angular",0)),p.contact.get("hits",p.contact.get("shots",0))])
+			if actors[i].actor=="linked_pair": reach = 160
+			bodies.append([reach,b.life,b.get("path",{}).get("speed",b.get("path",{}).get("angular",0)),p.contact.get("hits",p.contact.get("shots",0))])
 			if profiles.is_empty():
 				var from := 0 if i==0 or plan.then[i-1].when=="also_on_cast" else parent(plan,i)+1
 				var start: String = "cast" if i==0 else plan.then[i-1].when

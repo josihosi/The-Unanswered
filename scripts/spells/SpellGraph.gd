@@ -101,6 +101,7 @@ static func _producer(r: Dictionary, d: Dictionary) -> String:
 				if obj.get("shape",{}).get("kind")!="disk" or obj.has("flight") or obj.has("steps") or obj.has("walls") or obj.has("ramp") or obj.path.kind not in ["line","fixed","seek","follow"]:
 					return "MEETING_DISK"
 			if b.path.kind=="fixed" and other.path.kind=="fixed": return "MEETING_MOTION"
+		if r.event=="visited" and (not b.has("visits") or r.each>b.visits or r.repeat!=1): return "VISIT_PARENT"
 		if r.event=="reclaim" and (not b.has("recoverable") or r.delay or r.repeat!=1): return "RECLAIM_TIME"
 		if r.event=="lap" and (mode!="orbit" or b.has("curve") or b.path.approach or b.life*absi(b.path.angular)<21600 or r.repeat!=1 or r.each!=1): return "NO_LAP"
 		if r.event=="land" and not b.has("flight"): return "NO_FLIGHT"

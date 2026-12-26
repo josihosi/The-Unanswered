@@ -71,6 +71,7 @@ static func system_error(code: String) -> String:
 	return say("Luna unavailable. Your spell is unchanged. You can play the next wave.","Луна недоступна. Заклинание не изменилось. Можно идти в следующую волну.")
 
 const WORDS := {
+	"visited":["upon reaching a defeat site","при прибытии к месту гибели врага"],
 	"lap":["after one full turn","после полного оборота"],
 	"reclaim":["when picked up","при подборе"],
 	"rise":["rises from below","поднимается снизу"],"placed":["placed at aim","у цели"],"stationary":["holding its position","сохранение позиции"],
@@ -212,6 +213,8 @@ static func _distinctive(b: Dictionary) -> String:
 	if b.has("hinge"): return say(" The blades close inward."," Клинки смыкаются.")
 	if b.has("pair_center"): return say(" The field targets the chosen pair."," Поле выбирает пару врагов.")
 	if b.has("handoff"): return say(" Seeks a new foe after each hit."," После попадания ищет новую цель.")
+	if b.has("visits"): return say(" It follows you and detours to up to two fallen foes."," Оно следует за тобой, посещая до двух мест гибели врагов.")
+	if b.get("layout")=="span": return say(" Foes must touch the line between two posts. They can pass through."," Враг должен коснуться линии между столбами. Проход открыт.")
 	if b.has("layout"):
 		return say(" Side by side."," В шеренгу.") if b.layout=="row" else say(" In single file."," В колонну.")
 	if b.has("orbit_shift"):
@@ -282,7 +285,7 @@ static func _reaction(d: Dictionary) -> String:
 			var body: Dictionary = d.bodies[a.body-1]
 			if body.get("path",{}).get("kind")=="playback":
 				return say(" An echo retraces the path in reverse."," Эхо повторяет путь в обратном порядке.")
-			var causes := {"lap":say("After a full circle","После полного круга"),"alarm":say("When a foe approaches","Когда враг приближается"),"surrounded":say("When three foes approach","Когда три врага приближаются"),"meet":say("When two forms touch","При встрече двух форм"),"miss":say("On a miss","При промахе"),"reclaim":say("When you pick it up","При подборе"),"land":say("On landing","При приземлении"),"contact":say("On contact","При касании"),"death":say("After a kill","После убийства"),
+			var causes := {"visited":say("On reaching the site","По прибытии на место"),"lap":say("After a full circle","После полного круга"),"alarm":say("When a foe approaches","Когда враг приближается"),"surrounded":say("When three foes approach","Когда три врага приближаются"),"meet":say("When two forms touch","При встрече двух форм"),"miss":say("On a miss","При промахе"),"reclaim":say("When you pick it up","При подборе"),"land":say("On landing","При приземлении"),"contact":say("On contact","При касании"),"death":say("After a kill","После убийства"),
 				"expire":say("On expiry","При исчезновении"),"return":say("On return","При возврате"),
 				"wall":say("At a wall","У стены"),"blocked":say("On blocked movement","При прерванном движении"),
 				"slam":say("When a foe is forced into a wall","При ударе врага о стену"),
@@ -738,6 +741,8 @@ static func _action(d: Dictionary, a: Dictionary) -> String:
 			var form: Dictionary = d.bodies[a.body-1]
 			if form.has("hinge"): heading += say(" · closing towards the middle"," · смыкаются к центру")
 			elif form.has("pair_center"): heading = say("midpoint of two nearby ordinary foes","между двумя ближайшими обычными врагами")
+			elif form.get("layout","")=="span":
+				heading += say(" · two anchors up to 160 px apart"," · две опоры на расстоянии до 160 пкс")
 			elif form.has("layout"):
 				heading += say(" · row, 44 px apart"," · шеренга, шаг 44 пкс") if form.layout=="row" else say(" · column, 44 px apart"," · колонна, шаг 44 пкс")
 			elif form.has("flight"):
@@ -817,6 +822,7 @@ static func _body(d: Dictionary, id: int) -> String:
 	if b.has("push_direction"):
 		parts.append({"along_aim":say("push along the launch direction","толчок по направлению запуска"),
 			"away_from_owner":say("push away from you","толчок от тебя"),"scatter":say("fling in a random direction","бросок в случайном направлении")}[b.push_direction])
+	if b.has("visits"): parts.append(say("visits up to %d ordinary defeat sites within 480 px in order, while alive","по очереди посещает до %d мест гибели обычных врагов в радиусе 480 пкс, пока жив")%b.visits)
 	if b.has("recoverable"): parts.append(say("walk over 44 px away, then within 24 px to recover","отойди дальше 44 пкс и вернись в радиус 24 пкс для подбора"))
 	if b.has("hinge"): parts.append(say("blades close together","клинки смыкаются"))
 	if b.has("at_center"): parts.append(say("fixed at the middle of the arena","в центре арены"))
@@ -848,7 +854,7 @@ static func _body(d: Dictionary, id: int) -> String:
 		parts.append(say("widens as you move","расширяется при движении") if b.orbit_shift=="out" else say("narrows as you move","сужается при движении"))
 	if b.has("vitality"): parts.append(say("%d HP · vulnerable to contact and shots ≤ 16","%d HP · уязвим при контакте и для выстрелов ≤ 16")%b.vitality)
 	if b.kind=="link":
-		parts.append(say("span ≤ %d px, width %d px","длина ≤ %d пкс, ширина %d пкс") % [b.span,b.width])
+		parts.append(say("span ≤ %d px, contact radius %d px","длина ≤ %d пкс, радиус касания %d пкс") % [b.span,b.width])
 		if b.sense_until>0: parts.append(say("senses until ","ощущает до ")+Ui.seconds(b.sense_until))
 	if b.has("path"):
 		var path: Dictionary = b.path

@@ -45,6 +45,7 @@ static func validate(b: Dictionary) -> Dictionary:
 			b.get("ramp",{}).get("stat")=="speed":
 			return {"code":"FLIGHT","hint":"Use arc_to_target, drop_from_above or rise_from_below on a disk projectile, field or companion. No walls, steps, formation or speed ramp."}
 	if b.has("layout"):
+		if b.layout=="span" and b.kind=="point": return {}
 		if b.layout not in ["row","column"] or b.kind not in ["shot","actor","zone","point"] or \
 				b.get("path",{}).get("kind","fixed") not in ["fixed","line","seek"]:
 			return {"code":"FORMATION","hint":"Use 2–3 copies with fixed, follow_owner, straight or homing and row or column spacing."}
@@ -63,6 +64,7 @@ static func action(b: Dictionary, a: Dictionary) -> String:
 		if a.kind!="create" or a.frame!="world" or a.offset!=0 or a.angle!=0 or \
 				(a.heading not in ["strongest","largest","nearest","aim"] and b.get("recipient")!="same_foe"):
 			return "FLIGHT_AIM"
+	if b.get("layout","")=="span" and a.get("count",0)!=2: return "FORMATION"
 	if b.has("layout") and (a.kind!="create" or a.count<2 or a.count>3 or a.spread!=0):
 		return "FORMATION"
 	return ""
@@ -90,6 +92,7 @@ static func close_blade(b: Dictionary, i: int) -> void:
 	b.trail = [b.pos]
 
 static func place(center: Vector2, heading: Vector2, index: int, count: int, axis: String) -> Vector2:
+	if axis=="span": return safe(center+heading.orthogonal()*(160.0*index-80.0))
 	var bearing := heading.orthogonal() if axis=="row" else heading
 	return safe(center+bearing*SPACING*(index-0.5*(count-1)))
 

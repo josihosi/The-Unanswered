@@ -65,6 +65,19 @@ func _apply_foe(i: int, effect: String, replace: Array) -> void:
 
 func _lower_event(i: int, c: Dictionary) -> void:
 	var a: Dictionary = parts[i]
+	if c.action in ["bridge","wall","blocked"]:
+		_assign(i,a,"actor","linked_pair")
+		_assign(i,a,"copies",2)
+		_assign(i,a,"motion","natural")
+		_assign(i,a,"hero","nothing")
+		_trait(i,"",["parallel_row","single_file","pierce","repeat_on_contact","destructible"])
+		if c.action in ["wall","blocked"]:
+			_apply_foe(i,"push_away_from_me",IMPULSES+BEHAVIOURS)
+			if a.foes==["push_away_from_me"]: _apply_foe(i,"stun",[])
+		if c.reference=="placed_in_front" or c.action=="wall":
+			_assign(i,a,"toward","facing")
+			_trait(i,"in_front")
+		if a.foes.is_empty(): _assign(i,a,"foes",["slow"])
 	if c.subject=="foe":
 		match c.action:
 			"be_pushed":
@@ -112,6 +125,9 @@ func _lower_event(i: int, c: Dictionary) -> void:
 			if c.action=="extend" or c.when=="hit_streak_until_miss":
 				_assign(i,a,"copies",1)
 				_trait(i,"extend_until_miss" if c.when=="hit_streak_until_miss" else "grow_after_hit",RAMPS)
+		if c.action=="visit" and a.actor in MOVERS:
+			_assign(i,a,"motion","visit_defeat_sites")
+			_assign(i,a,"toward","natural")
 		if c.action=="wave":
 			_assign(i,a,"actor","expanding_ring")
 			if a.motion in AXIAL: _assign(i,a,"motion","stay_here")
@@ -127,7 +143,7 @@ func _lower_event(i: int, c: Dictionary) -> void:
 		if c.action=="appear" and c.reference in ["placed_in_front","placed_behind"] and a.actor in MOVERS and a.motion in AXIAL:
 			if c.reference=="placed_in_front":
 				_assign(i,a,"motion","place_ahead")
-				_assign(i,a,"toward","movement")
+				_assign(i,a,"toward","facing")
 			else:
 				_assign(i,a,"motion","stay_here")
 				_assign(i,a,"toward","against_movement")
@@ -154,7 +170,7 @@ func _pose(i: int, c: Dictionary) -> void:
 	if c.when=="inside" and c.action=="heal" and a.actor=="area" and a.hero=="heal" and a.motion not in ["arc_to_target","drop_from_above","rise_from_below"]:
 		_assign(i,a,"hero","heal_inside")
 	if c.subject in ["creation","offspring"]:
-		if c.extent in COUNTS and c.action not in ["pass_on","collect"] and mobile and a.motion not in ["arena_center","place_at_target"]:
+		if c.extent in COUNTS and c.action not in ["pass_on","collect","visit"] and mobile and a.motion not in ["arena_center","place_at_target"]:
 			_assign(i,a,"copies",COUNTS[c.extent])
 		if c.extent in ["bigger","smaller"] and c.action not in ["grow","shrink"]:
 			_trait(i,"larger" if c.extent=="bigger" else "smaller",["larger","smaller"])
@@ -207,10 +223,13 @@ func _edge(i: int, n: int, c: Dictionary) -> void:
 	var trigger: String = c.when
 	if trigger=="after_previous" and n>0 and assignment[n-1]==p+1:
 		var previous: Dictionary = facts[n-1]
+		if previous.action=="visit": trigger = "after_arrival"
 		if previous.action in ["land","rise"]: trigger = "after_landing"
 		if previous.action=="circle": trigger = "after_full_turn"
 		if previous.action=="pass_on": trigger = "after_handoffs"
-	if trigger=="if_survives" and "companion" not in forbidden:
+	if trigger=="after_arrival" and parent.motion=="visit_defeat_sites":
+		_assign(i,incoming,"when","on_arriving")
+	elif trigger=="if_survives" and "companion" not in forbidden:
 		_assign(p,parent,"actor","familiar")
 		_trait(p,"destructible")
 		_assign(i,incoming,"when","on_timeout")
