@@ -480,7 +480,25 @@ func get_weapon_buy_price(def_id: String, tier: int) -> int:
 	var t := clampi(tier, 1, MAX_TIER)
 	return int(round(float(def["base_cost"]) * float(TIER_COST_MULT[t - 1])))
 
-func get_weapon_effective_stats(weapon: Dictionary) -> Dictionary:
+# Predict the exact gap between volleys at 60 Hz with a foe in range.
+# Match the player's repeated subtraction, including floating-point edges.
+static func _fire_ticks(cooldown: float) -> int:
+	var ticks := 0
+	while cooldown>0.0:
+		ticks += 1
+		cooldown -= 1.0/60.0
+	return ticks
+
+func fire_intervals(points: int) -> Array:
+	var result := []
+	for weapon in player_weapons:
+		var now := get_weapon_effective_stats(weapon)
+		if now.is_empty(): continue
+		var later := get_weapon_effective_stats(weapon,points/100.0)
+		result.append([now.def_id,_fire_ticks(now.cooldown),_fire_ticks(later.cooldown)])
+	return result
+
+func get_weapon_effective_stats(weapon: Dictionary, bonus := 0.0) -> Dictionary:
 	var def := get_weapon_def(String(weapon.get("def_id", "")))
 	if def.is_empty():
 		return {}
@@ -489,7 +507,7 @@ func get_weapon_effective_stats(weapon: Dictionary) -> Dictionary:
 	var cd_mult: float  = TIER_COOLDOWN_MULT[tier - 1]
 	var s := player_stats
 	var damage := float(def["base_damage"]) * dmg_mult * (1.0 + float(s["damage_pct"]))
-	var cooldown := float(def["base_cooldown"]) * cd_mult / (1.0 + float(s["attack_speed_pct"]))
+	var cooldown := float(def["base_cooldown"]) * cd_mult / (1.0 + (float(s["attack_speed_pct"]) + bonus))
 	var rng := float(def["base_range"]) * (1.0 + float(s["range_pct"]))
 	var pierce := int(def["base_pierce"]) + int(s["pierce_bonus"])
 	return {

@@ -552,7 +552,7 @@ func _upgrade_view() -> void:
 			v.size_flags_horizontal = SIZE_EXPAND_FILL
 			var scope := Lines.scope(c,session.book.equipped)
 			Ui.label(v,Ui.word(c.field)+"   ·   "+scope,17,INK,true)
-			var line := Ui.label(v,Lines.delta(card,GameManager.player_stats),16,FAINT,true)
+			var line := Ui.label(v,_delta(card),16,FAINT,true)
 			_choice_widgets.append([line,card])
 			var choose := Ui.button(row,"Choose"+str(i),Ui.sentence("choose"),_pick.bind(card.id),"gold",16)
 			choose.size_flags_vertical = SIZE_SHRINK_CENTER
@@ -569,8 +569,12 @@ func _upgrade_view() -> void:
 		if session.book.chosen not in ["none","skip"] and not session.book.upgrades.is_empty():
 			Ui.label(audience,Ui.word(session.book.upgrades.back().field)+" +2",18,AMBER)
 
+func _delta(card: Dictionary) -> String:
+	var guns = GameManager.fire_intervals(card.delta) if card.change.field=="attack_speed_pct" else null
+	return Lines.delta(card,GameManager.player_stats,guns)
+
 func refresh_numbers() -> void:
-	for widget in _choice_widgets: widget[0].text = Lines.delta(widget[1],GameManager.player_stats)
+	for widget in _choice_widgets: widget[0].text = _delta(widget[1])
 
 func _pick(id: String) -> void:
 	if session.choose(id,GameManager.player_stats):

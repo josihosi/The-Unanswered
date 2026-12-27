@@ -168,6 +168,12 @@ Pause with **Esc**.
   checks the quoted version again at commit. Each XP threshold earns one
   pick. Settle the binding first, then spend these in order at the next shop.
   Going offline preserves the current run's equipped spell.
+* Spell picks recompile the full graph, including the matching variants of
+  art-only cycles. The draft compares actual HP per packet on equal trial
+  windows, pairing chance decisions without altering combat RNG. Pure
+  automatic recovery also runs against three continuous healing windows.
+  Damage per dose and direct damage have separate paths. The next direct
+  step is the smallest legal increment that changes the rounded HP value.
 
 ## Reproduce the Linux build
 

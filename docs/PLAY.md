@@ -49,6 +49,18 @@ the run. Spell upgrades belong to the spell you chose for this visit and leave
 with it when you replace it. You can switch tabs to shop between picks.
 Combining identical weapon tiers can free a slot.
 
+Damage shows HP on a full hit, including any required marks. A shared hit
+divides that total among its recipients. Damage per dose changes the amount
+on each scheduled tick of fire or poison. It keeps the same timing. A larger
+area can reach more targets. An upgrade to a spell with alternating looks
+applies to every look. On a spell with different modes, check the letter.
+
+Fire rate affects ordinary guns. The card previews the gap between volleys
+with a target in range, in ticks at 60 per second. If the gap stays the same,
+the bonus can still help with a later purchase, merge or another rate bonus.
+Spell cooldown has its own card. Automatic healing respects the same rolling
+limit after an upgrade.
+
 A connected game lets you ask for magic in your own words. Try asking for an
 ally that catches one foe and leaves a lingering mist. You have 400 characters
 for a new wish and 240 for a follow-up. When Luna asks a question, write your

@@ -776,7 +776,21 @@ static func change_value(field: String, amount: int) -> String:
 		"slow","attack_speed_pct": return str(amount)+"%"
 	return str(amount)
 
-static func delta(card: Dictionary, stats: Dictionary) -> String:
+static func _rate_note(intervals) -> String:
+	if intervals==null: return say("Gun timing depends on your loadout","Интервал зависит от оружия")
+	if intervals.is_empty(): return say("Applies when you equip or borrow a gun","После покупки или получения оружия")
+	var parts := PackedStringArray()
+	var changed := false
+	for item in intervals:
+		var label := Ui.word(item[0])+" "+str(item[1])
+		if item[1]!=item[2]:
+			label += "→"+str(item[2])
+			changed = true
+		if not parts.has(label): parts.append(label)
+	var line := say("Ticks between shots","Тактов между выстрелами") if changed else say("Same interval in ticks for now","Интервал в тактах пока прежний")
+	return line+" · "+", ".join(parts)
+
+static func delta(card: Dictionary, stats: Dictionary, intervals = null) -> String:
 	var c: Dictionary = card.change
 	var field: String = c.field
 	var before: int
@@ -788,18 +802,74 @@ static func delta(card: Dictionary, stats: Dictionary) -> String:
 		before = card.before
 		after = card.after
 	if field in ["cadence","life","hop"]: return Ui.seconds(before)+"   →   "+Ui.seconds(after)
-	return change_value(field,before)+"   →   "+change_value(field,after)
+	var text := change_value(field,before)+"   →   "+change_value(field,after)
+	if field=="attack_speed_pct": text += "   ·   "+_rate_note(intervals)
+	return text
+
+static func _form(d: Dictionary, id: int) -> String:
+	if id>0 and id<=d.bodies.size() and d.bodies[id-1].get("shape",{}).get("kind")=="strip":
+		return say("Trail ","След ")+str(id)
+	return _entity(d,id)
+
+static func _mode_label(r: Dictionary) -> String:
+	if not r.has("branch"): return ""
+	var slot: String = "ABCD"[r.branch.slot-1]
+	match r.branch.mode:
+		"manual": return say("Mode ","Режим ")+slot
+		"seeded": return say("Random ","Случайный ")+slot
+		"sequence": return say("Turn ","Ход ")+slot
+	return say("All looks","Все облики")
 
 static func scope(c: Dictionary, spell) -> String:
+	if c.field=="attack_speed_pct": return say("Guns only","Только оружие")
 	if c.id<0: return Ui.sentence("run")
-	if c.field=="cadence" or spell==null: return Ui.sentence("magic")
+	if spell==null: return Ui.sentence("magic")
 	var d: Dictionary = spell.data.effective
-	if c.field in ["life","reach","radius"]: return term(d.bodies[c.id-1].kind)
-	if c.field=="hop": return say("Chain reaction","Цепная реакция")
-	for rule in d.rules:
-		if rule.actions.any(func(a):return a.get("payload",0)==c.id):
-			return term(rule.event)
-	return Ui.sentence("magic")
+	if c.field=="cadence": return Ui.sentence("magic")+" · "+Ui.trigger(spell.data.trigger)
+	var parts := PackedStringArray()
+	var body: bool = c.field in ["life","reach","radius"]
+	var hop: bool = c.field=="hop"
+	var rules := []
+	for index in d.rules.size():
+		var r: Dictionary = d.rules[index]
+		if (hop and c.id==index+1) or (not hop and r.actions.any(func(a):return a.get("body" if body else "payload")==c.id)):
+			rules.append(r)
+	if rules.is_empty(): return Ui.sentence("magic")
+	var first: Dictionary = rules[0]
+	var branch := _mode_label(first)
+	if branch!="": parts.append(branch)
+	if body:
+		parts.append(_form(d,c.id))
+		var utility: Dictionary = d.bodies[c.id-1].get("utility",{})
+		if utility.get("kind")=="sanctuary": parts.append(say("heals you","лечит тебя"))
+		elif utility.get("kind")=="mend": parts.append(say("heals a companion","лечит спутника"))
+	elif hop:
+		parts.append(say("Chain reaction","Цепная реакция")+" · "+_form(d,first.source))
+	else:
+		var p: Dictionary = d.payloads[c.id-1]
+		if rules.size()>1:
+			parts.append(_entity(d,-c.id)+" · "+say("all uses","все применения"))
+		else:
+			parts.append(_form(d,first.source)+" "+term(first.event))
+			# An actor can pay several separate packets on the same event.
+			if d.payloads.size()>1: parts.append(_entity(d,-c.id))
+			var target: String = first.select.kind
+			if target=="near": parts.append(term(first.select.order))
+			elif target!="subject": parts.append(term(target))
+		if c.field=="burn":
+			var dose := Draft.Graph.named(p.effects,"burn")
+			parts.append(_effect_name(p,dose)+" ×"+str(dose.ticks))
+		if c.field=="damage":
+			if p.share: parts.append(say("total · %d%% shared","всего · %d%% делится")%p.share)
+			var spent := Draft.Graph.named(p.effects,"consume")
+			if not spent.is_empty(): parts.append(say("spends %d marks","тратит меток %d")%spent.amount)
+		if c.field=="slow": parts.append(say("half on bosses","на боссах вдвое слабее"))
+		if c.field in ["pull","push"]: parts.append(term("ordinary"))
+	if rules.size()==1:
+		if first.has("condition"): parts.append(_guard(first.condition))
+		if first.tests.any(func(test):return test.kind=="ordinary") and term("ordinary") not in parts: parts.append(term("ordinary"))
+	if spell.data.trigger=="weapon_hit": parts.append(Ui.trigger("weapon_hit"))
+	return " · ".join(parts)
 
 static func differences(s: Dictionary, prior, replacing := true) -> String:
 	if prior==null: return say("Uses this visit’s free binding. Your weapons stay equipped.",
@@ -815,7 +885,7 @@ static func differences(s: Dictionary, prior, replacing := true) -> String:
 		for u in old.upgrades:
 			var step := Draft.value(old,u)
 			var base: int = old.source.cast.cooldown if u.field=="cadence" else Draft.value({"effective":old.source},u)
-			var removed := say("Lost bonus","Потеря бонуса")+" · "+Ui.word(u.field)+" "+change_value(u.field,base)+" → "+change_value(u.field,step)
+			var removed := say("Lost bonus","Потеря бонуса")+" · "+scope(u,prior)+" · "+Ui.word(u.field)+" "+change_value(u.field,base)+" → "+change_value(u.field,step)
 			if not lines.has(removed): lines.append(removed)
 	if not replacing:
 		var older := timeline(old)
