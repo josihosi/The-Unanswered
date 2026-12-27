@@ -58,6 +58,39 @@ func _rank() -> void:
 	if bill.has("rules"): t.check(bill.rules[2].ranked==1,"one of three uses of the same body")
 	_fire(d,3)
 
+# A child can point along the incoming angle or explicitly pick another.
+# Keep the same bodies and the same two targets on opposite axes.
+func _inherited() -> void:
+	var stop := F.mobile(F.SHOT,1,{"kind":"fixed"})
+	for mode in ["strongest","toward","nearest","aim","mixed"]:
+		for reset in ["tangent","nearest","strongest"]:
+			var origins := [F.make(2,{"heading":"nearest" if mode=="mixed" else mode})]
+			if mode=="mixed": origins.append(F.make(2,{"heading":"toward"}))
+			var n := origins.size()
+			var send := F.rule(0,"cast",F.near(270,1,"strongest"),origins)
+			var via := F.rule(2,"spawn",F.SELF,[F.make(3,{"heading":"tangent"}),F.RETIRE],n)
+			var out := F.rule(3,"spawn",F.SELF,[F.make(1,{"heading":reset,"count":2,"spread":5}),F.RETIRE],n)
+			var hit := F.rule(1,"contact",F.SUBJECT,[F.apply(),F.RETIRE],2*n)
+			var d := _source(F.SHOT,[send,via,out,hit])
+			d.bodies.append_array([stop,stop])
+			var ranked := 0
+			if reset=="strongest": ranked = 2*n
+			elif reset=="tangent" and mode in ["strongest","toward","mixed"]: ranked = 2
+			var bill := _price(d,2*n+ranked,2*n)
+			if not bill.is_empty():
+				t.check(bill.rules[-1].ranked==ranked and bill.rules[-1].pierces==0,"ranked subset "+mode+" "+reset)
+			var c := C.compile(d)
+			t.check(c.has("spell"),"two independent retiring carriers")
+			if not c.has("spell"): continue
+			var w := W.new()
+			w.add(1,w.caster+Vector2.RIGHT*90,100)
+			w.add(2,w.caster+Vector2.UP*144,200)
+			var rt := R.new(c.spell,w)
+			for tick in c.bounds.last+2: rt.step(tick==0)
+			t.check(rt.fault=="" and rt.roots.is_empty() and w.foes[1].hp==100-2*n+ranked and w.foes[2].hp==200-ranked,
+				"actual heading "+mode+" "+reset+" "+str([w.foes[1].hp,w.foes[2].hp]))
+			rt.stop()
+
 func _delivery() -> void:
 	for seek in [false,true]:
 		var path := {"kind":"seek","speed":390,"turn":540,"reach":480} if seek else {"kind":"line","speed":390}
@@ -189,6 +222,7 @@ func _relays() -> void:
 func run(runner):
 	t = runner
 	_rank()
+	_inherited()
 	_delivery()
 	_receipts()
 	_saved()

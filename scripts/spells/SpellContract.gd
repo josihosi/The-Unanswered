@@ -3,7 +3,7 @@ extends RefCounted
 ## All times are 60 Hz ticks. All distances are arena pixels.
 
 const VERSION := "forge-4"
-const RULES := "ledger-13"
+const RULES := "ledger-14"
 # The version above expires old combat approvals. Keep random streams for
 # unchanged graphs stable across balance, logging and renderer revisions.
 const DRAW_DOMAIN := "ledger-5"

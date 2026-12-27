@@ -9,6 +9,9 @@ const SENSORS := ["contact","enter","stay","exit","cross","coverage"]
 const STRIDE := 100 # > maximum rule count
 var parents := {}
 var _memo := {}
+# Only this subset of launches has a ranked *angle*. A rank-based
+# position or unused selector does not turn every tangent into ranked aim.
+var _directions := {}
 var _d: Dictionary
 var _moved_frames := {}
 # A window is (maximum distinct recipients, maximum time between
@@ -104,9 +107,23 @@ func _stored_acquisitions() -> void:
 				changed = true
 		if not changed: break
 
+# Mirror RuleActions._heading. A spread or offset rotates the launch
+# angle. A new aim, movement heading or independent target replaces it.
+func _launch_rank(id: int, a: Dictionary) -> bool:
+	return a.get("heading") in ORDERS or (a.get("heading")=="toward" and _selection(id)&RANK)
+
+func _direction(previous: int, a: Dictionary, b: Dictionary, event: String, fired: int) -> int:
+	if event in ["turn","return"]: return 0 # Now oriented toward home.
+	if event!="spawn" and b.get("guidance",{}).get("order") in ORDERS: return fired
+	if b.has("axis_site") or b.get("recipient")=="same_foe": return 0
+	if a.kind!="create" or b.has("pair_center"): return _directions.get(previous,0)
+	if _launch_rank(previous%STRIDE,a): return fired
+	if a.heading=="tangent" and _d.rules[previous%STRIDE-1].source!=100:
+		return _directions.get(previous,0)
+	return 0
+
 func _aimed(id: int, a: Dictionary, b: Dictionary) -> bool:
-	if a.get("heading") in ORDERS or b.get("guidance",{}).get("order") in ORDERS: return true
-	if a.get("heading")=="toward" and _selection(id)&RANK: return true
+	if _launch_rank(id,a) or b.get("guidance",{}).get("order") in ORDERS: return true
 	for key in ["at","frame","a","b"]:
 		if _ref_flags(id,a.get(key,""))&RANK: return true
 	return false
@@ -294,6 +311,7 @@ func _paths(token: int) -> Vector2i:
 	var selects: int = r.select.get("limit",2 if r.select.kind=="endpoints" else 1)
 	var maximum: int = r.quota
 	var result := Vector2i.ZERO
+	var directions := 0
 	if r.source in [0,100]:
 		result.x = mini(maximum,selects*r.repeat)
 	elif r.event=="arrival":
@@ -313,20 +331,26 @@ func _paths(token: int) -> Vector2i:
 			for i in producer.actions.size():
 				var a: Dictionary = producer.actions[i]
 				if r.source>0 and a.get("body",0)==r.source:
-					var copies: int = surviving(producer,i)*fired.x
+					var instances := surviving(producer,i)
+					var copies: int = instances*fired.x
 					if copies==0: continue
 					result.x += copies
 					if pinned: _birth(token,previous,r,a,fired.x,copies)
-					if _aimed(previous%STRIDE,a,_d.bodies[r.source-1]): result.y += copies
+					var body: Dictionary = _d.bodies[r.source-1]
+					var angle := instances*_direction(previous,a,body,r.event,fired.x)
+					directions += angle
+					result.y += copies if _aimed(previous%STRIDE,a,body) else angle
 				elif r.source<0 and a.kind=="apply" and a.payload==-r.source:
 					# At most one primary hit / death / threshold / slam per
 					# paid packet. Shared secondary damage emits no death.
 					var events := _periods(previous,a.payload,fired.x) if r.event=="tick" else fired.x
 					result.x += events
 					_receipt(token,previous,r,producer,events)
+					directions += mini(events,_directions.get(previous,0))
 					# An effect receipt retains its victim. This is not a new ranked query.
 		result.x = mini(maximum,result.x*multiplicity)
 		result.y = mini(result.x,result.y*multiplicity)
+		_directions[token] = mini(result.x,directions*multiplicity)
 	if _selection(token%STRIDE)&RANK: result.y = result.x
 	_memo[token] = result
 	return result
