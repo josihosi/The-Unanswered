@@ -136,5 +136,7 @@ static func arrive(engine, root: Dictionary, job: Dictionary) -> void:
 	if job.dest > 0 and engine.exists(job.dest):
 		var node: Dictionary = engine.bodies[job.dest]
 		var e: Dictionary = engine.event(node,"arrival",0,pos)
-		if engine.receipts and job.depth>0: e.signal_rule = path.rule
+		if engine.receipts and job.depth>0:
+			e.signal_rule = path.rule
+			e.signal_depth = job.depth
 		engine.publish(e)

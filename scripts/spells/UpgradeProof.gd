@@ -76,9 +76,20 @@ static func _pays(a: Dictionary,b: Dictionary,d: Dictionary,field: String,id: in
 		"hop": return Trace.faster(a,b,id)
 		"windup","gap","rehit","threshold","speed_up","seek_turn","angular","wall_gain":
 			return more or _sooner(a,b,group,id)
-		"relay": return Trace.faster(a,b,id)
-		"trips": return _more(a,b,"bodies",d.rules[id-1].source)
-		"radius","span": return more or _additional(a,b,"transfers",id)
+		"relay": return _additional(a,b,"depth",id,step) and Trace.faster(a,b,id)
+		"trips":
+			var body: int = d.rules[id-1].source
+			return _additional(a,b,"departures",body,step) and _more(a,b,"bodies",body)
+		"radius": return more or _additional(a,b,"transfers",id)
+		"span":
+			if more or _additional(a,b,"transfers",id): return true
+			# A longer tether may keep a path between two opponents.
+			# The payment belongs to the connected-recipient listener.
+			var group_id: int = d.bodies[id-1].group
+			for i in d.rules.size():
+				var r: Dictionary = d.rules[i]
+				if r.select.kind=="connected" and r.select.group==group_id and _more(a,b,"rules",i+1): return true
+			return false
 	if field in Edits.DURATIONS: return _more(a,b,group,id,[field])
 	return more
 
@@ -117,7 +128,7 @@ static func gain(before: Compiler.Compiled, after: Compiler.Compiled, change: Di
 	# The two normal enemy packs can leave an entire wall or the edge of
 	# a search untested. Check that very boundary with the real runtime.
 	if f not in ["wall_gain","wall_legs","burst","acquire","radius","reach","orbit","seek_range","width","outer","proximity","utility_range","span","legs","sweep","targets",
-			"catch_limit","intercept","ward","life","capacity","vitality"]:
+			"catch_limit","intercept","ward","life","capacity","vitality","outbound","threshold"]:
 		return false
 	return _boundary(before,after,change,ids,balance)
 
@@ -151,6 +162,25 @@ static func _layout(s: Dictionary,change: Dictionary,step: int) -> Dictionary:
 			else:
 				for i in (step if change.field=="intercept" else 1):
 					shots.append({"at":4+6*i,"y":0.0,"loss":step if change.field=="catch_limit" else 8})
+		"threshold":
+			# Hold the number of incoming hits just below the previous
+			# arming cost. Require a real payment after the last one.
+			if catcher.is_empty() or step>catcher.each: return {}
+			var loss: int = mini(8,Graph.named(catcher.tests,"shot").max_hp)
+			foes = [Vector2(180,0)]
+			for i in step: shots.append({"at":4+i*6,"y":0.0,"loss":loss})
+		"outbound":
+			var x: float = band*b.path.speed/60.0+b.shape.get("radius",0)+16
+			if not Runtime.World.ARENA.grow(-16).has_point(center+Vector2(x,0)): return {}
+			foes = [Vector2(x,0)]
+		"seek_range":
+			# A foe on the firing line would be hit even without a lock.
+			# Put the target to one side of a fixed horizontal aim.
+			var at := Vector2(0,band)
+			if not Runtime.World.ARENA.grow(-16).has_point(center+at):
+				center.y = Runtime.World.ARENA.position.y+64
+			if not Runtime.World.ARENA.grow(-16).has_point(center+at): return {}
+			foes = [at]
 		"wall_gain","wall_legs":
 			# Shoot towards the near wall, let the initial target dodge,
 			# and put a second target just inside the new return range.
@@ -195,7 +225,7 @@ static func _layout(s: Dictionary,change: Dictionary,step: int) -> Dictionary:
 			for i in count:
 				foes.append(Vector2.from_angle(arc*(float(i)/maxi(1,count-1)-0.5))*84)
 		_: foes = [Vector2(band,0)]
-	return {"center":center,"foes":foes,"dodge":dodge,"slot":role.slot,"kind":u.get("kind",""),
+	return {"center":center,"foes":foes,"focus":Vector2(180,0) if change.field=="seek_range" else foes[0],"dodge":dodge,"slot":role.slot,"kind":u.get("kind",""),
 		"shots":shots,"late":late,"capacity":step if change.field=="capacity" else 0}
 
 static func _play(spell: Compiler.Compiled, layout: Dictionary, last: int, balance: Balance) -> Dictionary:
@@ -203,7 +233,7 @@ static func _play(spell: Compiler.Compiled, layout: Dictionary, last: int, balan
 	w.run_seed = Balance.SEEDS[0]
 	w.caster = layout.center
 	w.hp = 20
-	w.focus = w.caster+layout.foes[0]
+	w.focus = w.caster+layout.focus
 	for i in layout.foes.size():
 		w.add(i+1,w.caster+layout.foes[i],1000.0)
 	if layout.capacity:

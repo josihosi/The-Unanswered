@@ -3,7 +3,7 @@ extends RefCounted
 ## A signal is a cause, not a benefit. Follow its receiver through delayed
 ## jobs, child bodies, status schedules and the final, positive payments.
 var totals := {"operations":{}, "bodies":{}, "rules":{}, "payloads":{}, "signals":{},
-	"peak":{},"distinct":{},"ordinal":{},"doses":{},"first":{},"transfers":{}}
+	"peak":{},"distinct":{},"ordinal":{},"doses":{},"first":{},"transfers":{},"depth":{},"departures":{}}
 var _executions := {}
 var _groups := {}
 var _ticks := {}
@@ -32,7 +32,7 @@ func delivery(root: Dictionary, e: Dictionary, rid: int, tick: int, chosen: int)
 	if rid not in chain.rules: chain.rules.append(rid)
 	if e.has("signal_rule"):
 		chain.signals = chain.signals.duplicate()
-		chain.signals.append([e.signal_rule,e.type,rid,e.source])
+		chain.signals.append([e.signal_rule,e.type,rid,e.source,e.signal_depth])
 	return chain
 
 func created(b: Dictionary, e: Dictionary) -> void:
@@ -56,6 +56,12 @@ func event(tick: int, kind: String, item: Dictionary) -> void:
 			if item.cause!="strike": return
 			kind = "shield"
 			amount = item.amount
+		"depart":
+			if _instances.has(item.id):
+				var route: Dictionary = _instances[item.id]
+				route.trips = route.get("trips",0)+1
+				totals.departures[route.type] = maxi(totals.departures.get(route.type,0),route.trips)
+			return
 		"retrieve","exchange": amount = 1
 		"dash","recoil","glide","steer","grapple","evade","backtrack":
 			amount = item.from.distance_to(item.pos)
@@ -78,10 +84,18 @@ func _add(table: Dictionary, id: int, kind: String, amount: float) -> void:
 
 func paid(tick: int, chain: Dictionary, payload: int, kind: String, target: int, amount: float) -> void:
 	if chain.is_empty() or amount<=0: return
+	var key := "%d/%d/%d/%s"%[chain.rule,chain.type,payload,kind]
 	for stage in chain.markers:
 		var r: int = stage.key.x
 		if not stage.has("paid"):
 			stage.paid = true
+			# A timer or threshold may fire a child. Compare when the
+			# same firing actually helped, including later pulses.
+			if r!=chain.rule or stage.ordinal>1:
+				var route := "%d/0/%d/%s"%[r,stage.ordinal,key]
+				if not totals.first.has(route): totals.first[route] = {}
+				var action := Vector4i(_sample,chain.cast,chain.type,target)
+				if not totals.first[route].has(action): totals.first[route][action] = tick
 			var count: int = _executions.get(stage.key,0)+1
 			_executions[stage.key] = count
 			totals.peak[r] = maxi(count,totals.peak.get(r,0))
@@ -93,15 +107,14 @@ func paid(tick: int, chain: Dictionary, payload: int, kind: String, target: int,
 			group[target] = true
 			totals.distinct[r] = maxi(totals.distinct.get(r,0),group.size())
 	if kind=="burn":
-		var key := Vector4i(payload,chain.cast,chain.source,target)
-		_ticks[key] = _ticks.get(key,0)+1
-		totals.doses[payload] = maxi(_ticks[key],totals.doses.get(payload,0))
+		var dose := Vector4i(payload,chain.cast,chain.source,target)
+		_ticks[dose] = _ticks.get(dose,0)+1
+		totals.doses[payload] = maxi(_ticks[dose],totals.doses.get(payload,0))
 	for body in chain.bodies: _add(totals.bodies,body,kind,amount)
 	for rule in chain.rules: _add(totals.rules,rule,kind,amount)
 	if payload: _add(totals.payloads,payload,kind,amount)
 	# Rule and body IDs encode the branch. Preserve every functioning
 	# operation, without requiring a moving victim to be the same serial.
-	var key := "%d/%d/%d/%s"%[chain.rule,chain.type,payload,kind]
 	totals.operations[key] = totals.operations.get(key,0.0)+amount
 	if not chain.has("timed"):
 		chain.timed = true
@@ -111,6 +124,7 @@ func paid(tick: int, chain: Dictionary, payload: int, kind: String, target: int,
 		if not totals.first.has(key): totals.first[key] = {}
 		if not totals.first[key].has(mark): totals.first[key][mark] = tick
 	for hop in chain.signals:
+		totals.depth[hop[0]] = maxi(hop[4],totals.depth.get(hop[0],0))
 		if not totals.signals.has(hop[0]): totals.signals[hop[0]] = {}
 		var routes: Dictionary = totals.signals[hop[0]]
 		var route := "%d/%d/%s"%[hop[1],hop[2],key]

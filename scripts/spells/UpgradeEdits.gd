@@ -240,8 +240,22 @@ static func _rule(d: Dictionary, r: Dictionary, field: String) -> bool:
 		"hop": return _step(Graph.named(r.actions,"travel"),"delay",-1,6)
 		"relay":
 			var a := Graph.named(r.actions,"travel")
+			var previous: int = a.visits
 			if not _step(a,"hops",1,8): return false
-			a.visits = maxi(a.visits,a.hops+1)
+			a.visits = maxi(previous,a.hops+1)
+			if a.visits==previous: return true
+			# A third post cannot respond through a shared two-post
+			# allowance. Extend only listeners funded for every old
+			# visit, and only where another post could exist.
+			var kinds := Graph.arrival_types(d,r,a)
+			var supply := _supply(d)
+			for receiver in d.rules:
+				if receiver.event!="arrival" or receiver.source not in kinds or receiver.get("branch")!=r.get("branch"): continue
+				var copies: int = supply.get(receiver.source,0)
+				var count: int = receiver.repeat*receiver.select.get("limit",1)
+				var funded: int = previous*r.quota*count
+				if receiver.quota>=funded and copies*count>funded:
+					receiver.quota = maxi(receiver.quota,mini(copies*count,funded+r.quota*count))
 			return true
 		"network": return _step(r.select,"hops",1,8)
 		"acquire","burst": return _step(r.select,"radius",48 if field=="burst" else 40,480)
