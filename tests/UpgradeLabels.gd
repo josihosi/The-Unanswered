@@ -25,6 +25,9 @@ func _units() -> void:
 		var parts := Lines.scope(two,marked)
 		t.check(Ui.trigger("weapon_hit") in parts and Ui.lang("spends 1","меток 1") in parts,"gun and mark required "+lang)
 		var removed := Lines.differences(shared.data,marked_up)
+		for old in [pair,marked_up]:
+			var sentence := Lines.differences(shared.data,old).get_slice("\n",0)
+			t.check(sentence.ends_with(".") and not sentence.ends_with(".."),"single stop after replacement "+lang)
 		t.check(parts in removed and "9 → 10" in removed,"lost bonus reports actual dose and cause "+lang)
 		t.check("30%" in Lines.scope(one,shared) and Lines.term("stored") in Lines.scope(one,shared),"shared total on stored victim")
 		t.check(Ui.lang("half on bosses","на боссах вдвое слабее") in Lines.scope(slow,frost),"boss slow reduction")

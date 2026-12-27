@@ -876,7 +876,7 @@ static func differences(s: Dictionary, prior, replacing := true) -> String:
 		"Использует бесплатную привязку этого визита. Оружие останется.")
 	var old: Dictionary = prior.data
 	var lines := PackedStringArray()
-	if replacing: lines.append(say("Replaces ","Заменит ")+spell_name(old)+". "+summary(old)+".")
+	if replacing: lines.append(say("Replaces ","Заменит ")+spell_name(old)+". "+summary(old).trim_suffix(".")+".")
 	if old.trigger!=s.trigger: lines.append(Ui.trigger(old.trigger)+" → "+Ui.trigger(s.trigger))
 	if old.cooldown!=s.cooldown: lines.append(Ui.word("cadence")+" "+Ui.seconds(old.cooldown)+" → "+Ui.seconds(s.cooldown))
 	if old.bounds.damage!=s.bounds.damage:
