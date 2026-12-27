@@ -59,7 +59,9 @@ Fire rate affects ordinary guns. The card previews the gap between volleys
 with a target in range, in ticks at 60 per second. If the gap stays the same,
 the bonus can still help with a later purchase, merge or another rate bonus.
 Spell cooldown has its own card. Automatic healing respects the same rolling
-limit after an upgrade.
+limit after an upgrade. For a spell that only heals automatically, the game
+checks when each dose actually lands. It leaves out a shorter cooldown if
+you would fall behind on healing during its sustained injury test.
 
 A connected game lets you ask for magic in your own words. Try asking for an
 ally that catches one foe and leaves a lingering mist. You have 400 characters

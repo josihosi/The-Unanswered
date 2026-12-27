@@ -15,8 +15,47 @@ func _area(hp: int, action: String, gate: bool) -> Dictionary:
 	if gate: options.append({"kind":"only_if","on":"create","test":"half_hp"})
 	return V.piece("field","follow_owner",V.PASSIVE,{"aim":"radial","options":options})
 
+func _split(t,balance: Balance) -> void:
+	# A partial launch at tick 531 can beat the old endpoint and still
+	# leave the player short at the next real payment.
+	for row in [[4,2,6,false],[2,4,6,false],[4,2,30,false],[2,2,6,true]]:
+		var second := _area(row[1],"restore",false)
+		second.options.append({"kind":"delay","ticks":row[2]})
+		var plan := X.compose(_area(row[0],"restore",false),[V.child("on_cast",second)],[],"auto")
+		t.check(plan.ok,"two automatic doses")
+		if not plan.ok: continue
+		var d: Dictionary = plan.draft.duplicate(true)
+		d.cast.cooldown = 180
+		var base := Compiler.compile(d)
+		var edit := Compiler.compile(d,true,{},[CLOCK])
+		t.check(base.has("spell") and edit.has("spell") and edit.spell.data.cooldown==177,"legal shorter interval")
+		if not (base.has("spell") and edit.has("spell")): continue
+		var pair := balance.comparison(base.spell,edit.spell)
+		t.check(pair.ok and pair.result.has("cadence_check"),"observation of real credits")
+		if not pair.ok or not pair.result.has("cadence_check"): continue
+		var proof: Dictionary = pair.result.cadence_check
+		t.check(proof.ticks>540+row[2] and proof.first_advance==177,"include trailing payment and early payment")
+		if row[2]==6 and not row[3]:
+			t.check(pair.base.sustained.paid==18 and pair.result.sustained.paid==20 and
+				pair.result.sustained.area<pair.base.sustained.area and pair.result.healing>pair.base.healing and
+				pair.result.recovery_time<pair.base.recovery_time,"both old totals hid a real loss")
+		var deficit := -1 if row[3] else (180 if row[0]==4 else 180+int(row[2]))
+		t.check(proof.first_deficit==deficit and Draft._useful(CLOCK,pair.base,pair.result)==row[3],
+			"first shortfall decides the split dose "+str(row))
+		t.check(pair.result.id=="" and not balance.evaluate(edit.spell).has("cadence_check"),
+			"paired evidence is separate from ordinary approval")
+		var book := Book.new()
+		book.reset(1,6461)
+		book.earn_level(2)
+		book.enter(1)
+		var offer := book.issue(base.spell,1,balance.evaluate(base.spell))
+		t.check(not offer.is_empty() and book.bind(offer.id,1,false) and book.accept_choices(
+			Draft.generate(book.upgrade_context(),balance)) and book.choices.size()==3 and
+			book.choices.any(func(c):return c.change==CLOCK)==row[3],"actual earned cards "+str(row))
+
 func run(t):
 	var balance := Balance.new()
+	_split(t,balance)
 	for row in [[4,true,true,216,168,false],[8,true,false,264,264,false],
 			[4,true,false,244,248,true],[2,true,false,122,128,true],
 			[4,false,true,334,302,false],[4,true,true,152,156,true,"invoke"]]:

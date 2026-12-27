@@ -70,13 +70,13 @@ static func _useful(change: Dictionary, base: Dictionary, result: Dictionary) ->
 		"cadence":
 			if result.casts<=1: return false
 			if base.has("sustained"):
-				# More launches can consume the first of two staggered doses
-				# too soon. Require a gain in delivered HP or earlier access
-				# to the same HP. Never trade total healing for earlier credit.
-				if not result.has("sustained") or result.healing<base.healing or result.sustained.paid<base.sustained.paid:
-					return false
-				return result.healing>base.healing or result.sustained.paid>base.sustained.paid or \
-					result.recovery_time>base.recovery_time or result.sustained.area>base.sustained.area
+				# A quicker cast must never leave the injured hero behind on
+				# paid HP. Also retain total and time-weighted recovery in the
+				# ordinary encounters, where injury can be intermittent.
+				if not result.has("cadence_check") or result.cadence_check.first_deficit>=0: return false
+				if result.healing<base.healing or result.recovery_time<base.recovery_time: return false
+				return result.cadence_check.first_advance>=0 or result.healing>base.healing or \
+					result.recovery_time>base.recovery_time
 			return result.get("useful",0)+result.slow+result.control+result.displacement+ \
 				result.get("travel",0)+result.get("swaps",0)+result.get("retrieved",0)+result.get("blocked",0)>0
 		"damage","burn":

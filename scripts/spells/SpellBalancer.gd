@@ -291,7 +291,45 @@ func comparison(before: Compiler.Compiled, after: Compiler.Compiled) -> Dictiona
 	if not base.ok or token.requested(): return {"ok":false}
 	var trial := _evaluate(after,last,before.data.draw_key)
 	if not trial.ok: return {"ok":false}
+	if base.has("sustained") and before.data.cooldown!=after.data.cooldown:
+		if not trial.has("sustained"): return {"ok":false}
+		var aligned := _with_draw(after,before.data.draw_key) if trial.rolls!="" else after
+		var check := _cadence_check(before,aligned,last)
+		if check.has("code"): return {"ok":false}
+		# Keep comparison evidence separate from cached, bindable reports.
+		trial = C.freeze(trial.merged({"cadence_check":check,"id":""},true))
 	return {"ok":true,"base":base,"result":trial}
+
+static func _with_draw(spell: Compiler.Compiled, draw: String) -> Compiler.Compiled:
+	if draw==spell.data.draw_key: return spell
+	var data := spell.data.duplicate()
+	data.draw_key = draw
+	data.make_read_only()
+	return Compiler.Compiled.new(data)
+
+# Observe every payout prefix, including a full credit window after the
+# initial cast has resolved, two more complete periods of the slower clock
+# and the final delayed doses. A launch just before a cutoff can hide a
+# loss as soon as the old dose comes due. Do not reset the rolling ledger.
+func _cadence_check(before: Compiler.Compiled, after: Compiler.Compiled, last: int) -> Dictionary:
+	var period := maxi(Arena.RECOVERY_WINDOW,maxi(before.data.cooldown,after.data.cooldown))
+	var ticks := last + Arena.RECOVERY_WINDOW + 2*period + last + 1
+	var original := PackedFloat64Array()
+	var proposed := PackedFloat64Array()
+	original.resize(ticks)
+	proposed.resize(ticks)
+	var base := _sustained(before,original)
+	if base.has("code"): return base
+	var trial := _sustained(after,proposed)
+	if trial.has("code"): return trial
+	var advance := -1
+	var deficit := -1
+	for tick in ticks:
+		if proposed[tick]<original[tick]:
+			deficit = tick
+			break
+		if advance<0 and proposed[tick]>original[tick]: advance = tick
+	return {"ticks":ticks,"first_deficit":deficit,"first_advance":advance}
 
 static func _only_automatic_healing(data: Dictionary) -> bool:
 	if data.trigger!="auto": return false
@@ -302,7 +340,7 @@ static func _only_automatic_healing(data: Dictionary) -> bool:
 # Keep the same rolling ledger and real cast conditions as combat. Three
 # complete windows from 20/100 HP stay below half even at the healing cap.
 # The twelve ordinary encounters separately exercise changes in eligibility.
-func _sustained(spell: Compiler.Compiled) -> Dictionary:
+func _sustained(spell: Compiler.Compiled, curve := PackedFloat64Array()) -> Dictionary:
 	var w := Arena.new()
 	w.run_seed = SEEDS[0]
 	w.max_hp = 100.0
@@ -311,7 +349,11 @@ func _sustained(spell: Compiler.Compiled) -> Dictionary:
 	var rt := Runtime.new(spell,w)
 	var amount := 0.0
 	var area := 0.0
-	for tick in 3*Arena.RECOVERY_WINDOW:
+	var span := 3*Arena.RECOVERY_WINDOW
+	for tick in (span if curve.is_empty() else curve.size()):
+		# Maintain sustained injury in extended comparisons. Casts, queued
+		# doses, credit expiry and the source of random decisions continue.
+		if tick>0 and tick%span==0: w.hp = 20.0
 		if tick%24==0 and token.requested():
 			rt.stop()
 			return {"code":"CANCELLED"}
@@ -321,6 +363,7 @@ func _sustained(spell: Compiler.Compiled) -> Dictionary:
 			rt.stop()
 			return {"code":code}
 		amount = rt.stats.healing
+		if not curve.is_empty(): curve[tick] = amount
 		area += amount
 	rt.stop()
 	return {"paid":amount,"area":area}
@@ -332,11 +375,7 @@ func _evaluate(spell: Compiler.Compiled, last: int, draw: String) -> Dictionary:
 	var id := key(spell)
 	if variant: id = C.fingerprint([id,last,draw])
 	if cache.has(id): return cache[id]
-	if pair:
-		var data := spell.data.duplicate()
-		data.draw_key = draw
-		data.make_read_only()
-		spell = Compiler.Compiled.new(data)
+	if pair: spell = _with_draw(spell,draw)
 	var horizon := LENGTH + last + 1
 	var report := {"id":"" if variant else spell.data.mechanics,"version":VERSION,"ok":true,"samples":0,"layouts":[],
 		"horizon":horizon,"rolls":draw if random else "","direct":{},"periodic":{},"recovery_time":0.0,"arrival_time":0,
