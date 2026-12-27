@@ -10,8 +10,13 @@ var _ticks := {}
 var _instances := {}
 var _siblings := {}
 var _sample := 0
+var _durable := false
 
-func begin() -> void:
+# A fixed pack can demonstrate how many recipients one firing can reach.
+# An unconstrained fight can lose, replace or move enemies between trials.
+func begin(durable := true) -> void:
+	_durable = durable
+	if durable and not totals.has("recipients"): totals.recipients = {}
 	_sample += 1
 	_instances.clear()
 	_siblings.clear()
@@ -104,9 +109,17 @@ func paid(tick: int, chain: Dictionary, payload: int, kind: String, target: int,
 	if chain.is_empty() or amount<=0: return
 	var key := "%d/%d/%d/%s"%[chain.rule,chain.type,payload,kind]
 	if chain.clock:
-		# One positive application proves reachability. Status ticks, extra
-		# victims and overkill do not turn one ordinal into several.
-		totals.firings[chain.path+"="+key] = true
+		var route: String = chain.path+"="+key
+		totals.firings[route] = true
+		if _durable:
+			# Keep the recipient set on the original clock path through
+			# delayed or periodic payments. Extra installments on a single
+			# target don't prove that two targets could be paid.
+			var cast := Vector2i(_sample,chain.cast)
+			if not totals.recipients.has(cast): totals.recipients[cast] = {}
+			var routes: Dictionary = totals.recipients[cast]
+			if not routes.has(route): routes[route] = {}
+			routes[route][target] = true
 	for stage in chain.markers:
 		var r: int = stage.key.x
 		if not stage.has("paid"):
@@ -159,6 +172,12 @@ func paid(tick: int, chain: Dictionary, payload: int, kind: String, target: int,
 static func preserves_firings(before: Dictionary, after: Dictionary) -> bool:
 	for key in before.firings:
 		if not after.firings.has(key): return false
+	# Serial numbers identify duplicates within a trial. Across the pair
+	# compare capacities only, never require the same enemy to be nearest.
+	for cast in before.get("recipients",{}):
+		var offered: Dictionary = after.get("recipients",{}).get(cast,{})
+		for route in before.recipients[cast]:
+			if offered.get(route,{}).size()<before.recipients[cast][route].size(): return false
 	return true
 
 static func preserved(before: Dictionary, after: Dictionary, clocks := true) -> bool:

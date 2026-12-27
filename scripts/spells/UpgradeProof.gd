@@ -134,6 +134,39 @@ static func gain(before: Compiler.Compiled, after: Compiler.Compiled, change: Di
 		return false
 	return _boundary(before,after,change,ids,balance)
 
+# Keep the original single foe and trio. Also fill each distinct group
+# selected by the spell. A narrow mark can otherwise cover the whole
+# witness, masking the disappearance of the final target of a wider attack.
+# A near/connected selector is validated at 1..8. "other" may exclude its
+# triggering subject, so leave space for that subject as well.
+static func _packs(d: Dictionary) -> Array:
+	var packs := [[Vector2(100,0)],[Vector2(100,0),Vector2(100,36),Vector2(100,-36)]]
+	var widths := {}
+	var reach := INF
+	for r in d.rules:
+		var q: Dictionary = r.select
+		if q.kind=="near" and q.body==0:
+			reach = minf(reach,q.radius)
+			var size: int = q.limit+int(q.order in ["other","unvisited"])
+			widths[size] = true
+		elif q.kind=="connected": widths[q.limit+1] = true
+		elif q.kind=="endpoints": widths[2] = true
+	for packet in d.payloads:
+		if packet.share>0: widths[packet.neighbors+1] = true
+	for size in widths:
+		var pack := []
+		for i in size:
+			var lane := ceili(i/2.0)*(1 if i%2==1 else -1)
+			pack.append(Vector2(100,36*lane))
+		# Pull a close-range witness inside the smaller selector. Do
+		# not replace the original layouts or collapse enemies to one point.
+		var distance: float = pack.back().length()
+		if reach<distance:
+			for i in size: pack[i] *= (reach-1)/distance
+		elif size in [1,3]: continue
+		packs.append(pack)
+	return packs
+
 # The moving trials can leave a legal firing unobserved. Isolate the
 # clock on a durable target, with and without neighbors. Use the real
 # queue, including ties, expiry and delayed descendants. This check can
@@ -143,7 +176,9 @@ static func _keeps_schedule(before: Compiler.Compiled, after: Compiler.Compiled,
 	if not s.effective.rules.any(func(r):return r.event=="timer" or r.repeat>1): return true
 	var slot: int = Edits.binding(s,change).slot
 	var mode: String = s.choice.get("mode","")
-	var casts := slot if mode=="sequence" else 1
+	# A conditional tap may pay only on a later launch. Cover the joint
+	# period of the counter and branch rather than pooling successive casts.
+	var casts := Balance._cast_period(s)
 	var draw: int = Balance.SEEDS[0]
 	if mode=="seeded":
 		# Probe the edited branch under a real run seed. The comparison
@@ -157,8 +192,8 @@ static func _keeps_schedule(before: Compiler.Compiled, after: Compiler.Compiled,
 		"seed":draw,"casts":maxi(casts,1)}
 	var last := maxi(s.bounds.last,after.data.bounds.last)
 	var aligned := Balance._with_draw(after,s.draw_key)
-	for group in [false,true]:
-		if group: layout.foes.append_array([Vector2(100,36),Vector2(100,-36)])
+	for pack in _packs(s.effective):
+		layout.foes = pack
 		var a := _play(before,layout,last,balance)
 		if not a: return false
 		if a.firings.is_empty(): continue
@@ -275,7 +310,7 @@ static func _play(spell: Compiler.Compiled, layout: Dictionary, last: int, balan
 	elif layout.kind in ["retrieve","refill_barrier"]: w.materials[1] = w.focus
 	var rt := Runtime.new(spell,w)
 	rt.receipts = Trace.new()
-	rt.receipts.begin()
+	rt.receipts.begin(layout.has("casts"))
 	if layout.slot and spell.data.choice.get("mode")=="manual": rt.manual = layout.slot
 	var shots := []
 	var launches: int = layout.get("casts",1)

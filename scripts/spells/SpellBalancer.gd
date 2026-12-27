@@ -83,7 +83,9 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 	w.run_seed = seed_value
 	var runtime := Runtime.new(spell,w) if spell != null else null
 	if receipts:
-		receipts.begin()
+		# Moving encounters measure real benefit. Fixed packs in UpgradeProof
+		# check simultaneous capacity without penalizing earlier kills.
+		receipts.begin(false)
 		runtime.receipts = receipts
 	if runtime and spell.data.effective.bodies.size()<=4: runtime.monitor = Witness.new()
 	var n: int = {"lone":1,"pack":12,"line":7,"boss":5,"returns":4,"wounded":5}[layout]
