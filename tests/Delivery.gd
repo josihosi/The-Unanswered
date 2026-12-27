@@ -126,6 +126,108 @@ func _delivery() -> void:
 		if bill.has("rules"): t.check(bill.rules[1].pierces==0 and bill.rules[1].quota==3*each,"no phantom pierce")
 		_fire(d,3)
 
+func _add(channel: int, count := 1) -> Dictionary:
+	return {"kind":"add","amount":count,"channel":channel}
+
+func _spend(channel: int, amount: int, quota: int, target := F.SUBJECT) -> Dictionary:
+	return F.rule(1,"threshold",target,[{"kind":"consume","channel":channel,"amount":amount},F.apply()],
+		quota,{"each":quota,"tests":[{"kind":"amount","min":amount,"channel":channel}]})
+
+func _charges() -> void:
+	var seek := {"kind":"seek","speed":390,"turn":540,"reach":480}
+	var shot := F.mobile(F.SHOT,84,seek,{"shape":F.disk(15)})
+	var send := F.cast([F.make(1)])
+	# Gain, spend, cap, payment quota, actual payments and contributing contacts.
+	# The seventh touch can add a pip without buying another effect.
+	for row in [[1,1,1,7,7,7],[1,2,2,7,3,6],[1,2,2,1,1,2],[2,3,3,7,3,6],[2,3,4,7,4,6],[2,1,12,7,7,7]]:
+		for scope in ["victim","instance","root"]:
+			var add := F.rule(1,"contact",F.SUBJECT,[_add(1,row[0])],7,{"each":7})
+			var d := _source(shot,[send,add,_spend(1,row[1],row[3])])
+			d.channels = [F.channel("count",row[2],180,scope)]
+			var bill := _price(d,row[4]+2*row[5]-1,row[4])
+			if not bill.is_empty():
+				t.check(bill.rules[1].get("guided")==row[5] and bill.rules[1].pierces==row[5]-1 and
+					bill.rules[2].priced==row[4] and bill.reserved_damage==row[3],"spend "+scope+" "+str(row))
+			_fire(d,row[4])
+	# Identically scheduled listeners share the original impact. Different
+	# channels have independent budgets, even on the same shot.
+	for paired in [false,true]:
+		var add := F.rule(1,"stay",F.SUBJECT,[_add(1)],7,{"each":7})
+		var rules := [send,add,_spend(1,1,2)]
+		if paired:
+			add.actions.append(_add(2))
+		else:
+			rules.append(F.rule(1,"stay",F.SUBJECT,[_add(2)],7,{"each":7}))
+		rules.append(_spend(2,1,4))
+		var d := _source(shot,rules)
+		# Leave room for unspent pips after the first listener's quota runs out.
+		d.channels = [F.channel("count",7),F.channel("count",7)]
+		_price(d,13,6) # Four paid contacts. Two of them delivered both effects.
+		_fire(d,6)
+	# A second listener applying an effect directly must not pay for the
+	# same guided touch twice. It makes no difference which runs first.
+	for reverse in [false,true]:
+		var add := F.rule(1,"contact",F.SUBJECT,[_add(1)],7,{"each":7})
+		var hit := F.rule(1,"contact",F.SUBJECT,[F.apply()],7,{"each":7})
+		var d := _source(shot,[send,add if reverse else hit,hit if reverse else add,_spend(1,1,7)])
+		d.channels = [F.channel("count")]
+		_price(d,27,14)
+		_fire(d,14)
+	# A ranked carrier's charge keeps its subject. A counted hit is
+	# still only one acquisition, no matter how many rules saw it.
+	var straight := F.mobile(F.SHOT,84,{"kind":"line","speed":390},{"shape":F.disk(15)})
+	var aim := F.cast([F.make(1,{"heading":"strongest"})])
+	var strike := F.rule(1,"contact",F.SUBJECT,[_add(1)],7,{"each":7})
+	var ranked := _source(straight,[aim,strike,_spend(1,1,7)])
+	ranked.channels = [F.channel("count",1,180,"victim")]
+	_price(ranked,20,7)
+	_fire(ranked,7)
+	# One grant can power several delayed deliveries. The extra payment
+	# is paid as damage but does not require another contact.
+	var banked := _source(shot,[send,F.rule(1,"contact",F.SUBJECT,[_add(1,2)]),_spend(1,1,2)])
+	banked.channels = [F.channel("count",2)]
+	banked.rules[2].merge({"repeat":2,"gap":6},true)
+	_price(banked,3,2)
+	_fire(banked,2)
+	# The trigger can also launch a paying child. Its quota limits demand.
+	var grant := F.rule(1,"contact",F.SUBJECT,[_add(1)],7,{"each":7})
+	var release := _spend(1,1,7)
+	release.actions[1] = F.make(2,{"at":"target"})
+	var relay := _source(shot,[send,grant,release,F.rule(2,"spawn",F.near(48),[F.apply(),F.RETIRE],2)])
+	relay.channels = [F.channel("count")]
+	relay.bodies.append(F.mobile(F.SHOT,1,{"kind":"fixed"}))
+	_price(relay,5,2)
+	_fire(relay,2)
+	var mismatch := _source(shot,[send,grant,_spend(2,1,7)])
+	mismatch.channels = [F.channel("count"),F.channel("count")]
+	t.check(C.compile(mismatch).get("code")=="NO_PRODUCER","an unrelated channel cannot fund a threshold")
+
+func _charge_target() -> void:
+	# The first target dies on contact. Reusing the receipt must not hit
+	# a second foe. A deliberate ranked search can and pays for the query.
+	for fresh in [false,true]:
+		var shot := F.mobile(F.SHOT,36,{"kind":"seek","speed":390,"turn":540,"reach":480})
+		var add := F.rule(1,"contact",F.SUBJECT,[_add(1),F.apply()])
+		var spend := _spend(1,1,1,F.near(72,1,"strongest") if fresh else F.SUBJECT)
+		var d := _source(shot,[F.cast([F.make(1)]),add,spend])
+		d.channels = [F.channel("count")]
+		_price(d,4 if fresh else 3,2)
+		var c := C.compile(d)
+		t.check(c.has("spell"),"valid charge after a lethal contact")
+		if not c.has("spell"): continue
+		var w := W.new()
+		w.add(1,w.caster+Vector2.RIGHT*94,1)
+		w.add(2,w.caster+Vector2.RIGHT*110,20)
+		w.add(3,w.caster+Vector2.RIGHT*125,60)
+		var rt := R.new(c.spell,w)
+		var targets := []
+		for tick in c.bounds.last+2:
+			rt.step(tick==0)
+			for e in rt.events:
+				if e.kind=="payment": targets.append(e.target)
+		t.check(rt.fault=="" and targets==([1,3] if fresh else [1]),"reselect after a lethal hit "+str(targets))
+		rt.stop()
+
 func _receipts() -> void:
 	for level in [0,1,3]:
 		for repeat in [1,2]:
@@ -224,6 +326,8 @@ func run(runner):
 	_rank()
 	_inherited()
 	_delivery()
+	_charges()
+	_charge_target()
 	_receipts()
 	_saved()
 	_relays()

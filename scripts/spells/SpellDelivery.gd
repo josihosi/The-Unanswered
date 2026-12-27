@@ -26,6 +26,9 @@ var _streams := {}
 var _descendants := {}
 var _paid := {}
 var _paid_paths := {}
+var _spends := {}
+var _supply := {}
+var _sensor_receipts := {}
 var _slots := {}
 const RANK := 1
 const LONG := 2
@@ -137,6 +140,78 @@ static func surviving(r: Dictionary, index: int) -> int:
 		if a.kind=="retire" and a.ref==name: return copies-1
 	return copies
 
+# A count receipt keeps the producer's source and subject. The horizon
+# lists threshold listeners under the source body, so join the actual
+# add -> consume edges here, as in SpellGraph._validate_emissions. A
+# negative source is a payload streak or mark, never a count channel.
+func _charge_edges() -> void:
+	var deposits := {}
+	var receipts := {}
+	for token in parents:
+		var r: Dictionary = _d.rules[token%STRIDE-1]
+		for a in r.actions:
+			if a.kind!="add": continue
+			var key := Vector2i(r.get("branch",{}).get("slot",0),a.channel)
+			if not deposits.has(key): deposits[key] = {}
+			deposits[key][token] = deposits[key].get(token,0)+a.amount
+			receipts[token] = receipts.get(token,0)+1
+	for token in parents:
+		var r: Dictionary = _d.rules[token%STRIDE-1]
+		if r.source<0 or r.event!="threshold": continue
+		var spend := Graph.named(r.actions,"consume")
+		var slot: Dictionary = _d.channels[spend.channel-1]
+		var key := Vector2i(r.get("branch",{}).get("slot",0),spend.channel)
+		var inputs := {}
+		var isolated := true
+		var sensors := true
+		var burst: int = r.repeat*r.select.get("limit",2 if r.select.kind=="endpoints" else 1)
+		for parent in deposits.get(key,{}):
+			var giver: Dictionary = _d.rules[parent%STRIDE-1]
+			if giver.source!=r.source:
+				# A different body may top up a root or victim account but
+				# cannot emit this source's receipt or share its instance.
+				if slot.scope!="instance" or giver.source<0: isolated = false
+				continue
+			# Incomplete editor graphs can contain unvalidated feedback.
+			# Keep a conservative forward quota on chains and cross-generation accounts.
+			if giver.event=="threshold" or not Graph.named(giver.tests,"generation").is_empty() or \
+					parent-parent%STRIDE!=token-token%STRIDE: isolated = false
+			if giver.event not in SENSORS: sensors = false
+			var gain: int = mini(slot.cap,deposits[key][parent])
+			# Spending the whole bank discards overflow. Otherwise unused
+			# pips can contribute to the following payment.
+			var rate := Vector2i(gain,spend.amount)
+			if spend.amount==slot.cap: rate = Vector2i(1,C.ceil_div(spend.amount,gain))
+			inputs[parent] = rate
+			if not _spends.has(parent): _spends[parent] = {}
+			if not _spends[parent].has(key): _spends[parent][key] = {}
+			# A large deposit is not itself a second contact. A single
+			# receipt may, however, schedule several genuine deliveries.
+			rate.x = mini(rate.x,rate.y*receipts[parent]*burst)
+			_spends[parent][key][token] = rate
+		if inputs.is_empty(): continue
+		if sensors: _sensor_receipts[token] = true
+		# A single source of funds gives a strict bound, even when the
+		# spending rule's declared work quota is much larger. Do not
+		# assume a distribution of credit among independent producers.
+		if isolated and inputs.size()==1:
+			var giver: int = inputs.keys()[0]
+			_supply[token] = Vector3i(giver,inputs[giver].x,inputs[giver].y)
+
+# Work backwards from reachable spending. Separate banks advanced by the
+# same commit share its acquisition. Readers of one bank consume distinct
+# credit. The final unspent remainder buys no extra payment.
+func _charge_demand(token: int) -> int:
+	var due := 0
+	for bank in _spends.get(token,{}).values():
+		var used := 0
+		for child in bank:
+			var rate: Vector2i = bank[child]
+			var payments := _demand(child)
+			used += C.ceil_div(payments*rate.y,rate.x)
+		due = maxi(due,used)
+	return due
+
 # Walk the unrolled graph backwards. A parent delivery that feeds two
 # effects buys its acquisition once. Children pay for their own selections
 # and magnitudes. A tight child quota can reduce the parent's paid uses.
@@ -144,6 +219,9 @@ func _demand(token: int) -> int:
 	if _paid_paths.has(token): return _paid_paths[token]
 	var r: Dictionary = _d.rules[token%STRIDE-1]
 	var fired: int = _memo[token].x
+	# A generation-limited feedback loop may revisit this channel.
+	# Charge the full reachable count if the demand is still pending.
+	_paid_paths[token] = fired
 	var due := 0
 	for i in r.actions.size():
 		var a: Dictionary = r.actions[i]
@@ -154,6 +232,7 @@ func _demand(token: int) -> int:
 		for child in _descendants.get(token,{}):
 			if _d.rules[child%STRIDE-1].source==a.body: due += _demand(child)
 		if due>=fired: break
+	if due<fired and _spends.has(token): due = maxi(due,_charge_demand(token))
 	_paid_paths[token] = mini(fired,due)
 	return _paid_paths[token]
 
@@ -310,6 +389,11 @@ func _paths(token: int) -> Vector2i:
 	var r: Dictionary = _d.rules[token%STRIDE-1]
 	var selects: int = r.select.get("limit",2 if r.select.kind=="endpoints" else 1)
 	var maximum: int = r.quota
+	if _supply.has(token):
+		var grant: Vector3i = _supply[token]
+		var credits := _paths(grant.x).x*grant.y
+		@warning_ignore("integer_division")
+		maximum = mini(maximum,credits/grant.z)
 	var result := Vector2i.ZERO
 	var directions := 0
 	if r.source in [0,100]:
@@ -351,13 +435,18 @@ func _paths(token: int) -> Vector2i:
 		result.x = mini(maximum,result.x*multiplicity)
 		result.y = mini(result.x,result.y*multiplicity)
 		_directions[token] = mini(result.x,directions*multiplicity)
+	# A payment follows the contact. Only an explicit new target
+	# acquisition on the spending rule can charge rank a second time.
+	if _sensor_receipts.has(token): result.y = 0
 	if _selection(token%STRIDE)&RANK: result.y = result.x
 	_memo[token] = result
 	return result
 
 func count(d: Dictionary) -> Dictionary:
 	_d = d
-	if not d.channels.is_empty(): _stored_acquisitions()
+	if not d.channels.is_empty():
+		_stored_acquisitions()
+		if d.channels.any(func(c):return c.type=="count"): _charge_edges()
 	for r in d.rules:
 		if not Graph.named(r.actions,"anchor").is_empty(): _moved_frames[r.source] = true
 	var output := {}
