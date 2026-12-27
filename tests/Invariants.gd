@@ -111,6 +111,7 @@ func _authority(t) -> void:
 	t.check(offer.is_read_only() and c.spell.data.effective.rules[1].actions.is_read_only(),"deeply immutable quote and graph")
 	t.check(not book.bind(offer.id,2,false) and not book.bind("other",1,false),"forged and stale quote")
 	book.close()
+	t.check(book.earn_level(2),"a real level funds a hand")
 	book.enter(4)
 	t.check(not book.bind(offer.id,1,false),"earlier visit cannot bind")
 	book.keep()

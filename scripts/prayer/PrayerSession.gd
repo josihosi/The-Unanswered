@@ -1368,6 +1368,11 @@ func _upgrades() -> void:
 	_new_intent()
 	notice = ""
 	var context := book.upgrade_context()
+	if context.is_empty():
+		phase = "settled"
+		changed.emit()
+		focus_requested.emit("next")
+		return
 	if book.equipped==null:
 		book.accept_choices(Upgrades.ordinary(context))
 		phase = "choosing"
@@ -1381,15 +1386,12 @@ func _upgrades() -> void:
 
 func choose(id: String, stats: Dictionary) -> bool:
 	if not _current() or phase!="choosing" or not book.choose(id,stats): return false
-	phase = "settled"
-	changed.emit()
-	focus_requested.emit("next")
+	_upgrades()
 	return true
 
-func skip() -> bool:
-	if not _current() or phase not in ["upgrading","choosing"] or not book.skip(): return false
-	_invalidate()
-	phase = "settled"
-	changed.emit()
-	focus_requested.emit("next")
+func skip(ticket := {}) -> bool:
+	if not _current() or phase not in ["upgrading","choosing"]: return false
+	if not ticket.is_empty() and ticket!=_make_ticket(): return false
+	if not book.skip(book.next_level()): return false
+	_upgrades()
 	return true

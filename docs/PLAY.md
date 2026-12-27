@@ -34,13 +34,20 @@ with `chmod +x TheUnanswered.x86_64`. The game uses OpenGL Compatibility.
 | Shop | F1, F2, F3, F4 | Weapons, training, relics, prayer |
 | Pray | Ctrl+Enter | Send the current message |
 | Pray | Esc | Cancel a request or a replacement confirmation. When idle, go back to the shop |
-| Shop | Ctrl+N | Go to the next wave. Any pending request and unclaimed upgrade are lost |
+| Shop | Ctrl+N | Go to the next wave. Cancel the pending request and forfeit any remaining choices |
 
 ## At the moon's altar
 
-Prayer is optional. On the first visit you can always select **Pass & upgrade**.
-Pick one of three free improvements, then make purchases in any tab. Keep an eye on
-the six weapon slots. Combining identical weapon tiers can free a slot.
+Each level grants 5 maximum HP and restores up to 10 HP immediately. You also
+earn one upgrade choice for the next shop. Look for the count on **Pray**.
+Prayer is optional. Pass, keep your spell or accept a new one to spend this
+visit's choices. Without a level you can still bind a spell and make purchases.
+
+Pick one of three improvements or skip that level. If you earned several, the
+next hand reflects your previous choice. Upgrades to your character last for
+the run. Spell upgrades belong to the spell you chose for this visit and leave
+with it when you replace it. You can switch tabs to shop between picks.
+Combining identical weapon tiers can free a slot.
 
 A connected game lets you ask for magic in your own words. Try asking for an
 ally that catches one foe and leaves a lingering mist. You have 400 characters

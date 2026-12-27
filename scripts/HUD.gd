@@ -119,6 +119,8 @@ func update_hud(time_left: float) -> void:
 	xp_bar.max_value = s.xp_next
 	xp_bar.value = s.xp
 	level_label.text = Ui.word("lv") % int(s.level)
+	if GameManager.book.pending()>0: level_label.text += "  +"+str(GameManager.book.pending())
+	level_label.tooltip_text = Ui.lang("Level picks at the next shop · %d","Выборов в следующем магазине · %d")%GameManager.book.pending()
 	mats_label.text = Ui.word("wallet") % int(s.materials)
 	wave_label.text = Ui.word("wave") % GameManager.wave
 	timer_label.text = "%02d:%02d" % [floori(ceili(time_left)/60.0),ceili(time_left)%60]

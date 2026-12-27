@@ -575,7 +575,7 @@ func _shop() -> bool:
 		if not await _replace(): return false
 	elif visits in [2,5,10,15,18]:
 		panel.pass_btn.pressed.emit()
-	if session.phase in ["upgrading","choosing"]:
+	while session.phase in ["upgrading","choosing"]:
 		var deadline := Time.get_ticks_msec()+60000
 		while session.phase=="upgrading" and Time.get_ticks_msec()<deadline:
 			if DisplayServer.get_name()=="headless": OS.delay_msec(6)
@@ -592,7 +592,9 @@ func _shop() -> bool:
 			await get_tree().process_frame
 			await _frame("upgrade-"+str(visits))
 			await _still("upgrades",3.9)
-		if not _click("Choose"+str(pick)) or session.phase!="settled": return false
+		var left: int = game.book.pending()
+		if not _click("Choose"+str(pick)) or game.book.pending()!=left-1: return false
+		if (session.phase=="settled")!=(left==1): return false
 		_note("UPGRADE visit=%d field=%s before=%d after=%d"%[visits,selected.change.field,was,game.book.equipped.data.bounds.power])
 		if visits==1 and not open_prayer and selected.change.id<0: return false
 	if not live and visits==5:

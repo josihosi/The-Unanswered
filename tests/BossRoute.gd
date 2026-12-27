@@ -57,7 +57,7 @@ func _visit(wm, kind: String) -> bool:
 			"solo": speaker.script_calls = W.example()
 		await _submit("Give me a spell for the coming wave")
 		if not await _await_offer(kind): return false
-		t.check(s.bind(false) and s.skip(),kind+" equip")
+		t.check(s.bind(false) and s.phase=="settled" and not s.skip(),kind+" equip")
 		await _frame()
 		t.check(("Spell only" if kind=="solo" else "Borrowed pistol") in shop.hint.text,kind+" refresh after binding")
 		_layout(kind+" unarmed")

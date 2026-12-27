@@ -16,10 +16,10 @@ extract the archive and launch `TheUnanswered.x86_64` beside its PCK. See
 [the player guide](docs/PLAY.md) for controls, prayer, privacy and API setup.
 
 Use WASD or the arrows to move. Weapons fire automatically. After the first wave,
-press **F4** in the shop. **Pass & upgrade** works offline. With authorized API
+press **F4** in the shop. Each level earns a choice you can spend offline. With authorized API
 access, **Enable Luna** lets you send a prayer. Ask what should appear, how it
 should move, and what should trigger its effect. Read the offer, counter it if
-needed, choose **Accept spell** and take a free improvement. Press **Ctrl+N**
+needed, choose **Accept spell** and spend any earned picks. Press **Ctrl+N**
 to continue. A clarification keeps the accepted parts of the draft. Suggested
 answers stay editable until the player presses **Send**.
 Invoke a manual cast with **Q**. Use **E** to switch modes on two-mode spells.
@@ -165,8 +165,9 @@ Pause with **Esc**.
   Palette and pose are independent of collisions and damage. `SpellView.gd` reads
   combat events to draw cast cues. The renderer cannot award an effect.
 * `Grimoire.gd` owns the run's binding, prior launch and upgrade choices. It
-  checks the quoted version again at commit. Each shop visit offers at most one
-  free upgrade. Going offline preserves the current run's equipped spell.
+  checks the quoted version again at commit. Each XP threshold earns one
+  pick. Settle the binding first, then spend these in order at the next shop.
+  Going offline preserves the current run's equipped spell.
 
 ## Reproduce the Linux build
 

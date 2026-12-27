@@ -97,7 +97,7 @@ func _active_leaves() -> bool:
 	if session.phase!="offered": return false
 	var offer: Dictionary = session.current_offer()
 	t.check(offer.report.get("adjusted_by")=="ACTIVE_ROLE" and offer.spell.data.style.fit=="approximate" and offer.quote.damage==0,"the visible tradeoff and no damage survive simulation")
-	t.check(session.bind(false) and session.skip(),"bind corrected offer")
+	t.check(session.bind(false) and session.phase=="settled" and not session.skip(),"bind corrected offer")
 	t.main.shop.continue_btn.pressed.emit()
 	t.main.wave_manager.set_physics_process(false)
 	a.rt = t.main.wave_manager.magic

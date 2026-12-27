@@ -265,6 +265,7 @@ func _replace() -> bool:
 	var history: Dictionary = book.history
 	t.check(not history.is_empty(),"manual keyboard cast left an actual launch")
 	t.check(main.hud.meter.visible and main.hud.emblem.texture!=null and main.hud.meter.value<300,"spell HUD")
+	game.add_xp(game.player_stats.xp_next-game.player_stats.xp)
 	main._on_wave_ended()
 	surface = prayer.audience
 	await _key(KEY_F4)
@@ -328,6 +329,8 @@ func _new_visit(allowance: int) -> void:
 	speaker.request_limit = allowance
 	speaker.pretty_echo = true
 	s.configure(speaker)
+	# These UI controls exercise a real earned hand at the break.
+	game.add_xp(game.player_stats.xp_next-game.player_stats.xp)
 	main._on_wave_ended()
 	await _frame()
 	surface = prayer.audience
@@ -486,6 +489,7 @@ func run(runner):
 	seed(1)
 	await _reset_scene()
 	game.player_stats.materials = 1000
+	game.add_xp(game.player_stats.xp_next)
 	main._on_wave_ended()
 	await _frame()
 	surface = prayer.audience
@@ -520,6 +524,7 @@ func run(runner):
 	await _reset_scene()
 	t.check(book.upgrades.is_empty() and book.history.is_empty() and book.equipped==null,"restart clears history")
 	s.enable(false)
+	game.add_xp(game.player_stats.xp_next)
 	main._on_wave_ended()
 	await _frame()
 	_layout("Russian offline")

@@ -18,6 +18,12 @@ var revision := 0
 var open := false
 var settled := false
 var chosen := ""
+# One run-owned credit per XP threshold. The player settles the binding
+# first, then spends the queue on that binding or on their run stats.
+# The next level number is a nonce even when two skips leave no history.
+var earned := 0
+var skipped := 0
+var expired := 0
 var _offers := {}
 var _solo_id := ""
 var _solo_hit := false
@@ -35,7 +41,23 @@ func reset(id: int, seed_value: int) -> void:
 	last_wave = {}
 	copy_source = {}
 	upgrades = []
+	earned = 0
+	skipped = 0
+	expired = 0
+	settled = false
+	chosen = ""
 	revision = 0
+
+func earn_level(level: int) -> bool:
+	if run<0 or open or level!=earned+2: return false
+	earned += 1
+	return true
+
+func pending() -> int:
+	return earned-upgrades.size()-skipped-expired
+
+func next_level() -> int:
+	return earned-pending()+2 if pending()>0 else 0
 
 func enter(id: int) -> void:
 	if id <= visit: return
@@ -46,6 +68,9 @@ func enter(id: int) -> void:
 	chosen = ""
 
 func close() -> void:
+	# Continue forfeits only this visit's outstanding picks. Opening the
+	# shop after combat also calls close(), before the visit is open.
+	if open: expired += pending()
 	open = false
 	_offers.clear()
 	choices = []
@@ -91,7 +116,7 @@ func witness(launch: Dictionary, compiled: Compiler.Compiled) -> void:
 	history = C.freeze({"id": id, "aim": launch.aim, "spell": equipped})
 
 func _stamp() -> Array:
-	return [run, visit, revision, identity(), history.get("id", ""), C.VERSION, C.RULES]
+	return [run, visit, revision, identity(), history.get("id", ""), C.VERSION, C.RULES, next_level()]
 
 func issue(spell: Compiler.Compiled, edit: int, report: Dictionary) -> Dictionary:
 	if not open or settled or report.get("id") != spell.data.mechanics: return {}
@@ -125,18 +150,19 @@ func bind(id: String, edit: int, replace: bool) -> bool:
 func keep() -> bool:
 	if not open or settled: return false
 	settled = true
+	if not pending(): chosen = "none"
 	_offers.clear()
 	return true
 
 const Draft := preload("res://scripts/spells/UpgradeDraft.gd")
 
 func upgrade_context() -> Dictionary:
-	if not open or not settled or chosen != "": return {}
-	return {"stamp":_stamp(),"seed_value":run_seed,"visit":visit,"spell":equipped,
+	if not open or not settled or chosen != "" or pending()<=0: return {}
+	return {"stamp":_stamp(),"level":next_level(),"seed_value":run_seed,"visit":visit,"spell":equipped,
 		"prior":copy_source,"upgrades":upgrades.duplicate(true)}
 
 func accept_choices(result: Dictionary) -> bool:
-	if not open or not settled or chosen!="" or not choices.is_empty() or result.get("stamp",[])!=_stamp(): return false
+	if not open or not settled or chosen!="" or pending()<=0 or not choices.is_empty() or result.get("stamp",[])!=_stamp(): return false
 	if result.get("choices",[]).size()!=3: return false
 	var seen := {}
 	for card in result.choices:
@@ -147,7 +173,7 @@ func accept_choices(result: Dictionary) -> bool:
 	return true
 
 func choose(id: String, stats: Dictionary) -> bool:
-	if not open or not settled or chosen!="" or choices.size()!=3: return false
+	if not open or not settled or chosen!="" or pending()<=0 or choices.size()!=3: return false
 	for card in choices:
 		if id != card.id or card.stamp != _stamp(): continue
 		var change: Dictionary = card.change
@@ -167,11 +193,16 @@ func choose(id: String, stats: Dictionary) -> bool:
 			equipped = check.spell
 			revision += 1
 		upgrades.append(change.duplicate())
-		chosen = id
+		_finish_pick(id)
 		return true
 	return false
 
-func skip() -> bool:
-	if not open or not settled or chosen!="": return false
-	chosen = "skip"
+func _finish_pick(id: String) -> void:
+	choices = []
+	chosen = id if pending()==0 else ""
+
+func skip(level: int) -> bool:
+	if not open or not settled or chosen!="" or level<=0 or level!=next_level(): return false
+	skipped += 1
+	_finish_pick("skip")
 	return true

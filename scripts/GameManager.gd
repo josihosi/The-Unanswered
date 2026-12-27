@@ -405,10 +405,12 @@ func get_spawn_interval() -> float:
 	return maxf(0.3, 1.2 - float(wave) * 0.04)
 
 func add_xp(amount: int) -> void:
+	if game_state!="fight" or amount<=0: return
 	player_stats["xp"] += amount
 	while player_stats["xp"] >= player_stats["xp_next"]:
 		player_stats["xp"] -= player_stats["xp_next"]
 		player_stats["level"] += 1
+		book.earn_level(player_stats["level"])
 		player_stats["xp_next"] = int(float(player_stats["xp_next"]) * 1.4)
 		player_stats["max_hp"] = int(player_stats["max_hp"]) + 5
 		player_stats["hp"] = minf(float(player_stats["hp"]) + 10.0, float(player_stats["max_hp"]))

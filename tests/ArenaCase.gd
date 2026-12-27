@@ -67,7 +67,7 @@ func begin(label: String, request: Dictionary, preserve := false) -> bool:
 	t.check(local.valid_request and offer.report.samples==12 and local.script_calls.is_empty() and
 		local.last_feedback.get("simulation",{}).get("ok",false) and session.repairs==0,label+" serial quote and 12 comparisons")
 	if t.has_method("preview"): await t.preview(self)
-	if not session.bind(preserve) or not session.skip():
+	if not session.bind(preserve) or (session.phase!="settled" and not session.skip()):
 		t.check(false,label+" bind")
 		return false
 	print("QUOTE ",label," points=",offer.quote.power,"/",offer.quote.budget," horizon=",offer.quote.last,

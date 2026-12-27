@@ -289,7 +289,8 @@ func _refresh_footer() -> void:
 	var active: bool = prayer.can_cancel()
 	var praying := _current_tab=="pray"
 	cancel_btn.disabled = not active and not praying
-	var open: bool = GameManager.book.chosen==""
+	var remaining := GameManager.book.pending()
+	var open := remaining>0
 	prayer.pass_btn.visible = praying and not GameManager.book.settled and not active
 	cancel_btn.text = Ui.lang("Back to shop","В магазин") if praying and not active else Ui.word("cancel")+"   Esc"
 	cancel_btn.tooltip_text = "Esc"
@@ -300,19 +301,21 @@ func _refresh_footer() -> void:
 	var index := TABS.find(_current_tab)
 	for i in TABS.size():
 		var label := Ui.word(CAPTIONS[i])
-		if i==3 and open: label = "•  "+label
+		if i==3 and open: label += "  +"+str(remaining)
 		tabs[i].text = label+"    F"+str(i+1)
 		Ui.decor(tabs[i],"selected" if index==i else "normal")
+	var warning := Ui.lang("Next wave skips your pick.","Переход отменит выбор.") if remaining==1 else Ui.lang("Next wave skips all %d picks.","Переход отменит все улучшения (%d).")%remaining
+	if open: continue_btn.tooltip_text += "\n"+warning
 	if praying:
 		hint.text = ""
-		if open:
-			continue_btn.tooltip_text += Ui.lang("   Skips the free upgrade","   Без бесплатного улучшения")
-	elif active:
-		hint.text = Ui.lang("Next wave cancels this request and skips the upgrade.","Следующая волна отменит запрос и пропустит улучшение.") if prayer.waiting() else Ui.lang("Cancel closes the confirmation. Next wave skips the upgrade.","Отмена закроет подтверждение. Следующая волна пропустит улучшение.")
+	elif active and prayer.waiting():
+		hint.text = Ui.lang("Next wave cancels the request.","Переход отменит запрос.")+(" "+warning if open else "")
 	elif open:
-		hint.text = Ui.lang("A free upgrade is available in Pray. Next wave skips it.","В «Молитве» доступно бесплатное улучшение. Следующая волна пропустит его.")
-	else:
+		hint.text = Ui.lang("Earned picks in Pray. ","Улучшения в «Молитве». ")+warning
+	elif GameManager.book.chosen not in ["","none"]:
 		hint.text = Ui.lang("Your choice is saved for this run.","Выбор сохранён до конца игры.")
+	else:
+		hint.text = Ui.lang("Level up to earn your next upgrade.","Новый уровень даст выбор улучшения.")
 
 	if GameManager.player_weapons.is_empty():
 		var boss: bool = GameManager.wave+1 in prayer.session.Waves.BOSS_WAVES

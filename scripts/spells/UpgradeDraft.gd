@@ -1,5 +1,5 @@
 extends RefCounted
-## Deterministic per-visit sampling. A different palette, timing of the network
+## Deterministic sampling for one earned level. A different palette, timing of the network
 ## exchange, or purchase in the store must never change this shuffle.
 const C := preload("res://scripts/spells/SpellContract.gd")
 const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
@@ -80,6 +80,7 @@ static func _unused_radius(s: Dictionary, change: Dictionary) -> bool:
 	return true
 
 static func generate(context: Dictionary, balance: Balance) -> Dictionary:
+	if context.is_empty(): return {}
 	var spell: Compiler.Compiled = context.spell
 	var rng := RandomNumberGenerator.new()
 	var salt := C.fingerprint([context.seed_value,context.visit,context.upgrades,C.DRAW_DOMAIN,
@@ -109,7 +110,7 @@ static func generate(context: Dictionary, balance: Balance) -> Dictionary:
 	return _complete(context,choices,available)
 
 static func ordinary(context: Dictionary) -> Dictionary:
-	return _complete(context,[],GENERAL)
+	return {} if context.is_empty() else _complete(context,[],GENERAL)
 
 static func _complete(context: Dictionary, choices: Array, available: Array) -> Dictionary:
 	for field in available:

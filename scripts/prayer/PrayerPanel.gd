@@ -278,7 +278,10 @@ func _refresh() -> void:
 	editor.visible = _composer.visible
 	send_btn.visible = _composer.visible
 	pass_btn.disabled = not can_edit
-	pass_btn.text = Ui.sentence("pass" if session.book.equipped==null else "keep")
+	if session.book.pending()>0:
+		pass_btn.text = Ui.sentence("pass" if session.book.equipped==null else "keep")+" ×"+str(session.book.pending())
+	else:
+		pass_btn.text = Ui.lang("Pass","Пропустить") if session.book.equipped==null else Ui.lang("Keep spell","Оставить своё")
 	if session.phase=="failed" and session.mode!="continue" and session.notice not in ["ALLOWANCE","STALE"] and editor.text=="":
 		editor.text = session.retry_text()
 		editor.set_caret_column(editor.text.length())
@@ -311,7 +314,9 @@ func _redraw_audience() -> void:
 			if session.provider.capabilities().configured:
 				Ui.label(audience,Lines.greeting(),24,INK,true)
 			else:
-				Ui.label(audience,Ui.lang("You can still take a free upgrade.","Ты можешь взять бесплатное улучшение."),22,INK,true)
+				var welcome := Ui.lang("Level up in battle to earn upgrades.","Повышай уровень в бою, чтобы получать улучшения.")
+				if session.book.pending()>0: welcome = Ui.lang("You can spend your level picks offline.","Улучшения за уровни доступны и без сети.")
+				Ui.label(audience,welcome,22,INK,true)
 				Ui.label(audience,Ui.lang("Connect OpenAI outside the game to send a prayer.","Чтобы отправить молитву, настрой OpenAI вне игры."),17,FAINT,true)
 		for entry in _messages: _bubble(entry[0],entry[1])
 		if session.notice!="" and session.phase!="declined":
@@ -423,6 +428,8 @@ func _card(s: Dictionary, proposal: bool) -> void:
 		Ui.label(column,Lines.replacement(session.book.equipped.data),16,Ui.WARN,true)
 		if confirm_id!="":
 			Ui.label(column,Lines.differences(s,session.book.equipped),15,INK,true)
+			if session.book.pending()>0:
+				Ui.label(column,Ui.lang("Level picks with this spell · %d","Выборов для нового заклинания · %d")%session.book.pending(),15,AMBER,true)
 	var actions := Ui.row(column,8)
 	var more := Ui.button(actions,"Timeline",Ui.lang("Hide details","Скрыть") if expanded else Ui.lang("Details","Подробнее"),_expand,"quiet",16)
 	if proposal and confirm_id=="":
@@ -531,7 +538,10 @@ func _upgrade_view() -> void:
 	var phase := session.phase
 	audience.alignment = BoxContainer.ALIGNMENT_CENTER
 	var heading := Ui.sentence(phase)
-	if phase=="upgrading": heading = Ui.lang("One moment…","Мгновение…")
+	if phase!="settled":
+		var left: int = session.book.pending()
+		heading = Ui.lang("Level %d   ·   %d left","Уровень %d   ·   Осталось %d")%[session.book.next_level(),left]
+		heading += "   ·   "+(Ui.lang("Checking…","Проверяем…") if phase=="upgrading" else Ui.lang("Choose one","Выбери одно"))
 	Ui.label(audience,heading,22,AMBER,true)
 	if phase=="choosing":
 		for i in session.book.choices.size():
@@ -549,14 +559,14 @@ func _upgrade_view() -> void:
 			if i==0: _focus_fallback = choose
 			if i<2: _separator(audience)
 	if phase!="settled":
-		var skip := Ui.button(audience,"Skip",Ui.sentence("skip"),_skip,"quiet",16)
+		var skip := Ui.button(audience,"Skip",Ui.sentence("skip"),_skip.bind(session._make_ticket()),"quiet",16)
 		skip.size_flags_horizontal = SIZE_SHRINK_BEGIN
 		if _focus_fallback==null: _focus_fallback = skip
 	elif session.book.equipped!=null:
 		_card(session.book.equipped.data,false)
 	else:
 		Ui.label(audience,Ui.word("spell_idle"),16,FAINT)
-		if session.book.chosen!="skip" and not session.book.upgrades.is_empty():
+		if session.book.chosen not in ["none","skip"] and not session.book.upgrades.is_empty():
 			Ui.label(audience,Ui.word(session.book.upgrades.back().field)+" +2",18,AMBER)
 
 func refresh_numbers() -> void:
@@ -567,8 +577,8 @@ func _pick(id: String) -> void:
 		committed.emit()
 		AudioBus.play("buy")
 
-func _skip() -> void:
-	if session.skip(): committed.emit()
+func _skip(ticket: Dictionary) -> void:
+	if session.skip(ticket): committed.emit()
 
 func focus_default() -> void:
 	if session.book.settled: focus_place("upgrade")
