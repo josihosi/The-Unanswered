@@ -45,15 +45,28 @@ visit's choices. Without a level you can still bind a spell and make purchases.
 
 Pick one of three improvements or skip that level. If you earned several, the
 next hand reflects your previous choice. Upgrades to your character last for
-the run. Spell upgrades belong to the spell you chose for this visit and leave
-with it when you replace it. You can switch tabs to shop between picks.
-Combining identical weapon tiers can free a slot.
+the run. Replacing a spell removes its upgrades. Press **Tab** or **Shift+Tab**
+to leave the prayer editor without sending your draft. Select **Keep & upgrade**
+to improve the spell you already have. You can switch tabs to shop between
+picks without redrawing your hand. Combining identical weapon tiers can free a slot.
+
+A helper can gain another shot, your sword can swing in a wider arc, and a
+returning bolt can fly farther before turning back. One choice pays for the
+whole change. A third shot also needs enough hits left for it to land.
+You may see another chance to improve a favorite part alongside new choices.
+If the spell has run out of useful changes that fit, you can still improve
+your character or skip.
 
 Damage shows HP on a full hit, including any required marks. A shared hit
 divides that total among its recipients. Damage per dose changes the amount
 on each scheduled tick of fire or poison. It keeps the same timing. A larger
-area can reach more targets. An upgrade to a spell with alternating looks
-applies to every look. On a spell with different modes, check the letter.
+burst can reach farther from the impact. Contact radius changes the edge that
+touches enemies. A wider bolt may hit earlier and move the burst. A helper's
+orbit is the path it follows. Its target search controls how far it can look
+for an enemy. The small edge around a moving spell stays visible with reduced
+motion. An upgrade to a spell with alternating looks applies to every look.
+On a spell with different modes, check the letter. The panel shows the last
+choice once you've spent your credits.
 
 Fire rate affects ordinary guns. The card previews the gap between volleys
 with a target in range, in ticks at 60 per second. If the gap stays the same,

@@ -174,6 +174,26 @@ the original design came from a live or scripted run. The two tick numbers
 select a half-open interval within wave two, up to 540 ticks. For continuous
 play with game audio, see the Movie Maker instructions in the README.
 
+## Replaying earned choices
+
+The hand generator uses `earned-7.0`. An archived prayer is still a source
+design, but a replay using a different hand policy can select a different
+operation. Keep the old hand and original assertion when comparing journals.
+For a changed pick, record the chosen part, branch, price and new identity
+separately. Compare its playback at two frame rates.
+
+```bash
+tools/test.sh -- UpgradeClock UpgradeHands UpgradeGraph UpgradeRoutes UpgradeView
+tools/test.sh -- UpgradeRules UpgradeRecovery UpgradePackets UpgradeLabels
+tools/test.sh -- Audience Advancement
+```
+
+The first group checks signal and expiry gates, dependency budgets,
+earned choices, ordinary combat effects and the frame data used to draw
+contact edges. The second checks healing, branch equivalence, integer
+rounding and labels. The last group drives the prayer and shop controls.
+Inspect the rendered game separately for visual legibility.
+
 ## Regression coverage from the preliminary audit
 
 The following cases address the findings against `7ffa398d`. Each has a

@@ -168,12 +168,21 @@ Pause with **Esc**.
   checks the quoted version again at commit. Each XP threshold earns one
   pick. Settle the binding first, then spend these in order at the next shop.
   Going offline preserves the current run's equipped spell.
-* Spell picks recompile the full graph, including the matching variants of
-  art-only cycles. The draft compares actual HP per packet on equal trial
-  windows, pairing chance decisions without altering combat RNG. Pure
-  automatic recovery also runs against three continuous healing windows.
-  Damage per dose and direct damage have separate paths. The next direct
-  step is the smallest legal increment that changes the rounded HP value.
+* `UpgradeEdits.gd` builds typed steps from the current bodies, rules and
+  effects. Changes use the original part IDs. Extra pulses and new contacts
+  fund their dependent actions in the same pick. Every pick recompiles and
+  prices the full graph, including matching variants of art-only cycles.
+  A run allows up to 19 edits on a spell. Each must fit the earned allowance.
+* `UpgradeProof.gd` follows actual effects through delayed work and children.
+  The trials compare the same inputs, observation window and random rolls.
+  Every surviving edit must also pass its own normal combat evaluation.
+  Automatic recovery checks two full returns to the start of its sequence,
+  trailing payments and rolling credit expiry. A damage pick must change
+  rounded HP. Dose strength and dose count are separate changes.
+* `UpgradeDraft.gd` seeds each level separately, remembers the last two
+  offered sets (including skips), and favors a repeat of a useful pick.
+  A hand remains fixed while switching tabs or buying gear. See
+  [combat checks](docs/COMBAT-CHECKS.md) for offline upgrade probes.
 
 ## Reproduce the Linux build
 
