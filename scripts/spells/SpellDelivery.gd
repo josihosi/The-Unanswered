@@ -147,6 +147,7 @@ static func surviving(r: Dictionary, index: int) -> int:
 func _charge_edges() -> void:
 	var deposits := {}
 	var receipts := {}
+	var emitters := {}
 	for token in parents:
 		var r: Dictionary = _d.rules[token%STRIDE-1]
 		for a in r.actions:
@@ -155,6 +156,7 @@ func _charge_edges() -> void:
 			if not deposits.has(key): deposits[key] = {}
 			deposits[key][token] = deposits[key].get(token,0)+a.amount
 			receipts[token] = receipts.get(token,0)+1
+			emitters[r.source] = token if emitters.get(r.source,token)==token else 0
 	for token in parents:
 		var r: Dictionary = _d.rules[token%STRIDE-1]
 		if r.source<0 or r.event!="threshold": continue
@@ -182,13 +184,16 @@ func _charge_edges() -> void:
 			# pips can contribute to the following payment.
 			var rate := Vector2i(gain,spend.amount)
 			if spend.amount==slot.cap: rate = Vector2i(1,C.ceil_div(spend.amount,gain))
-			inputs[parent] = rate
 			if not _spends.has(parent): _spends[parent] = {}
 			if not _spends[parent].has(key): _spends[parent][key] = {}
 			# A large deposit is not itself a second contact. A single
 			# receipt may, however, schedule several genuine deliveries.
-			rate.x = mini(rate.x,rate.y*receipts[parent]*burst)
-			_spends[parent][key][token] = rate
+			var limited := Vector2i(mini(rate.x,rate.y*receipts[parent]*burst),rate.y)
+			_spends[parent][key][token] = limited
+			# Other deposits on this source may broadcast a threshold
+			# while credit is still banked. Only cap the number of
+			# receipts when all of them originate in this one rule.
+			inputs[parent] = limited if emitters[r.source]==parent else rate
 		if inputs.is_empty(): continue
 		if sensors: _sensor_receipts[token] = true
 		# A single source of funds gives a strict bound, even when the

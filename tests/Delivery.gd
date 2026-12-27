@@ -189,6 +189,13 @@ func _charges() -> void:
 	banked.rules[2].merge({"repeat":2,"gap":6},true)
 	_price(banked,3,2)
 	_fire(banked,2)
+	# A stockpile cannot emit receipts. The receiver has spare quota
+	# but its parent can only trigger it three times.
+	var sparse := _source(shot,[send,F.rule(1,"contact",F.SUBJECT,[_add(1,2)],3,{"each":7}),_spend(1,1,7)])
+	sparse.channels = [F.channel("count",12)]
+	var ceiling := _price(sparse,8,3)
+	if not ceiling.is_empty(): t.check(ceiling.reserved_damage==7,"the hard reservation is unchanged")
+	_fire(sparse,3)
 	# The trigger can also launch a paying child. Its quota limits demand.
 	var grant := F.rule(1,"contact",F.SUBJECT,[_add(1)],7,{"each":7})
 	var release := _spend(1,1,7)
