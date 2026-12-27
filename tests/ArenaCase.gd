@@ -52,8 +52,9 @@ func begin(label: String, request: Dictionary, preserve := false) -> bool:
 	var session = main.shop.prayer.session
 	if not session.provider is Scripted or session.provider.request_limit>0:
 		session.configure(Scripted.new())
-		session.enable(true)
+	# A prior test may have disabled the same offline transport.
 	var local: Scripted = session.provider
+	session.enable(true)
 	if request.has("compact"): local.script_calls = request.compact.duplicate(true)
 	else: local.plan(request)
 	if t.has_method("preview"): main.shop.tab_prayer_btn.pressed.emit()
