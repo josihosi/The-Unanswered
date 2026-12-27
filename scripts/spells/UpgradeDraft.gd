@@ -4,6 +4,7 @@ extends RefCounted
 const C := preload("res://scripts/spells/SpellContract.gd")
 const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
 const Graph := preload("res://scripts/spells/SpellGraph.gd")
+const Choices := preload("res://scripts/spells/SpellChoices.gd")
 const Balance := preload("res://scripts/spells/SpellBalancer.gd")
 const GENERAL := ["attack_speed_pct","speed","max_hp"]
 const EFFECT := ["damage","slow","pull","push"]
@@ -19,13 +20,17 @@ static func _options(s: Dictionary, rng: RandomNumberGenerator) -> Array:
 	var effects := []
 	var utility := []
 	var d: Dictionary = s.source
+	var looks := Choices.look_slots(d)
 	for i in d.payloads.size():
+		if not looks.is_empty() and i+1 not in looks[0].payloads: continue
 		for e in d.payloads[i].effects:
 			if e.kind in EFFECT: effects.append({"id":i+1,"field":e.kind})
 	for i in d.rules.size():
+		if not looks.is_empty() and i+1 not in looks[0].rules: continue
 		if not Graph.named(d.rules[i].actions,"travel").is_empty():
 			utility.append({"id":i+1,"field":"hop"})
 	for i in d.bodies.size():
+		if not looks.is_empty() and i+1 not in looks[0].bodies: continue
 		var b: Dictionary = d.bodies[i]
 		for key in ["reach","radius"]:
 			if b.get("shape",{}).has(key): utility.append({"id":i+1,"field":key})

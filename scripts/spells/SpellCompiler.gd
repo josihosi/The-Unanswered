@@ -2,6 +2,7 @@ extends RefCounted
 ## Transactional, pure builder. No API call, mutable run or scene object here.
 const C := preload("res://scripts/spells/SpellContract.gd")
 const Graph := preload("res://scripts/spells/SpellGraph.gd")
+const Choices := preload("res://scripts/spells/SpellChoices.gd")
 const Art := preload("res://scripts/spells/SpriteCompiler.gd")
 const Allocation := preload("res://scripts/spells/SpellAllocation.gd")
 const Budget := preload("res://scripts/spells/SpellBudget.gd")
@@ -276,9 +277,15 @@ static func compile(spec: Dictionary, final := true, prior := {}, upgrades := []
 	var d := spec.duplicate(true)
 	var cadence := 0
 	if upgrades.size() > 19: return {"code": "UPGRADE_LIMIT"}
+	var looks := Choices.look_slots(d) if not upgrades.is_empty() else []
 	for change in upgrades:
-		if change == {"id": 0, "field": "cadence"}: cadence += 2
-		elif not _upgrade(d, change): return {"code": "UPGRADE"}
+		if change == {"id": 0, "field": "cadence"}:
+			cadence += 2
+			continue
+		var ids := Choices.matching(looks,change.field,change.id)
+		if ids.is_empty(): return {"code":"UPGRADE"}
+		for id in ids:
+			if not _upgrade(d,{"id":id,"field":change.field}): return {"code":"UPGRADE"}
 	var cooldown := C.ceil_div(d.cast.cooldown * 100, 100 + cadence)
 	if cooldown < 60: return {"code": "COOLDOWN_FLOOR"}
 	var copied := ""

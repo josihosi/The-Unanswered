@@ -362,7 +362,7 @@ static func check(d: Dictionary, final: bool, upgraded: bool) -> Dictionary:
 		if not obligations.is_empty(): return obligations
 		var dependency := _validate_emissions(d,children)
 		if not dependency.is_empty(): return dependency
-	var choice := Choices.inspect(d)
+	var choice := Choices.inspect(d,final)
 	if choice.has("code"): return choice
 	return {"children": children, "open": open, "tracks": chart, "choice":choice}
 
