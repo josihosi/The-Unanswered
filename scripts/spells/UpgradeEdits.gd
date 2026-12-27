@@ -4,6 +4,7 @@ extends RefCounted
 ## single bounded next step. Callers cannot supply amounts or extra edits.
 const C := preload("res://scripts/spells/SpellContract.gd")
 const Graph := preload("res://scripts/spells/SpellGraph.gd")
+const Budget := preload("res://scripts/spells/SpellBudget.gd")
 const Options := preload("res://scripts/spells/SpellOptions.gd")
 const Choices := preload("res://scripts/spells/SpellChoices.gd")
 const BASE_EFFECTS := ["damage","slow","pull","push","burn","heal"]
@@ -361,32 +362,55 @@ static func _supply(d: Dictionary) -> Dictionary:
 			supply[key] = supply.get(key,0)+r.quota*a.get("count",1)
 	return supply
 
-static func _room(d: Dictionary, r: Dictionary, supply: Dictionary) -> int:
+static func _room(r: Dictionary, supply: Dictionary) -> int:
 	var count: int = supply.get(r.source,0)
 	if r.source>0 and r.event not in ["spawn","timer","expire","destroyed"]: count *= r.each
-	if r.event=="tick" and r.source<0 and -r.source<=d.payloads.size():
-		count *= Graph.named(d.payloads[-r.source-1].effects,"burn").get("ticks",1)
 	return count*r.repeat*r.select.get("limit",2 if r.select.kind=="endpoints" else 1)
+
+# Use the same unrolled sources and stream limits as the price. A
+# receipt is not a new actor. Growing the contact count on a single
+# projectile changes its local demand. Launching another independent
+# projectile can instead grow the cast total alone.
+static func _receipts(d: Dictionary) -> Dictionary:
+	var graph := Graph.check(d,false,true)
+	if graph.has("code"): return {}
+	var budget := Budget.new()
+	if not budget.analyze(d,graph,false).is_empty(): return {}
+	return budget.delivery.receipt_limits
 
 static func _fund(old: Dictionary, d: Dictionary) -> bool:
 	var prior := _supply(old)
-	for depth in d.rules.size()+1:
+	var incoming := _receipts(old) if d.rules.any(func(r):return r.source<0) else {}
+	# Each receipt edge can need one local pass and one global pass.
+	for depth in d.rules.size()+incoming.size()+1:
 		var now := _supply(d)
+		var supply := _receipts(d) if not incoming.is_empty() else {}
 		var changed := false
 		for i in d.rules.size():
 			var r: Dictionary = d.rules[i]
 			var prev: Dictionary = old.rules[i]
-			var was := _room(old,prev,prior)
-			var wanted := _room(d,r,now)
+			if r.source<0:
+				# Preserve a deliberately narrower cap independently on
+				# each axis. Recompute after local growth, before charging
+				# the newly reachable targets to this and later rules.
+				if not incoming.has(i+1): continue
+				if not supply.has(i+1): return false
+				var before: Vector2i = incoming[i+1]
+				var after: Vector2i = supply[i+1]
+				if before.x>0 and prev.each>=before.x and after.x>r.each:
+					if after.x>32: return false
+					r.each = after.x
+					changed = true
+				if before.y>0 and prev.quota>=before.y and after.y>r.quota:
+					if after.y>64: return false
+					r.quota = after.y
+					changed = true
+				continue
+			var was := _room(prev,prior)
+			var wanted := _room(r,now)
 			if wanted<=was or not was: continue
 			var grant := C.ceil_div(mini(was,prev.quota)*wanted,was)
 			if grant>64: return false
-			if r.source<0 and r.event=="tick":
-				# The same source can pay again. Global quota alone cannot
-				# authorize another receipt from that particular actor.
-				var before := Graph.named(old.payloads[-r.source-1].effects,"burn")
-				var after := Graph.named(d.payloads[-r.source-1].effects,"burn")
-				if after.ticks>before.ticks: r.each = maxi(r.each,after.ticks)
 			if r.quota<grant:
 				r.quota = grant
 				changed = true

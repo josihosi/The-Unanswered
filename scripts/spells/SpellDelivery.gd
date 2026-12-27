@@ -9,6 +9,11 @@ const SENSORS := ["contact","enter","stay","exit","cross","coverage"]
 const STRIDE := 100 # > maximum rule count
 var parents := {}
 var _memo := {}
+var _has_receipts := false
+var _emitters := {}
+# Unclipped demand per actor and reachable rule executions at the
+# authored 'each' before global clipping. Used by linked upgrades too.
+var receipt_limits := {}
 # Only this subset of launches has a ranked *angle*. A rank-based
 # position or unused selector does not turn every tangent into ranked aim.
 var _directions := {}
@@ -387,6 +392,43 @@ func contact_capacity(r: Dictionary, maximum: int) -> int:
 	return maximum
 
 # Vector components count total deliveries and the subset using ranked aim.
+# A hit, kill or dose inherits the emitting instance even when the
+# shot has already retired. Group the opportunities by physical source
+# family and generation. Each group holds (instances, most executions
+# on one instance, total executions). Distinct packets from the same
+# family compete for the same per-instance allowance.
+func _inherit(groups: Dictionary, previous: int, events: int) -> void:
+	for key in _emitters[previous]:
+		var parent: Vector3i = _emitters[previous][key]
+		var row: Vector3i = groups.get(key,Vector3i.ZERO)
+		row.x = maxi(row.x,parent.x)
+		row.y += mini(events,parent.y)
+		row.z += mini(events,parent.z)
+		groups[key] = row
+
+func _receipts(token: int, groups: Dictionary, events: int, maximum: int) -> int:
+	var id := token%STRIDE
+	var r: Dictionary = _d.rules[id-1]
+	var doses: int = Graph.named(_d.payloads[-r.source-1].effects,"burn").ticks if r.event=="tick" else 1
+	# Successful emissions spend one 'each' unit regardless of fanout.
+	# Selected targets spend one global quota unit apiece.
+	var fan: int = r.repeat*r.select.get("limit",2 if r.select.kind=="endpoints" else 1)
+	var most := 0
+	var offered := 0
+	for key in groups:
+		var row: Vector3i = groups[key]
+		var incoming := mini(events,row.y)*doses
+		most = maxi(most,incoming)
+		var per := mini(incoming,r.each)
+		var allowed := mini(mini(events,row.z)*doses,row.x*per)
+		offered += allowed
+		groups[key] = Vector3i(row.x,mini(maximum,per*fan),mini(maximum,allowed*fan))
+	var available := mini(events*doses,offered)*fan
+	var demand: Vector2i = receipt_limits.get(id,Vector2i.ZERO)
+	receipt_limits[id] = Vector2i(maxi(demand.x,most),demand.y+available)
+	_emitters[token] = groups
+	return mini(maximum,available)
+
 # Selections consume individual quota units. An ordinal, even with loose
 # 'each', fires once. A receipt can trigger a repeated sequence of its own.
 func _paths(token: int) -> Vector2i:
@@ -401,19 +443,22 @@ func _paths(token: int) -> Vector2i:
 		maximum = mini(maximum,credits/grant.z)
 	var result := Vector2i.ZERO
 	var directions := 0
+	var origins := {}
+	var actors := 1
+	var per_actor: int = selects*r.repeat
 	if r.source in [0,100]:
 		result.x = mini(maximum,selects*r.repeat)
 	elif r.event=="arrival":
 		# A travelling pulse can reach unrelated bodies through several links.
 		result.x = maximum
+		actors = maximum
+		per_actor *= r.each
 	else:
 		var pinned := _pinned(r)
 		var multiplicity: int = selects*r.repeat
 		if r.source>0 and r.event not in ["spawn","timer","expire","destroyed"]:
 			multiplicity *= r.each
 		if pinned: multiplicity = contact_capacity(r,multiplicity)
-		if r.event=="tick":
-			multiplicity *= Graph.named(_d.payloads[-r.source-1].effects,"burn").ticks
 		for previous in parents[token]:
 			var producer: Dictionary = _d.rules[previous%STRIDE-1]
 			var fired := _paths(previous)
@@ -434,21 +479,36 @@ func _paths(token: int) -> Vector2i:
 					# paid packet. Shared secondary damage emits no death.
 					var events := _periods(previous,a.payload,fired.x) if r.event=="tick" else fired.x
 					result.x += events
+					_inherit(origins,previous,events)
 					_receipt(token,previous,r,producer,events)
 					directions += mini(events,_directions.get(previous,0))
 					# An effect receipt retains its victim. This is not a new ranked query.
-		result.x = mini(maximum,result.x*multiplicity)
+		if r.source<0:
+			result.x = _receipts(token,origins,result.x,maximum)
+			if r.event=="tick": multiplicity *= Graph.named(_d.payloads[-r.source-1].effects,"burn").ticks
+		else:
+			actors = result.x
+			per_actor = multiplicity
+			result.x = mini(maximum,result.x*multiplicity)
 		result.y = mini(result.x,result.y*multiplicity)
 		_directions[token] = mini(result.x,directions*multiplicity)
 	# A payment follows the contact. Only an explicit new target
 	# acquisition on the spending rule can charge rank a second time.
 	if _sensor_receipts.has(token): result.y = 0
 	if _selection(token%STRIDE)&RANK: result.y = result.x
+	if _has_receipts and r.source>=0:
+		# Arrival may enter an unenumerated set of bodies. Retain a
+		# conservative independent allowance for these unknown origins.
+		@warning_ignore("integer_division")
+		var family := Vector2i(0 if r.source==100 else r.source,token/STRIDE)
+		if r.event=="arrival": family = Vector2i(-token,0)
+		_emitters[token] = {family:Vector3i(actors,mini(result.x,per_actor),result.x)}
 	_memo[token] = result
 	return result
 
 func count(d: Dictionary) -> Dictionary:
 	_d = d
+	_has_receipts = d.rules.any(func(r):return r.source<0)
 	if not d.channels.is_empty():
 		_stored_acquisitions()
 		if d.channels.any(func(c):return c.type=="count"): _charge_edges()

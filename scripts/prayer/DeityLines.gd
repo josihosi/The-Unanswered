@@ -1195,7 +1195,9 @@ static func timeline(s: Dictionary) -> PackedStringArray:
 		if r.rehit>0: cue += say(" · rehit after "," · повтор через ")+Ui.seconds(r.rehit)
 		var ops := PackedStringArray()
 		for a in r.actions: ops.append(_action(d,a))
-		var q: int = s.bounds.rules[i].quota
+		var usage: Dictionary = s.bounds.rules[i]
+		# Safety reservations may exceed what the emitting actors can deliver.
+		var q: int = usage.priced if r.source<0 else usage.quota
 		cue += "   →   "+"  +  ".join(ops)
 		cue += say("  (up to %d per cast)","  (до %d за запуск)") % q
 		rows.append(cue)
