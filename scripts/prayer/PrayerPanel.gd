@@ -368,8 +368,19 @@ func _scroll_latest(ref: WeakRef) -> void:
 		_scroll.scroll_vertical = int(_scroll.get_v_scroll_bar().max_value)
 
 func read_key(event: InputEventKey) -> bool:
-	if not is_visible_in_tree() or not is_instance_valid(_scroll) or event.is_command_or_control_pressed() or event.alt_pressed or event.shift_pressed: return false
+	if not is_visible_in_tree() or not is_instance_valid(_scroll) or event.is_command_or_control_pressed() or event.alt_pressed: return false
 	var focus := get_viewport().gui_get_focus_owner()
+	# Shop calls this before TextEdit consumes Tab for indentation. Reverse
+	# traversal returns to the last visible transcript action. Empty or
+	# offline prayers skip the disabled Send button and reach Keep directly.
+	if focus==editor and event.keycode==KEY_TAB:
+		var target: Control = editor.find_prev_valid_focus() if event.shift_pressed else send_btn
+		if target==null or target==editor or not target.is_visible_in_tree() or (target is Button and target.disabled):
+			target = pass_btn
+		if target.is_visible_in_tree() and not (target is Button and target.disabled):
+			target.grab_focus()
+		return true
+	if event.shift_pressed: return false
 	if focus==null or (focus!=_scroll and not _scroll.is_ancestor_of(focus)): return false
 	var bar := _scroll.get_v_scroll_bar()
 	if not bar.visible: return false
