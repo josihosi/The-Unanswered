@@ -9,8 +9,24 @@ var _balance := Balance.new()
 var _task := {}
 var _next := {}
 
+# Only a finished card proof is reusable. The live visit must still
+# generate the hand and stamp every choice, even on an exact hit.
+func preparing(context: Dictionary) -> bool:
+	if context.is_empty() or _thread==null or not _task.get("request",{}).has("prepare"): return false
+	var snapshot := context.duplicate()
+	snapshot.stamp = []
+	return snapshot==_task.request.prepare
+
+func completed_trials() -> int:
+	return 0 if _balance.token.requested() else _balance.token.completed()
+
 func submit(ticket: Dictionary, request: Dictionary) -> void:
-	cancel()
+	if preparing(request.get("upgrade",{})):
+		# The same worker owns both caches. Drain its unfinished checks
+		# before stamping on the next job, never access them concurrently.
+		_task = {}
+	else:
+		cancel()
 	_next = {"ticket":ticket.duplicate(),"request":request}
 	_start()
 
@@ -26,6 +42,9 @@ func _start() -> void:
 		_task.failure = true
 
 func _calculate(request: Dictionary) -> Dictionary:
+	if request.has("prepare"):
+		Upgrades.generate(request.prepare,_balance,false)
+		return {}
 	if request.has("upgrade"): return Upgrades.generate(request.upgrade,_balance)
 	var proof := _balance.evaluate(request.spell)
 	if proof.get("code") != "OUTLIER": return proof

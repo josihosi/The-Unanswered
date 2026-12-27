@@ -3,6 +3,7 @@ extends Node
 ## and a terminal reply, explicit cancellation, visit exit or deadline.
 signal changed
 signal focus_requested(place: String)
+signal trials_completed(count: int)
 # The optional integration runner observes only closed status codes. No text,
 # function arguments, correlation IDs or raw envelopes enter this signal.
 signal decision_complete(operation: String, outcome: String)
@@ -70,6 +71,7 @@ var _legal := []
 var _page := "parts"
 var _sections := []
 var _worker := Worker.new()
+var _reported_trials := 0
 var _verdict := {}
 var _start_draft := {}
 var _deadline := 0
@@ -144,13 +146,20 @@ func enter(authority: Book, wave: int, language: String) -> void:
 func _current() -> bool:
 	return book != null and book.open and book.run==_run and book.visit==_visit and phase!="closed"
 
-func _invalidate() -> void:
+func prepare_upgrade(authority: Book) -> void:
+	if phase!="closed": return
+	var context := authority.prepare_context()
+	if context.is_empty(): return
+	_worker.submit({},{"prepare":context})
+	set_process(true)
+
+func _invalidate(preserve_checks := false) -> void:
 	var active := _ticket
 	_ticket = {}
 	_dispatch_queued = false
 	attempt += 1
 	_deadline = 0
-	_worker.cancel()
+	if not preserve_checks: _worker.cancel()
 	if provider != null and not active.is_empty(): provider.cancel(active)
 	_verdict = {}
 
@@ -1277,6 +1286,11 @@ func _process(_delta: float) -> void:
 	if phase in WAIT and not _ticket.is_empty():
 		if not _current() or _ticket.provider!=provider.generation: _fail("CANCELLED")
 		elif Time.get_ticks_msec()>=_deadline: _fail("TIMEOUT")
+	if phase=="upgrading":
+		var count := _worker.completed_trials()
+		if count>_reported_trials:
+			_reported_trials = count
+			trials_completed.emit(count)
 	var task := _worker.poll()
 	if task.is_empty(): return
 	if not _current() or task.ticket!=_ticket or _ticket.is_empty(): return
@@ -1363,11 +1377,12 @@ func keep() -> bool:
 	return true
 
 func _upgrades() -> void:
-	_invalidate()
+	var context := book.upgrade_context()
+	_invalidate(_worker.preparing(context))
+	_reported_trials = 0
 	_clear_turn()
 	_new_intent()
 	notice = ""
-	var context := book.upgrade_context()
 	if context.is_empty():
 		phase = "settled"
 		changed.emit()

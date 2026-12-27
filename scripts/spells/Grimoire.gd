@@ -174,7 +174,17 @@ const Draft := preload("res://scripts/spells/UpgradeDraft.gd")
 
 func upgrade_context() -> Dictionary:
 	if not open or not settled or chosen != "" or pending()<=0: return {}
-	return {"stamp":_stamp(),"level":next_level(),"seed_value":run_seed,"visit":visit,"spell":equipped,
+	return _context(visit,_stamp())
+
+# One earned credit has a known ordinal even if the player gains
+# another level before the wave ends. The visit, launch history and
+# final binding are not authority yet. An empty stamp cannot be spent.
+func prepare_context() -> Dictionary:
+	if open or equipped==null or pending()<=0: return {}
+	return _context(visit+1,[])
+
+func _context(at_visit: int, stamp: Array) -> Dictionary:
+	return {"stamp":stamp,"binding":[run,revision],"level":next_level(),"seed_value":run_seed,"visit":at_visit,"spell":equipped,
 		"prior":copy_source,"upgrades":upgrades.duplicate(true),"excluded":exclusions,
 		"recent":_recent.duplicate(true),"favorite":_favorite.duplicate()}
 

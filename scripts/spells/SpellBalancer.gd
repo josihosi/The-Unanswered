@@ -30,6 +30,16 @@ class Cancellation:
 	extends RefCounted
 	var mutex := Mutex.new()
 	var cancelled := false
+	var _trials := 0
+	func finished_trial() -> void:
+		mutex.lock()
+		_trials += 1
+		mutex.unlock()
+	func completed() -> int:
+		mutex.lock()
+		var result := _trials
+		mutex.unlock()
+		return result
 	func cancel() -> void:
 		mutex.lock()
 		cancelled = true
@@ -482,6 +492,7 @@ func _evaluate(spell: Compiler.Compiled, last: int, draw: String, observe := fal
 			report.max_denial = maxi(report.max_denial,result.peak_denial)
 			if peak>spell.data.bounds.budget*2: report.review = true
 			report.samples += 1
+			token.finished_trial()
 			report.avoided += saved
 			report.gun_gain += gun_gain
 			report.useful += useful

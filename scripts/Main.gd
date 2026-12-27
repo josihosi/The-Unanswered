@@ -31,6 +31,7 @@ func _ready() -> void:
 	reserve_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	reserve_button.hide()
 	shop.continue_pressed.connect(_on_shop_continue)
+	GameManager.upgrade_earned.connect(shop.prayer.session.prepare_upgrade)
 	GameManager.player_died.connect(_on_player_died)
 	GameManager.game_won.connect(_show_win)
 	GameManager.request_shake.connect(_on_request_shake)
@@ -114,6 +115,7 @@ func _leave_fight(state: String) -> bool:
 	# Death can arrive synchronously from inside an attack. Invalidate first,
 	# and retire nodes after physics rather than mutating a live iteration.
 	GameManager.leave_fight(state)
+	if state!="shop": shop.prayer.session.close()
 	wave_manager.stop_wave()
 	for node in $GameObjects.get_children():
 		if node != player:

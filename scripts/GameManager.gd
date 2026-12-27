@@ -6,6 +6,7 @@ signal player_died
 signal game_won
 signal boss_killed(ability: String)
 signal request_shake(amount: float)
+signal upgrade_earned(authority)
 
 const TOTAL_WAVES := 20
 
@@ -410,7 +411,8 @@ func add_xp(amount: int) -> void:
 	while player_stats["xp"] >= player_stats["xp_next"]:
 		player_stats["xp"] -= player_stats["xp_next"]
 		player_stats["level"] += 1
-		book.earn_level(player_stats["level"])
+		if book.earn_level(player_stats["level"]) and book.pending()==1 and book.equipped!=null and wave<TOTAL_WAVES:
+			upgrade_earned.emit(book)
 		player_stats["xp_next"] = int(float(player_stats["xp_next"]) * 1.4)
 		player_stats["max_hp"] = int(player_stats["max_hp"]) + 5
 		player_stats["hp"] = minf(float(player_stats["hp"]) + 10.0, float(player_stats["max_hp"]))

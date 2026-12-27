@@ -112,19 +112,34 @@ func run(runner):
 	t.check(main.wave_manager.magic.spell.id==second.next,"wave uses the last of two changes")
 	var xp: int = game.player_stats.xp_next-game.player_stats.xp
 	game.add_xp(xp)
+	var preview: Dictionary = book.prepare_context()
+	t.check(not preview.is_empty() and preview.stamp.is_empty() and book.upgrade_context().is_empty()
+		and s.phase=="closed" and s._worker.preparing(preview),"first earned credit starts only a proof, no issue during combat")
+	var token = s._worker._balance.token
+	for key in ["binding","level","seed_value","visit","recent","favorite","excluded","spell","prior","upgrades"]:
+		var wrong := preview.duplicate()
+		wrong[key] = null
+		t.check(not s._worker.preparing(wrong),"never continue checks for a different "+key)
 	game.add_xp(game.player_stats.xp_next)
+	t.check(preview==book.prepare_context() and s._worker.preparing(preview),"backlog leaves the next earned choice alone")
 	await _shop()
+	t.check(book.prepare_context().is_empty() and book.choices.is_empty() and not book.accept_choices(Draft.ordinary(preview)),
+		"unconfirmed hand has no authority in the shop")
 	t.check(s.keep() and s.phase=="upgrading","queued proof")
+	t.check(not token.requested(),"confirming unchanged binding retains work")
+	t.check(not book.accept_choices(Draft.ordinary(preview)),"unstamped warmup cannot be issued even after Keep")
 	var ticket: Dictionary = s._make_ticket()
 	var abandoned := Draft.ordinary(book.upgrade_context())
 	await _key(KEY_N,true)
 	_ledger(6,3,1,2,0)
+	t.check(token.requested(),"closing before a decision cancels in-flight checks")
 	t.check(not s.skip(ticket) and not book.accept_choices(abandoned) and book.identity()==second.next,"leaving expires both, keeps equipped")
 	await _shop()
 	t.check(s.keep() and s.phase=="settled" and book.choices.is_empty(),"no carry or free repeat")
 	await _key(KEY_N,true)
 	game.add_xp(game.player_stats.xp_next)
-	t.check(main._leave_fight("gameover"),"end run")
+	var old_worker = s._worker._balance.token
+	t.check(main._leave_fight("gameover") and old_worker.requested(),"end run stops preparation")
 	_ledger(0,0,0,0,0)
 	main.start_game()
 	game.add_xp(game.player_stats.xp_next)

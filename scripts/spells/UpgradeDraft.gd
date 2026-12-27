@@ -219,7 +219,7 @@ static func _test(context: Dictionary, balance: Balance, row: Dictionary) -> Dic
 static func _order(card: Dictionary) -> int:
 	return int({"cadence":0,"damage":1}.get(card.change.field,2))
 
-static func generate(context: Dictionary, balance: Balance) -> Dictionary:
+static func generate(context: Dictionary, balance: Balance, issue := true) -> Dictionary:
 	if context.is_empty(): return {}
 	var spell: Compiler.Compiled = context.spell
 	var rng := RandomNumberGenerator.new()
@@ -230,7 +230,7 @@ static func generate(context: Dictionary, balance: Balance) -> Dictionary:
 	if spell!=null:
 		if balance.token.requested(): return {"code":"CANCELLED"}
 		var base := balance.evaluate(spell)
-		if not base.ok: return {"code":"CANCELLED"} if balance.token.requested() else ordinary(context)
+		if not base.ok: return {"code":"CANCELLED"} if balance.token.requested() or not issue else ordinary(context)
 		var pool := _pool(context,rng)
 		var alternate := {}
 		while pool and choices.size()<3:
@@ -244,6 +244,9 @@ static func generate(context: Dictionary, balance: Balance) -> Dictionary:
 			else: choices.append(card)
 		if choices.size()<3 and alternate: choices.append(alternate)
 		choices.sort_custom(func(a,b):return _order(a)<_order(b))
+	# Background checks populate the same proof cache without issuing
+	# a hand, creating IDs or consuming a shared random stream.
+	if not issue: return {}
 	var available := GENERAL.duplicate()
 	_shuffle(available,rng)
 	return _complete(context,choices,available)

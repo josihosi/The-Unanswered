@@ -42,6 +42,7 @@ func _ready() -> void:
 	session.name = "Session"
 	add_child(session)
 	session.changed.connect(_refresh)
+	session.trials_completed.connect(_progress)
 	set_process(false)
 
 func attach_actions(footer: HBoxContainer) -> void:
@@ -596,6 +597,12 @@ func _upgrade_view() -> void:
 		Ui.label(audience,Ui.word("spell_idle"),16,FAINT)
 		if session.book.chosen not in ["none","skip"] and not session.book.upgrades.is_empty():
 			Ui.label(audience,Ui.word(session.book.upgrades.back().field)+" +2",18,AMBER)
+
+func _progress(completed: int) -> void:
+	if session.phase!="upgrading" or not is_instance_valid(audience): return
+	var line := audience.get_node_or_null("Progress") as Label
+	if line:
+		line.text = Ui.lang("%d practice battles checked   ·   F1–F3 to shop","Проверено боёв · %d   ·   Магазин F1–F3")%completed
 
 func _mark_check(title: Label, active: bool) -> void:
 	title.add_theme_stylebox_override("normal",Ui.box(Color.TRANSPARENT,AMBER if active else Color.TRANSPARENT,8,8,2))
