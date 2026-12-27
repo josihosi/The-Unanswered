@@ -196,7 +196,9 @@ static func _keeps_schedule(before: Compiler.Compiled, after: Compiler.Compiled,
 	for pack in _packs(s.effective):
 		layout.foes = pack
 		if not _retained(before,aligned,layout,last,balance): return false
-	for world in Witness.layouts(s.effective,slot):
+	var cases := Witness.encounters(s.effective,slot,balance.token)
+	if not cases.complete: return false
+	for world in cases.layouts:
 		if not _retained(before,aligned,layout.merged(world,true),last,balance): return false
 	return true
 

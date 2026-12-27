@@ -185,7 +185,7 @@ separately. Compare its playback at two frame rates.
 ```bash
 tools/test.sh -- UpgradeClock UpgradeHands UpgradeGraph UpgradeRoutes UpgradeView
 tools/test.sh -- UpgradeRules UpgradeRecovery UpgradePackets UpgradeLabels
-tools/test.sh -- UpgradeOrdinals UpgradeRecipients UpgradeSelectors UpgradeSeedReplay
+tools/test.sh -- UpgradeOrdinals UpgradeRecipients UpgradeSelectors UpgradeContributions UpgradeSeedReplay
 tools/test.sh -- Audience Advancement
 ```
 
@@ -204,6 +204,24 @@ the hit or its delayed result. Check both sides of a same-tick tie, then
 repeat after spending another credit. A different nearest target can
 still be a valid recipient. The game compares paid capacity per cast,
 firing and consequence, and leaves the actual selection to combat.
+
+When several searches supply the same mark or counter, place rivals in
+multiple distance bands at once. Test a foe just one contribution short
+of the gate. Use both identical and overlapping groups, change the doses,
+and include a hit that tests its subject before scheduling a delayed
+bonus. A spend on delivery can still use a mark earned during the delay.
+Verify both scenarios in the runtime and repeat with rotating enemies.
+
+The additional trial generator groups identical searches, retaining their
+separate amounts and opportunities. It can reserve rivals for several
+searches at once. Its static rank calculation assumes a common center
+and stable priorities. Filters, motion, expiry and simultaneous effects
+still depend on the real combat simulation. These encounters can veto
+an edit. They cannot establish a gain on their own. If the search would
+exceed the per-root pair allowance in extra layouts, or that allowance
+times the rule limit in partial assignments, the game omits that timing
+edit. A cancelled search discards its results. The runtime spell and
+damage budgets stay unchanged.
 
 ## Regression coverage from the preliminary audit
 

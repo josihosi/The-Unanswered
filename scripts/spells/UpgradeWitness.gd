@@ -2,6 +2,7 @@ extends RefCounted
 ## Generate separating encounters for state-dependent timing checks. This
 ## only chooses initial enemy layouts. The real selection, queue, lifetime,
 ## stack consumption and positive payoff decide whether a firing survives.
+const Contract := preload("res://scripts/spells/SpellContract.gd")
 const NEAR := 0
 const HP := 1
 const LARGE := 2
@@ -37,8 +38,9 @@ static func _profiles(d: Dictionary, start: int, active: Dictionary, origins: Di
 			todo.append_array(origins.get(-r.source,[]))
 	return profiles
 
-# Only selectors on the same state dependency can create a false
-# equivalence here. Unconditional clocks keep their usual packs.
+# Keep selector identity separate from multiplicity. Two rules using the
+# same search can add different quantities at different times. Nor is a
+# test on a delayed subject equivalent to spending on its later delivery.
 static func _gates(d: Dictionary, slot: int) -> Array:
 	var origins := {}
 	var active := {}
@@ -47,31 +49,40 @@ static func _gates(d: Dictionary, slot: int) -> Array:
 		var r: Dictionary = d.rules[i]
 		if slot and r.get("branch",{}).get("slot",slot)!=slot: continue
 		active[i] = true
-		var writes := []
-		var reads := []
-		if r.select.kind=="stored": reads.append(r.select.channel)
+		var writes := {}
+		var tests := {}
+		var spends := {}
+		if r.select.kind=="stored": tests[r.select.channel] = 1
 		for test in r.tests:
-			if test.kind in ["mark","amount"]: reads.append(test.channel)
+			if test.kind in ["mark","amount"]:
+				tests[test.channel] = maxi(tests.get(test.channel,0),test.min)
 		for a in r.actions:
-			if a.kind in ["add","store"]: writes.append(a.channel)
-			if a.kind=="consume": reads.append(a.channel)
+			if a.kind in ["add","store"]:
+				writes[a.channel] = writes.get(a.channel,0)+a.get("amount",1)
+			if a.kind=="consume": spends[a.channel] = spends.get(a.channel,0)+a.amount
 			if a.kind!="apply": continue
 			if not origins.has(a.payload): origins[a.payload] = []
 			origins[a.payload].append(i)
 			for e in d.payloads[a.payload-1].effects:
-				if e.kind=="mark": writes.append(e.channel)
-				if e.kind=="consume": reads.append(e.channel)
-		for channel in writes+reads:
+				if e.kind=="mark": writes[e.channel] = writes.get(e.channel,0)+e.amount
+				if e.kind=="consume": spends[e.channel] = spends.get(e.channel,0)+e.amount
+		for channel in writes.keys()+tests.keys()+spends.keys():
 			if not gates.has(channel): gates[channel] = {"writers":{},"readers":{}}
-			if channel in writes: gates[channel].writers[i] = true
-			if channel in reads: gates[channel].readers[i] = true
+			if writes.has(channel): gates[channel].writers[i] = writes[channel]
+			if tests.has(channel) or spends.has(channel):
+				gates[channel].readers[i] = Vector2i(tests.get(channel,0),spends.get(channel,0))
 	var result := []
-	for gate in gates.values():
+	var selectors := {}
+	for channel in gates:
+		var gate: Dictionary = gates[channel]
 		if not gate.writers or not gate.readers: continue
-		var group := {"writers":[],"readers":[]}
-		for side in group:
+		var group := {"writers":[],"readers":[],"supply":gate.writers,"need":gate.readers,
+			"selectors":selectors,"origins":origins,
+			"shared":channel<=d.get("channels",[]).size() and d.channels[channel-1].scope!="victim"}
+		for side in ["writers","readers"]:
 			for id in gate[side]:
-				for profile in _profiles(d,id,active,origins):
+				if not selectors.has(id): selectors[id] = _profiles(d,id,active,origins)
+				for profile in selectors[id]:
 					if profile not in group[side]: group[side].append(profile)
 		if group.writers or group.readers: result.append(group)
 	return result
@@ -121,17 +132,19 @@ static func _add(worlds: Dictionary, lo: int, hi: int, ahead := Vector4i.ZERO, i
 # that *every* wider search requiring k rivals of that rank can still see.
 # One reservation per rank and ordinal, independent of writer count.
 static func _beyond(writers: Array, writer: Dictionary, reader: Dictionary, radii: Array, ahead: Vector4i) -> Array:
+	return _outside(writers,[writer,reader],mini(writer.hi,reader.hi),radii,ahead)
+
+static func _outside(writers: Array, required: Array, hi: int, radii: Array, ahead: Vector4i) -> Array:
 	var reserved := {}
-	var hi := mini(writer.hi,reader.hi)
 	for p in writers:
-		if p==writer or p.order==NEAR or p.hi<=hi or p.lo>=hi: continue
+		if p in required or p.order==NEAR or p.hi<=hi or p.lo>=hi: continue
 		for i in range(ahead[p.order],p.limit):
 			var key := Vector2i(p.order,i)
 			reserved[key] = mini(reserved.get(key,p.hi),p.hi)
 	var result := []
 	for key in reserved:
 		var reach: int = reserved[key]
-		if [writer,reader].any(func(q):return q.order==key.x and q.hi>=reach and q.limit<=key.y+1): continue
+		if required.any(func(q):return q.order==key.x and q.hi>=reach and q.limit<=key.y+1): continue
 		result.append(Vector2(key.x,(reach+radii[radii.find(reach)-1])*0.5))
 	return result
 
@@ -154,10 +167,169 @@ static func _bands(group: Dictionary, worlds: Dictionary) -> Array:
 		_add(worlds,radii[radii.find(p.hi)-1],p.hi,rivals,radii[1]*0.5)
 	return radii
 
-static func layouts(d: Dictionary, slot: int) -> Array:
+# Absolute ticks are comparable only on a common clock. Follow a hit
+# listener to the packet that emitted it, including chained hits. Multiple
+# producers, separate births and contact events stay possible. We never
+# guess their order or simulate the queue with a second set of rules.
+static func _clock(d: Dictionary, id: int, origins: Dictionary) -> Dictionary:
+	var current := id
+	var path := []
+	while current not in path:
+		path.append(current)
+		var r: Dictionary = d.rules[current]
+		if r.event=="timer":
+			var first: int = r.at+r.delay
+			var last: int = first+(r.repeat-1)*r.gap
+			var check := last
+			var count: int = r.repeat
+			for i in range(path.size()-2,-1,-1):
+				var child: Dictionary = d.rules[path[i]]
+				check = last
+				last += child.delay+(child.repeat-1)*child.gap
+				first += child.delay
+				if child.select.kind!="subject": check = last
+				# A hit can be emitted for each of several targets.
+				count = child.quota
+			return {"source":r.source,"first":first,"last":last,"check":check,
+				"count":mini(count,d.rules[id].quota),"gap":r.gap if id==current else 0}
+		if r.event!="hit" or r.source>=0: break
+		var parents: Array = origins.get(-r.source,[])
+		if parents.size()!=1: break
+		current = parents[0]
+	return {}
+
+static func _same_birth(d: Dictionary, source: int) -> bool:
+	if source==0: return true
+	if source<0 or not d.get("copy",{}).is_empty(): return false
+	var seen := false
+	for r in d.rules:
+		for a in r.actions:
+			if a.kind not in ["create","convert","link"] or a.body!=source: continue
+			if seen or r.event!="cast" or r.source!=0 or r.quota!=1 or a.get("count",1)!=1: return false
+			seen = true
+	return seen
+
+# An upper bound used only to discard impossible prefixes. A delayed hit
+# on its subject must pass tests when the hit occurs AND at delivery. A
+# fresh area search or a spend needs its recipients at delivery. Leave
+# ties, expiration, policy, caps and prior spends to the actual fight.
+static func _available(clock: Dictionary, at: int) -> int:
+	if at<clock.first: return 0
+	if not clock.gap: return clock.count
+	return mini(clock.count,1+floori((at-clock.first)/float(clock.gap)))
+
+static func _supply(d: Dictionary, group: Dictionary, id: int) -> Dictionary:
+	var read := _clock(d,id,group.origins)
+	var dated := not read.is_empty() and _same_birth(d,read.source)
+	var weights := {}
+	var unknown := Vector2i.ZERO
+	for writer in group.supply:
+		var r: Dictionary = d.rules[writer]
+		var n := Vector2i.ONE*int(r.quota)
+		var time := _clock(d,writer,group.origins)
+		if dated and not time.is_empty() and time.source==read.source:
+			n = Vector2i(_available(time,read.check),_available(time,read.last))
+		if not n.y: continue
+		n *= int(group.supply[writer])
+		# Non-spatial inputs may still help a qualifying recipient.
+		if group.shared: unknown += Vector2i.ONE*int(r.quota)*int(group.supply[writer])
+		elif not group.selectors[writer]: unknown += n
+		for p in group.selectors[writer]:
+			weights[p] = weights.get(p,Vector2i.ZERO)+n
+	return {"weights":weights,"unknown":unknown}
+
+# For one focal foe, each selected search gives an upper bound on
+# outranking rivals, each evaded search a lower bound. Put the foe just
+# inside the narrowest required reach. Every still narrower excluded
+# search misses it. A closer rival necessarily precedes it in at least
+# one of the two size orders. All other ranks can be assigned independently.
+static func _reservation(required: Array, denied: Array, radii: Array) -> Dictionary:
+	var hi: int = radii.back()
+	var low := 0
+	var needs := {}
+	for p in required:
+		hi = mini(hi,p.hi)
+		low = maxi(low,p.lo)
+		needs[p.filter] = true
+	if hi<=low: return {}
+	var demand := Vector4i.ZERO
+	var competitors := []
+	var peak := 0
+	for p in denied:
+		if p.hi<hi or p.lo>=hi: continue
+		if p.filter in ["ahead","behind","ordinary","boss","wounded"] and not needs.has(p.filter): continue
+		competitors.append(p)
+		demand[p.order] = maxi(demand[p.order],p.limit)
+		peak = maxi(peak,p.limit)
+	var room := Vector4i.ONE*peak
+	for p in required:
+		room[p.order] = mini(room[p.order],p.limit-1)
+		for q in competitors:
+			# A larger disc inherits the smaller disc's rivals. Every
+			# nearest search inherits *all* the closer rivals.
+			if q.order==p.order and p.limit<=q.limit and (p.order==NEAR or p.hi>=q.hi): return {}
+	if demand[NEAR]>room[LARGE]+room[SMALL]: return {}
+	var ahead := demand
+	for rank in [HP,LARGE,SMALL]: ahead[rank] = mini(room[rank],ahead[rank])
+	for rank in [SMALL,LARGE]:
+		var left := ahead[NEAR]-ahead[LARGE]-ahead[SMALL]
+		if left>0: ahead[rank] += mini(room[rank]-ahead[rank],left)
+	var outer := _outside(competitors,required,hi,radii,ahead)
+	var side := -1 if needs.has("behind") or not needs.has("ahead") and denied.any(func(p):return p.filter=="ahead") else 1
+	var boss := needs.has("boss") or not needs.has("ordinary") and denied.any(func(p):return p.filter=="ordinary")
+	return {"lo":radii[radii.find(hi)-1],"hi":hi,"ahead":ahead,"side":side,"boss":boss,
+		"hurt":needs.has("wounded"),"outer":outer}
+
+# A rank profile is either present or absent at the focal foe. Enumerate
+# feasible intersections, not permutations of enemies or one binary choice
+# per packet. Identical searches share one decision but retain every dose.
+# The bounds are upper bounds only. Nothing here awards a payment.
+static func _overlap(state: Dictionary, radii: Array, weights: Dictionary, profiles: Array,
+		need: Vector2i, possible: Vector2i, yes: Array, no: Array, index: int) -> void:
+	if not state.complete or possible.x<need.x or possible.y<need.y: return
+	state.steps += 1
+	if state.steps>Contract.ROOT.pairs*Contract.LIMITS.rules or \
+			(state.steps%32==1 and state.token!=null and state.token.requested()):
+		state.complete = false
+		return
+	var plan := _reservation(yes,no,radii)
+	if plan.is_empty(): return
+	if index==profiles.size():
+		var before: int = state.worlds.size()
+		_add(state.worlds,plan.lo,plan.hi,plan.ahead,0.0,plan.side,plan.boss,plan.hurt,plan.outer)
+		state.added += state.worlds.size()-before
+		if state.added>Contract.ROOT.pairs: state.complete = false
+		return
+	var q: Dictionary = profiles[index]
+	_overlap(state,radii,weights,profiles,need,possible-weights[q],yes,no+[q],index+1)
+	_overlap(state,radii,weights,profiles,need,possible,yes+[q],no,index+1)
+
+static func _contributions(state: Dictionary, d: Dictionary, group: Dictionary, radii: Array) -> void:
+	if group.writers.size()<2: return
+	for id in group.need:
+		var need: Vector2i = group.need[id]
+		# One independent, one-dose competitor is already separated by
+		# the ordinary writer/reader comparisons below.
+		if group.writers.size()==2 and need.x==1 and need.y==0: continue
+		var supply := _supply(d,group,id)
+		var weights: Dictionary = supply.weights
+		var possible: Vector2i = supply.unknown
+		for q in weights: possible += weights[q]
+		for reader in group.selectors[id]:
+			_overlap(state,radii,weights,weights.keys(),need,possible,[reader],[],0)
+			if not state.complete: return
+
+# Use the existing per-root pair allowance for extra distinct worlds,
+# with at most one rule-depth of search per allowance unit. A highly
+# entangled clock is not offered on the strength of a partial proof.
+# This guard never applies to an ordinary ungated attack.
+static func encounters(d: Dictionary, slot: int, token = null) -> Dictionary:
 	var worlds := {}
+	var state := {"complete":true,"worlds":worlds,"steps":0,"added":0,"token":token}
 	for group in _gates(d,slot):
 		var radii := _bands(group,worlds)
+		_contributions(state,d,group,radii)
+		if not state.complete: return {"complete":false,"layouts":[]}
 		var orders := {}
 		var filters := {}
 		for p in group.writers+group.readers:
@@ -193,4 +365,7 @@ static func layouts(d: Dictionary, slot: int) -> Array:
 				var boss := "boss" in needs or filters.has("ordinary") and "ordinary" not in needs
 				var outside := _beyond(writers,writer,reader,radii,ahead)
 				_add(worlds,lo,hi,ahead,0.0,side,boss,"wounded" in needs,outside)
-	return worlds.values()
+	return {"complete":true,"layouts":worlds.values()}
+
+static func layouts(d: Dictionary, slot: int) -> Array:
+	return encounters(d,slot).layouts
