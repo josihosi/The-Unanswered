@@ -80,20 +80,31 @@ func run(runner):
 	if not await _await_offer("earned binding"): return false
 	var net: int = speaker.requests
 	if not s.bind(false) or not await _wait(): return false
-	var first: Dictionary = book.choices[1]
+	var index: int = book.choices.find_custom(func(c):return c.change.field=="damage")
+	t.check(index>=0,"first earned damage card")
+	if index<0: return false
+	var first: Dictionary = book.choices[index]
 	var original := book.identity() as String
 	t.check(first.change.field=="damage" and first.before==3 and first.after==4,"first spell price")
 	_layout("Russian first pick")
-	surface.find_child("Choose1",true,false).grab_focus()
+	if not await _focus_card(index): return false
 	await _key(KEY_ENTER)
 	_ledger(4,2,1,0,1)
 	s.enable(false)
 	if not await _wait(): return false
 	t.check(book.identity()==first.next and original!=first.next and not s.choose(first.id,game.player_stats),"second hand spent against upgraded identity")
 	t.check(not book.accept_choices(stale) and book.equipped.data.upgrades==[first.change] and not s.bind(true),"bound queue locked")
-	var second: Dictionary = book.choices[0]
-	t.check(second.change.field=="cadence" and second.before==300 and second.after==295 and second.budget==78,"full reprice includes first card")
-	surface.find_child("Choose0",true,false).grab_focus()
+	var clock := Draft.Compiler.evolve(book.equipped,{},Draft.CLOCK)
+	t.check(clock.has("spell") and book.equipped.data.cooldown==300 and clock.spell.data.cooldown==295 and
+		clock.bounds.budget==78,"full cooldown reprice includes first card")
+	index = book.choices.find_custom(func(c):return c.change.id>=0 and c.change!=first.change)
+	t.check(index>=0,"a different earned edit on the upgraded spell")
+	if index<0: return false
+	var second: Dictionary = book.choices[index]
+	var priced := Draft.Compiler.compile(book.equipped.data.source,true,{},[first.change,second.change])
+	t.check(priced.has("spell") and priced.spell.data.id==second.next and priced.bounds.power==second.cost and
+		priced.bounds.budget==second.budget,"full reprice on the second offered card")
+	if not await _focus_card(index): return false
 	await _key(KEY_ENTER)
 	t.check(s.phase=="settled" and speaker.requests==net and book.identity()==second.next and book.equipped.data.upgrades.size()==2,"two offline picks, no provider")
 	_ledger(4,3,1,0,0)

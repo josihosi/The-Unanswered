@@ -27,6 +27,11 @@ var roots := {}
 var bodies := {}
 var queue := []
 var events := []
+# A local view can opt into resolved range geometry. These short-lived
+# drawing commands are separate from combat events and replay identity.
+var show_ranges := false
+var ranges := {}
+
 var evidence := {}
 # Only the simulator and explicit verification harnesses collect episodes.
 var monitor: Witness
@@ -154,6 +159,11 @@ func paid_guard(source: Dictionary, amount: float, helper := 0) -> void:
 		hero_absorbed += amount
 	paid_guards[str(source.type)+"."+fact] = true
 	if monitor: monitor.note(source.id,fact)
+
+func view_range(kind: String, point: Vector2, radius: int) -> void:
+	if not show_ranges or radius<=0 or ranges.size()>=24: return
+	# One ring per operation and location, even for eight recipients.
+	ranges[[kind,point,radius]] = {"kind":kind,"pos":point,"radius":radius}
 
 func record(type: String, data := {}) -> void:
 	if stopped: return
@@ -328,6 +338,7 @@ func before_movement() -> void:
 	_weapon_due = _weapon_target
 	_weapon_target = 0
 	events.clear()
+	ranges.clear()
 	_seen_packets.clear()
 	forced.clear()
 	pieces = 0

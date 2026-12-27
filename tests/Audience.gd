@@ -223,6 +223,14 @@ func _offer_and_counter() -> bool:
 	t.check(s.current_offer().id==updated.id,"return to changed card")
 	return true
 
+func _focus_card(index: int) -> bool:
+	var button = surface.find_child("Choose"+str(index),true,false)
+	for attempt in 12:
+		if button and button.has_focus(): return true
+		await _key(KEY_TAB)
+	t.check(false,"Tab to the actual offered card "+str(index))
+	return false
+
 func _choose() -> bool:
 	var offered: Dictionary = s.current_offer()
 	var button = surface.find_child("Bind",true,false)
@@ -241,17 +249,24 @@ func _choose() -> bool:
 	_layout("spell upgrades")
 	var choices: Array = book.choices.duplicate(true)
 	t.check(choices.size()==3 and speaker.requests==network and game.player_stats.materials==wallet,"free local upgrade cards")
-	t.check(choices[0].change.field=="cadence" and choices[0].before==300 and choices[0].after==295,"visible cadence")
-	t.check(choices[1].change.field=="damage" and choices[1].cost==67 and choices[1].budget==75,"recompiled six-strand price")
-	t.check(choices[2].change.field=="hop" and choices[2].after==11,"derived hop advantage")
+	# The old cooldown is still a legal edit, but lost value in the
+	# paired trials. Check the old quote and find the live cards by role.
+	var original := Lines.Draft.Compiler.evolve(book.equipped,{},Lines.Draft.CLOCK)
+	t.check(original.has("spell") and book.equipped.data.cooldown==300 and original.spell.data.cooldown==295,"original cooldown")
+	var index := choices.find_custom(func(c):return c.change.field=="damage")
+	t.check(index>=0 and choices[index].cost==67 and choices[index].budget==75,"recompiled six-strand price")
+	t.check(choices.any(func(c):return c.change.field=="hop" and c.after==11),"derived hop advantage")
+	t.check(choices.all(func(c):return c.change.id>=0 and not c.weaker),"replace lower trial payoff with a useful edit")
 	await _key(KEY_F2)
 	for i in 40: randi()
 	await _key(KEY_F4)
 	t.check(choices==book.choices and not book.choose("forged",game.player_stats),"unrelated RNG and tabs never reroll")
-	await _key(KEY_TAB)
+	if index<0 or not await _focus_card(index): return false
 	await _key(KEY_ENTER)
-	t.check(book.chosen==choices[1].id and book.equipped.data.bounds.power==67 and book.upgrades.size()==1,"keyboard selected damage once")
-	t.check(not book.choose(choices[2].id,game.player_stats) and not s.choose(choices[0].id,game.player_stats),"siblings disabled")
+	t.check(book.chosen==choices[index].id and book.equipped.data.bounds.power==67 and book.upgrades.size()==1,"keyboard selected damage once")
+	t.check(not book.choose(choices[(index+1)%3].id,game.player_stats) and not s.choose(choices[(index+2)%3].id,game.player_stats),"siblings disabled")
+	var recap = surface.find_child("LastUpgrade",true,false)
+	t.check(recap and "3" in recap.text and "4" in recap.text and Ui.word("damage") in recap.text,"settled bonus names the change")
 	await _key(KEY_N,true)
 	shop.continue_btn.pressed.emit()
 	t.check(game.wave==2 and main.wave_manager.magic!=null and main.wave_manager.magic.spell.bounds.power==67,"upgraded runtime after one Continue")

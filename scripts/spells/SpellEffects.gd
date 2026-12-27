@@ -225,6 +225,9 @@ static func apply(engine, root: Dictionary, e: Dictionary, target: int, payload:
 			contact.reach = body.def.shape.radius
 		if engine.tracks_movers and engine.d.rules[rid-1].get("condition","") in ["foe_moving","foe_still"]:
 			contact.motion_guard = engine.d.rules[rid-1].condition
+		if engine.show_ranges:
+			var selector: Dictionary = engine.d.rules[rid-1].select
+			if selector.kind=="near": engine.view_range("burst",e.pos,selector.radius)
 		engine.record("hit",contact)
 		engine.publish(receipt)
 		if threshold:

@@ -573,6 +573,8 @@ static func _commit(engine, root: Dictionary, rid: int, r: Dictionary, e: Dictio
 		emitted = emitted.duplicate()
 		emitted.cause_chain = engine.receipts.delivery(root,e,rid,engine.tick,target)
 		if r.event=="catch": engine.receipts.paid(engine.tick,emitted.cause_chain,0,"catch",0,e.damage)
+	if engine.show_ranges and r.select.kind=="near" and not Graph.named(r.actions,"create").is_empty():
+		engine.view_range("search",e.pos,r.select.radius)
 	var spawn := []
 	for op in ctx.ops:
 		if engine.stopped or not engine.world.valid(): return

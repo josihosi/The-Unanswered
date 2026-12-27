@@ -771,8 +771,15 @@ static func limits(s: Dictionary) -> String:
 
 static func change_value(field: String, amount: int) -> String:
 	match field:
-		"cadence","life","hop": return Ui.seconds(amount)+" (%d "%amount+say("ticks)","т.)")
-		"push","pull","speed","reach","radius": return str(amount)+say(" px"," пкс")
+		"cadence","life","hop","slow_time","stun","hold","fear","panic","charm","shrink","transfigure",\
+		"windup","gap","window","sense","rehit","conceal","outbound": return Ui.seconds(amount)+" (%d "%amount+say("ticks)","т.)")
+		"push","pull","reach","radius","width","outer","burst","acquire","proximity","seek_range","orbit",\
+		"span","travel","utility_range": return str(amount)+say(" px"," пкс")
+		"sweep": return str(amount)+"°"
+		"seek_turn","angular": return str(amount)+say("°/s","°/с")
+		"speed_up","growth","speed": return str(amount)+say(" px/s"," пкс/с")
+		"heal","ward","recovery","vitality","catch_limit": return str(amount)+" HP"
+		"wall_gain": return "+"+str(amount)+"%"
 		"slow","attack_speed_pct": return str(amount)+"%"
 	return str(amount)
 
@@ -820,6 +827,32 @@ static func _mode_label(r: Dictionary) -> String:
 		"sequence": return say("Turn ","Ход ")+slot
 	return say("All looks","Все облики")
 
+static func upgrade_name(c: Dictionary, spell) -> String:
+	if spell==null or c.id<=0: return Ui.word(c.field)
+	if c.field=="radius":
+		var b: Dictionary = spell.data.effective.bodies[c.id-1]
+		if b.get("utility",{}).get("kind") in ["sanctuary","mend"] and b.kind=="zone":
+			return say("Healing radius","Радиус лечения")
+		return say("Contact radius","Радиус касания")
+	if c.field=="pulse":
+		var r: Dictionary = spell.data.effective.rules[c.id-1]
+		if r.actions.any(func(a):return a.kind=="create" and spell.data.effective.bodies[a.body-1].kind=="shot"):
+			return say("Firing pulses","Залпы")
+	return Ui.word(c.field)
+
+static func _utility_scope(utility: Dictionary) -> String:
+	match utility.get("kind",""):
+		"restore","sanctuary": return say("heals you","лечит тебя")
+		"mend": return say("heals a companion","лечит спутника")
+		"guard_helper": return say("protects a companion","защищает спутника")
+		"barrier","refill_barrier": return say("protects you","защищает тебя")
+		"retrieve": return say("collects crystals","сбор кристаллов")
+		"exchange": return say("swap","обмен местами")
+		"lure": return say("decoy","приманка")
+		"veil": return say("concealment","скрытность")
+		"evade","dash","glide","recoil","grapple","steer","backtrack": return _feature(utility.kind)
+	return ""
+
 static func scope(c: Dictionary, spell) -> String:
 	if c.field=="attack_speed_pct": return say("Guns only","Только оружие")
 	if c.id<0: return Ui.sentence("run")
@@ -827,12 +860,12 @@ static func scope(c: Dictionary, spell) -> String:
 	var d: Dictionary = spell.data.effective
 	if c.field=="cadence": return Ui.sentence("magic")+" · "+Ui.trigger(spell.data.trigger)
 	var parts := PackedStringArray()
-	var body: bool = c.field in ["life","reach","radius"]
-	var hop: bool = c.field=="hop"
+	var body := Draft.Edits.part(c.field)=="bodies"
+	var rule := Draft.Edits.part(c.field)=="rules"
 	var rules := []
 	for index in d.rules.size():
 		var r: Dictionary = d.rules[index]
-		if (hop and c.id==index+1) or (not hop and r.actions.any(func(a):return a.get("body" if body else "payload")==c.id)):
+		if (rule and c.id==index+1) or (not rule and r.actions.any(func(a):return a.get("body" if body else "payload")==c.id)):
 			rules.append(r)
 	if rules.is_empty(): return Ui.sentence("magic")
 	var first: Dictionary = rules[0]
@@ -841,10 +874,20 @@ static func scope(c: Dictionary, spell) -> String:
 	if body:
 		parts.append(_form(d,c.id))
 		var utility: Dictionary = d.bodies[c.id-1].get("utility",{})
-		if utility.get("kind")=="sanctuary": parts.append(say("heals you","лечит тебя"))
-		elif utility.get("kind")=="mend": parts.append(say("heals a companion","лечит спутника"))
-	elif hop:
-		parts.append(say("Chain reaction","Цепная реакция")+" · "+_form(d,first.source))
+		var operation := _utility_scope(utility)
+		if operation!="": parts.append(operation)
+		if c.field=="windup": parts.append(say("longer recovery","дольше отдых"))
+		if c.field=="sweep": parts.append(say("+1 hit limit","+1 к лимиту ударов"))
+		if c.field=="outbound": parts.append(say("more time to return","дольше на возврат"))
+	elif rule:
+		var carrier := Draft.Edits.binding(spell.data,c)
+		parts.append(_form(d,carrier.body))
+		if c.field in ["hop","relay"]: parts.append(say("Chain reaction","Цепная реакция"))
+		else: parts.append(term(first.event))
+		if first.select.kind=="near": parts.append(term(first.select.order))
+		if c.field=="targets" and first.select.kind=="near": parts.append(say("per search","за поиск"))
+		if c.field=="pulse": parts.append(say("if active","пока действует"))
+		if c.field=="threshold": parts.append(say("paid together","расход за раз"))
 	else:
 		var p: Dictionary = d.payloads[c.id-1]
 		if rules.size()>1:
@@ -856,15 +899,15 @@ static func scope(c: Dictionary, spell) -> String:
 			var target: String = first.select.kind
 			if target=="near": parts.append(term(first.select.order))
 			elif target!="subject": parts.append(term(target))
-		if c.field=="burn":
+		if c.field in ["burn","burn_ticks"]:
 			var dose := Draft.Graph.named(p.effects,"burn")
-			parts.append(_effect_name(p,dose)+" ×"+str(dose.ticks))
+			parts.append(_effect_name(p,dose)+(" ×"+str(dose.ticks) if c.field=="burn" else " · "+str(dose.amount)+" HP"))
 		if c.field=="damage":
 			if p.share: parts.append(say("total · %d%% shared","всего · %d%% делится")%p.share)
 			var spent := Draft.Graph.named(p.effects,"consume")
 			if not spent.is_empty(): parts.append(say("spends %d marks","тратит меток %d")%spent.amount)
 		if c.field=="slow": parts.append(say("half on bosses","на боссах вдвое слабее"))
-		if c.field in ["pull","push"]: parts.append(term("ordinary"))
+		if c.field in ["pull","push"]+Draft.Edits.DURATIONS: parts.append(term("ordinary"))
 	if rules.size()==1:
 		if first.has("condition"): parts.append(_guard(first.condition))
 		if first.tests.any(func(test):return test.kind=="ordinary") and term("ordinary") not in parts: parts.append(term("ordinary"))
@@ -885,7 +928,7 @@ static func differences(s: Dictionary, prior, replacing := true) -> String:
 		for u in old.upgrades:
 			var step := Draft.value(old,u)
 			var base: int = old.source.cast.cooldown if u.field=="cadence" else Draft.value({"effective":old.source},u)
-			var removed := say("Lost bonus","Потеря бонуса")+" · "+scope(u,prior)+" · "+Ui.word(u.field)+" "+change_value(u.field,base)+" → "+change_value(u.field,step)
+			var removed := say("Lost bonus","Потеря бонуса")+" · "+scope(u,prior)+" · "+upgrade_name(u,prior)+" "+change_value(u.field,base)+" → "+change_value(u.field,step)
 			if not lines.has(removed): lines.append(removed)
 	if not replacing:
 		var older := timeline(old)

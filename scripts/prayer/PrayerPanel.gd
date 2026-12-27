@@ -562,7 +562,7 @@ func _upgrade_view() -> void:
 			var v := Ui.column(row,3)
 			v.size_flags_horizontal = SIZE_EXPAND_FILL
 			var scope := Lines.scope(c,session.book.equipped)
-			Ui.label(v,Ui.word(c.field)+"   ·   "+scope,17,INK,true)
+			Ui.label(v,scope+"   ·   "+Lines.upgrade_name(c,session.book.equipped),17,INK,true)
 			var line := Ui.label(v,_delta(card),16,FAINT,true)
 			_choice_widgets.append([line,card])
 			var choose := Ui.button(row,"Choose"+str(i),Ui.sentence("choose"),_pick.bind(card.id),"gold",16)
@@ -574,6 +574,13 @@ func _upgrade_view() -> void:
 		skip.size_flags_horizontal = SIZE_SHRINK_BEGIN
 		if _focus_fallback==null: _focus_fallback = skip
 	elif session.book.equipped!=null:
+		var picked: Dictionary = session.book.last_pick
+		if not picked.is_empty():
+			var change: Dictionary = picked.change
+			var summary := Lines.upgrade_name(change,session.book.equipped)
+			if change.id>=0: summary = Lines.scope(change,session.book.equipped)+" · "+summary+" "+_delta(picked)
+			else: summary += " +2"+("%" if change.field=="attack_speed_pct" else "")
+			Ui.label(audience,Ui.lang("Applied","Выбрано")+"   ·   "+summary,17,Ui.PALE,true).name = "LastUpgrade"
 		_card(session.book.equipped.data,false)
 	else:
 		Ui.label(audience,Ui.word("spell_idle"),16,FAINT)

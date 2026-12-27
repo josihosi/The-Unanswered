@@ -26,9 +26,22 @@ var frames := {}
 var arrivals := 0
 var contact_layer: Node2D
 var close_frames := []
+var _contact := {}
+var _trajectory := {}
+var _range := {}
 
 func setup(runtime: Runtime, quiet := false) -> void:
 	game = runtime
+	game.show_ranges = true
+	for i in game.d.bodies.size():
+		var b: Dictionary = game.d.bodies[i]
+		if b.kind not in ["actor","shot"] or b.shape.kind!="disk": continue
+		if game.spell.children.get(i+1,{}).keys().any(func(k):return k in Dynamics.SENSE or k in ["catch","meet"]):
+			_contact[i+1] = true
+	for edit in game.spell.upgrades:
+		var target: Dictionary = Runtime.Compiler.Edits.binding(game.spell,edit)
+		if edit.field in ["orbit","angular"]: _trajectory[target.body] = true
+		if edit.field in ["utility_range","seek_range"]: _range[target.body] = edit.field
 	reduced = quiet
 	z_index = 1
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -54,6 +67,8 @@ func consume() -> void:
 		if not game.bodies.has(h): poses.erase(h)
 	for id in highlights.keys():
 		if not game.bodies.has(id) or highlights[id].until<=game.tick: highlights.erase(id)
+	for ring in game.ranges.values():
+		_cue(ring.kind,ring,10,{"radius":ring.radius})
 	for e in game.events:
 		var h: int = e.get("id",0)
 		if e.kind=="spawn":
@@ -99,11 +114,8 @@ func consume() -> void:
 			"shock": _cue("shock",e,14)
 			"arrival":
 				arrivals += 1
-				var radius := 8
-				if h > 0 and game.exists(h):
-					for rid in game.rules(game.bodies[h].type,"arrival"):
-						radius = maxi(radius, game.d.rules[rid-1].select.get("radius",8))
-				_cue("burst",e,12,{"radius":radius})
+				# Transit alone makes a small point, never a damage area.
+				_cue("rim",e,9)
 			"transfer","jump":
 				_cue("rim",e,10)
 				_cue("rim",{"pos":e.from},10)
@@ -230,12 +242,37 @@ func frame_for(b: Dictionary) -> Dictionary:
 		var xy: Array = tile.sockets[key]
 		var local: Vector2 = (Vector2(xy[0],xy[1])-Vector2.ONE*art.size*0.5)*Vector2(flip,1)*scale_factor
 		sockets[key] = at+local.rotated(angle)
-	return {"at":at,"over_owner":over_owner,"texture":tile.texture,"track":track,"frame":frame,"flip":flip,"angle":angle,
+	var image := {"at":at,"over_owner":over_owner,"texture":tile.texture,"track":track,"frame":frame,"flip":flip,"angle":angle,
 		"sockets":sockets,"extent":art.size*scale_factor,"tint":tint,"color":Art.PALETTES[art.palette][2]}
+
+	if _contact.has(b.type) and (not b.has("goal") or b.landed):
+		image.contact_radius = Dynamics._radius(b,game.tick)
+	if _trajectory.has(b.type) and b.def.path.kind=="orbit" and b.def.get("curve","")=="" and not b.approach:
+		image.orbit_center = b.center
+		image.orbit_radius = b.get("orbit_radius",b.def.path.radius)
+	if _range.has(b.type):
+		if _range[b.type]=="utility_range":
+			var u: Dictionary = b.def.utility
+			if not b.has("capacity") or b.capacity>0: image.utility_radius = u.get("reach",u.get("radius",0))
+		elif b.def.path.has("reach"): image.seek_radius = b.def.path.reach
+	return image
+
+# Four short, static edge marks sit on the actual collider, including
+# when a companion portrait has been offset. Do not scale the artwork.
+static func _contact_edge(layer: Node2D, image: Dictionary) -> void:
+	if not image.has("contact_radius"): return
+	var r: float = image.contact_radius
+	if r<=0: return
+	var angle := clampf(4.0/r,0.16,0.43)
+	for i in 4:
+		var mid := 0.25*PI+i*0.5*PI
+		layer.draw_arc(image.at,r,mid-angle,mid+angle,6,Color(INK,0.76),3.0)
+		layer.draw_arc(image.at,r,mid-angle,mid+angle,6,Color(WARM,0.95),1.3)
 
 func _draw_contacts() -> void:
 	for image in close_frames:
 		_pixels(contact_layer,image,image.tint)
+		_contact_edge(contact_layer,image)
 
 # A small tethered portrait distinguishes different active roles that
 # occupy one point. Never write to a body or offset a collider, socket,
@@ -303,6 +340,12 @@ func _draw() -> void:
 	if game == null or game.stopped: return
 	var start := Time.get_ticks_usec()
 	for b in game.bodies.values():
+		var axes: Dictionary = frames.get(b.id,{})
+		if axes.has("orbit_radius"):
+			var bearing: float = (axes.at-axes.orbit_center).angle()
+			draw_arc(axes.orbit_center,axes.orbit_radius,bearing-0.7,bearing+0.7,24,Color(FRIEND,0.48),1.5)
+		if axes.has("utility_radius"): _guides(axes.at,axes.utility_radius,FRIEND)
+		if axes.has("seek_radius"): _guides(axes.at,axes.seek_radius,Color("cabaff"))
 		if b.has("armed") and b.def.has("recoverable"):
 			draw_arc(b.pos,24,0,TAU,30,WARM,2)
 			draw_polyline(PackedVector2Array([b.pos+Vector2(-6,-34),b.pos+Vector2(0,-28),b.pos+Vector2(6,-34)]),WARM,2)
@@ -355,7 +398,9 @@ func _sprite(b: Dictionary, frame: Dictionary) -> void:
 		draw_colored_polygon(PackedVector2Array([foot+Vector2(-4,3),foot+Vector2(4,3),foot+Vector2(0,7)]),FRIEND)
 		if b.credit == "ally":
 			draw_texture_rect(ALLIES.get(b.silhouette,ALLIES.fast),Rect2(at-Vector2(22,24),Vector2(44,44)),false,Color(FRIEND,0.48))
-	if not frame.over_owner: _pixels(self,frame,tint)
+	if not frame.over_owner:
+		_pixels(self,frame,tint)
+		_contact_edge(self,frame)
 	if b.role or game.d.rules.any(func(r): return r.tests.any(func(test): return test.kind == "role")):
 		if b.def.kind == "actor": _label(at+Vector2(-4,-side*0.5-4),str(b.role+1),WARM)
 	if b.carried:
@@ -429,8 +474,10 @@ func _shape(b: Dictionary) -> void:
 		"sector":
 			s = b.get("blade",s)
 			var active: bool = game.tick-b.born > s.windup and game.tick-b.born <= s.windup+s.active
-			var angle := deg_to_rad(s.angle)
-			draw_arc(b.center,s.reach,b.base-angle/2,b.base+angle/2,32,Color(color,0.35),2)
+			var angle := TAU if b.def.path.kind=="spin" else deg_to_rad(s.angle)
+			if b.def.path.kind=="thrust":
+				draw_line(b.center,b.center+Vector2.from_angle(b.base)*s.reach,Color(color,0.35),3)
+			else: draw_arc(b.center,s.reach,b.base-angle/2,b.base+angle/2,32,Color(color,0.35),2)
 			var grip: Vector2 = frames[b.id].sockets.get("grip",b.pos)
 			draw_line(b.center,grip,INK,9 if active else 4)
 			draw_line(b.center,grip,color if active else Color(color,0.45),5 if active else 2)
@@ -478,6 +525,11 @@ func _hop(job: Dictionary) -> void:
 		var pip := k+Vector2((i-1)*6,-8)
 		draw_circle(pip,3.4,INK)
 		draw_circle(pip,2.2,WARM)
+
+func _guides(at: Vector2,r: float,color: Color) -> void:
+	for i in 8:
+		var a := i*PI/4.0
+		draw_arc(at,r,a-0.11,a+0.11,8,Color(color,0.60),1.5)
 
 func _draw_cue(cue: Dictionary) -> void:
 	var at: Vector2 = cue.pos
@@ -570,9 +622,11 @@ func _draw_cue(cue: Dictionary) -> void:
 			var socket: Vector2 = frames[cue.parent].sockets.get("emit",game.pos(cue.parent))
 			draw_line(socket,at,Color(FRIEND,life),2)
 			draw_circle(socket,2,WARM)
+		"search": _guides(at,cue.radius,Color("cabaff"))
 		"burst":
-			draw_circle(at,cue.radius,Color(WARM,0.25*life))
-			draw_arc(at,cue.radius,0,TAU,40,Color(WARM,0.4+0.6*life),2)
+			var opacity := 0.55 if reduced else life
+			if cue.radius<=160: draw_circle(at,cue.radius,Color(WARM,0.08*opacity))
+			draw_arc(at,cue.radius,0,TAU,60,Color(WARM,0.27+0.50*opacity),1.5)
 		"heal":
 			# A moving ally has an identity, even when several helpers
 			# share the same position. A zero dose never creates this cue.
