@@ -293,6 +293,38 @@ func comparison(before: Compiler.Compiled, after: Compiler.Compiled) -> Dictiona
 	if not trial.ok: return {"ok":false}
 	return {"ok":true,"base":base,"result":trial}
 
+static func _only_automatic_healing(data: Dictionary) -> bool:
+	if data.trigger!="auto": return false
+	if data.choice.is_empty(): return data.bounds.get("recovery",{}).get("only",false)
+	var plans: Dictionary = data.bounds.get("branch_recovery",{})
+	return plans.size()==data.choice.count and plans.values().all(func(p):return p.get("only",false))
+
+# Keep the same rolling ledger and real cast conditions as combat. Three
+# complete windows from 20/100 HP stay below half even at the healing cap.
+# The twelve ordinary encounters separately exercise changes in eligibility.
+func _sustained(spell: Compiler.Compiled) -> Dictionary:
+	var w := Arena.new()
+	w.run_seed = SEEDS[0]
+	w.max_hp = 100.0
+	w.hp = 20.0
+	w.add(1,w.caster+Vector2(64,0),1000)
+	var rt := Runtime.new(spell,w)
+	var amount := 0.0
+	var area := 0.0
+	for tick in 3*Arena.RECOVERY_WINDOW:
+		if tick%24==0 and token.requested():
+			rt.stop()
+			return {"code":"CANCELLED"}
+		rt.step()
+		if rt.stopped or w.dense:
+			var code: String = rt.fault if rt.fault!="" else "RESOLVER"
+			rt.stop()
+			return {"code":code}
+		amount = rt.stats.healing
+		area += amount
+	rt.stop()
+	return {"paid":amount,"area":area}
+
 func _evaluate(spell: Compiler.Compiled, last: int, draw: String) -> Dictionary:
 	var random := _has_draws(spell.data)
 	var pair: bool = random and draw!=spell.data.draw_key
@@ -381,6 +413,10 @@ func _evaluate(spell: Compiler.Compiled, last: int, draw: String) -> Dictionary:
 			report.code = "OUTLIER"
 			report.layout = layout
 			break
+	if report.ok and _only_automatic_healing(spell.data):
+		var sustained := _sustained(spell)
+		if sustained.has("code"): return {"ok":false,"code":sustained.code}
+		report.sustained = sustained
 	if cache.size()>=48: cache.erase(cache.keys()[0])
 	cache[id] = C.freeze(report)
 	return report

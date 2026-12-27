@@ -55,8 +55,18 @@ static func _useful(change: Dictionary, base: Dictionary, result: Dictionary) ->
 	if not result.ok or result.casts==0: return false
 	if base.horizon!=result.horizon or base.rolls!=result.rolls: return false
 	match change.field:
-		"cadence": return result.casts>1 and result.get("useful",0)+result.slow+result.control+result.displacement+ \
-			result.get("travel",0)+result.get("swaps",0)+result.get("retrieved",0)+result.get("blocked",0)>0
+		"cadence":
+			if result.casts<=1: return false
+			if base.has("sustained"):
+				# More launches can consume the first of two staggered doses
+				# too soon. Require a gain in delivered HP or earlier access
+				# to the same HP. Never trade total healing for earlier credit.
+				if not result.has("sustained") or result.healing<base.healing or result.sustained.paid<base.sustained.paid:
+					return false
+				return result.healing>base.healing or result.sustained.paid>base.sustained.paid or \
+					result.recovery_time>base.recovery_time or result.sustained.area>base.sustained.area
+			return result.get("useful",0)+result.slow+result.control+result.displacement+ \
+				result.get("travel",0)+result.get("swaps",0)+result.get("retrieved",0)+result.get("blocked",0)>0
 		"damage": return result.damage > base.damage
 		"slow": return result.slow > base.slow
 		"pull","push": return result.displacement > base.displacement

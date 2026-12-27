@@ -757,8 +757,10 @@ static func limits(s: Dictionary) -> String:
 			var plan: Dictionary = b.get("recovery",{})
 			if plan.get("only",false):
 				text += say(" Healing waits when the pool is empty."," Если запас пуст, лечение ждёт его пополнения.")
-			if plan.has("wait_ticks"):
+			if plan.has("wait_ticks") and s.trigger=="invoke":
 				text += say(" For sustained healing, space casts 3 seconds apart."," Для непрерывного лечения делайте паузу в 3 секунды.")
+			elif plan.has("wait_ticks"):
+				text += say(" Doses can overlap the shared healing limit."," Часть лечения может не пройти из-за общего лимита.")
 		else: text += say(" Healing needs a successful return."," Для лечения нужен успешный возврат.")
 	if b.get("barrier",0)>0: text += say(" Unused protection fades with its source."," Защита исчезает вместе с источником.")
 	if b.get("travel",0)>0: text += say(" Movement does not prevent damage."," Во время движения ты уязвим.")
