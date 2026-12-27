@@ -15,6 +15,12 @@ static func named(items: Array, kind: String) -> Dictionary:
 		if item.kind == kind: return item
 	return {}
 
+# Amount before overkill and any division among neighbors. A packet
+# with a consume requirement never pays without spending the full amount.
+static func direct_units(p: Dictionary) -> int:
+	return C.damage_units(named(p.effects,"damage").get("amount",0),p.scale,p.extra,
+		named(p.effects,"consume").get("amount",0))
+
 static func _channel(d: Dictionary, id: int, kind: String) -> bool:
 	return id > 0 and id <= d.channels.size() and d.channels[id - 1].type == kind
 

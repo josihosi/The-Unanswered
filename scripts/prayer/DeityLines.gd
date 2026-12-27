@@ -834,10 +834,7 @@ static func _effect(p: Dictionary, e: Dictionary) -> String:
 	var kind: String = e.kind
 	match kind:
 		"damage":
-			var qty := 0
-			for other in p.effects:
-				if other.kind=="consume": qty = other.amount
-			var paid := Contract.damage_units(e.amount,p.scale,p.extra,qty)
+			var paid := Draft.Graph.direct_units(p)
 			return "%d "%paid+_effect_name(p,e).to_lower()
 		"slow": return term(kind)+" %d%% · "%e.amount+Ui.seconds(e.duration)
 		"stun","hold": return term(kind)+" "+Ui.seconds(e.duration)

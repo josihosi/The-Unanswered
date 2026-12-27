@@ -138,12 +138,21 @@ static func _upgrade(d: Dictionary, change: Dictionary) -> bool:
 	var id: int = change.id - 1
 	if id < 0: return false
 	var field: String = change.field
-	if field in ["damage", "slow", "push", "pull"]:
-		if id >= d.payloads.size(): return false
-		var effect := Graph.named(d.payloads[id].effects, field)
+	if field in ["damage","burn","slow","push","pull"]:
+		if id>=d.payloads.size(): return false
+		var p: Dictionary = d.payloads[id]
+		var effect := Graph.named(p.effects,field)
 		if effect.is_empty(): return false
-		effect.amount += 1 if field == "damage" else 2
-		return effect.amount <= {"damage": 40, "slow": 50, "push": 30, "pull": 30}[field]
+		if field=="damage":
+			# One paid pick, one repriced graph. Cross integer plateaus
+			# without charging for raw increments which pay no extra HP.
+			var initial := Graph.direct_units(p)
+			while effect.amount<40:
+				effect.amount += 1
+				if Graph.direct_units(p)>initial: return true
+			return false
+		effect.amount += 1 if field=="burn" else 2
+		return effect.amount<={"burn":8,"slow":50,"push":30,"pull":30}[field]
 	if field == "hop":
 		if id >= d.rules.size(): return false
 		var action := Graph.named(d.rules[id].actions, "travel")

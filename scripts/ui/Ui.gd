@@ -57,7 +57,7 @@ const TEXT := {
 	"damage_pct":["Weapon damage","Урон оружия"], "attack_speed_pct":["Fire rate","Скорострельность"],
 	"range_pct":["Range","Дальность"], "pierce_bonus":["Pierce","Пробитие"],
 	"lifesteal":["Lifesteal","Вампиризм"],"dodge":["Dodge","Уклонение"],"materials_pct":["Materials","Материалы"],
-	"hp_heal":["Healing","Лечение"],"damage":["Damage","Урон"],"slow":["Slow","Замедление"],
+	"hp_heal":["Healing","Лечение"],"damage":["Damage","Урон"],"burn":["Damage per dose","Урон за тик"],"slow":["Slow","Замедление"],
 	"push":["Push","Толчок"],"pull":["Pull","Притяжение"],"radius":["Radius","Радиус"],"reach":["Reach","Размах"],
 	"life":["Duration","Длительность"],"hop":["Hop delay","Задержка перехода"],"cadence":["Cooldown","Перезарядка"],
 	"balanced":["Drifter","Универсал"],"tank":["Warden","Танк"],"gunner":["Gunner","Скорострел"],

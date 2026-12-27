@@ -7,7 +7,7 @@ const Graph := preload("res://scripts/spells/SpellGraph.gd")
 const Choices := preload("res://scripts/spells/SpellChoices.gd")
 const Balance := preload("res://scripts/spells/SpellBalancer.gd")
 const GENERAL := ["attack_speed_pct","speed","max_hp"]
-const EFFECT := ["damage","slow","pull","push"]
+const EFFECT := ["damage","slow","pull","push","burn"]
 
 static func _shuffle(items: Array, rng: RandomNumberGenerator) -> void:
 	for i in range(items.size()-1,0,-1):
@@ -18,13 +18,15 @@ static func _shuffle(items: Array, rng: RandomNumberGenerator) -> void:
 
 static func _options(s: Dictionary, rng: RandomNumberGenerator) -> Array:
 	var effects := []
+	var doses := []
 	var utility := []
 	var d: Dictionary = s.source
 	var looks := Choices.look_slots(d)
 	for i in d.payloads.size():
 		if not looks.is_empty() and i+1 not in looks[0].payloads: continue
 		for e in d.payloads[i].effects:
-			if e.kind in EFFECT: effects.append({"id":i+1,"field":e.kind})
+			if e.kind=="burn": doses.append({"id":i+1,"field":"burn"})
+			elif e.kind in EFFECT: effects.append({"id":i+1,"field":e.kind})
 	for i in d.rules.size():
 		if not looks.is_empty() and i+1 not in looks[0].rules: continue
 		if not Graph.named(d.rules[i].actions,"travel").is_empty():
@@ -39,13 +41,23 @@ static func _options(s: Dictionary, rng: RandomNumberGenerator) -> Array:
 	_shuffle(utility,rng)
 	# A shorter hop can visibly change the timing even on empty ground.
 	utility.sort_custom(func(a,b): return a.field=="hop" and b.field!="hop")
-	return [[{"id":0,"field":"cadence"}], effects, utility]
+	var lanes := [[{"id":0,"field":"cadence"}],effects,utility]
+	if not doses.is_empty():
+		# Alternate the priority of dose and recharge. Leave room for a
+		# separate hit and a shape edit. A failed lane never eats a pick.
+		_shuffle(doses,rng)
+		lanes.append(doses)
+		if rng.randi_range(0,1)==1:
+			lanes[3] = lanes[0]
+			lanes[0] = doses
+	return lanes
 
 static func value(s: Dictionary, change: Dictionary) -> int:
 	var id: int = change.id-1
 	var d: Dictionary = s.effective
 	match change.field:
 		"cadence": return s.cooldown
+		"damage": return Graph.direct_units(d.payloads[id])
 		"hop": return Graph.named(d.rules[id].actions,"travel").delay
 		"life": return d.bodies[id].life
 		"radius","reach": return d.bodies[id].shape[change.field]
@@ -67,7 +79,14 @@ static func _useful(change: Dictionary, base: Dictionary, result: Dictionary) ->
 					result.recovery_time>base.recovery_time or result.sustained.area>base.sustained.area
 			return result.get("useful",0)+result.slow+result.control+result.displacement+ \
 				result.get("travel",0)+result.get("swaps",0)+result.get("retrieved",0)+result.get("blocked",0)>0
-		"damage": return result.damage > base.damage
+		"damage","burn":
+			var key := "periodic" if change.field=="burn" else "direct"
+			var prior := 0.0
+			var paid := 0.0
+			for id in base.get("counterparts",{}).get(change.id,[change.id]):
+				prior += base[key].get(id,0.0)
+				paid += result[key].get(id,0.0)
+			return paid>prior and result.damage>=base.damage
 		"slow": return result.slow > base.slow
 		"pull","push": return result.displacement > base.displacement
 		"hop": return result.arrival_time>base.arrival_time
@@ -106,6 +125,7 @@ static func generate(context: Dictionary, balance: Balance) -> Dictionary:
 		var base := balance.evaluate(spell)
 		if not base.ok: return {"code":"CANCELLED"} if balance.token.requested() else ordinary(context)
 		for lane in _options(spell.data,rng):
+			if choices.size()==3: break
 			for change in lane:
 				if balance.token.requested(): return {"code":"CANCELLED"}
 				if _unused_radius(spell.data,change): continue

@@ -344,6 +344,12 @@ func _evaluate(spell: Compiler.Compiled, last: int, draw: String) -> Dictionary:
 		"casts":0,"gun_gain":0.0,"useful":0.0,"peak":0.0,"review":false,"max_denial":0,
 		"boss_hits":0,"boss_damage":0.0,"cues":{},"seen":{},"work":{},
 		"blocked":0.0,"hero_absorbed":0.0,"helper_absorbed":0.0,"travel":0.0,"swaps":0,"retrieved":0,"evidence":{},"witness":{"episodes":[],"reversed":[],"gates":{}}}
+	if spell.data.choice.get("mode")=="cycle_looks":
+		var slots := Compiler.Choices.look_slots(spell.data.effective)
+		report.counterparts = {}
+		for payload in slots[0].payloads:
+			var group := Compiler.Choices.matching(slots,"damage",payload)
+			for other in group: report.counterparts[other] = group
 	for layout in LAYOUTS:
 		var warnings := 0
 		var setting: String = {"lone":"healthy","line":"still","pack":"near_wall"}.get(layout,"")
