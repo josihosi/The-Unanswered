@@ -100,6 +100,9 @@ static func recovery_plan(d: Dictionary, period: int, slot := 0) -> Dictionary:
 	if not d.copy.is_empty(): return {}
 	var pure := true
 	var predictable := true
+	# Under sustained pressure, automatic hero heals can share one
+	# low-health launch gate. Re-test it on each cast in the runtime.
+	var common_low: bool = d.cast.trigger=="auto"
 	var children := {}
 	var claims := []
 	var latest := {}
@@ -142,6 +145,12 @@ static func recovery_plan(d: Dictionary, period: int, slot := 0) -> Dictionary:
 				# opportunity later. Do not gate these by a guessed offset.
 				return {}
 			if not r.tests.is_empty() or r.get("condition","injured")!="injured": predictable = false
+			# Every root must open together. A later independent check
+			# (including a delayed re-test) could lose an urgent dose.
+			if r.event=="cast":
+				if r.get("condition")!="half_hp" or r.delay or r.repeat!=1: common_low = false
+			elif not origin.z or r.has("condition"): common_low = false
+			if not r.tests.is_empty(): common_low = false
 			var first: int = id if r.event=="cast" else origin.z
 			for ordinal in mini(r.quota,r.repeat):
 				seen[id] = seen.get(id,0)+1
@@ -151,6 +160,7 @@ static func recovery_plan(d: Dictionary, period: int, slot := 0) -> Dictionary:
 					if a.kind!="create": continue
 					if healers.has(a.body):
 						var u: Dictionary = healers[a.body]
+						if u.kind=="mend": common_low = false
 						var at: int = time+(0 if u.kind=="restore" else STAY)
 						latest[first] = maxi(at,latest.get(first,0))
 						claims.append(Vector2i(at,u.hp*a.count))
@@ -162,7 +172,7 @@ static func recovery_plan(d: Dictionary, period: int, slot := 0) -> Dictionary:
 	if claims.is_empty(): return {}
 	var plan := {"only":pure,"latest":latest.values().max()}
 	if pure: plan.by_launch = latest
-	if predictable and period<World.RECOVERY_WINDOW:
+	if (predictable or (pure and common_low)) and period<World.RECOVERY_WINDOW:
 		var paced := _credit(claims,World.RECOVERY_WINDOW)
 		var normal := _credit(claims,period)
 		if paced*period>normal*World.RECOVERY_WINDOW:
