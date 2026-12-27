@@ -93,36 +93,76 @@ static func _credit(claims: Array, period: int) -> int:
 		if event.x>=period*6 and event.x<period*12: paid += amount
 	return paid
 
-static func recovery_plan(d: Dictionary, period: int) -> Dictionary:
-	# Leave conditional, copied, on-hit and manual branches to the live
-	# rolling clock. Only fixed opportunities support a cadence comparison.
+# Projection serves two different questions. A fixed schedule under
+# continuous injury can recommend a cadence. A conditional schedule can
+# still show that no eligible payment has any credit left at launch.
+static func recovery_plan(d: Dictionary, period: int, slot := 0) -> Dictionary:
 	if not d.copy.is_empty(): return {}
 	var pure := true
+	var predictable := true
+	var children := {}
 	var claims := []
-	var last := 0
-	for r in d.rules:
-		if r.has("branch"): return {}
+	var latest := {}
+	var healers := {}
+	for i in d.rules.size():
+		var r: Dictionary = d.rules[i]
+		if r.has("branch"):
+			if not slot: return {} # Adaptive timing is shared across alternatives.
+			if r.branch.slot!=slot: continue
+		# Contact damage and other non-creation rules make the spell
+		# mixed, but cannot change a sibling's recovery schedule.
+		if r.actions.any(func(a):return a.kind=="create"):
+			if not children.has(r.source): children[r.source] = []
+			children[r.source].append(i+1)
 		for a in r.actions:
 			if a.kind!="create":
 				pure = false
 				continue
 			var b: Dictionary = d.bodies[a.body-1]
-			var u: Dictionary = b.get("utility",{})
-			if u.get("kind") not in ["restore","mend","sanctuary"]:
-				pure = false
-				continue
 			if b.has("vitality"): pure = false
-			if r.source!=0 or r.event not in ["cast","timer"] or r.select.kind!="self" or not r.tests.is_empty() or r.has("condition"):
+			var u: Dictionary = b.get("utility",{})
+			if u.get("kind") in ["restore","mend","sanctuary"]:
+				healers[a.body] = u
+			elif not u.is_empty():
+				pure = false
+	if healers.is_empty(): return {}
+	# Each work item is a concrete body creation, with its birth time
+	# and the root cast rule which must be eligible to reach that body.
+	# Key zero denotes an independently scheduled root timer.
+	var todo := [Vector3i.ZERO]
+	var seen := {}
+	var index := 0
+	while index<todo.size():
+		var origin: Vector3i = todo[index]
+		index += 1
+		for id in children.get(origin.x,[]):
+			var r: Dictionary = d.rules[id-1]
+			if r.event not in ["cast","spawn","timer"] or r.select.kind not in ["self","owner"]:
+				# Contact, death or an external choice may introduce a new
+				# opportunity later. Do not gate these by a guessed offset.
 				return {}
+			if not r.tests.is_empty() or r.get("condition","injured")!="injured": predictable = false
+			var first: int = id if r.event=="cast" else origin.z
 			for ordinal in mini(r.quota,r.repeat):
-				var at: int = r.at+r.delay+ordinal*r.gap+(0 if u.kind=="restore" else STAY)
-				last = maxi(at,last)
-				claims.append(Vector2i(at,u.hp*a.count))
+				seen[id] = seen.get(id,0)+1
+				if seen[id]>r.quota: return {} # Cannot choose which parent reaches a shared quota.
+				var time: int = origin.y+r.delay+ordinal*r.gap+(r.at if r.event=="timer" else 0)
+				for a in r.actions:
+					if a.kind!="create": continue
+					if healers.has(a.body):
+						var u: Dictionary = healers[a.body]
+						var at: int = time+(0 if u.kind=="restore" else STAY)
+						latest[first] = maxi(at,latest.get(first,0))
+						claims.append(Vector2i(at,u.hp*a.count))
+					elif not children.has(a.body):
+						pure = false
+					if children.has(a.body):
+						if todo.size()+a.count>1+C.ROOT.created: return {}
+						for copy in a.count: todo.append(Vector3i(a.body,time,first))
 	if claims.is_empty(): return {}
-	var plan := {"only":pure,"latest":last}
-	# Compare to the full recovery window. Never shorten a requested
-	# cooldown or recommend a slower mixed attack as an automatic edit.
-	if period<World.RECOVERY_WINDOW:
+	var plan := {"only":pure,"latest":latest.values().max()}
+	if pure: plan.by_launch = latest
+	if predictable and period<World.RECOVERY_WINDOW:
 		var paced := _credit(claims,World.RECOVERY_WINDOW)
 		var normal := _credit(claims,period)
 		if paced*period>normal*World.RECOVERY_WINDOW:

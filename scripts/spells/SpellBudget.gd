@@ -149,12 +149,15 @@ func price(d: Dictionary, links: Dictionary, cooldown: int, upgrades: int, final
 	# branches on consecutive casts still fit the shared resource ceiling.
 	var worst := {}
 	var costs := []
+	var recoveries := {}
 	for index in graph.choice.count:
 		var quote := _price(d,cooldown,upgrades,index+1)
 		if quote.has("code"):
 			quote.branch = index+1
 			return quote
 		costs.append(quote.power)
+		if quote.has("recovery"): recoveries[index+1] = quote.recovery
+		quote.erase("recovery")
 		if worst.is_empty():
 			worst = quote
 			continue
@@ -164,6 +167,7 @@ func price(d: Dictionary, links: Dictionary, cooldown: int, upgrades: int, final
 		for i in quote.rules.size():
 			if not quote.rules[i].is_empty(): worst.rules[i] = quote.rules[i]
 	worst.branch_power = costs
+	if not recoveries.is_empty(): worst.branch_recovery = recoveries
 	worst.remaining = worst.budget-worst.power
 	return worst
 
@@ -370,8 +374,8 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 		var err := _over(bottleneck, used, C.AGGREGATE.get(bottleneck, 3))
 		err.min_cooldown = total.min_cooldown
 		return err
-	if total.heal10 and not slot:
-		var recovery := Utility.recovery_plan(d,cooldown)
+	if total.heal10:
+		var recovery := Utility.recovery_plan(d,cooldown,slot)
 		if not recovery.is_empty(): total.recovery = recovery
 	total.budget = allowance
 	total.remaining = allowance - total.power

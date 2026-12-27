@@ -85,6 +85,77 @@ func _cadence() -> void:
 	t.check(rt.stats.casts==1 and rt.stats.healing==4,"stationary claim at tick 12 uses restored credit")
 	rt.stop()
 
+func _eligible_claims() -> void:
+	for trigger in ["auto","invoke"]:
+		var instant := _field(4)
+		var halo := _field(4,"sanctuary")
+		for p in [instant,halo]: p.options.append({"kind":"only_if","test":"injured","on":"create"})
+		var pair := X.compose(instant,[V.child("on_cast",halo)],[],trigger)
+		var chain := X.compose(instant,[V.child("on_spawn",_field(4))],[],trigger)
+		for plan in [pair,chain]:
+			t.check(plan.ok and plan.review.data.cooldown==180,"adaptive guard and spawn "+trigger)
+			if not plan.ok: continue
+			var w := World.new()
+			w.hp = 12
+			var rt := Runtime.new(plan.review,w)
+			for tick in 540: rt.step(trigger=="invoke")
+			t.check(rt.stats.casts==3 and rt.stats.healing==24 and rt.fault=="","three complete recoveries "+trigger)
+			rt.stop()
+	# A future opportunity on a currently ineligible cast rule cannot
+	# justify an empty earlier cast. An actual other actor can.
+	var gated := _field(4,"sanctuary")
+	gated.options.append({"kind":"only_if","test":"half_hp","on":"create"})
+	var holder := X.compose(_field(4),[V.child("on_cast",gated)])
+	t.check(holder.ok,"independently gated opportunities")
+	if holder.ok:
+		for health in [25,75]:
+			var w := World.new()
+			w.hp = health
+			w.recovery.append({"time":-167,"amount":8})
+			var rt := Runtime.new(holder.review,w)
+			rt.step(true)
+			t.check(rt.stats.casts==int(health==25),"only an eligible delayed dose can spend returning credit")
+			for tick in 12: rt.step(health==75)
+			t.check(w.hp==health+4 and rt.stats.casts==1,"credit boundary checked at payment")
+			rt.stop()
+	# Re-check the gate at release, including if the target has recovered
+	# during the wait. The manual trigger remains under player control.
+	var one := _field(8)
+	one.options.append({"kind":"only_if","test":"injured","on":"create"})
+	var guarded := X.compose(one)
+	var field := World.new()
+	field.hp = 20
+	field.recovery.append({"time":-178,"amount":8})
+	var rt := Runtime.new(guarded.review,field)
+	rt.step(true)
+	t.check(rt.stats.casts==0 and rt.unavailable_reason=="recovery_window","guarded 179 defers")
+	field.hp = field.max_hp
+	rt.step(true)
+	t.check(rt.stats.casts==0 and rt.ready_at==0,"became ineligible while waiting")
+	field.hp -= 4
+	rt.step(false)
+	t.check(rt.stats.casts==0,"no synthetic input")
+	rt.step(true)
+	t.check(rt.stats.casts==1 and rt.stats.healing==4,"new injury permits real payment")
+	rt.stop()
+	var primary := _field(4)
+	primary.options.append({"kind":"choice","mode":"manual"})
+	var attack := V.piece("field","follow_owner",V.touch(1,["damage"]),{"aim":"radial"})
+	var both := X.compose(primary,[V.child("on_cast",attack)])
+	t.check(both.ok,"separate recipient ledgers on manual choices")
+	if both.ok:
+		field = World.new()
+		field.hp = 20
+		field.add(1,field.caster+Vector2(20,0))
+		field.recovery.append({"time":0,"amount":8})
+		rt = Runtime.new(both.review,field)
+		rt.step(true)
+		t.check(rt.stats.casts==0 and rt.switch_mode(),"no mandatory empty healing branch")
+		rt.step(true)
+		rt.step()
+		t.check(rt.stats.casts==1 and rt.stats.damage>0 and rt.stats.healing==0,"offense remains available")
+		rt.stop()
+
 func _next_wave() -> bool:
 	var a := Arena.new(t)
 	if not await a.begin("shared-recovery",X.request(_field(8))): return false
@@ -116,4 +187,5 @@ func run(runner):
 	t = runner
 	_edges()
 	_cadence()
+	_eligible_claims()
 	return await _next_wave()

@@ -42,6 +42,7 @@ var work := 0
 var packet := 0
 var tick := -1
 var ready_at := 0
+var _recovery_offset := 0
 var stopped := false
 var fault := ""
 var stats := {"casts": 0, "damage": 0.0, "attempt": 0, "hits": 0, "overkill": 0.0, "kills": 0,
@@ -224,21 +225,32 @@ func next_slot() -> int:
 	return Choices.slot(spell.choice,world.run_seed,spell.draw_key,stats.casts,manual)
 
 func _ready(root: Dictionary) -> bool:
-	var healing: Dictionary = spell.bounds.get("recovery",{})
-	if healing.get("only",false) and world.recovery_room(healing.latest)<=0:
-		root.unavailable = "recovery_window"
-		return false
 	var slot: int = root.slot
 	var needs: bool = d.cast.requires_target if not slot else spell.choice.needs[slot]
 	if needs and world.pick(world.caster,480,1).is_empty(): return false
+	var healing: Dictionary = spell.bounds.get("recovery",{}) if not slot else spell.bounds.get("branch_recovery",{}).get(slot,{})
+	var pure: bool = healing.get("only",false)
+	var last: int = healing.by_launch.get(0,-1) if pure else -1
 	var launch := _cast_event(root,0,"cast")
 	var any := false
+	var eligible := false
 	for rid in rules(0,"cast"):
 		var r: Dictionary = d.rules[rid-1]
 		if slot and r.branch.slot!=slot: continue
 		any = true
-		if Actions.eligible_cast(self,root,rid,launch): return true
-	return not any
+		if not Actions.eligible_cast(self,root,rid,launch): continue
+		if not pure: return true
+		eligible = true
+		last = maxi(last,healing.by_launch.get(rid,-1))
+	if any and not eligible: return false
+	# Project only existing payments. Their occupied credit is monotone
+	# decreasing, so zero room at the last eligible claim proves every
+	# earlier one would be empty too. Never spend projected credit here.
+	if last>=0 and world.recovery_room(last)<=0:
+		_recovery_offset = last
+		root.unavailable = "recovery_window"
+		return false
+	return true
 
 func hurt() -> void:
 	_hurt = tick + 1
@@ -304,7 +316,7 @@ func before_movement() -> void:
 	if monitor: monitor.now = tick
 	# A second contact can occur before stage(). Preserve the damage
 	# receipt already due and leave a separate slot for the next tick.
-	if unavailable_reason=="recovery_window" and world.recovery_room(spell.bounds.get("recovery",{}).get("latest",0)+1)>0:
+	if unavailable_reason=="recovery_window" and world.recovery_room(_recovery_offset+1)>0:
 		unavailable_until = -1
 		unavailable_reason = ""
 	_transition = ""
