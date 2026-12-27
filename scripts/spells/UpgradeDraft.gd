@@ -54,15 +54,7 @@ static func _options(s: Dictionary, rng: RandomNumberGenerator) -> Array:
 	return lanes
 
 static func value(s: Dictionary, change: Dictionary) -> int:
-	var id: int = change.id-1
-	var d: Dictionary = s.effective
-	match change.field:
-		"cadence": return s.cooldown
-		"damage": return Graph.direct_units(d.payloads[id])
-		"hop": return Graph.named(d.rules[id].actions,"travel").delay
-		"life": return d.bodies[id].life
-		"radius","reach": return d.bodies[id].shape[change.field]
-	return Graph.named(d.payloads[id].effects,change.field).amount
+	return Compiler.Edits.value(s,change)
 
 static func _useful(change: Dictionary, base: Dictionary, result: Dictionary) -> bool:
 	if not result.ok or result.casts==0: return false

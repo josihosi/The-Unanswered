@@ -134,41 +134,7 @@ static func _validate(d: Dictionary, final: bool) -> Dictionary:
 			if not error.is_empty(): return error
 	return {}
 
-static func _upgrade(d: Dictionary, change: Dictionary) -> bool:
-	var id: int = change.id - 1
-	if id < 0: return false
-	var field: String = change.field
-	if field in ["damage","burn","slow","push","pull"]:
-		if id>=d.payloads.size(): return false
-		var p: Dictionary = d.payloads[id]
-		var effect := Graph.named(p.effects,field)
-		if effect.is_empty(): return false
-		if field=="damage":
-			# One paid pick, one repriced graph. Cross integer plateaus
-			# without charging for raw increments which pay no extra HP.
-			var initial := Graph.direct_units(p)
-			while effect.amount<40:
-				effect.amount += 1
-				if Graph.direct_units(p)>initial: return true
-			return false
-		effect.amount += 1 if field=="burn" else 2
-		return effect.amount<={"burn":8,"slow":50,"push":30,"pull":30}[field]
-	if field == "hop":
-		if id >= d.rules.size(): return false
-		var action := Graph.named(d.rules[id].actions, "travel")
-		if action.is_empty() or action.delay <= 6: return false
-		action.delay -= 1
-		return true
-	if id >= d.bodies.size(): return false
-	var body: Dictionary = d.bodies[id]
-	if field == "life" and body.kind in ["actor", "link", "point", "zone"]:
-		body.life += 6
-		return body.life <= 360
-	if field in ["radius", "reach"] and body.get("shape", {}).has(field):
-		body.shape[field] += 8
-		if body.has("ramp") and not Options.Progress.within_cap(body): return false
-		return body.shape[field] <= (180 if field == "radius" else 144)
-	return false
+const Edits := preload("res://scripts/spells/UpgradeEdits.gd")
 
 static func _copy(d: Dictionary, prior: Dictionary) -> Dictionary:
 	if prior.is_empty(): return {"code": "NO_HISTORY"}
@@ -281,6 +247,14 @@ static func _outline_changes(bodies: Array, masks: Array) -> Array:
 	return changes
 
 static func compile(spec: Dictionary, final := true, prior := {}, upgrades := [], check_art := true) -> Dictionary:
+	return _compile(spec,final,prior,upgrades,check_art,null)
+
+# A draft derives from a frozen binding. Reuse its verified, unchanged
+# artwork only. The chosen card still gets a full independent compile.
+static func evolve(spell: Compiled, prior: Dictionary, change: Dictionary) -> Dictionary:
+	return _compile(spell.data.source,true,prior,spell.data.upgrades+[change],true,spell)
+
+static func _compile(spec: Dictionary, final: bool, prior: Dictionary, upgrades: Array, check_art: bool, binding: Compiled) -> Dictionary:
 	var error := _validate(spec, final)
 	if not error.is_empty(): return error
 	var d := spec.duplicate(true)
@@ -291,10 +265,11 @@ static func compile(spec: Dictionary, final := true, prior := {}, upgrades := []
 		if change == {"id": 0, "field": "cadence"}:
 			cadence += 2
 			continue
-		var ids := Choices.matching(looks,change.field,change.id)
-		if ids.is_empty(): return {"code":"UPGRADE"}
-		for id in ids:
-			if not _upgrade(d,{"id":id,"field":change.field}): return {"code":"UPGRADE"}
+		if not change is Dictionary or not Edits.apply(d,change,looks): return {"code":"UPGRADE"}
+	if not upgrades.is_empty():
+		# Linked edits go through the same shape limits as authoring.
+		error = _validate(d,final)
+		if not error.is_empty(): return error
 	var cooldown := C.ceil_div(d.cast.cooldown * 100, 100 + cadence)
 	if cooldown < 60: return {"code": "COOLDOWN_FLOOR"}
 	var copied := ""
@@ -307,7 +282,13 @@ static func compile(spec: Dictionary, final := true, prior := {}, upgrades := []
 	var metrics := []
 	var masks := []
 	var bytes := 0
-	if final or check_art:
+	var outline := []
+	if binding!=null:
+		if d.drawings!=binding.data.art or copied!=binding.data.copy_id or d.bodies.size()!=binding.data.effective.bodies.size():
+			return {"code":"UPGRADE"}
+		bytes = binding.data.atlas_bytes
+		outline = binding.data.outline_changes
+	elif final or check_art:
 		for item in d.drawings:
 			if not item is Dictionary: return {"code": "DRAWING"}
 			var raster := Art.raster(item)
@@ -318,6 +299,7 @@ static func compile(spec: Dictionary, final := true, prior := {}, upgrades := []
 		if bytes > 393216: return {"code": "ATLAS_SIZE"}
 	var graph := Graph.check(d, final, not upgrades.is_empty() or not copied.is_empty())
 	if graph.has("code"): return graph
+	if masks.size()>1: outline = _outline_changes(d.bodies,masks)
 	var cost := Budget.new().price(d, graph, cooldown, upgrades.size(), final)
 	if cost.has("code"): return cost
 	var result := {"bounds": cost, "metrics": metrics, "open": graph.open}
@@ -335,7 +317,7 @@ static func compile(spec: Dictionary, final := true, prior := {}, upgrades := []
 	var identity := C.fingerprint([C.RULES, Art.VERSION, spec, upgrades, cost, copied])
 	var record := {"source": spec.duplicate(true), "effective": d, "trigger": d.cast.trigger,
 		"cooldown": cooldown, "children": graph.children, "choice":graph.choice, "bounds": cost, "style": d.style, "art": d.drawings,
-		"outline_changes":_outline_changes(d.bodies,masks) if masks.size()>1 else [],
+		"outline_changes":outline,
 		"atlas_bytes": bytes, "id": identity, "mechanics": mechanics, "draw_key":draw_key, "topology": C.fingerprint(topology),
 		"upgrades": upgrades.duplicate(true), "copy_id": copied, "copy_aim": copy_aim}
 	result.spell = Compiled.new(C.freeze(record))

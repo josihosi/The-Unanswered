@@ -29,9 +29,9 @@ static func look_slots(d: Dictionary) -> Array:
 			if a.has("payload") and not local.payloads.has(a.payload): local.payloads.append(a.payload)
 	return slots
 
-static func matching(slots: Array, field: String, id: int) -> Array:
+static func matching(slots: Array, field: String, id: int, table := "") -> Array:
 	if slots.is_empty(): return [id]
-	var table := "rules" if field=="hop" else ("bodies" if field in ["radius","reach","life"] else "payloads")
+	if table=="": table = "rules" if field=="hop" else ("bodies" if field in ["radius","reach","life"] else "payloads")
 	for local in slots:
 		var at: int = local[table].find(id)
 		if at<0: continue
