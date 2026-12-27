@@ -54,8 +54,10 @@ For a chain, say if the next effect should hit the same enemy or a different
 one. A helper can deliver an attack itself, send it with a projectile, or
 keep a copy. You can ask for a visual cue when the effect actually lands.
 
-A spell that costs too much may fit if each effect keeps a smaller dose.
-The offer shows the original and revised amounts. You can ask to keep a
+A spell that costs too much may fit with smaller doses or a shorter dash.
+When the game picks the travel distance, it can shorten that distance
+before dropping a requested action. The offer shows how far you will
+move and **Details** lists all the changes. You can ask to keep a
 particular effect strong, or choose whether to accept the proposed trade.
 A partial offer lists requested features that changed or were left out.
 An unconfirmed effect appears in the design, but the short combat trials
@@ -116,9 +118,17 @@ an enemy toward you. A push away from you uses your position instead.
 Utility spells can be useful without dealing damage. A barrier pays the remaining
 incoming damage after dodge and armor until its capacity runs out or its source
 expires. You and your helpers can recover up to eight HP from spells in any
-three seconds, even across waves. A simple healing spell can wait for that
-allowance to return. A mixed spell can still attack when no healing is
-available. Check **Details** for advice on spacing your casts.
+three seconds, even across waves. A healing spell can wait for that
+allowance to return. If you see the recovery warning on a manual spell,
+press your cast key again when the warning clears. A mixed spell can
+still attack while healing is unavailable. Check **Details** for advice
+on spacing your casts.
+
+A field locked to one enemy can hit it once or keep hitting it, depending
+on the spell. Reapplying a shared burn or poison refreshes its timer.
+Only independent sources can run separate doses of that effect on the
+same enemy. Overlapping slows use the strongest active slow. Bosses take
+half the slow and resist stuns.
 
 A dash takes six physics ticks and leaves you vulnerable. Exchanges skip bosses. Collectors
 take existing loose crystals, and each crystal can pay out only once.
