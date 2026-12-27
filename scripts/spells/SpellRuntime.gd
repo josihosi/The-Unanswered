@@ -30,6 +30,8 @@ var events := []
 var evidence := {}
 # Only the simulator and explicit verification harnesses collect episodes.
 var monitor: Witness
+const Payments := preload("res://scripts/spells/UpgradeTrace.gd")
+var receipts: Payments
 var statuses := {}
 var controlled := {}
 var holds := {}
@@ -165,6 +167,7 @@ func record(type: String, data := {}) -> void:
 		else: observe(source,type)
 		if type=="wall" and data.speed>0: observe(source,"reflection")
 	if monitor: monitor.event(type,data)
+	if receipts: receipts.event(tick,type,data)
 	data.kind = type
 	data.tick = tick
 	events.append(data)
@@ -645,11 +648,13 @@ func event(b: Dictionary, name: String, subject: int, at: Vector2) -> Dictionary
 # Each dispatch owns its selector, delivery reservation and gate. Pass
 # gameplay facts to descendants, never routing state from the parent job.
 func receipt(e: Dictionary, name: String, type: int, subject: int) -> Dictionary:
-	return {"root":e.root, "source":e.source, "name":name, "type":type, "subject":subject,
+	var result := {"root":e.root, "source":e.source, "name":name, "type":type, "subject":subject,
 		"pos":e.pos, "dir":e.dir, "gen":e.gen, "leg":e.leg, "pass_id":e.pass_id,
 		"phase":e.phase, "role":e.role, "parent":e.parent, "ordinal":e.ordinal,
 		"time":e.time, "credit":e.credit, "age":e.age, "exclude":e.exclude,
 		"routes":e.routes, "series":e.series, "pulse":e.pulse, "encounter":0}
+	if receipts and e.has("cause_chain"): result.cause_chain = e.cause_chain
+	return result
 
 func _root_timer(root: Dictionary, type: int) -> void:
 	var age: int = tick - (root.born if type == 0 else root.copy_at)

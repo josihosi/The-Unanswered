@@ -70,6 +70,8 @@ static func _pay(engine, root: Dictionary, id: int, amount: int, packet: int, e:
 	if not engine.world.targetable(id) or not engine.reserve(root, "applications"): return {}
 	var loss: Dictionary = engine.world.hit(id, amount, packet, e.source, e.credit)
 	if not loss.accepted: return {}
+	if engine.receipts:
+		engine.receipts.paid(engine.tick,e.get("cause_chain",{}),payload,"burn" if periodic else "damage",id,loss.applied)
 	engine.stats.damage += loss.applied
 	engine.stats.attempt += amount
 	engine.stats.overkill += amount-loss.applied
@@ -257,6 +259,7 @@ static func _apply_status(engine, root: Dictionary, e: Dictionary, target: int, 
 		var amount: float = engine.world.displace(id, requested)
 		if amount <= 0: return 0
 		engine.forced[id] = engine.forced.get(id, 0.0)+amount
+		if engine.receipts: engine.receipts.paid(engine.tick,e.cause_chain,payload,kind,id,amount)
 		engine.stats.displacement += amount
 		if kind=="pull" and source.has("pair") and target in source.pair and engine.pos(target).distance_squared_to(origin)<before.distance_squared_to(origin):
 			source.pulled[target] = true
@@ -312,6 +315,7 @@ static func _apply_status(engine, root: Dictionary, e: Dictionary, target: int, 
 			var source: Dictionary = engine.bodies.get(e.source,{})
 			engine.holds[id].art = source.get("def",{}).get("art",1)
 		engine.record(kind, engine.holds[id].duplicate())
+		if engine.receipts: engine.holds[id].proof = [e.cause_chain,payload]
 		if kind in Options.INFLUENCE:
 			engine.holds[id].dir = e.dir
 			engine.holds[id].payload = payload
@@ -322,6 +326,7 @@ static func _apply_status(engine, root: Dictionary, e: Dictionary, target: int, 
 		var amount: float = effect.amount * (0.5 if engine.world.foes[id].boss else 1.0)
 		engine.statuses[key] = {"kind": kind, "target": id, "value": amount, "root": root.id,
 			"end": engine.tick+effect.duration+1, "loss": "time"}
+		if engine.receipts: engine.statuses[key].proof = [e.cause_chain,payload]
 		if engine.d.payloads[payload-1].element=="water":
 			engine.statuses[key].wet = true
 			engine.record("wet",{"id":e.source,"target":id,"pos":engine.pos(target),"amount":amount,"duration":effect.duration})
@@ -368,6 +373,7 @@ static func _recover(engine, root: Dictionary, e: Dictionary, amount: int) -> vo
 	engine.bodies[e.source].bank_open = false
 	if not engine.reserve(root, "heal10", amount): return
 	var actual: float = engine.world.rolling_heal(amount)
+	if engine.receipts: engine.receipts.paid(engine.tick,e.cause_chain,0,"heal",0,actual)
 	engine.stats.healing += actual
 	engine.record("recovery", {"id": e.source, "pos": engine.world.caster, "amount": actual, "bank": amount})
 
@@ -563,16 +569,22 @@ static func advance(engine) -> void:
 			if engine.monitor and engine.tick-engine.holds[id].start>=60: engine.monitor.note(engine.holds[id].id,"effect_second")
 			if engine.holds[id].kind in Options.INFLUENCE: _steer(engine,engine.holds[id])
 			if engine.stopped: return
-			if engine.holds[id].kind not in ["veil","lure"]: engine.stats.control += 1
+			if engine.holds[id].kind not in ["veil","lure"]:
+				engine.stats.control += 1
+				if engine.receipts:
+					var held: Dictionary = engine.holds[id]
+					engine.receipts.paid(engine.tick,held.proof[0],held.proof[1],held.kind,id,1)
 			if not engine.intervals.has(id): engine.intervals[id] = []
 			engine.intervals[id].append(engine.tick)
 		else: release(engine, id, false)
 	var slows := {}
+	var strongest := {}
 	for key in engine.statuses.keys():
 		var state: Dictionary = engine.statuses[key]
 		if state.end <= engine.tick or not engine.world.foes.has(state.target):
 			engine.statuses.erase(key)
 		elif state.kind == "slow":
+			if engine.receipts and state.value>slows.get(state.target,0): strongest[state.target] = state.proof
 			slows[state.target] = maxf(slows.get(state.target, 0.0), state.value)
 	# Keep last tick's targets for one final reset even when a source retired.
 	# This also covers release and cleansing between two movement steps.
@@ -587,7 +599,10 @@ static func advance(engine) -> void:
 		var stunned: bool = engine.holds.has(id) and engine.holds[id].kind == "stun"
 		if amount != f.slow or f.stagger != stunned: engine.world.control(id, amount, stunned)
 		if amount > 0 or stunned: engine.controlled[id] = true
-		if not stunned and not f.held: engine.stats.slow += amount
+		if not stunned and not f.held:
+			engine.stats.slow += amount
+			if engine.receipts and amount>0:
+				engine.receipts.paid(engine.tick,strongest[id][0],strongest[id][1],"slow",id,amount)
 
 static func _clear_target(engine, id: int) -> void:
 	for key in engine.statuses.keys():

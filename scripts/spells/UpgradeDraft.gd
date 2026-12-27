@@ -6,6 +6,7 @@ const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
 const Graph := preload("res://scripts/spells/SpellGraph.gd")
 const Choices := preload("res://scripts/spells/SpellChoices.gd")
 const Balance := preload("res://scripts/spells/SpellBalancer.gd")
+const Trace := preload("res://scripts/spells/UpgradeTrace.gd")
 const GENERAL := ["attack_speed_pct","speed","max_hp"]
 const EFFECT := ["damage","slow","pull","push","burn"]
 
@@ -39,7 +40,7 @@ static func _options(s: Dictionary, rng: RandomNumberGenerator) -> Array:
 		if b.kind in ["link","actor","zone","point"]: utility.append({"id":i+1,"field":"life"})
 	_shuffle(effects,rng)
 	_shuffle(utility,rng)
-	# A shorter hop can visibly change the timing even on empty ground.
+	# A transit cue alone is insufficient. Check actual payments below.
 	utility.sort_custom(func(a,b): return a.field=="hop" and b.field!="hop")
 	var lanes := [[{"id":0,"field":"cadence"}],effects,utility]
 	if not doses.is_empty():
@@ -89,11 +90,50 @@ static func _useful(change: Dictionary, base: Dictionary, result: Dictionary) ->
 			return paid>prior and result.damage>=base.damage
 		"slow": return result.slow > base.slow
 		"pull","push": return result.displacement > base.displacement
-		"hop": return result.arrival_time>base.arrival_time
+		"hop": return Trace.preserved(base.paid,result.paid) and Trace.faster(base.paid,result.paid,change.id)
 		"life","reach","radius":
+			if change.field=="life" and not Trace.preserved(base.paid,result.paid): return false
 			return result.seen.has(change.id) and (result.useful>base.useful or result.control>base.control \
 				or result.slow>base.slow or result.displacement>base.displacement or result.damage>base.damage \
 				or result.get("retrieved",0)>base.get("retrieved",0) or result.get("blocked",0)>base.get("blocked",0))
+	return false
+
+# Pre-filter structural timing losses. "before" is strict and reads
+# the age of the event even for an action that is delivered later.
+static func _blocked_clock(s: Dictionary, change: Dictionary) -> bool:
+	var d: Dictionary = s.effective
+	if change.field=="hop":
+		var route: Dictionary = d.rules[change.id-1]
+		var arc := Graph.named(route.actions,"travel")
+		if arc.is_empty() or arc.visits<2 or arc.delay<=6: return true
+		var types := Graph.arrival_types(d,route,arc)
+		var possible := false
+		for listener in d.rules:
+			if listener.event!="arrival" or listener.source not in types: continue
+			if listener.get("branch")!=route.get("branch"): continue
+			possible = true
+			# Even the deepest admissible delivery must not precede
+			# every possible arming tick. Later paths, overlapping gates
+			# and actions on another object are resolved by simulation.
+			var phase := Graph.named(listener.tests,"phase")
+			if not phase.get("value",0) or route.source!=0 or route.event not in ["cast","timer"]: continue
+			var depth := mini(arc.hops,arc.visits-1)
+			var sent: int = route.at+route.delay+(route.repeat-1)*route.gap
+			var age: int = sent+depth*arc.delay+listener.delay+(listener.repeat-1)*listener.gap
+			var first := 1000000
+			for r in d.rules:
+				for a in r.actions:
+					if a.kind!="phase" or a.value!=phase.value: continue
+					if a.ref!="source" or r.event!="timer": first = 0
+					elif r.source==listener.source: first = mini(first,r.at+r.delay)
+			if age>=first and age-depth<first: return true
+		return not possible
+	if change.field!="life": return false
+	var life: int = d.bodies[change.id-1].life
+	for r in d.rules:
+		if r.source!=change.id or r.event not in ["expire","miss"]: continue
+		for gate in r.tests:
+			if gate.kind=="before" and life<gate.age and gate.age<=life+6: return true
 	return false
 
 static func _unused_radius(s: Dictionary, change: Dictionary) -> bool:
@@ -128,7 +168,7 @@ static func generate(context: Dictionary, balance: Balance) -> Dictionary:
 			if choices.size()==3: break
 			for change in lane:
 				if balance.token.requested(): return {"code":"CANCELLED"}
-				if _unused_radius(spell.data,change): continue
+				if _unused_radius(spell.data,change) or _blocked_clock(spell.data,change): continue
 				var upgraded := Compiler.compile(spell.data.source,true,context.prior,spell.data.upgrades+[change])
 				if not upgraded.has("spell"): continue
 				var before := value(spell.data,change)

@@ -85,7 +85,7 @@ static func connected(engine, root: Dictionary, start: int, group: int, hops: in
 		if frontier.is_empty(): break
 	return result
 
-static func start(engine, root: Dictionary, seed: int, action: Dictionary) -> void:
+static func start(engine, root: Dictionary, seed: int, action: Dictionary, rid: int) -> void:
 	if not engine.exists(seed) or not engine.reserve(root, "traversals"): return
 	var segments: bool = root.edges.has(seed)
 	var graph := {}
@@ -101,6 +101,7 @@ static func start(engine, root: Dictionary, seed: int, action: Dictionary) -> vo
 				next.append(item.id)
 		frontier = next
 	var traversal := {"id": root.used.traversals, "action": action, "graph": graph, "claimed": {}}
+	if engine.receipts: traversal.rule = rid
 	_admit(engine, root, traversal, seed, 0, 0, 0)
 
 static func _admit(engine, root: Dictionary, path: Dictionary, id: int, parent: int, via: int, depth: int) -> void:
@@ -134,4 +135,6 @@ static func arrive(engine, root: Dictionary, job: Dictionary) -> void:
 			fan += 1
 	if job.dest > 0 and engine.exists(job.dest):
 		var node: Dictionary = engine.bodies[job.dest]
-		engine.publish(engine.event(node, "arrival", 0, pos))
+		var e: Dictionary = engine.event(node,"arrival",0,pos)
+		if engine.receipts and job.depth>0: e.signal_rule = path.rule
+		engine.publish(e)

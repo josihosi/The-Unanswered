@@ -41,6 +41,8 @@ class Cancellation:
 		return result
 
 var cache := {}
+# Auxiliary simulator data stays out of the signed offer and wire proof.
+var _receipts := {}
 var references := {}
 var token := Cancellation.new()
 
@@ -61,12 +63,15 @@ func _position(layout: String, index: int, rng: RandomNumberGenerator) -> Vector
 		"wounded": offset = Vector2.from_angle(index*1.2)*110
 	return ORIGIN+offset
 
-func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bool, horizon: int, setting := "") -> Dictionary:
+func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bool, horizon: int, setting := "", receipts: Runtime.Payments = null) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var w := Arena.new()
 	w.run_seed = seed_value
 	var runtime := Runtime.new(spell,w) if spell != null else null
+	if receipts:
+		receipts.begin()
+		runtime.receipts = receipts
 	if runtime and spell.data.effective.bodies.size()<=4: runtime.monitor = Witness.new()
 	var n: int = {"lone":1,"pack":12,"line":7,"boss":5,"returns":4,"wounded":5}[layout]
 	var births := []
@@ -287,9 +292,9 @@ func comparison(before: Compiler.Compiled, after: Compiler.Compiled) -> Dictiona
 	var native := evaluate(after)
 	if not native.ok: return {"ok":false}
 	var last := maxi(before.data.bounds.last,after.data.bounds.last)
-	var base := _evaluate(before,last,before.data.draw_key)
+	var base := _evaluate(before,last,before.data.draw_key,true)
 	if not base.ok or token.requested(): return {"ok":false}
-	var trial := _evaluate(after,last,before.data.draw_key)
+	var trial := _evaluate(after,last,before.data.draw_key,true)
 	if not trial.ok: return {"ok":false}
 	if base.has("sustained") and before.data.cooldown!=after.data.cooldown:
 		if not trial.has("sustained"): return {"ok":false}
@@ -394,13 +399,19 @@ func _sustained(spell: Compiler.Compiled) -> Dictionary:
 	rt.stop()
 	return {"paid":amount,"area":area}
 
-func _evaluate(spell: Compiler.Compiled, last: int, draw: String) -> Dictionary:
+func _result(id: String, observe: bool) -> Dictionary:
+	if observe:
+		return C.freeze(cache[id].merged({"paid":_receipts[id]}))
+	return cache[id]
+
+func _evaluate(spell: Compiler.Compiled, last: int, draw: String, observe := false) -> Dictionary:
 	var random := _has_draws(spell.data)
 	var pair: bool = random and draw!=spell.data.draw_key
 	var variant: bool = pair or last!=spell.data.bounds.last
 	var id := key(spell)
 	if variant: id = C.fingerprint([id,last,draw])
-	if cache.has(id): return cache[id]
+	if cache.has(id): return _result(id,observe)
+	var receipts := Runtime.Payments.new()
 	if pair: spell = _with_draw(spell,draw)
 	var horizon := LENGTH + last + 1
 	var report := {"id":"" if variant else spell.data.mechanics,"version":VERSION,"ok":true,"samples":0,"layouts":[],
@@ -437,7 +448,7 @@ func _evaluate(spell: Compiler.Compiled, last: int, draw: String) -> Dictionary:
 			if token.requested(): return {"ok":false,"code":"CANCELLED"}
 			var base := _reference(layout,seed_value,false,setting)
 			var extra := _reference(layout,seed_value,true,setting)
-			var result := _trial(layout,seed_value,spell,false,horizon,setting)
+			var result := _trial(layout,seed_value,spell,false,horizon,setting,receipts)
 			for row in [base,extra,result]:
 				if row.has("code"): return {"ok":false,"code":row.code,"layout":layout}
 			var capacity: int = result.potential*spell.data.bounds.budget
@@ -488,9 +499,13 @@ func _evaluate(spell: Compiler.Compiled, last: int, draw: String) -> Dictionary:
 		var sustained := _sustained(spell)
 		if sustained.has("code"): return {"ok":false,"code":sustained.code}
 		report.sustained = sustained
-	if cache.size()>=48: cache.erase(cache.keys()[0])
+	if cache.size()>=48:
+		var first: String = cache.keys()[0]
+		_receipts.erase(first)
+		cache.erase(first)
+	_receipts[id] = C.freeze(receipts.totals)
 	cache[id] = C.freeze(report)
-	return report
+	return _result(id,observe)
 
 func reset_cancel() -> void:
 	token = Cancellation.new()

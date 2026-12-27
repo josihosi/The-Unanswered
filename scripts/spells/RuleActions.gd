@@ -569,6 +569,9 @@ static func _commit(engine, root: Dictionary, rid: int, r: Dictionary, e: Dictio
 	if not Graph.named(r.tests, "generation").is_empty():
 		emitted = e.duplicate()
 		emitted.gen += 1
+	if engine.receipts:
+		emitted = emitted.duplicate()
+		emitted.cause_chain = engine.receipts.delivery(root,e,rid)
 	var spawn := []
 	for op in ctx.ops:
 		if engine.stopped or not engine.world.valid(): return
@@ -582,6 +585,7 @@ static func _commit(engine, root: Dictionary, rid: int, r: Dictionary, e: Dictio
 						if not engine.reserve(root, "conversions"): return
 						engine.world.spent_defeats[e.defeat] = true
 						root.formations += 1
+					if engine.receipts: engine.receipts.created(instance,emitted)
 					Dynamics.install(engine, root, instance)
 					spawn.append(instance)
 			"store", "add", "consume":
@@ -606,10 +610,10 @@ static func _commit(engine, root: Dictionary, rid: int, r: Dictionary, e: Dictio
 				engine.bodies[op.h].role = engine.bodies[op.k].role
 				engine.bodies[op.k].role = role
 				engine.record("swap", {"a": op.h, "b": op.k, "pos": engine.pos(op.h)})
-			"travel": Links.start(engine, root, op.seed, a)
+			"travel": Links.start(engine, root, op.seed, a, rid)
 			"transfer": Dynamics.transfer(engine, engine.bodies[e.source], op.route, e)
 			"turn", "depart": Dynamics.turn(engine, engine.bodies[e.source], a.kind == "depart", e.pos)
-			"settle": Effects.settle(engine, root, e, a.channel)
+			"settle": Effects.settle(engine, root, emitted, a.channel)
 			"anchor":
 				var b: Dictionary = engine.bodies[e.source]
 				b.frame = op.frame
