@@ -185,7 +185,7 @@ separately. Compare its playback at two frame rates.
 ```bash
 tools/test.sh -- UpgradeClock UpgradeHands UpgradeGraph UpgradeRoutes UpgradeView
 tools/test.sh -- UpgradeRules UpgradeRecovery UpgradePackets UpgradeLabels
-tools/test.sh -- UpgradeOrdinals UpgradeRecipients UpgradeSelectors UpgradeContributions UpgradeSeedReplay
+tools/test.sh -- UpgradeOrdinals UpgradeRecipients UpgradeSelectors UpgradeContributions UpgradeChannels UpgradeSeedReplay
 tools/test.sh -- Audience Advancement
 ```
 
@@ -212,7 +212,23 @@ and include a hit that tests its subject before scheduling a delayed
 bonus. A spend on delivery can still use a mark earned during the delay.
 Verify both scenarios in the runtime and repeat with rotating enemies.
 
-The additional trial generator groups identical searches, retaining their
+When a single hit needs multiple marks, test a foe who gets every
+required mark but one before the last pulse. Its missing mark should
+arrive between the two candidate hit ticks. Keep the sibling spell with
+the mark just in time. Repeat after the first upgrade, with tests split
+between the attack and a delayed listener on the same target, and with
+a mark consumed on delivery. Inspect the actual HP loss of each enemy
+and verify that the paid echo still comes from the right hit.
+
+The trial generator treats a shared target as one set of ranks across
+all required channels. It tracks each minimum and spend separately,
+including the checks along a chain of hits on that target. Alternative
+hit origins, branches and fresh area searches receive separate checks.
+A shared counter cannot stand in for a mark on the selected enemy. If
+a combined requirement has no identifiable ranked origin the checker
+withholds the timing edit. Other upgrades still compete for the slot.
+
+Identical searches share a ranking decision while retaining their
 separate amounts and opportunities. It can reserve rivals for several
 searches at once. Its static rank calculation assumes a common center
 and stable priorities. Filters, motion, expiry and simultaneous effects

@@ -66,18 +66,22 @@ static func _gates(d: Dictionary, slot: int) -> Array:
 			for e in d.payloads[a.payload-1].effects:
 				if e.kind=="mark": writes[e.channel] = writes.get(e.channel,0)+e.amount
 				if e.kind=="consume": spends[e.channel] = spends.get(e.channel,0)+e.amount
+		# A whole-spell check (slot zero) can include several mutually
+		# exclusive modes. They never contribute to one another's victim.
 		for channel in writes.keys()+tests.keys()+spends.keys():
-			if not gates.has(channel): gates[channel] = {"writers":{},"readers":{}}
-			if writes.has(channel): gates[channel].writers[i] = writes[channel]
+			var key := Vector2i(r.get("branch",{}).get("slot",0),channel)
+			if not gates.has(key): gates[key] = {"writers":{},"readers":{}}
+			if writes.has(channel): gates[key].writers[i] = writes[channel]
 			if tests.has(channel) or spends.has(channel):
-				gates[channel].readers[i] = Vector2i(tests.get(channel,0),spends.get(channel,0))
+				gates[key].readers[i] = Vector2i(tests.get(channel,0),spends.get(channel,0))
 	var result := []
 	var selectors := {}
-	for channel in gates:
-		var gate: Dictionary = gates[channel]
+	for key in gates:
+		var channel: int = key.y
+		var gate: Dictionary = gates[key]
 		if not gate.writers or not gate.readers: continue
 		var group := {"writers":[],"readers":[],"supply":gate.writers,"need":gate.readers,
-			"selectors":selectors,"origins":origins,
+			"selectors":selectors,"origins":origins,"active":active,"channel":channel,
 			"shared":channel<=d.get("channels",[]).size() and d.channels[channel-1].scope!="victim"}
 		for side in ["writers","readers"]:
 			for id in gate[side]:
@@ -148,12 +152,16 @@ static func _outside(writers: Array, required: Array, hi: int, radii: Array, ahe
 		result.append(Vector2(key.x,(reach+radii[radii.find(reach)-1])*0.5))
 	return result
 
-static func _bands(group: Dictionary, worlds: Dictionary) -> Array:
+static func _radii(profiles: Array) -> Array:
 	var radii := [0]
-	for p in group.writers+group.readers:
+	for p in profiles:
 		for reach in [p.lo,p.hi]:
 			if reach not in radii: radii.append(reach)
 	radii.sort()
+	return radii
+
+static func _bands(group: Dictionary, worlds: Dictionary) -> Array:
+	var radii := _radii(group.writers+group.readers)
 	# Sample each open annulus both alone and across its inner edge.
 	# A wide high-priority search can also bypass a foe that a *narrow*
 	# search would select. Put its preferred rivals beyond that edge.
@@ -280,18 +288,19 @@ static func _reservation(required: Array, denied: Array, radii: Array) -> Dictio
 	return {"lo":radii[radii.find(hi)-1],"hi":hi,"ahead":ahead,"side":side,"boss":boss,
 		"hurt":needs.has("wounded"),"outer":outer}
 
-# A rank profile is either present or absent at the focal foe. Enumerate
-# feasible intersections, not permutations of enemies or one binary choice
-# per packet. Identical searches share one decision but retain every dose.
-# The bounds are upper bounds only. Nothing here awards a payment.
-static func _overlap(state: Dictionary, radii: Array, weights: Dictionary, profiles: Array,
-		need: Vector2i, possible: Vector2i, yes: Array, no: Array, index: int) -> void:
-	if not state.complete or possible.x<need.x or possible.y<need.y: return
+static func _step(state: Dictionary) -> bool:
 	state.steps += 1
 	if state.steps>Contract.ROOT.pairs*Contract.LIMITS.rules or \
 			(state.steps%32==1 and state.token!=null and state.token.requested()):
 		state.complete = false
-		return
+	return state.complete
+
+# One rank decision per search, even if it contributes to several tests.
+# Each row has its own surplus at the qualifying event and at delivery.
+# Excluding a search must leave enough for EVERY row on that same foe.
+static func _overlap(state: Dictionary, radii: Array, weights: Dictionary, profiles: Array,
+		surplus: Array, yes: Array, no: Array, index: int) -> void:
+	if not state.complete or not _step(state): return
 	var plan := _reservation(yes,no,radii)
 	if plan.is_empty(): return
 	if index==profiles.size():
@@ -301,23 +310,86 @@ static func _overlap(state: Dictionary, radii: Array, weights: Dictionary, profi
 		if state.added>Contract.ROOT.pairs: state.complete = false
 		return
 	var q: Dictionary = profiles[index]
-	_overlap(state,radii,weights,profiles,need,possible-weights[q],yes,no+[q],index+1)
-	_overlap(state,radii,weights,profiles,need,possible,yes+[q],no,index+1)
+	if q not in yes:
+		var remaining := surplus.duplicate()
+		for i in weights[q]:
+			remaining[i] -= weights[q][i]
+			if remaining[i].x<0 or remaining[i].y<0:
+				remaining.clear()
+				break
+		if remaining: _overlap(state,radii,weights,profiles,remaining,yes,no+[q],index+1)
+	_overlap(state,radii,weights,profiles,surplus,yes+[q],no,index+1)
+
+static func _requirement(d: Dictionary, group: Dictionary, id: int) -> Dictionary:
+	var row := _supply(d,group,id)
+	row.need = group.need[id]
+	row.channel = group.channel
+	return row
+
+static func _search(state: Dictionary, rows: Array, readers: Array, bands := []) -> void:
+	var weights := {}
+	var surplus := []
+	for i in rows.size():
+		var row: Dictionary = rows[i]
+		var spare: Vector2i = row.unknown-row.need
+		for p in row.weights:
+			if not weights.has(p): weights[p] = {}
+			weights[p][i] = row.weights[p]
+			spare += row.weights[p]
+		if spare.x<0 or spare.y<0: return
+		surplus.append(spare)
+	var profiles := weights.keys()
+	for reader in readers:
+		var radii: Array = bands if bands else _radii(profiles+[reader])
+		_overlap(state,radii,weights,profiles,surplus,[reader],[],0)
+		if not state.complete: return
 
 static func _contributions(state: Dictionary, d: Dictionary, group: Dictionary, radii: Array) -> void:
 	if group.writers.size()<2: return
 	for id in group.need:
 		var need: Vector2i = group.need[id]
-		# One independent, one-dose competitor is already separated by
-		# the ordinary writer/reader comparisons below.
+		# Safe only for the separate, one-channel comparisons. The
+		# conjunction below always keeps even a single one-dose source.
 		if group.writers.size()==2 and need.x==1 and need.y==0: continue
-		var supply := _supply(d,group,id)
-		var weights: Dictionary = supply.weights
-		var possible: Vector2i = supply.unknown
-		for q in weights: possible += weights[q]
-		for reader in group.selectors[id]:
-			_overlap(state,radii,weights,weights.keys(),need,possible,[reader],[],0)
+		_search(state,[_requirement(d,group,id)],group.selectors[id],radii)
+		if not state.complete: return
+
+# Follow only listeners that keep the paid hit's subject. A new area
+# search chooses its own victim. Separate producers are alternatives, so
+# never require two sibling hits to have happened to the same enemy.
+static func _subject(state: Dictionary, d: Dictionary, context: Dictionary, by_reader: Dictionary,
+		id: int, path: Array, rows: Array) -> void:
+	if not _step(state): return
+	if id in path:
+		state.complete = false
+		return
+	var combined: Array = rows+by_reader.get(id,[])
+	var r: Dictionary = d.rules[id]
+	if r.event=="hit" and r.select.kind=="subject" and context.origins.has(-r.source):
+		for parent in context.origins[-r.source]:
+			_subject(state,d,context,by_reader,parent,path+[id],combined)
 			if not state.complete: return
+		return
+	if not combined.any(func(row): return row.channel!=combined[0].channel): return
+	var readers := _profiles(d,id,context.active,context.origins)
+	if not readers:
+		# A simultaneous victim requirement with no attributable ranked
+		# origin cannot be certified by the independent single searches.
+		state.complete = false
+		return
+	_search(state,combined,readers)
+
+static func _compound(state: Dictionary, d: Dictionary, groups: Array) -> void:
+	var victim := groups.filter(func(group): return not group.shared)
+	if victim.size()<2: return
+	var by_reader := {}
+	for group in victim:
+		for id in group.need:
+			if not by_reader.has(id): by_reader[id] = []
+			by_reader[id].append(_requirement(d,group,id))
+	for id in by_reader:
+		_subject(state,d,victim[0],by_reader,id,[],[])
+		if not state.complete: return
 
 # Use the existing per-root pair allowance for extra distinct worlds,
 # with at most one rule-depth of search per allowance unit. A highly
@@ -326,7 +398,10 @@ static func _contributions(state: Dictionary, d: Dictionary, group: Dictionary, 
 static func encounters(d: Dictionary, slot: int, token = null) -> Dictionary:
 	var worlds := {}
 	var state := {"complete":true,"worlds":worlds,"steps":0,"added":0,"token":token}
-	for group in _gates(d,slot):
+	var groups := _gates(d,slot)
+	_compound(state,d,groups)
+	if not state.complete: return {"complete":false,"layouts":[]}
+	for group in groups:
 		var radii := _bands(group,worlds)
 		_contributions(state,d,group,radii)
 		if not state.complete: return {"complete":false,"layouts":[]}
