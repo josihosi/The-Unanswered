@@ -82,7 +82,28 @@ func _compare(t,reset: int,dependent := false,late_reset := false,mode := "") ->
 	if mode!="":
 		t.check(_play(t,new.spell,1).times[3]==[8,25,42,59],"no change to other branch "+label)
 
+func _first_repeat(t, gate: int) -> void:
+	# An extra paid pulse must not suppress a previously paid action
+	# just because the original spell had no repeated rule at all.
+	var on := {"kind":"phase","ref":"source","value":1}
+	var off := {"kind":"phase","ref":"source","value":0}
+	var reset := F.repeat_at(gate,1,0,{"tests":[{"kind":"phase","value":0}]})
+	var raw := F.definition([{"kind":"point","life":60,"art":1}],[F.packet([F.damage(2)]),F.packet([F.damage(3)])],
+		[F.cast([F.launch()]),F.rule(1,"timer",F.near(160),[F.apply(),on],1,F.repeat_at(20)),
+		F.rule(1,"timer",F.SELF,[off],1,F.repeat_at(30)),F.rule(1,"timer",F.near(160),[F.apply(2)],1,reset)])
+	var original := C.blank().merged(raw,true).merged({"style":F.STYLE},true)
+	var edit := {"id":2,"field":"pulse"}
+	var base := C.compile(original)
+	var extra := C.compile(original,true,{},[edit])
+	t.check(base.has("spell") and extra.has("spell"),"new pulse is independently affordable "+str(extra.get("code")))
+	if not base.has("spell") or not extra.has("spell"): return
+	var a := _play(t,base.spell,0)
+	var b := _play(t,extra.spell,0)
+	t.check(a.times[3]==[gate] and b.times[2]==[20,40] and b.times[3]==([gate] if gate<40 else []),"other timer actual payment "+str([gate,b.times]))
+	t.check(Proof._keeps_schedule(base.spell,extra.spell,edit,balance)==(gate<40),"preserve separate clock on first extra pulse")
+
 func run(t):
+	for gate in [39,40,41]: _first_repeat(t,gate)
 	for reset in [29,30,31]:
 		_compare(t,reset)
 		_compare(t,reset,true)

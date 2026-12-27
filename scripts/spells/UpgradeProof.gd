@@ -140,7 +140,7 @@ static func gain(before: Compiler.Compiled, after: Compiler.Compiled, change: Di
 # veto a loss. It cannot create proof of a gain.
 static func _keeps_schedule(before: Compiler.Compiled, after: Compiler.Compiled, change: Dictionary, balance: Balance) -> bool:
 	var s := before.data
-	if not s.effective.rules.any(func(r):return r.repeat>1): return true
+	if not s.effective.rules.any(func(r):return r.event=="timer" or r.repeat>1): return true
 	var slot: int = Edits.binding(s,change).slot
 	var mode: String = s.choice.get("mode","")
 	var casts := slot if mode=="sequence" else 1
