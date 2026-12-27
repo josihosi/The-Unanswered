@@ -134,7 +134,9 @@ static func _fit(total: Dictionary, cd: int) -> String:
 		if k * total[key] > C.AGGREGATE[key]: return key
 	return ""
 
-func price(d: Dictionary, links: Dictionary, cooldown: int, upgrades: int, final: bool) -> Dictionary:
+# Shared by the composer before assigning generated doses and by the
+# definitive price after all explicit amounts and upgrades are in place.
+func analyze(d: Dictionary, links: Dictionary, final: bool) -> Dictionary:
 	definition = d
 	graph = links
 	for event in ["cast", "timer", "threshold"]:
@@ -143,6 +145,11 @@ func price(d: Dictionary, links: Dictionary, cooldown: int, upgrades: int, final
 	if last > C.MAX_HORIZON: return _over("horizon", last, C.MAX_HORIZON)
 	if final and reached.size() < d.rules.size(): return {"code": "UNREACHABLE_RULE"}
 	reachable = delivery.count(d)
+	return {}
+
+func price(d: Dictionary, links: Dictionary, cooldown: int, upgrades: int, final: bool) -> Dictionary:
+	var problem := analyze(d,links,final)
+	if not problem.is_empty(): return problem
 	if graph.choice.is_empty(): return _price(d,cooldown,upgrades,0)
 	# Charge the strongest complete alternative, including its descendants.
 	# For overlap, take componentwise maxima across choices so different

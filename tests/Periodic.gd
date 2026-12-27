@@ -53,8 +53,71 @@ func _pay(d: Dictionary, expected: int, contacts: int, periodic: int, pack := fa
 	if d.bodies.size()>1: t.check(count==5,"four independent hit children even with one timed schedule")
 	rt.stop()
 
+func _inheritance() -> void:
+	var opt := [{"kind":"attach","to":"victim_only"}]
+	var child := V.piece("field","fixed",V.touch(1,["burn"],"ember","repeat"),{"options":opt})
+	for copies in [1,2]:
+		for hits in [1,2]:
+			var main := V.piece("field","fixed",V.touch(hits,["burn"],"venom","repeat"),{"copies":copies,"duration":"brief","options":opt})
+			var plan := X.compose(main,[V.child("on_hit",child)])
+			t.check(plan.ok,"linked timed contacts")
+			if not plan.ok: continue
+			var d: Dictionary = plan.draft.duplicate(true)
+			d.cast.cooldown = 240
+			for independent in [false,true]:
+				d.channels[1].stack = "source" if independent else "target"
+				var q := C.compile(d)
+				var count: int = copies*hits
+				var clocks := count if independent else 1
+				t.check(q.has("spell") and q.bounds.power==copies+count+8+clocks*6 and q.bounds.damage==8+clocks*6 and
+					q.bounds.reserved_damage==count*14 and q.bounds.rules.back().schedules==[[2,clocks,3]],"one fire clock per target or per source")
+				if not q.has("spell"): continue
+				var w := World.new()
+				w.add(1,w.caster+Vector2.RIGHT*120,1200)
+				w.add(2,w.caster+Vector2.RIGHT*240,1200)
+				var rt := Runtime.new(q.spell,w)
+				var contacts := []
+				var fire := []
+				for tick in q.bounds.last+2:
+					# An unrelated foe becomes nearer. An existing lock must
+					# continue riding the earlier target through this swap.
+					w.foes[1].pos.x += 1
+					if tick==6: w.foes[2].pos = w.caster+Vector2.RIGHT*30
+					rt.step(tick==0)
+					for e in rt.events:
+						if e.kind=="hit" and e.payload==2: contacts.append(tick)
+						if e.kind=="payment" and e.payload==2: fire.append(tick)
+				t.check(contacts.size()==count and contacts.front()==2 and contacts.back()==(14 if hits>1 else 2) and
+					fire.size()==3*clocks and fire.front()==14 and fire.back()==(50 if independent and hits==2 else 38),
+					"paid sequence follows the same foe "+str([contacts,fire]))
+				t.check(rt.fault=="" and rt.statuses.is_empty() and rt.roots.is_empty() and w.foes[2].hp==1200 and
+					1200-w.foes[1].hp==q.bounds.damage,"moving recipient and separate clocks")
+				rt.stop()
+
+func _once() -> void:
+	for mode in ["touch","repeat"]:
+		for n in [1,4]:
+			var p := V.piece("field","fixed",V.touch(n,["damage","burn"],"venom",mode),
+				{"duration":"brief","options":[{"kind":"attach","to":"victim_only"}]})
+			var plan := X.compose(p)
+			t.check(plan.ok,"real composer fixed-victim amount")
+			if not plan.ok: continue
+			var d: Dictionary = plan.draft.duplicate(true)
+			d.cast.cooldown = 240
+			var hits: int = n if mode=="repeat" else 1
+			var b: Dictionary = C.price_preview(d).bounds
+			t.check(d.payloads[0].effects[0].amount*hits==12 and b.damage==20 and b.power==21 and
+				b.rules[1].quota==n and b.rules[1].priced==hits and b.applications==5*n,"only physically possible direct amounts")
+			_pay(d,20,hits,4,true)
+			d.payloads[0].effects[0].amount = 3
+			var cost: Dictionary = C.price_preview(d).bounds
+			t.check(cost.power==9+3*hits and cost.reserved_damage==11*n,"raw precision keeps chosen direct amount")
+			_pay(d,8+3*hits,hits,4,true)
+
 func run(runner):
 	t = runner
+	_once()
+	_inheritance()
 	for copies in [1,3]:
 		for hits in [1,4]:
 			var d := _draft(copies,hits)
@@ -79,9 +142,20 @@ func run(runner):
 	_pay(staged,16,24,8,true,2)
 	staged.cast.cooldown = 240
 	staged.channels[0].life = 61
-	t.check(C.price_preview(staged).bounds.damage==16,"an expiring channel reserves a possible restart")
+	# Shortening a 91-tick clock alone cannot produce a late hit.
+	# A fixed, unconditional disk already spent its last claim at 37.
+	t.check(C.price_preview(staged).bounds.damage==8,"all overlapping refreshes precede expiry")
+	_pay(staged,8,12,4)
 	staged.channels[0].loss = "source"
 	t.check(C.price_preview(staged).get("code")=="OVER_POWER","no sharing discount if the channel may be revoked")
+	staged.channels[0].loss = "time"
+	for age in [60,61,62]:
+		staged.rules[1].rehit = age
+		var clocks := 1 if age==60 else 2
+		var q := C.price_preview(staged)
+		t.check(q.bounds.damage==clocks*8 and q.bounds.rules[1].priced==6 and q.bounds.rules[1].quota==12,
+			"before, at and after expiry "+str(age))
+		_pay(staged,clocks*8,6,clocks*4)
 	var fire := _draft(3,4,"ember")
 	_pay(fire,6,12,3,true)
 	var open := _draft(1,4,"venom",false)

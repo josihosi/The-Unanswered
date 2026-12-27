@@ -10,9 +10,15 @@ var parents := {}
 var _memo := {}
 var _d: Dictionary
 var _moved_frames := {}
-var _groups := {}
+# A window is (maximum distinct recipients, maximum time between
+# payments to one of them), local to a rule and unrolled generation.
+# Unknown ancestry starts a new group, never a speculative discount.
+var _windows := {}
+var _individual := {}
 var _sources := {}
+var _locked := {}
 var _streams := {}
+const C := preload("res://scripts/spells/SpellContract.gd")
 var _descendants := {}
 var _paid := {}
 var _paid_paths := {}
@@ -155,24 +161,80 @@ static func acquisition(seen: Dictionary, r: Dictionary, count: int, ranked: int
 	seen[key] = current
 	return current-prior
 
-# One timed status lives on (root, channel, target[, source]). Reapplying
-# it refreshes expiry, never the dose counter. Discount only if the
-# sensor and the recipient stay on the same foe for the entire group.
-# Short-lived channels may expire and start another schedule.
+# A moving homing lock can change victims. The immutable frame and
+# same-foe trigger, by contrast, are checked on every physical contact.
+func _pinned(r: Dictionary) -> bool:
+	if r.source<=0 or r.source>_d.bodies.size() or r.event not in ["contact","enter","stay","exit","cross"]: return false
+	var b: Dictionary = _d.bodies[r.source-1]
+	return b.get("recipient")=="same_foe" or (b.get("only_victim",false) and not _moved_frames.has(r.source))
+
+# A disk fixed around its victim covers it on every active step, even
+# when that victim moves. Do not infer this for gated applications,
+# changing layouts, remote sites or a path that can leave and return.
+func _continuous(r: Dictionary, b: Dictionary, a: Dictionary) -> bool:
+	if r.event not in ["contact","stay"] or r.select.kind!="subject" or r.repeat!=1 or r.delay or \
+			r.has("condition") or not r.tests.is_empty() or r.actions.size()!=1: return false
+	if not b.get("only_victim",false) or b.kind!="zone" or b.path.kind!="fixed" or b.shape.kind!="disk" or \
+			a.get("at")!=a.get("frame") or a.get("offset",0)>=b.shape.radius: return false
+	for key in ["layout","at_site","axis_site","at_center","pair_center","region","flight","steps","ramp","band","visits"]:
+		if b.has(key): return false
+	if r.actions[0].kind!="apply": return false
+	var effects: Array = _d.payloads[r.actions[0].payload-1].effects
+	if effects.any(func(e):return e.kind in ["consume","streak","hold"]): return false
+	return effects.any(func(e):return e.kind in ["damage","slow","burn"])
+
+func _add_window(token: int, groups: int, span: int) -> void:
+	var prior: Vector2i = _windows.get(token,Vector2i.ZERO)
+	_windows[token] = Vector2i(prior.x+groups,maxi(prior.y,span))
+
+func _birth(token: int, previous: int, r: Dictionary, a: Dictionary, starts: int, copies: int) -> void:
+	var b: Dictionary = _d.bodies[r.source-1]
+	var parent: Dictionary = _d.rules[previous%STRIDE-1]
+	# Every copy in this creation shares a frame. Across separate
+	# creations carry identity ONLY when the child uses the actual
+	# triggering subject. Reacquiring a nearby target breaks the chain.
+	var inherited := Vector2i(starts,0)
+	if b.get("recipient")=="same_foe" or a.get("frame")=="subject" or (a.get("frame")=="target" and parent.select.kind=="subject"):
+		inherited = _windows.get(previous,inherited)
+	var span: int = b.life-1+(r.repeat-1)*r.gap
+	if _continuous(r,b,a):
+		var gap: int = r.rehit if r.policy=="interval" else 1
+		var intervals := mini(r.each-1,_windows_in(span,gap)-1)
+		span = 0 if r.policy=="once" else intervals*gap
+	_sources[token] = _sources.get(token,0)+copies
+	_individual[token] = maxi(_individual.get(token,0),span)
+	_add_window(token,mini(starts,inherited.x),inherited.y+span)
+
+func _receipt(token: int, previous: int, r: Dictionary, producer: Dictionary, events: int) -> void:
+	# A paid hit or tick retains the primary victim even when the child
+	# creation selects self. Constant delays shift the whole window.
+	if r.event not in ["hit","tick"]: return
+	var prior := Vector2i(events,0)
+	if producer.select.kind=="subject": prior = _windows.get(previous,prior)
+	if r.event=="tick":
+		var burn := Graph.named(_d.payloads[-r.source-1].effects,"burn")
+		prior.y += (burn.ticks-1)*burn.interval
+	_add_window(token,mini(events,prior.x),prior.y+(r.repeat-1)*r.gap)
+
+static func _windows_in(span: int, life: int) -> int:
+	@warning_ignore("integer_division")
+	return 1+span/life
+
+# One timed status lives on (root, channel, target[, source]).
+# Refresh never resets remaining doses. A revoked or expired channel
+# can start a new clock, and each independently stacked source pays.
 func _periods(token: int, packet: int, attempts: int) -> int:
 	var r: Dictionary = _d.rules[token%STRIDE-1]
-	if not _groups.has(token) or not _groups[token] or _moved_frames.has(r.source): return attempts
-	if r.select.kind!="subject" or r.event not in ["contact","enter","stay","exit","cross"]: return attempts
-	var b: Dictionary = _d.bodies[r.source-1]
-	if not b.get("only_victim",false): return attempts
+	if not _windows.has(token) or r.select.kind!="subject": return attempts
 	var burn := Graph.named(_d.payloads[packet-1].effects,"burn")
 	if burn.is_empty() or burn.channel>_d.channels.size(): return attempts
 	var channel: Dictionary = _d.channels[burn.channel-1]
 	if channel.type!="status" or channel.loss!="time": return attempts
-	var clocks: int = _sources[token] if channel.stack=="source" else _groups[token]
-	var window: int = b.life+1+(r.repeat-1)*r.gap
-	@warning_ignore("integer_division")
-	return mini(attempts,clocks*(1+(window-1)/channel.life))
+	var w: Vector2i = _windows[token]
+	if channel.stack=="source":
+		if not _sources.has(token): return attempts
+		w = Vector2i(_sources[token],_individual[token])
+	return mini(attempts,w.x*_windows_in(w.y,channel.life))
 
 func streams(id: int, packet: int, attempts: int) -> int:
 	return mini(attempts,_streams.get(Vector2i(id,packet),attempts))
@@ -192,9 +254,17 @@ func _paths(token: int) -> Vector2i:
 		# A travelling pulse can reach unrelated bodies through several links.
 		result.x = maximum
 	else:
+		var pinned := _pinned(r)
 		var multiplicity: int = selects*r.repeat
 		if r.source>0 and r.event not in ["spawn","timer","expire","destroyed"]:
 			multiplicity *= r.each
+		if pinned and r.select.kind=="subject":
+			# _policy uses (rule, body, victim). A target lock gives the
+			# body just one key. Keep each and quota as work reservations.
+			if r.policy=="once": multiplicity = 1
+			elif r.policy=="interval":
+				var window: int = _d.bodies[r.source-1].life-1+(r.repeat-1)*r.gap
+				multiplicity = mini(multiplicity,_windows_in(window,r.rehit))
 		if r.event=="tick":
 			multiplicity *= Graph.named(_d.payloads[-r.source-1].effects,"burn").ticks
 		for previous in parents[token]:
@@ -206,14 +276,14 @@ func _paths(token: int) -> Vector2i:
 					var copies: int = surviving(producer,i)*fired.x
 					if copies==0: continue
 					result.x += copies
-					_groups[token] = _groups.get(token,0)+fired.x
-					_sources[token] = _sources.get(token,0)+copies
+					if pinned: _birth(token,previous,r,a,fired.x,copies)
 					if _aimed(previous%STRIDE,a,_d.bodies[r.source-1]): result.y += copies
 				elif r.source<0 and a.kind=="apply" and a.payload==-r.source:
 					# At most one primary hit / death / threshold / slam per
 					# paid packet. Shared secondary damage emits no death.
 					var events := _periods(previous,a.payload,fired.x) if r.event=="tick" else fired.x
 					result.x += events
+					_receipt(token,previous,r,producer,events)
 					# An effect receipt retains its victim. This is not a new ranked query.
 		result.x = mini(maximum,result.x*multiplicity)
 		result.y = mini(result.x,result.y*multiplicity)
@@ -230,6 +300,9 @@ func count(d: Dictionary) -> Dictionary:
 	for token in parents:
 		var id: int = token%STRIDE
 		var fired := _paths(token)
+		if _windows.has(token) and d.rules[id-1].select.kind=="subject":
+			if not _locked.has(id): _locked[id] = []
+			_locked[id].append(_windows[token])
 		for a in d.rules[id-1].actions:
 			if a.kind!="apply": continue
 			var key := Vector2i(id,a.payload)

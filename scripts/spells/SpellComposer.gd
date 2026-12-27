@@ -92,6 +92,16 @@ func _rule(source: int, event: String, select: Dictionary, actions: Array, quota
 static func doses(element: String) -> Dictionary:
 	return {"ticks":4,"interval":15} if element=="venom" else {"ticks":3,"interval":12}
 
+static func _strength(effect: Dictionary, uses: int) -> void:
+	match effect.kind:
+		"damage": effect.amount = clampi(floori(14.0/uses),1,12)
+		"push","pull": effect.amount = 15 if uses<=3 else 10
+		"slow": effect.amount = 25 if uses<=4 else 15
+		"stun": effect.duration = 12 if uses<=3 else 6
+		"fear","panic","charm","shrink","transfigure":
+			effect.duration = Options.INFLUENCE[effect.kind][clampi(uses-2,0,2)]
+		"burn": effect.amount = 2 if uses<=3 else 1
+
 # Amounts are derived from the paid multiplicity, never parsed from prose.
 # No selected effect or target is removed to balance an expensive combination.
 func _payload(effects: Array, element: String, uses: int, locked_for := 0, groups := 0) -> int:
@@ -103,12 +113,9 @@ func _payload(effects: Array, element: String, uses: int, locked_for := 0, group
 			return 0
 		seen[name] = true
 		match name:
-			"damage": list.append({"kind":"damage","amount":clampi(floori(14.0/uses),1,12)})
-			"push","pull": list.append({"kind":name,"amount":15 if uses<=3 else 10})
-			"slow": list.append({"kind":"slow","duration":24,"amount":25 if uses<=4 else 15})
-			"stun": list.append({"kind":"stun","duration":12 if uses<=3 else 6})
-			"fear","panic","charm","shrink","transfigure":
-				list.append({"kind":name,"duration":Options.INFLUENCE[name][clampi(uses-2,0,2)]})
+			"damage","push","pull","stun","fear","panic","charm","shrink","transfigure":
+				list.append({"kind":name})
+			"slow": list.append({"kind":"slow","duration":24})
 			"hold": list.append({"kind":"hold","duration":30})
 			"burn":
 				# Identical copies bound to one foe refresh the same clock.
@@ -116,9 +123,9 @@ func _payload(effects: Array, element: String, uses: int, locked_for := 0, group
 				# expire and restart. Other recipients remain independent.
 				var schedule := doses(element)
 				var life := 1+maxi(locked_for,schedule.ticks*schedule.interval)
-				var streams := groups if locked_for else uses
 				_d.channels.append({"scope":"victim","type":"status","cap":1,"life":life,"stack":"target","loss":"time"})
-				list.append(schedule.merged({"kind":"burn","channel":_d.channels.size(),"amount":2 if streams<=3 else 1}))
+				list.append(schedule.merged({"kind":"burn","channel":_d.channels.size()}))
+	for effect in list: _strength(effect,groups if effect.kind=="burn" and locked_for else uses)
 	if seen.has("push") and seen.has("pull"):
 		_fail("IMPULSE_CONFLICT","effects","Choose push or pull on one contact. Put an opposite force on a later reaction.")
 		return 0
@@ -175,6 +182,29 @@ func _contact(node: Dictionary, spec: Dictionary) -> void:
 		_fail("BOUNCE_COUNT","contact.hits","Choose at least two hits for a bounce, or choose homing for one target.")
 		return
 	_rule(node.id,"cross" if node.get("cross_only",false) else "contact",SUBJECT,[_apply(packet)],uses,opts)
+	node.payment_rule = _d.rules.size()
+
+# Nominal copies and hit limits are execution reservations. A locked
+# ancestor can cap the number of payments without removing a single
+# contact trigger. Reuse the price analysis before assigning final doses.
+# Raw precision packets and explicit force distances never enter this pass.
+func _settle_strengths() -> void:
+	if not _d.bodies.any(func(b):return b.get("only_victim",false) or b.get("recipient")=="same_foe"): return
+	if not Compiler._validate(_d,true).is_empty(): return
+	var graph := Compiler.Graph.check(_d,true,false)
+	if graph.has("code"): return
+	var ledger := Compiler.Budget.new()
+	if not ledger.analyze(_d,graph,true).is_empty(): return
+	for node in _nodes:
+		if not node.has("payment_rule"): continue
+		var id: int = node.payment_rule
+		var path: Vector2i = ledger.reachable.get(id,Vector2i.ZERO)
+		if not path.x: continue
+		for e in _d.payloads[node.packet-1].effects:
+			if e.kind in ["push","pull"] and node.has("force"): continue
+			var uses := path.x
+			if e.kind=="burn": uses = ledger.delivery.streams(id,node.packet,path.x)
+			_strength(e,maxi(1,uses))
 
 # One appearance decision per reaction. The sketch always owns the main
 # drawing. Parts cannot carry contradictory extra tints or figures.
@@ -803,6 +833,7 @@ func build(behavior: Dictionary, root: Dictionary, trigger: String, cadence: Str
 		var choice := Choices.inspect(_d)
 		if choice.has("code"): return choice
 		_d.cast.requires_target = choice.needs.values().all(func(v):return v)
+	_settle_strengths()
 	var result := Compiler.price_preview(_d) if preview or cadence=="adaptive" else Compiler.compile(_d,true)
 	var fitted := {}
 	if fit_amounts and result.get("code","") in ["OVER_POWER","OVER_HEAL10","OVER_BARRIER","OVER_TRAVEL"]:
