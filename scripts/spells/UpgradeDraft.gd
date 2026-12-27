@@ -53,13 +53,14 @@ static func value(s: Dictionary, change: Dictionary) -> int:
 
 static func _useful(change: Dictionary, base: Dictionary, result: Dictionary) -> bool:
 	if not result.ok or result.casts==0: return false
+	if base.horizon!=result.horizon or base.rolls!=result.rolls: return false
 	match change.field:
 		"cadence": return result.casts>1 and result.get("useful",0)+result.slow+result.control+result.displacement+ \
 			result.get("travel",0)+result.get("swaps",0)+result.get("retrieved",0)+result.get("blocked",0)>0
 		"damage": return result.damage > base.damage
 		"slow": return result.slow > base.slow
 		"pull","push": return result.displacement > base.displacement
-		"hop": return result.cues.get("arrival",0)>result.casts
+		"hop": return result.arrival_time>base.arrival_time
 		"life","reach","radius":
 			return result.seen.has(change.id) and (result.useful>base.useful or result.control>base.control \
 				or result.slow>base.slow or result.displacement>base.displacement or result.damage>base.damage \
@@ -70,18 +71,17 @@ static func _unused_radius(s: Dictionary, change: Dictionary) -> bool:
 	# A passive emitter can drop a large field but have no collision of
 	# its own. Its orbit, timer and emission offset use separate values.
 	# Keep the shuffled order and prove all potentially useful cards.
-	if change.field!="radius" or not s.choice.is_empty(): return false
+	if change.field!="radius": return false
 	var body: Dictionary = s.effective.bodies[change.id-1]
 	if body.kind not in ["actor","zone"] or body.shape.kind!="disk": return false
 	if body.has("walls") or body.has("vitality") or body.has("ramp"): return false
 	for event in s.children.get(change.id,{}):
 		if event not in ["spawn","timer","expire","distance","phase"]: return false
-	# A paired gate reads the radius of its endpoints. Random draws use
-	# the mechanics identity. Use the full calculation in both cases.
+	# A zone uses its shape for occupancy, an actor uses a fixed halo.
+	if body.kind=="zone" and body.get("utility",{}).get("kind") in ["sanctuary","mend"]: return false
+	# A paired gate reads the radius of its endpoints.
 	for b in s.effective.bodies:
 		if b.get("relation")=="pair": return false
-	for r in s.effective.rules:
-		if r.has("one_in"): return false
 	return true
 
 static func generate(context: Dictionary, balance: Balance) -> Dictionary:
@@ -104,8 +104,8 @@ static func generate(context: Dictionary, balance: Balance) -> Dictionary:
 				var before := value(spell.data,change)
 				var after := value(upgraded.spell.data,change)
 				if before==after: continue
-				var proof := balance.evaluate(upgraded.spell)
-				if not _useful(change,base,proof): continue
+				var proof := balance.comparison(spell,upgraded.spell)
+				if not proof.ok or not _useful(change,proof.base,proof.result): continue
 				choices.append({"change":change,"before":before,"after":after,
 					"next":upgraded.spell.data.id,"cost":upgraded.bounds.power,"budget":upgraded.bounds.budget,
 					"mechanics":upgraded.spell.data.mechanics})

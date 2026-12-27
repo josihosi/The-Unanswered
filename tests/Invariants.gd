@@ -191,7 +191,8 @@ func _field_limits(t) -> void:
 			"one_in": dependent.effective.rules[1].one_in = 2
 			"branch": dependent.choice = {"mode":"seeded"}
 			_: dependent.children[1][dependency] = [3]
-		t.check(not Upgrades._unused_radius(dependent,emitter),"retain radius trial for "+dependency)
+		t.check(Upgrades._unused_radius(dependent,emitter)==(dependency in ["one_in","branch"]),
+			"only an actual consumer can make a passive radius matter "+dependency)
 	var w := World.new()
 	w.add(1,w.caster+Vector2.RIGHT*42)
 	var rt := Runtime.new(result.spell,w)

@@ -6,7 +6,7 @@ const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
 const Arena := preload("res://scripts/spells/Battlefield.gd")
 const C := preload("res://scripts/spells/SpellContract.gd")
 const Witness := preload("res://scripts/spells/ActionWitness.gd")
-const VERSION := "walk-11.0"
+const VERSION := "walk-12.0"
 const SEEDS := [19, 73]
 const LAYOUTS := ["lone", "pack", "line", "boss", "returns", "wounded"]
 const LENGTH := 720
@@ -88,6 +88,10 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 	var activations := 0
 	var appearance := {}
 	var cues := {}
+	var direct := {}
+	var periodic := {}
+	var recovery_time := 0.0
+	var arrival_time := 0
 	# Keep the whole comparison horizon alive. Record uncapped loss before
 	# recovery separately. Incoming pressure still creates real missing HP.
 	w.max_hp = 100.0
@@ -212,6 +216,12 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 			if runtime.stopped or runtime.fault!="": return {"code":runtime.fault if runtime.fault!="" else "RESOLVER"}
 			if runtime.world.dense: return {"code":"TARGET_LIMIT"}
 			for e in runtime.events:
+				# Accumulate effective HP by payload, never attempts or overkill.
+				if e.kind=="payment":
+					var ledger := periodic if e.periodic else direct
+					ledger[e.payload] = ledger.get(e.payload,0.0)+e.amount
+				elif e.kind=="recovery": recovery_time += (horizon-clock)*e.amount
+				elif e.kind=="arrival" and e.depth>0: arrival_time += horizon-clock
 				if e.kind == "payment" and e.target==1 and layout=="boss":
 					boss_damage += e.amount
 					boss_hits += 1
@@ -243,6 +253,10 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 		if not runtime.roots.is_empty() or not runtime.queue.is_empty() or not runtime.bodies.is_empty():
 			return {"code":"DRAIN"}
 		report.merge(runtime.stats)
+		report.direct = direct
+		report.periodic = periodic
+		report.recovery_time = recovery_time
+		report.arrival_time = arrival_time
 		report.evidence = runtime.evidence.merged(runtime.paid_guards)
 		report.hero_absorbed = runtime.hero_absorbed
 		report.helper_absorbed = runtime.helper_absorbed
@@ -260,10 +274,40 @@ func _reference(layout: String, seed_value: int, extra: bool, setting := "") -> 
 	return references[id]
 
 func evaluate(spell: Compiler.Compiled) -> Dictionary:
+	return _evaluate(spell,spell.data.bounds.last,spell.data.draw_key)
+
+static func _has_draws(d: Dictionary) -> bool:
+	return d.choice.get("mode")=="seeded" or d.effective.rules.any(func(r):return r.has("one_in")) or \
+		d.effective.bodies.any(func(b):return b.get("push_direction")=="scatter")
+
+# The ordinary evaluation remains the admission check. For comparison only,
+# give both edits the same trailing observation window and the original
+# stream of random decisions. These extra reports cannot issue offers.
+func comparison(before: Compiler.Compiled, after: Compiler.Compiled) -> Dictionary:
+	var native := evaluate(after)
+	if not native.ok: return {"ok":false}
+	var last := maxi(before.data.bounds.last,after.data.bounds.last)
+	var base := _evaluate(before,last,before.data.draw_key)
+	if not base.ok or token.requested(): return {"ok":false}
+	var trial := _evaluate(after,last,before.data.draw_key)
+	if not trial.ok: return {"ok":false}
+	return {"ok":true,"base":base,"result":trial}
+
+func _evaluate(spell: Compiler.Compiled, last: int, draw: String) -> Dictionary:
+	var random := _has_draws(spell.data)
+	var pair: bool = random and draw!=spell.data.draw_key
+	var variant: bool = pair or last!=spell.data.bounds.last
 	var id := key(spell)
+	if variant: id = C.fingerprint([id,last,draw])
 	if cache.has(id): return cache[id]
-	var horizon: int = LENGTH + spell.data.bounds.last + 1
-	var report := {"id":spell.data.mechanics,"version":VERSION,"ok":true,"samples":0,"layouts":[],
+	if pair:
+		var data := spell.data.duplicate()
+		data.draw_key = draw
+		data.make_read_only()
+		spell = Compiler.Compiled.new(data)
+	var horizon := LENGTH + last + 1
+	var report := {"id":"" if variant else spell.data.mechanics,"version":VERSION,"ok":true,"samples":0,"layouts":[],
+		"horizon":horizon,"rolls":draw if random else "","direct":{},"periodic":{},"recovery_time":0.0,"arrival_time":0,
 		"damage":0.0,"avoided":0.0,"healing":0.0,"control":0,"slow":0.0,"displacement":0.0,
 		"casts":0,"gun_gain":0.0,"useful":0.0,"peak":0.0,"review":false,"max_denial":0,
 		"boss_hits":0,"boss_damage":0.0,"cues":{},"seen":{},"work":{},
@@ -324,7 +368,9 @@ func evaluate(spell: Compiler.Compiled) -> Dictionary:
 			for field in ["blocked","hero_absorbed","helper_absorbed","travel","swaps","retrieved"]: report[field] += result.get(field,0)
 			report.evidence.merge(result.evidence)
 			if result.has("witness"): Witness.merge(report.witness,result.witness)
-			for field in ["cues","seen"]:
+			report.recovery_time += result.recovery_time
+			report.arrival_time += result.arrival_time
+			for field in ["cues","seen","direct","periodic"]:
 				for k in result[field]: report[field][k] = report[field].get(k,0)+result[field][k]
 			for field in result:
 				if field.begins_with("peak_"): report.work[field] = maxi(report.work.get(field,0),result[field])
