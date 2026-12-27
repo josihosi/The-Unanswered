@@ -26,7 +26,7 @@ func _run() -> void:
 	root.add_child(main)
 	current_scene = main
 	await process_frame
-	var selected := ["Clock", "Boundary", "Art", "FirstSpells", "MovingShots", "Fields", "Control", "Descendants", "Links", "History", "Invariants", "Audience", "Advancement", "UpgradeRules", "UpgradeClock", "UpgradeOrdinals", "UpgradeRecipients", "UpgradeSeedReplay", "UpgradeReceipts", "UpgradeHands", "UpgradeRoutes", "UpgradeGraph", "UpgradeView", "UpgradeRecovery", "UpgradePackets", "UpgradeLabels", "Compact", "Expressions", "Walls", "Choices", "Utility", "Influence", "Evidence", "Guidance", "Edits", "Trial"]
+	var selected := ["Clock", "Boundary", "Art", "FirstSpells", "MovingShots", "Fields", "Control", "Descendants", "Links", "History", "Invariants", "Audience", "Advancement", "UpgradeRules", "UpgradeClock", "UpgradeOrdinals", "UpgradeRecipients", "UpgradeSelectors", "UpgradeSeedReplay", "UpgradeReceipts", "UpgradeHands", "UpgradeRoutes", "UpgradeGraph", "UpgradeView", "UpgradeRecovery", "UpgradePackets", "UpgradeLabels", "Compact", "Expressions", "Walls", "Choices", "Utility", "Influence", "Evidence", "Guidance", "Edits", "Trial"]
 	selected.append_array(["Transactions","CastIntegrity","ProofGate","Negotiation","Movement","Consequences","Intent","Geometry","Receipts"])
 	selected.append_array(["Directions","Relations","ActionFlow","ActionProbes","SpatialActions","ActionCorrections","Frames","WishFlow","WishLinks","Outline","EventFlow","IntentRepair","CausePairs","Weaving","DirectPairs","EffectFlow","Relational","EditRecovery","BossRoute","Allocation","Delivery","Periodic","Recovery"])
 	var only := OS.get_cmdline_user_args()

@@ -185,14 +185,25 @@ separately. Compare its playback at two frame rates.
 ```bash
 tools/test.sh -- UpgradeClock UpgradeHands UpgradeGraph UpgradeRoutes UpgradeView
 tools/test.sh -- UpgradeRules UpgradeRecovery UpgradePackets UpgradeLabels
+tools/test.sh -- UpgradeOrdinals UpgradeRecipients UpgradeSelectors UpgradeSeedReplay
 tools/test.sh -- Audience Advancement
 ```
 
 The first group checks signal and expiry gates, dependency budgets,
 earned choices, ordinary combat effects and the frame data used to draw
 contact edges. The second checks healing, branch equivalence, integer
-rounding and labels. The last group drives the prayer and shop controls.
-Inspect the rendered game separately for visual legibility.
+rounding and labels. The third follows individual timed actions through
+payments to distinct targets and checks that repeated seed results stay
+exact. The last group drives the prayer and shop controls. Inspect the
+rendered game separately for visual legibility.
+
+For timing changes, test a group between search radii and give the far
+enemy more health or a different size. A narrow mark and a broad one can
+look identical if every enemy is nearby. Follow the last useful mark into
+the hit or its delayed result. Check both sides of a same-tick tie, then
+repeat after spending another credit. A different nearest target can
+still be a valid recipient. The game compares paid capacity per cast,
+firing and consequence, and leaves the actual selection to combat.
 
 ## Regression coverage from the preliminary audit
 

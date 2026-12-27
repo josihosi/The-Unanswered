@@ -3,6 +3,7 @@ extends RefCounted
 ## share opponents, trailing time and rolls, even for a random spell.
 const Edits := preload("res://scripts/spells/UpgradeEdits.gd")
 const Trace := preload("res://scripts/spells/UpgradeTrace.gd")
+const Witness := preload("res://scripts/spells/UpgradeWitness.gd")
 const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
 const Balance := preload("res://scripts/spells/SpellBalancer.gd")
 const Runtime := preload("res://scripts/spells/SpellRuntime.gd")
@@ -194,12 +195,17 @@ static func _keeps_schedule(before: Compiler.Compiled, after: Compiler.Compiled,
 	var aligned := Balance._with_draw(after,s.draw_key)
 	for pack in _packs(s.effective):
 		layout.foes = pack
-		var a := _play(before,layout,last,balance)
-		if not a: return false
-		if a.firings.is_empty(): continue
-		var b := _play(aligned,layout,last,balance)
-		if not b or not Trace.preserves_firings(a,b): return false
+		if not _retained(before,aligned,layout,last,balance): return false
+	for world in Witness.layouts(s.effective,slot):
+		if not _retained(before,aligned,layout.merged(world,true),last,balance): return false
 	return true
+
+static func _retained(before: Compiler.Compiled, after: Compiler.Compiled, layout: Dictionary, last: int, balance: Balance) -> bool:
+	var a := _play(before,layout,last,balance)
+	if not a: return false
+	if a.firings.is_empty(): return true
+	var b := _play(after,layout,last,balance)
+	return not b.is_empty() and Trace.preserves_firings(a,b)
 
 static func _layout(s: Dictionary,change: Dictionary,step: int) -> Dictionary:
 	var center := Runtime.World.ARENA.get_center()
@@ -303,8 +309,7 @@ static func _play(spell: Compiler.Compiled, layout: Dictionary, last: int, balan
 	w.caster = layout.center
 	w.hp = 20
 	w.focus = w.caster+layout.focus
-	for i in layout.foes.size():
-		w.add(i+1,w.caster+layout.foes[i],1000.0)
+	Witness.populate(w,layout)
 	if layout.capacity:
 		for i in layout.capacity: w.materials[i+1] = w.caster+Vector2(24,-24+16*i)
 	elif layout.kind in ["retrieve","refill_barrier"]: w.materials[1] = w.focus
