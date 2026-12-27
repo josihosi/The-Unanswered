@@ -108,6 +108,11 @@ Homing can start after a delay or midair pause. Ask for the nearest, farthest,
 healthiest or weakest foe when pursuit starts. With a target lock, the spell
 passes through bystanders. A short ring marks the foe it picks. A spell can also fly to a foe before
 entering orbit. A follow-up can wait for a complete turn.
+When a shot splits, its children can keep the original direction or pick
+a new target. Keeping a strongest-foe aim carries its cost into the split.
+An attack that spends charges earned on contact still pays for the hits
+that built up those charges. Two charges per attack means seven one-charge
+hits can fund three attacks and leave one spare charge.
 Follow-up attacks can be restricted to the original enemy or sent to a
 different one. A relay pauses on each recipient before seeking another.
 You can also ask for a response when an enemy approaches, a burst where two
@@ -119,7 +124,10 @@ Utility spells can be useful without dealing damage. A barrier pays the remainin
 incoming damage after dodge and armor until its capacity runs out or its source
 expires. You and your helpers can recover up to eight HP from spells in any
 three seconds, even across waves. A healing spell can wait for that
-allowance to return. If you see the recovery warning on a manual spell,
+allowance to return. If every part of an automatic heal starts at half
+health or below, the spell can space casts three seconds apart to make
+room for both immediate and delayed recovery. It checks your health again
+before it casts. If you see the recovery warning on a manual spell,
 press your cast key again when the warning clears. A mixed spell can
 still attack while healing is unavailable. Check **Details** for advice
 on spacing your casts.
