@@ -12,6 +12,38 @@ var _siblings := {}
 var _sample := 0
 var _durable := false
 
+# The fixed geometry of two moving layouts can make the second seed an
+# exact duplicate. Repeat additive payments in their original order
+# (including fractional distances) and copy first-payment keys into the
+# next sample. Sets and maxima already contain the identical observation.
+# This log is local to one evaluation and never crosses the worker boundary.
+var remember_next := false
+var _additions := []
+var _moments := []
+
+func _increase(row: Dictionary, key, delta) -> void:
+	row[key] = row.get(key,0)+delta
+	if remember_next: _additions.append([row,key,delta])
+
+func _moment(row: Dictionary, key, tick: int) -> void:
+	if row.has(key): return
+	row[key] = tick
+	if remember_next: _moments.append([row,key,tick])
+
+func repeat_sample() -> void:
+	assert(remember_next and not _durable)
+	remember_next = false
+	begin(false)
+	for entry in _additions:
+		entry[0][entry[1]] += entry[2]
+	for entry in _moments:
+		var key = entry[1]
+		if key is Vector4i: key.x = _sample
+		else: key = str(_sample)+key.substr(key.find("/"))
+		entry[0][key] = entry[2]
+	_additions.clear()
+	_moments.clear()
+
 # A fixed pack can demonstrate how many recipients one firing can reach.
 # An unconstrained fight can lose, replace or move enemies between trials.
 func begin(durable := true) -> void:
@@ -95,7 +127,7 @@ func transfer(exit: int, edge: int) -> void:
 	for h in [exit,edge]:
 		if _instances.has(h):
 			var k: int = _instances[h].type
-			totals.transfers[k] = totals.transfers.get(k,0)+1
+			_increase(totals.transfers,k,1)
 
 func redirected(tick: int, source: int, kind: String, id: int) -> void:
 	paid(tick,_instances.get(source,{}),0,kind,id,1)
@@ -103,7 +135,7 @@ func redirected(tick: int, source: int, kind: String, id: int) -> void:
 func _add(table: Dictionary, id: int, kind: String, amount: float) -> void:
 	if not table.has(id): table[id] = {}
 	var row: Dictionary = table[id]
-	row[kind] = row.get(kind,0.0)+amount
+	_increase(row,kind,amount)
 
 func paid(tick: int, chain: Dictionary, payload: int, kind: String, target: int, amount: float) -> void:
 	if chain.is_empty() or amount<=0: return
@@ -130,7 +162,7 @@ func paid(tick: int, chain: Dictionary, payload: int, kind: String, target: int,
 				var route := "%d/0/%d/%s"%[r,stage.ordinal,key]
 				if not totals.first.has(route): totals.first[route] = {}
 				var action := Vector4i(_sample,chain.cast,chain.type,target)
-				if not totals.first[route].has(action): totals.first[route][action] = tick
+				_moment(totals.first[route],action,tick)
 			var count: int = _executions.get(stage.key,0)+1
 			_executions[stage.key] = count
 			totals.peak[r] = maxi(count,totals.peak.get(r,0))
@@ -150,14 +182,14 @@ func paid(tick: int, chain: Dictionary, payload: int, kind: String, target: int,
 	if payload: _add(totals.payloads,payload,kind,amount)
 	# Rule and body IDs encode the branch. Preserve every functioning
 	# operation, without requiring a moving victim to be the same serial.
-	totals.operations[key] = totals.operations.get(key,0.0)+amount
+	_increase(totals.operations,key,amount)
 	if not chain.has("timed"):
 		chain.timed = true
 		# Match first useful consequence on the same branch, cast and
 		# recipient. Keep timings apart from the number of effects.
 		var mark := Vector4i(_sample,chain.cast,chain.type,target)
 		if not totals.first.has(key): totals.first[key] = {}
-		if not totals.first[key].has(mark): totals.first[key][mark] = tick
+		_moment(totals.first[key],mark,tick)
 	for hop in chain.signals:
 		totals.depth[hop[0]] = maxi(hop[4],totals.depth.get(hop[0],0))
 		if not totals.signals.has(hop[0]): totals.signals[hop[0]] = {}
@@ -165,9 +197,9 @@ func paid(tick: int, chain: Dictionary, payload: int, kind: String, target: int,
 		var route := "%d/%d/%s"%[hop[1],hop[2],key]
 		if not routes.has(route): routes[route] = {"amount":0.0,"first":{}}
 		var row: Dictionary = routes[route]
-		row.amount += amount
+		_increase(row,"amount",amount)
 		var matched := "%d/%d/%d/%d/%d/%d"%[_sample,chain.slot,chain.cast,hop[3],chain.source,target]
-		if not row.first.has(matched): row.first[matched] = tick
+		_moment(row.first,matched,tick)
 
 static func preserves_firings(before: Dictionary, after: Dictionary) -> bool:
 	for key in before.firings:

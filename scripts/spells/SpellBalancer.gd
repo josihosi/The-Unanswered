@@ -285,7 +285,16 @@ func _trial(layout: String, seed_value: int, spell: Compiler.Compiled, extra: bo
 	else: report.gun_vector = gun_vector
 	return report
 
+# _position uses no random draw on these maps, including replacement
+# spawns. Manual branch rotation reads the seed index even without RNG.
+# All other seed use in combat is covered by _has_draws. Keep both
+# score weights, timeline checks, sample IDs and cancellation points.
+func _same_trial(layout: String, spell: Compiler.Compiled) -> bool:
+	if SEEDS.size()!=2 or layout not in ["boss","wounded"]: return false
+	return not spell or (spell.data.choice.get("mode")!="manual" and not _has_draws(spell.data))
+
 func _reference(layout: String, seed_value: int, extra: bool, setting := "") -> Dictionary:
+	if _same_trial(layout,null): seed_value = SEEDS[0]
 	var id := "%s-%d-%d-%s" % [layout,seed_value,int(extra),setting]
 	if not references.has(id):
 		var report := _trial(layout,seed_value,null,extra,LENGTH+C.MAX_HORIZON+1,setting)
@@ -464,11 +473,20 @@ func _evaluate(spell: Compiler.Compiled, last: int, draw: String, observe := fal
 			setting = "withdraw"
 		if layout=="pack" and spell.data.effective.rules.any(func(r):return r.event=="slam"): setting = "slam"
 		if spell.data.trigger in C.WALK_EDGES and layout in ["pack","returns","wounded"]: setting = "stop_start"
+		var identical := _same_trial(layout,spell)
+		var fixed := {}
 		for seed_value in SEEDS:
 			if token.requested(): return {"ok":false,"code":"CANCELLED"}
 			var base := _reference(layout,seed_value,false,setting)
 			var extra := _reference(layout,seed_value,true,setting)
-			var result := _trial(layout,seed_value,spell,false,horizon,setting,receipts)
+			var result: Dictionary
+			if identical and seed_value==SEEDS[1]:
+				receipts.repeat_sample()
+				result = fixed
+			else:
+				receipts.remember_next = identical
+				result = _trial(layout,seed_value,spell,false,horizon,setting,receipts)
+				if identical: fixed = result
 			for row in [base,extra,result]:
 				if row.has("code"): return {"ok":false,"code":row.code,"layout":layout}
 			var capacity: int = result.potential*spell.data.bounds.budget
