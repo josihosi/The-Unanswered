@@ -307,29 +307,55 @@ static func _with_draw(spell: Compiler.Compiled, draw: String) -> Compiler.Compi
 	data.make_read_only()
 	return Compiler.Compiled.new(data)
 
-# Observe every payout prefix, including a full credit window after the
-# initial cast has resolved, two more complete periods of the slower clock
-# and the final delayed doses. A launch just before a cutoff can hide a
-# loss as soon as the old dose comes due. Do not reset the rolling ledger.
+# Actual cast ordinals drive both alternatives and counted follow-ups.
+# The joint period is the least common multiple of the enabled counters.
+# Each is at most four, so at most twelve launches make one full pattern.
+static func _cast_period(data: Dictionary) -> int:
+	var period: int = data.choice.count if data.choice.get("mode") in ["sequence","cycle_looks"] else 1
+	for rule in data.effective.rules:
+		var every: int = Runtime.Choices.PERIOD.get(rule.get("condition",""),1)
+		var step := period
+		while period%every!=0: period += step
+	return period
+
+# Keep the single-cast floor. With a rotation, wait for BOTH arms to
+# launch slot one again twice, then include its last possible payment
+# and the expiry of that payment. Readiness can postpone a real launch.
 func _cadence_check(before: Compiler.Compiled, after: Compiler.Compiled, last: int) -> Dictionary:
-	var period := maxi(Arena.RECOVERY_WINDOW,maxi(before.data.cooldown,after.data.cooldown))
-	var ticks := last + Arena.RECOVERY_WINDOW + 2*period + last + 1
-	var original := PackedFloat64Array()
-	var proposed := PackedFloat64Array()
-	original.resize(ticks)
-	proposed.resize(ticks)
-	var base := _sustained(before,original)
-	if base.has("code"): return base
-	var trial := _sustained(after,proposed)
-	if trial.has("code"): return trial
+	var clock := maxi(Arena.RECOVERY_WINDOW,maxi(before.data.cooldown,after.data.cooldown))
+	var tail := last+Arena.RECOVERY_WINDOW
+	var ticks := tail+2*clock+last+1
+	var period := _cast_period(before.data)
+	var goal := 2*period+1 if period>1 else 0
+	var returned := -1
+	# With no new cast, every pending dose and its credit expire by tail.
+	# Allow that gap per launch, including a delayed start. A condition
+	# which never opens cannot provide evidence for a complete rotation.
+	var limit := maxi(ticks,goal*maxi(clock,tail)+tail+1)
+	var original := _injured(before)
+	var proposed := _injured(after)
 	var advance := -1
 	var deficit := -1
-	for tick in ticks:
-		if proposed[tick]<original[tick]:
-			deficit = tick
-			break
-		if advance<0 and proposed[tick]>original[tick]: advance = tick
-	return {"ticks":ticks,"first_deficit":deficit,"first_advance":advance}
+	var error := ""
+	for tick in limit:
+		error = _pressure_step(original,tick)
+		if error=="": error = _pressure_step(proposed,tick)
+		if error!="": break
+		if deficit<0:
+			if proposed.stats.healing<original.stats.healing: deficit = tick
+			elif advance<0 and proposed.stats.healing>original.stats.healing: advance = tick
+		if goal and returned<0:
+			if mini(original.stats.casts,proposed.stats.casts)<goal: continue
+			returned = tick
+			ticks = maxi(ticks,returned+tail+1)
+		if tick+1>=ticks: break
+	original.stop()
+	proposed.stop()
+	if error!="": return {"code":error}
+	if goal and (returned<0 or ticks>limit): return {"code":"INCOMPLETE_CYCLE"}
+	var proof := {"ticks":ticks,"first_deficit":deficit,"first_advance":advance}
+	if goal: proof.rotation = {"period":period,"casts":goal,"returned":returned,"limit":limit}
+	return proof
 
 static func _only_automatic_healing(data: Dictionary) -> bool:
 	if data.trigger!="auto": return false
@@ -337,33 +363,33 @@ static func _only_automatic_healing(data: Dictionary) -> bool:
 	var plans: Dictionary = data.bounds.get("branch_recovery",{})
 	return plans.size()==data.choice.count and plans.values().all(func(p):return p.get("only",false))
 
-# Keep the same rolling ledger and real cast conditions as combat. Three
-# complete windows from 20/100 HP stay below half even at the healing cap.
-# The twelve ordinary encounters separately exercise changes in eligibility.
-func _sustained(spell: Compiler.Compiled, curve := PackedFloat64Array()) -> Dictionary:
+static func _injured(spell: Compiler.Compiled) -> Runtime:
 	var w := Arena.new()
 	w.run_seed = SEEDS[0]
 	w.max_hp = 100.0
 	w.hp = 20.0
 	w.add(1,w.caster+Vector2(64,0),1000)
-	var rt := Runtime.new(spell,w)
+	return Runtime.new(spell,w)
+
+# Three full windows from 20/100 stay below half even at the cap. Renew
+# only the injury, never the ledger, pending effects or ordinal.
+func _pressure_step(rt: Runtime, tick: int) -> String:
+	if tick%24==0 and token.requested(): return "CANCELLED"
+	if tick>0 and tick%(3*Arena.RECOVERY_WINDOW)==0: rt.world.hp = 20.0
+	rt.step()
+	if rt.stopped or rt.world.dense: return rt.fault if rt.fault!="" else "RESOLVER"
+	return ""
+
+func _sustained(spell: Compiler.Compiled) -> Dictionary:
+	var rt := _injured(spell)
 	var amount := 0.0
 	var area := 0.0
-	var span := 3*Arena.RECOVERY_WINDOW
-	for tick in (span if curve.is_empty() else curve.size()):
-		# Maintain sustained injury in extended comparisons. Casts, queued
-		# doses, credit expiry and the source of random decisions continue.
-		if tick>0 and tick%span==0: w.hp = 20.0
-		if tick%24==0 and token.requested():
+	for tick in 3*Arena.RECOVERY_WINDOW:
+		var error := _pressure_step(rt,tick)
+		if error!="":
 			rt.stop()
-			return {"code":"CANCELLED"}
-		rt.step()
-		if rt.stopped or w.dense:
-			var code: String = rt.fault if rt.fault!="" else "RESOLVER"
-			rt.stop()
-			return {"code":code}
+			return {"code":error}
 		amount = rt.stats.healing
-		if not curve.is_empty(): curve[tick] = amount
 		area += amount
 	rt.stop()
 	return {"paid":amount,"area":area}

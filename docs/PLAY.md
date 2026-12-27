@@ -62,6 +62,9 @@ Spell cooldown has its own card. Automatic healing respects the same rolling
 limit after an upgrade. For a spell that only heals automatically, the game
 checks when each dose actually lands. It leaves out a shorter cooldown if
 you would fall behind on healing during its sustained injury test.
+For repeating spells, the test waits for the first step to come around
+twice more. It includes delayed doses and time spent waiting for healing
+to become available again.
 
 A connected game lets you ask for magic in your own words. Try asking for an
 ally that catches one foe and leaves a lingering mist. You have 400 characters
