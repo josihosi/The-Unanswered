@@ -102,9 +102,84 @@ func _receipts() -> void:
 		_fire(d,1)
 	t.check(C.C.damage_units(7,100,25,2)==10 and C.C.damage_units(0,100,25,2)==0,"spent stacks use the same integer arithmetic")
 
+func _saved() -> void:
+	for replace in ["none","nearest","guarded","repeat"]:
+		var slots := [F.channel("handle"),F.channel("handle")]
+		var rules := [F.rule(0,"cast",F.near(300,1,"strongest"),[F.store(1,"target")])]
+		if replace=="repeat":
+			rules[0].merge({"repeat":2,"gap":12,"quota":2},true)
+		elif replace!="none":
+			var write := F.rule(0,"cast",F.near(300),[F.store(1,"target")])
+			if replace=="guarded": write.condition = "injured"
+			rules.append(write)
+		rules.append(F.cast([F.store(2,"slot1")]))
+		rules.append(F.rule(0,"cast",{"kind":"stored","channel":2},[F.make(1,{"heading":"toward"})]))
+		rules.append(F.rule(1,"contact",F.SUBJECT,[F.apply(),F.RETIRE]))
+		var d := _source(F.SHOT,rules,2)
+		d.channels = slots
+		_price(d,2 if replace=="nearest" else 3,2)
+		var c := C.compile(d)
+		t.check(c.has("spell"),"forwarded handle")
+		if not c.has("spell"): continue
+		for injured in [false,true]:
+			var w := W.new()
+			if injured: w.hp -= 5
+			w.add(1,w.caster+Vector2.RIGHT*90,100)
+			w.add(2,w.caster+Vector2.UP*144,200)
+			var rt := R.new(c.spell,w)
+			for tick in c.bounds.last+2: rt.step(tick==0)
+			var right: bool = replace=="nearest" or replace=="guarded" and injured
+			t.check(rt.fault=="" and w.foes[1].hp==(98 if right else 100) and w.foes[2].hp==(200 if right else 198),
+				"two saved reads and actual overwrite "+replace+str(injured))
+			rt.stop()
+
+func _relays() -> void:
+	var carrier := F.mobile(F.SHOT,84,{"kind":"seek","speed":390,"turn":540,"reach":480},{"shape":F.disk(15)})
+	var child := F.mobile(F.SHOT,1,{"kind":"fixed"})
+	for copies in [1,2]:
+		var rules := [F.cast([F.make(1)]),F.rule(1,"contact",F.SUBJECT,
+			[F.make(2,{"at":"target","heading":"radial","count":copies})],4,{"each":4}),
+			F.rule(2,"spawn",F.near(24),[F.apply(),F.RETIRE],4*copies)]
+		var d := _source(carrier,rules,1)
+		d.bodies.append(child)
+		var q := _price(d,7+4*copies,4*copies)
+		if q.has("power"):
+			t.check(q.rules[1].pierces==3 and q.rules[1].guided==4 and q.rules[2].priced==4*copies,"shared guided contact, separately paid children")
+		_fire(d,4*copies)
+	# The child can make a real new choice after the first victim dies.
+	for order in ["nearest","strongest"]:
+		var rules := [F.cast([F.make(1)]),F.rule(1,"contact",F.SUBJECT,[F.make(2,{"at":"target","heading":"radial"}),F.apply(),F.RETIRE]),
+			F.rule(2,"spawn",F.near(36,1,order),[F.apply(),F.RETIRE])]
+		var d := _source(carrier,rules)
+		d.bodies.append(child)
+		_price(d,3+int(order=="strongest"),2)
+		var c := C.compile(d)
+		t.check(c.has("spell"),"post-impact acquisition")
+		if not c.has("spell"): continue
+		var w := W.new()
+		w.add(1,w.caster+Vector2.RIGHT*120,1)
+		w.add(2,w.caster+Vector2.RIGHT*130,20)
+		w.add(3,w.caster+Vector2.RIGHT*142,60)
+		var rt := R.new(c.spell,w)
+		var contacts := []
+		for tick in c.bounds.last+2:
+			rt.step(tick==0)
+			for e in rt.events:
+				if e.kind=="payment": contacts.append(e.target)
+		t.check(rt.fault=="" and contacts==[1,2 if order=="nearest" else 3],"new target after lethal hit "+str(contacts))
+		rt.stop()
+	for n in [1,3]:
+		var cast := F.cast([F.make(1,{"count":n+1}),{"kind":"retire","ref":"out1"}])
+		var d := _source(carrier,[cast,F.rule(1,"stay",F.SUBJECT,[F.apply()],4,{"each":1})])
+		var q := _price(d,2*n,n)
+		if q.has("power"): t.check(q.reserved_damage==n+1 and q.shots==n+1 and q.rules[1].pierces==0,"only the retired output disappears from the price")
+		_fire(d,n)
+
 func run(runner):
 	t = runner
 	_rank()
 	_delivery()
 	_receipts()
+	_saved()
+	_relays()
 	return true

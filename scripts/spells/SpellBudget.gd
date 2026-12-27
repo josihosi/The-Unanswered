@@ -179,7 +179,6 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 	for key in Utility.LIMITS: total[key] = 0
 	var counts := {}
 	var routes := {}
-	var launches := {}
 	var readers := {}
 	var writers := {}
 	var action_flags := {}
@@ -189,12 +188,11 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 		for a in r.actions:
 			if a.has("body"):
 				counts[a.body] = mini(65, counts.get(a.body, 0) + r.quota * a.get("count", 1))
-				var reach: Vector2i = reachable.get(i+1,Vector2i(r.quota,0))
-				launches[a.body] = launches.get(a.body,0)+reach.x*a.get("count",1)
 			if a.kind == "transfer":
 				routes[r.source] = routes.get(r.source, 0) + r.quota
 			if a.kind == "turn": action_flags[r.source] = true
-	var shots_by_type := {}
+	var first_contacts := {}
+	var acquired := {}
 	for i in d.rules.size():
 		var id: int = i + 1
 		var r: Dictionary = d.rules[i]
@@ -319,18 +317,6 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 					for key in ["slow", "forced", "control", "statuses", "applications", "heal10"]:
 						total[key] += quota * price_info[key]
 					total.queued += quota * price_info.payments
-					if r.select.get("radius", 0) > 300: total.power += priced
-					total.power += ranked
-					var m: String = source.get("path", {}).get("kind", "")
-					if r.event in Delivery.SENSORS and (m in ["seek", "sortie", "rebound", "return"] or Options.guided(source) or Options.returns(source) \
-							or source.get("path", {}).get("approach", 0) > 0 or action_flags.has(r.source)):
-						total.power += priced
-					if source_kind == "shot" and r.event in Delivery.SENSORS:
-						var free: int = maxi(0,launches.get(r.source,0)-shots_by_type.get(r.source,0))
-						var extra := maxi(0,priced-free)
-						shots_by_type[r.source] = shots_by_type.get(r.source,0)+priced
-						usage.pierces += extra
-						total.power += extra
 					if p.share: total.adjacency += quota * 32
 				"travel":
 					var members: int = r.select.get("body", r.source)
@@ -348,6 +334,35 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 					total.adjacency += quota * visits * (6 if body.kind == "link" else 4)
 				"depart":
 					if r.quota > 3 * counts.get(r.source, 1): return {"code": "TRIPS", "rule": id}
+		# Charge the delivering rule, even if its payload is installed by
+		# another body. Multiple actions at one contact share its acquisition.
+		var uses := delivery.deliveries(id,priced)
+		if uses:
+			if delivery.long_selection(id): total.power += uses
+			if r.event not in Delivery.SENSORS:
+				total.power += mini(uses,ranked)
+			else:
+				var unique := Delivery.acquisition(acquired,r,uses,mini(uses,ranked))
+				total.power += unique.y
+				uses = unique.x
+				var path: Dictionary = source.get("path",{})
+				if path.get("kind","") in ["seek","sortie","rebound","return"] or Options.guided(source) or Options.returns(source) \
+						or path.get("approach",0)>0 or action_flags.has(r.source):
+					usage.guided = uses
+					total.power += uses*C.WEIGHTS.guided
+				if source_kind=="shot":
+					# A credit requires a distinct participating shot. Use
+					# the fewest shots that can deliver this many contacts,
+					# not the number of possible or unrelated launches.
+					var capacity := per_source
+					for a in r.actions:
+						if a.kind=="retire" and a.ref=="source": capacity = 1
+					var required := C.ceil_div(uses,capacity)
+					var prior: int = first_contacts.get(r.source,0)
+					var extra := uses-maxi(0,required-prior)
+					first_contacts[r.source] = maxi(prior,required)
+					usage.pierces = extra
+					total.power += extra*C.WEIGHTS.pierce
 		usage.power = total.power - initial
 		total.rules.append(usage)
 		if usage.power: total.costs.append([id, usage.power])
