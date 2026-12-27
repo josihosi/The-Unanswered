@@ -82,6 +82,17 @@ func _delivery() -> void:
 			if bill.has("rules"): t.check(bill.rules[1].quota==mini(6,n*each) and bill.rules[1].priced==n,"unchanged reserve, scheduled pulses")
 			_fire(d,4*n)
 
+	# A shot that has only one possible victim cannot pierce several
+	# enemies under the once policy. Every paid touch here needs its
+	# own real shot, even when the safety quota permits twelve touches.
+	for each in [1,4]:
+		var body := F.mobile(F.SHOT,24,{"kind":"fixed"},{"only_victim":true})
+		var cast := F.rule(0,"cast",F.near(300),[F.make(1,{"count":3,"at":"target","frame":"target"})])
+		var d := _source(body,[cast,F.rule(1,"contact",F.SUBJECT,[F.apply()],12,{"each":each,"policy":"once"})])
+		var bill := _price(d,3,3)
+		if bill.has("rules"): t.check(bill.rules[1].pierces==0 and bill.rules[1].quota==3*each,"no phantom pierce")
+		_fire(d,3)
+
 func _receipts() -> void:
 	for level in [0,1,3]:
 		for repeat in [1,2]:

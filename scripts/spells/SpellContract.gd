@@ -18,6 +18,7 @@ const TRIGGERS := ["auto","invoke","hurt","weapon_hit"]+WALK_EDGES
 const MAX_ART := 4
 const PALETTES := ["ice","amber","violet","jade","rose","gold","ash","scarlet","prism","linen","copper"]
 const MAX_HORIZON := 480
+const IMMUNITY_TICKS := 90
 const LIMITS := {"bodies": 12, "payloads": 12, "rules": 24, "channels": 8, "drawings": 4}
 const ROOT := {"created": 48, "live": 24, "actors": 8, "sensors": 12, "shots": 16,
 	"links": 16, "link_creations": 24, "traversals": 4, "arrivals": 32, "tracks": 2,

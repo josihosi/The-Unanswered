@@ -475,7 +475,7 @@ static func release(engine, id: int, normal: bool) -> void:
 	if not engine.holds.has(id): return
 	var state: Dictionary = engine.holds[id]
 	engine.holds.erase(id)
-	engine.immunity[id] = engine.tick + 90
+	engine.immunity[id] = engine.tick + C.IMMUNITY_TICKS
 	if state.kind=="veil" and not engine.holds.values().any(func(order):return order.kind=="veil"):
 		engine.world.hide_owner(false)
 	if state.kind in Options.INFLUENCE or state.kind in ["veil","lure"]:

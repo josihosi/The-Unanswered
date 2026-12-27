@@ -204,6 +204,8 @@ func _settle_strengths() -> void:
 			if e.kind in ["push","pull"] and node.has("force"): continue
 			var uses := path.x
 			if e.kind=="burn": uses = ledger.delivery.streams(id,node.packet,path.x)
+			elif e.kind=="slow": uses = C.ceil_div(ledger.delivery.slow_ticks(id,e.duration,path.x),e.duration)
+			elif e.has("duration"): uses = ledger.delivery.controls(id,e,path.x)
 			_strength(e,maxi(1,uses))
 
 # One appearance decision per reaction. The sketch always owns the main

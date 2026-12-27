@@ -319,8 +319,26 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 						refresh = (priced-streams)*price_info.periodic
 						if not usage.has("schedules"): usage.schedules = []
 						usage.schedules.append([a.payload,streams,price_info.payments])
+					# Keep per-attempt work and safety below. Only the economic
+					# ledger can use proof that payments overlap or fall in immunity.
+					var overlap := 0
+					for e in p.effects:
+						if e.kind=="slow":
+							var ticks := delivery.slow_ticks(id,e.duration,priced)
+							if ticks==e.duration*priced: continue
+							var charge := C.ceil_div(ticks*e.amount,C.WEIGHTS.slow)
+							overlap += priced*C.ceil_div(e.amount*e.duration,C.WEIGHTS.slow)-charge
+							if not usage.has("slow_ticks"): usage.slow_ticks = []
+							usage.slow_ticks.append([a.payload,ticks,charge])
+						elif e.has("duration"):
+							var allowed := delivery.controls(id,e,priced)
+							if allowed==priced: continue
+							overlap += (priced-allowed)*C.ceil_div(e.duration,C.WEIGHTS.stun)
+							if e.kind=="charm": refresh += (priced-allowed)*Options.ALLY_DAMAGE
+							if not usage.has("control_starts"): usage.control_starts = []
+							usage.control_starts.append([a.payload,allowed,e.duration])
 					total.damage += priced*price_info.damage-refresh
-					total.power += priced*price_info.power-refresh
+					total.power += priced*price_info.power-refresh-overlap
 					for key in ["slow", "forced", "control", "statuses", "applications", "heal10"]:
 						total[key] += quota * price_info[key]
 					total.queued += quota * price_info.payments
@@ -361,7 +379,7 @@ func _price(d: Dictionary, cooldown: int, upgrades: int, slot: int) -> Dictionar
 					# A credit requires a distinct participating shot. Use
 					# the fewest shots that can deliver this many contacts,
 					# not the number of possible or unrelated launches.
-					var capacity := per_source
+					var capacity := delivery.contact_capacity(r,per_source)
 					for a in r.actions:
 						if a.kind=="retire" and a.ref=="source": capacity = 1
 					var required := C.ceil_div(uses,capacity)

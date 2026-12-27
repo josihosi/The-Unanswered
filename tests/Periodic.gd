@@ -114,10 +114,135 @@ func _once() -> void:
 			t.check(cost.power==9+3*hits and cost.reserved_damage==11*n,"raw precision keeps chosen direct amount")
 			_pay(d,8+3*hits,hits,4,true)
 
+func _retarget() -> void:
+	var opt := [{"kind":"attach","to":"victim_only"}]
+	var child := V.piece("field","fixed",V.touch(1,["burn"],"ember","repeat"),{"options":opt})
+	var parent := V.piece("field","fixed",V.touch(2,["burn"],"venom","repeat"),{"options":opt})
+	var plan := X.compose(parent,[V.child("on_hit",child)])
+	t.check(plan.ok,"reacquisition control")
+	if not plan.ok: return
+	for reacquire in [false,true]:
+		var d: Dictionary = plan.draft.duplicate(true)
+		d.cast.cooldown = 240
+		# The delayed child can either follow the original receipt or
+		# actually query again when its emission becomes due.
+		var r: Dictionary = d.rules[2]
+		r.delay = 6
+		if reacquire:
+			r.select = F.near(180,1,"strongest")
+			r.actions[0].frame = "target"
+			r.actions[0].at = "target"
+			r.actions[0].heading = "toward"
+		var q := C.compile(d)
+		t.check(q.has("spell") and q.bounds.damage==(20 if reacquire else 14) and
+			q.bounds.rules[3].ranked==(2 if reacquire else 0),"different acquisition and clock "+str(q.get("code","")))
+		if not q.has("spell"): continue
+		var w := World.new()
+		w.add(1,w.caster+Vector2.RIGHT*120,100)
+		w.add(2,w.caster+Vector2.RIGHT*150,300)
+		w.add(3,w.caster+Vector2.RIGHT*410,500)
+		var rt := Runtime.new(q.spell,w)
+		for tick in q.bounds.last+2:
+			if tick==16: w.foes[3].pos = w.caster+Vector2.RIGHT*170
+			rt.step(tick==0)
+		var hp := [w.foes[1].hp,w.foes[2].hp,w.foes[3].hp]
+		t.check(rt.fault=="" and rt.stats.damage==q.bounds.damage and
+			hp==([92.0,294.0,494.0] if reacquire else [86.0,300.0,500.0]),"recipient change while queued "+str(hp))
+		rt.stop()
+	# A gate may skip enough contact steps to let a channel expire.
+	var d := _draft(1,4)
+	d.cast.cooldown = 240
+	d.rules[1].condition = "moving"
+	d.channels[0].life = 61
+	var q := C.compile(d)
+	t.check(q.has("spell") and q.bounds.damage==16,"an interruption reopens the time window")
+	if q.has("spell"):
+		var w := World.new()
+		w.add(1,w.caster+Vector2.RIGHT*120,100)
+		var rt := Runtime.new(q.spell,w)
+		var hits := []
+		for tick in q.bounds.last+2:
+			if tick in [1,62]: w.caster.x += 4
+			rt.step(tick==0)
+			for e in rt.events:
+				if e.kind=="hit": hits.append(tick)
+		t.check(rt.fault=="" and hits==[1,62] and w.foes[1].hp==84,"a gated late claim really restarts "+str(hits))
+		rt.stop()
+
+func _control_test(d: Dictionary, points: int, ticks: int, slow: int) -> void:
+	var q := C.compile(d)
+	t.check(q.has("spell") and q.bounds.power==points,"control price "+str([points,q.get("bounds",{}).get("power",q.get("code",""))]))
+	if not q.has("spell"): return
+	var sum := 0
+	for line in q.bounds.costs: sum += line[1]
+	t.check(sum==points and q.bounds.rules[1].quota==d.rules[1].quota,"itemized power and original work")
+	for boss in [false,true]:
+		var w := World.new()
+		w.add(1,w.caster+Vector2.LEFT*191,1200,boss)
+		w.add(2,w.caster+Vector2.LEFT*232,1200)
+		var rt := Runtime.new(q.spell,w)
+		for tick in q.bounds.last+2:
+			w.foes[1].pos.y += 2 if tick%60<30 else -2
+			w.foes[2].pos.x = w.caster.x-(232 if tick<4 else 110)
+			rt.step(tick==0)
+		t.check(rt.fault=="" and rt.roots.is_empty() and rt.holds.is_empty() and w.foes[2].hp==1200 and
+			rt.stats.control==(0 if boss else ticks) and rt.stats.slow==(0.5*slow if boss else slow) and
+			rt.stats.damage==q.bounds.damage,"one moving target serves one clock "+str([boss,points,rt.stats.control,rt.stats.slow,rt.stats.damage]))
+		rt.stop()
+
+func _control() -> void:
+	for kind in ["stun","slow"]:
+		for copies in [1,3]:
+			for hits in [1,4]:
+				var p := V.piece("field","fixed",V.touch(hits,["burn",kind],"venom","repeat"),
+					{"copies":copies,"options":[{"kind":"attach","to":"victim_only"}]})
+				var plan := X.compose(p)
+				t.check(plan.ok,"composed timed control "+kind)
+				if not plan.ok: continue
+				var d: Dictionary = plan.draft.duplicate(true)
+				d.cast.cooldown = 240
+				var b: Dictionary = C.price_preview(d).bounds
+				var price := 4 if kind=="stun" else (5 if hits==4 else 2)
+				var covered := 0 if kind=="stun" else (1500 if hits==4 else 600)
+				t.check(b.applications==copies*hits*5 and b.statuses==copies*hits*2 and
+					b.control+b.slow==copies*hits*(12 if kind=="stun" else 600),"reservation still covers every execution")
+				_control_test(d,copies+8+price,12 if kind=="stun" else 0,covered)
+				if hits!=4: continue
+				if kind=="slow":
+					# Equal or longer gaps than the active duration leave
+					# separate intervals. Simultaneous sources do not stack.
+					for gap in [18,24,27]:
+						d.rules[1].rehit = gap
+						var active: int = 24+3*mini(24,gap)
+						_control_test(d,copies+8+C.C.ceil_div(25*active,300),0,25*active)
+				else:
+					d.bodies[0].life = 150
+					d.channels[0].life = 151
+					for gap in [101,102,103]:
+						d.rules[1].rehit = gap
+						var pays := 2 if gap>=102 else 1
+						_control_test(d,copies+8+4*pays,12*pays,0)
+		# A search on an unlocked field can pay separately to four foes.
+		var open := _draft(1,4,"venom",false)
+		open.cast.cooldown = 360
+		open.payloads[0].effects.append({"kind":"slow","amount":25,"duration":24} if kind=="slow" else {"kind":"stun","duration":12})
+		var q := C.compile(open)
+		t.check(q.has("spell") and q.bounds.power==1+4*(4+(2 if kind=="slow" else 4)),"separate targets pay independently")
+		if not q.has("spell"): continue
+		var w := World.new()
+		for i in 4: w.add(i+1,w.caster+Vector2(110+i*12,0),1200)
+		var rt := Runtime.new(q.spell,w)
+		for tick in q.bounds.last+2: rt.step(tick==0)
+		t.check(rt.fault=="" and rt.stats.damage==16 and rt.stats.slow+rt.stats.control==(2400 if kind=="slow" else 48),
+			"each of four real recipients pays separately "+kind)
+		rt.stop()
+
 func run(runner):
 	t = runner
 	_once()
 	_inheritance()
+	_retarget()
+	_control()
 	for copies in [1,3]:
 		for hits in [1,4]:
 			var d := _draft(copies,hits)

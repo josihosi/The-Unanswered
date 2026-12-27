@@ -2,6 +2,7 @@ extends RefCounted
 ## Economic reachability over the acyclic graph already unrolled by the
 ## horizon check. The runtime still reserves and enforces its original
 ## (larger) quotas. There is no probability or average-hit discount here.
+const C := preload("res://scripts/spells/SpellContract.gd")
 const Graph := preload("res://scripts/spells/SpellGraph.gd")
 const ORDERS := ["strongest","weakest","largest","smallest"]
 const SENSORS := ["contact","enter","stay","exit","cross","coverage"]
@@ -15,10 +16,10 @@ var _moved_frames := {}
 # Unknown ancestry starts a new group, never a speculative discount.
 var _windows := {}
 var _individual := {}
+var _cadence := {}
 var _sources := {}
 var _locked := {}
 var _streams := {}
-const C := preload("res://scripts/spells/SpellContract.gd")
 var _descendants := {}
 var _paid := {}
 var _paid_paths := {}
@@ -197,10 +198,15 @@ func _birth(token: int, previous: int, r: Dictionary, a: Dictionary, starts: int
 	if b.get("recipient")=="same_foe" or a.get("frame")=="subject" or (a.get("frame")=="target" and parent.select.kind=="subject"):
 		inherited = _windows.get(previous,inherited)
 	var span: int = b.life-1+(r.repeat-1)*r.gap
+	var cadence := 0
 	if _continuous(r,b,a):
 		var gap: int = r.rehit if r.policy=="interval" else 1
 		var intervals := mini(r.each-1,_windows_in(span,gap)-1)
 		span = 0 if r.policy=="once" else intervals*gap
+		# Simultaneous copies share a time grid. A later child wave can
+		# overlap it out of phase, so keep only the enclosing span then.
+		if inherited.y==0 and r.policy in ["interval","once","event"]: cadence = gap
+	_cadence[token] = cadence if _cadence.get(token,cadence)==cadence else 0
 	_sources[token] = _sources.get(token,0)+copies
 	_individual[token] = maxi(_individual.get(token,0),span)
 	_add_window(token,mini(starts,inherited.x),inherited.y+span)
@@ -234,10 +240,50 @@ func _periods(token: int, packet: int, attempts: int) -> int:
 	if channel.stack=="source":
 		if not _sources.has(token): return attempts
 		w = Vector2i(_sources[token],_individual[token])
+	var gap: int = _cadence.get(token,0)
+	if gap>0 and gap<channel.life: return mini(attempts,w.x)
 	return mini(attempts,w.x*_windows_in(w.y,channel.life))
 
 func streams(id: int, packet: int, attempts: int) -> int:
 	return mini(attempts,_streams.get(Vector2i(id,packet),attempts))
+
+# Maximum coverage is the union of possible active intervals, not the
+# sum of simultaneous copies. Do not discount distinct victims or an
+# uncertain reference. An interrupted carry can release on its first tick.
+func slow_ticks(id: int, duration: int, attempts: int) -> int:
+	var full := duration*attempts
+	if not _locked.has(id): return full
+	var covered := 0
+	for w in _locked[id]:
+		# Disjoint applications cannot fill the inactive spaces between
+		# pulses. A simultaneous copy adds neither coverage nor a new tick.
+		var uptime: int = w.y+duration
+		if w.z>duration: uptime = _windows_in(w.y,w.z)*duration
+		covered += w.x*uptime
+	return mini(full,covered)
+
+func controls(id: int, effect: Dictionary, attempts: int) -> int:
+	if not _locked.has(id): return attempts
+	# advance() releases at t + duration + 1. _can_control tests t+1,
+	# hence the next payable start is at least duration + immunity later.
+	var period: int = C.IMMUNITY_TICKS+effect.duration
+	if effect.kind=="hold": period = C.IMMUNITY_TICKS-1
+	var windows := 0
+	for w in _locked[id]:
+		var spacing: int = C.ceil_div(period,w.z)*w.z if w.z else period
+		windows += w.x*_windows_in(w.y,spacing)
+	return mini(attempts,windows)
+
+func contact_capacity(r: Dictionary, maximum: int) -> int:
+	# _policy uses (rule, body, victim). A target lock gives the body
+	# just one key. This also bounds how many contacts can be later
+	# pierces of that same shot. Do not alter the work reservations.
+	if r.select.kind=="subject" and _pinned(r):
+		if r.policy=="once": return 1
+		if r.policy=="interval":
+			var window: int = _d.bodies[r.source-1].life-1+(r.repeat-1)*r.gap
+			return mini(maximum,_windows_in(window,r.rehit))
+	return maximum
 
 # Vector components count total deliveries and the subset using ranked aim.
 # Selections consume individual quota units. An ordinal, even with loose
@@ -258,13 +304,7 @@ func _paths(token: int) -> Vector2i:
 		var multiplicity: int = selects*r.repeat
 		if r.source>0 and r.event not in ["spawn","timer","expire","destroyed"]:
 			multiplicity *= r.each
-		if pinned and r.select.kind=="subject":
-			# _policy uses (rule, body, victim). A target lock gives the
-			# body just one key. Keep each and quota as work reservations.
-			if r.policy=="once": multiplicity = 1
-			elif r.policy=="interval":
-				var window: int = _d.bodies[r.source-1].life-1+(r.repeat-1)*r.gap
-				multiplicity = mini(multiplicity,_windows_in(window,r.rehit))
+		if pinned: multiplicity = contact_capacity(r,multiplicity)
 		if r.event=="tick":
 			multiplicity *= Graph.named(_d.payloads[-r.source-1].effects,"burn").ticks
 		for previous in parents[token]:
@@ -302,7 +342,8 @@ func count(d: Dictionary) -> Dictionary:
 		var fired := _paths(token)
 		if _windows.has(token) and d.rules[id-1].select.kind=="subject":
 			if not _locked.has(id): _locked[id] = []
-			_locked[id].append(_windows[token])
+			var w: Vector2i = _windows[token]
+			_locked[id].append(Vector3i(w.x,w.y,_cadence.get(token,0)))
 		for a in d.rules[id-1].actions:
 			if a.kind!="apply": continue
 			var key := Vector2i(id,a.payload)
