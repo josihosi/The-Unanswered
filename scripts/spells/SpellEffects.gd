@@ -114,7 +114,7 @@ static func apply(engine, root: Dictionary, e: Dictionary, target: int, payload:
 	if p.recipient == "owner":
 		if not engine.reserve(root, "applications"): return
 		var previous: float = engine.stats.healing
-		_recover(engine, root, e, p.effects[0].amount * 10)
+		_recover(engine, root, e, p.effects[0].amount * 10,payload)
 		if engine.stats.healing>previous: engine.observe(-payload,"heal")
 		return
 	if not engine.exists(target): return
@@ -368,12 +368,12 @@ static func _apply_status(engine, root: Dictionary, e: Dictionary, target: int, 
 	engine.record(kind, {"target": id, "pos": e.pos, "value": state.value, "ordinal": e.ordinal})
 	return 2 if threshold else 1
 
-static func _recover(engine, root: Dictionary, e: Dictionary, amount: int) -> void:
+static func _recover(engine, root: Dictionary, e: Dictionary, amount: int, payload := 0) -> void:
 	if not engine.exists(e.source) or not engine.bodies[e.source].bank_open: return
 	engine.bodies[e.source].bank_open = false
 	if not engine.reserve(root, "heal10", amount): return
 	var actual: float = engine.world.rolling_heal(amount)
-	if engine.receipts: engine.receipts.paid(engine.tick,e.cause_chain,0,"heal",0,actual)
+	if engine.receipts: engine.receipts.paid(engine.tick,e.cause_chain,payload,"heal",0,actual)
 	engine.stats.healing += actual
 	engine.record("recovery", {"id": e.source, "pos": engine.world.caster, "amount": actual, "bank": amount})
 
@@ -460,6 +460,7 @@ static func update_cover(engine) -> void:
 				var delta: Vector2 = from-state.previous
 				if delta.dot(state.aim)>0.05 and state.aim.dot(state.ordinary)<0.95:
 					engine.stats.control += 1
+					if engine.receipts: engine.receipts.redirected(engine.tick,body.id,state.kind,id)
 					state.steps = state.get("steps",0)+1
 					if state.steps==3:
 						engine.observe(body.type,"lure",body.id)
@@ -472,6 +473,7 @@ static func update_cover(engine) -> void:
 			continue
 		if not bearing.is_equal_approx(from.direction_to(w.caster)) and from.distance_to(w.caster)>2:
 			engine.stats.control += 1
+			if engine.receipts: engine.receipts.redirected(engine.tick,body.id,state.kind,id)
 			if not state.has("witness"):
 				state.witness = true
 				engine.observe(body.type,"veil")

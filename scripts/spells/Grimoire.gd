@@ -11,6 +11,12 @@ var last_wave := {}
 var copy_source := {}
 var choices := []
 var upgrades := []
+# These belong to the current binding. Earned and spent credits are
+# run-wide, so replacing a spell cannot refund earlier choices.
+var exclusions := []
+var last_pick := {}
+var _recent := []
+var _favorite := {}
 var run := -1
 var visit := -1
 var run_seed := 0
@@ -41,12 +47,19 @@ func reset(id: int, seed_value: int) -> void:
 	last_wave = {}
 	copy_source = {}
 	upgrades = []
+	_clear_binding()
 	earned = 0
 	skipped = 0
 	expired = 0
 	settled = false
 	chosen = ""
 	revision = 0
+
+func _clear_binding() -> void:
+	exclusions = []
+	_recent = []
+	_favorite = {}
+	last_pick = {}
 
 func earn_level(level: int) -> bool:
 	if run<0 or open or level!=earned+2: return false
@@ -65,6 +78,7 @@ func enter(id: int) -> void:
 	visit = id
 	settled = false
 	open = true
+	last_pick = {}
 	chosen = ""
 
 func close() -> void:
@@ -141,6 +155,8 @@ func bind(id: String, edit: int, replace: bool) -> bool:
 	var check := Compiler.compile(offer.spell.data.source, true, history)
 	if not check.has("spell") or check.spell.data.id != offer.spell.data.id or check.bounds != offer.quote: return false
 	if not _respects_exclusions(check.spell,offer.report): return false
+	_clear_binding()
+	exclusions = C.freeze(offer.report.get("excluded",[]).duplicate(true))
 	copy_source = history if check.spell.data.copy_id != "" else {}
 	design = {}
 	equipped = check.spell
@@ -159,7 +175,8 @@ const Draft := preload("res://scripts/spells/UpgradeDraft.gd")
 func upgrade_context() -> Dictionary:
 	if not open or not settled or chosen != "" or pending()<=0: return {}
 	return {"stamp":_stamp(),"level":next_level(),"seed_value":run_seed,"visit":visit,"spell":equipped,
-		"prior":copy_source,"upgrades":upgrades.duplicate(true)}
+		"prior":copy_source,"upgrades":upgrades.duplicate(true),"excluded":exclusions,
+		"recent":_recent.duplicate(true),"favorite":_favorite.duplicate()}
 
 func accept_choices(result: Dictionary) -> bool:
 	if not open or not settled or chosen!="" or pending()<=0 or not choices.is_empty() or result.get("stamp",[])!=_stamp(): return false
@@ -190,14 +207,25 @@ func choose(id: String, stats: Dictionary) -> bool:
 			var check := Compiler.compile(equipped.data.source,true,copy_source,equipped.data.upgrades+[change])
 			if not check.has("spell") or check.spell.data.id != card.next or check.spell.data.mechanics != card.mechanics:
 				return false
+			if check.bounds.power!=card.get("cost") or check.bounds.budget!=card.get("budget"): return false
+			if Draft.value(equipped.data,change)!=card.get("before") or Draft.value(check.spell.data,change)!=card.get("after"): return false
+			if not _respects_exclusions(check.spell,{"excluded":exclusions}): return false
+			_favorite = change.duplicate()
 			equipped = check.spell
 			revision += 1
+		last_pick = card
 		upgrades.append(change.duplicate())
 		_finish_pick(id)
 		return true
 	return false
 
 func _finish_pick(id: String) -> void:
+	if not choices.is_empty():
+		var hand := []
+		for card in choices:
+			if card.change.id>=0: hand.append(card.change)
+		_recent.push_front(hand)
+		if _recent.size()>2: _recent.pop_back()
 	choices = []
 	chosen = id if pending()==0 else ""
 

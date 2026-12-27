@@ -43,6 +43,9 @@ class Cancellation:
 var cache := {}
 # Auxiliary simulator data stays out of the signed offer and wire proof.
 var _receipts := {}
+# Immutable decisions only, keyed before hand ordering and stamping.
+# Includes failed edits so Skip never needs to rerun the same trial.
+var card_cache := {}
 var references := {}
 var token := Cancellation.new()
 
@@ -296,7 +299,7 @@ func comparison(before: Compiler.Compiled, after: Compiler.Compiled) -> Dictiona
 	if not base.ok or token.requested(): return {"ok":false}
 	var trial := _evaluate(after,last,before.data.draw_key,true)
 	if not trial.ok: return {"ok":false}
-	if base.has("sustained") and before.data.cooldown!=after.data.cooldown:
+	if base.has("sustained") and (before.data.cooldown!=after.data.cooldown or before.data.mechanics!=after.data.mechanics):
 		if not trial.has("sustained"): return {"ok":false}
 		var aligned := _with_draw(after,before.data.draw_key) if trial.rolls!="" else after
 		var check := _cadence_check(before,aligned,last)

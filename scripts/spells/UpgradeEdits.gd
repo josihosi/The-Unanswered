@@ -398,3 +398,41 @@ static func apply(d: Dictionary, change: Dictionary, looks: Array) -> bool:
 			"bodies":
 				if not _body(d,v,id,field): return false
 	return previous.is_empty() or _fund(previous,d)
+
+# Resolve the actual carrier and gameplay branch, including payloads whose
+# source is a previous hit. The same binding drives hand variety and labels.
+static func _owner(d: Dictionary, handle: int) -> Dictionary:
+	var owner := {"body":0,"rule":0,"slot":0}
+	var seen := {}
+	while handle and not seen.has(handle):
+		seen[handle] = true
+		var parent := 0
+		for i in d.rules.size():
+			var r: Dictionary = d.rules[i]
+			if r.actions.any(func(a):return a.get("body",-a.get("payload",0))==handle):
+				parent = r.source
+				owner.slot = r.get("branch",{}).get("slot",0)
+				if not owner.rule: owner.rule = i+1
+				break
+		if handle>0:
+			owner.body = handle
+			break
+		handle = parent
+	return owner
+
+static func binding(s: Dictionary, change: Dictionary) -> Dictionary:
+	var d: Dictionary = s.effective
+	var id: int = change.id
+	var kind := part(change.field)
+	var role := {"body":0,"rule":0,"slot":0}
+	match kind:
+		"rules":
+			var r: Dictionary = d.rules[id-1]
+			role = _owner(d,r.source)
+			role.rule = id
+			role.slot = r.get("branch",{}).get("slot",0)
+		"payloads": role = _owner(d,-id)
+		"bodies": role = _owner(d,id)
+	if s.choice.get("mode")=="cycle_looks": role.slot = 0
+	role.part = kind
+	return role

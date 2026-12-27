@@ -571,7 +571,8 @@ static func _commit(engine, root: Dictionary, rid: int, r: Dictionary, e: Dictio
 		emitted.gen += 1
 	if engine.receipts:
 		emitted = emitted.duplicate()
-		emitted.cause_chain = engine.receipts.delivery(root,e,rid)
+		emitted.cause_chain = engine.receipts.delivery(root,e,rid,engine.tick,target)
+		if r.event=="catch": engine.receipts.paid(engine.tick,emitted.cause_chain,0,"catch",0,e.damage)
 	var spawn := []
 	for op in ctx.ops:
 		if engine.stopped or not engine.world.valid(): return
@@ -603,7 +604,10 @@ static func _commit(engine, root: Dictionary, rid: int, r: Dictionary, e: Dictio
 				if instance[a.kind] != a.value:
 					instance[a.kind] = a.value
 					engine.record(a.kind, {"id": op.h, "value": a.value, "pos": instance.pos})
-					if a.kind == "phase": engine.publish(engine.event(instance, "phase", 0, instance.pos))
+					if a.kind=="phase":
+						var changed: Dictionary = engine.event(instance,"phase",0,instance.pos)
+						if engine.receipts: changed.cause_chain = emitted.cause_chain
+						engine.publish(changed)
 			"swap":
 				if not engine.exists(op.h) or not engine.exists(op.k): continue
 				var role: int = engine.bodies[op.h].role

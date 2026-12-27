@@ -492,6 +492,7 @@ static func transfer(engine, b: Dictionary, route: Dictionary, e: Dictionary) ->
 		points.append({"pos": e.pos, "dir": e.dir, "at": age, "fraction": e.time, "jump": false})
 		points.append({"pos": b.pos, "dir": b.dir, "at": age, "fraction": e.time, "jump": true})
 		b.recorded = true
+	if engine.receipts: engine.receipts.transfer(route.exit,route.edge)
 	engine.record("transfer", {"id": b.id, "from": e.pos, "pos": b.pos, "exit": route.exit})
 	engine.publish(engine.event(b, "transfer", route.exit, b.pos))
 

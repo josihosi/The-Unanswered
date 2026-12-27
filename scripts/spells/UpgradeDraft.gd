@@ -4,11 +4,13 @@ extends RefCounted
 const C := preload("res://scripts/spells/SpellContract.gd")
 const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
 const Graph := preload("res://scripts/spells/SpellGraph.gd")
-const Choices := preload("res://scripts/spells/SpellChoices.gd")
+const Edits := preload("res://scripts/spells/UpgradeEdits.gd")
+const Proof := preload("res://scripts/spells/UpgradeProof.gd")
+const Evidence := preload("res://scripts/spells/SpellEvidence.gd")
 const Balance := preload("res://scripts/spells/SpellBalancer.gd")
 const Trace := preload("res://scripts/spells/UpgradeTrace.gd")
 const GENERAL := ["attack_speed_pct","speed","max_hp"]
-const EFFECT := ["damage","slow","pull","push","burn"]
+const CLOCK := {"id":0,"field":"cadence"}
 
 static func _shuffle(items: Array, rng: RandomNumberGenerator) -> void:
 	for i in range(items.size()-1,0,-1):
@@ -18,39 +20,11 @@ static func _shuffle(items: Array, rng: RandomNumberGenerator) -> void:
 		items[j] = item
 
 static func _options(s: Dictionary, rng: RandomNumberGenerator) -> Array:
-	var effects := []
-	var doses := []
-	var utility := []
-	var d: Dictionary = s.source
-	var looks := Choices.look_slots(d)
-	for i in d.payloads.size():
-		if not looks.is_empty() and i+1 not in looks[0].payloads: continue
-		for e in d.payloads[i].effects:
-			if e.kind=="burn": doses.append({"id":i+1,"field":"burn"})
-			elif e.kind in EFFECT: effects.append({"id":i+1,"field":e.kind})
-	for i in d.rules.size():
-		if not looks.is_empty() and i+1 not in looks[0].rules: continue
-		if not Graph.named(d.rules[i].actions,"travel").is_empty():
-			utility.append({"id":i+1,"field":"hop"})
-	for i in d.bodies.size():
-		if not looks.is_empty() and i+1 not in looks[0].bodies: continue
-		var b: Dictionary = d.bodies[i]
-		for key in ["reach","radius"]:
-			if b.get("shape",{}).has(key): utility.append({"id":i+1,"field":key})
-		if b.kind in ["link","actor","zone","point"]: utility.append({"id":i+1,"field":"life"})
-	_shuffle(effects,rng)
-	_shuffle(utility,rng)
-	# A transit cue alone is insufficient. Check actual payments below.
-	utility.sort_custom(func(a,b): return a.field=="hop" and b.field!="hop")
-	var lanes := [[{"id":0,"field":"cadence"}],effects,utility]
-	if not doses.is_empty():
-		# Alternate the priority of dose and recharge. Leave room for a
-		# separate hit and a shape edit. A failed lane never eats a pick.
-		_shuffle(doses,rng)
-		lanes.append(doses)
-		if rng.randi_range(0,1)==1:
-			lanes[3] = lanes[0]
-			lanes[0] = doses
+	var lanes := [[CLOCK],[],[],[]]
+	for change in Edits.catalog(s):
+		var at: int = {"payloads":1,"bodies":2,"rules":3}[Edits.part(change.field)]
+		lanes[at].append(change)
+	for lane in lanes: _shuffle(lane,rng)
 	return lanes
 
 static func value(s: Dictionary, change: Dictionary) -> int:
@@ -145,33 +119,129 @@ static func _unused_radius(s: Dictionary, change: Dictionary) -> bool:
 		if b.get("relation")=="pair": return false
 	return true
 
+# A duration increase can buy a whole additional application. Prefer it
+# over the same stat on an idle carrier. Real payment is still required.
+static func _opens_interval(s: Dictionary,id: int) -> bool:
+	var lifetime: int = s.effective.bodies[id-1].life
+	for rule in s.effective.rules:
+		if rule.source!=id or rule.policy!="interval" or rule.each<=1 or rule.rehit<1: continue
+		var next: int = 1+rule.delay+rule.rehit*maxi(1,C.ceil_div(lifetime-rule.delay,rule.rehit))
+		if next<=lifetime+6 and next<=1+rule.delay+rule.rehit*(mini(rule.each,rule.quota)-1): return true
+	return false
+
+# A fresh role outranks an unchanged previous hand. Keep a proven
+# favorite affordable to repeat while rotating the remaining openings.
+# Rank without running combat. Evaluation stops after three valid cards.
+static func _pool(context: Dictionary, rng: RandomNumberGenerator) -> Array:
+	var s: Dictionary = context.spell.data
+	if s.upgrades.size()>=19: return []
+	var recent: Array = context.get("recent",[])
+	var pool := []
+	var relay := false
+	for lane in _options(s,rng):
+		for c in lane:
+			if _unused_radius(s,c) or _blocked_clock(s,c): continue
+			if c.field=="cadence" and s.cooldown<=60: continue
+			if c.field=="hop": relay = true
+			var score := rng.randi_range(0,80)
+			# Intentionally mix effects, physical changes and interactions.
+			# Expensive low-signal geometric trials are less likely to
+			# displace a new part, attack or target.
+			match c.field:
+				"pulse","targets","sweep","legs","contacts","burn_ticks","hop","intercept","recovery","ward","travel":
+					score += 28
+				"damage","burn","acquire","burst","stun","fear","wall_gain": score += 20
+				"life": score += 100 if _opens_interval(s,c.id) else -20
+				"speed_up","angular","wall_legs": score -= 20
+				"cadence":
+					if Balance._only_automatic_healing(s) or s.effective.bodies.all(
+							func(b):return b.get("utility",{}).get("kind") in ["restore","sanctuary"]): score += 100
+					elif s.cooldown<100: score -= 25
+			if recent.size()>1 and c in recent[1]: score -= 120
+			if recent.size()>0 and c in recent[0]: score -= 500
+			if c==context.get("favorite",{}): score += 1200
+			pool.append({"change":c,"role":Edits.binding(s,c),"score":score})
+	# For an active signal network give its three independent clocks
+	# (launch, propagation and payment) particular visibility early on.
+	if relay:
+		for item in pool:
+			if item.change.field in ["hop","cadence","damage"]: item.score += 140
+	return pool
+
+static func _take(pool: Array, choices: Array) -> Dictionary:
+	var best := -1
+	var high := -10000
+	for i in pool.size():
+		var row: Dictionary = pool[i]
+		var score: int = row.score
+		for other in choices:
+			if other.role.slot and other.role.slot==row.role.slot: score -= 120
+			if other.change.field==row.change.field: score -= 26
+			if other.role.body and other.role.body==row.role.body: score -= 20
+			if other.role.part==row.role.part: score -= 14
+		if score>high:
+			high = score
+			best = i
+	return pool.pop_at(best)
+
+static func _preview(context: Dictionary, balance: Balance, row: Dictionary) -> Dictionary:
+	var spell: Compiler.Compiled = context.spell
+	var change: Dictionary = row.change
+	var upgraded := Compiler.evolve(spell,context.prior,change)
+	if not upgraded.has("spell"): return {}
+	var next: Compiler.Compiled = upgraded.spell
+	var before := value(spell.data,change)
+	var after := value(next.data,change)
+	if before==after or next.data.topology!=spell.data.topology or next.data.copy_id!=spell.data.copy_id: return {}
+	var locks: Array = context.get("excluded",[])
+	if locks and not Evidence.difference(next.data.effective,{"avoid":locks}).conflicts.is_empty(): return {}
+	var proof := balance.comparison(spell,next)
+	if not proof.ok or not Proof.gain(spell,next,change,proof,balance): return {}
+	var reduced: bool = change.field=="cadence" and proof.result.useful<proof.base.useful and not proof.base.has("sustained")
+	return {"change":change,"before":before,"after":after,"role":row.role,
+		"next":next.data.id,"cost":upgraded.bounds.power,"budget":upgraded.bounds.budget,
+		"mechanics":next.data.mechanics,"weaker":reduced}
+
+static func _test(context: Dictionary, balance: Balance, row: Dictionary) -> Dictionary:
+	var key := C.fingerprint([C.DRAFT_DOMAIN,context.spell.data.id,context.spell.data.mechanics,
+		context.get("excluded",[]),context.prior.get("id",""),row.change])
+	if not balance.card_cache.has(key):
+		var card := _preview(context,balance,row)
+		if balance.token.requested(): return {}
+		if balance.card_cache.size()>=128:
+			balance.card_cache.erase(balance.card_cache.keys()[0])
+		balance.card_cache[key] = C.freeze(card)
+	# Only the proof is shared. Stamps are attached anew for this credit.
+	return balance.card_cache[key].duplicate()
+
+static func _order(card: Dictionary) -> int:
+	return int({"cadence":0,"damage":1}.get(card.change.field,2))
+
 static func generate(context: Dictionary, balance: Balance) -> Dictionary:
 	if context.is_empty(): return {}
 	var spell: Compiler.Compiled = context.spell
 	var rng := RandomNumberGenerator.new()
-	var salt := C.fingerprint([context.seed_value,context.visit,context.upgrades,C.DRAW_DOMAIN,
-		C.DRAFT_DOMAIN,spell.data.draw_key if spell else ""])
+	var salt := C.fingerprint([context.seed_value,context.visit,context.get("level",0),context.upgrades,
+		C.DRAW_DOMAIN,C.DRAFT_DOMAIN,spell.data.draw_key if spell else ""])
 	rng.seed = salt.left(15).hex_to_int()
 	var choices := []
-	if spell != null:
+	if spell!=null:
+		if balance.token.requested(): return {"code":"CANCELLED"}
 		var base := balance.evaluate(spell)
 		if not base.ok: return {"code":"CANCELLED"} if balance.token.requested() else ordinary(context)
-		for lane in _options(spell.data,rng):
-			if choices.size()==3: break
-			for change in lane:
-				if balance.token.requested(): return {"code":"CANCELLED"}
-				if _unused_radius(spell.data,change) or _blocked_clock(spell.data,change): continue
-				var upgraded := Compiler.compile(spell.data.source,true,context.prior,spell.data.upgrades+[change])
-				if not upgraded.has("spell"): continue
-				var before := value(spell.data,change)
-				var after := value(upgraded.spell.data,change)
-				if before==after: continue
-				var proof := balance.comparison(spell,upgraded.spell)
-				if not proof.ok or not _useful(change,proof.base,proof.result): continue
-				choices.append({"change":change,"before":before,"after":after,
-					"next":upgraded.spell.data.id,"cost":upgraded.bounds.power,"budget":upgraded.bounds.budget,
-					"mechanics":upgraded.spell.data.mechanics})
-				break
+		var pool := _pool(context,rng)
+		var alternate := {}
+		while pool and choices.size()<3:
+			var card := _test(context,balance,_take(pool,choices))
+			if balance.token.requested(): return {"code":"CANCELLED"}
+			if card.is_empty(): continue
+			# Faster is not necessarily better. If the useful total falls
+			# in matching encounters, first try another proven benefit.
+			if card.weaker and card.change!=context.get("favorite",{}):
+				alternate = card
+			else: choices.append(card)
+		if choices.size()<3 and alternate: choices.append(alternate)
+		choices.sort_custom(func(a,b):return _order(a)<_order(b))
 	var available := GENERAL.duplicate()
 	_shuffle(available,rng)
 	return _complete(context,choices,available)

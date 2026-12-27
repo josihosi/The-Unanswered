@@ -2,19 +2,33 @@ extends RefCounted
 ## Private, simulator-only receipts. Never part of a launch, quote or replay.
 ## A signal is a cause, not a benefit. Follow its receiver through delayed
 ## jobs, child bodies, status schedules and the final, positive payments.
-var totals := {"operations":{}, "bodies":{}, "rules":{}, "payloads":{}, "signals":{}}
+var totals := {"operations":{}, "bodies":{}, "rules":{}, "payloads":{}, "signals":{},
+	"peak":{},"distinct":{},"ordinal":{},"doses":{},"first":{},"transfers":{}}
+var _executions := {}
+var _groups := {}
+var _ticks := {}
 var _instances := {}
 var _sample := 0
 
 func begin() -> void:
 	_sample += 1
 	_instances.clear()
+	_executions.clear()
+	_groups.clear()
+	_ticks.clear()
 
-func delivery(root: Dictionary, e: Dictionary, rid: int) -> Dictionary:
+func delivery(root: Dictionary, e: Dictionary, rid: int, tick: int, chosen: int) -> Dictionary:
 	var previous: Dictionary = e.get("cause_chain",_instances.get(e.source,{}))
 	var chain := {"cast":root.cast_ordinal,"slot":root.slot,"rule":rid,"source":e.source,
 		"type":previous.get("type",0),"rules":previous.get("rules",[]).duplicate(),
 		"bodies":previous.get("bodies",[]),"signals":previous.get("signals",[])}
+	if e.type>0 and e.type!=100 and e.type!=chain.type:
+		chain.type = e.type
+		if e.type not in chain.bodies: chain.bodies = chain.bodies+[e.type]
+	# A marker is shared with every resulting child. A firing that
+	# produces several later payments is still only one paid firing.
+	chain.markers = previous.get("markers",[])+[{"key":Vector3i(rid,root.id,e.source),
+		"group":Vector4i(rid,root.id,e.source,tick),"chosen":chosen,"ordinal":e.ordinal}]
 	if rid not in chain.rules: chain.rules.append(rid)
 	if e.has("signal_rule"):
 		chain.signals = chain.signals.duplicate()
@@ -38,12 +52,24 @@ func event(tick: int, kind: String, item: Dictionary) -> void:
 			target = -item.get("helper",0)
 			if target: kind += "_helper"
 			amount = item.amount
-		"catch": amount = item.damage
+		"wound":
+			if item.cause!="strike": return
+			kind = "shield"
+			amount = item.amount
 		"retrieve","exchange": amount = 1
 		"dash","recoil","glide","steer","grapple","evade","backtrack":
 			amount = item.from.distance_to(item.pos)
 		_: return
 	paid(tick,_instances.get(item.id,{}),0,kind,target,amount)
+
+func transfer(exit: int, edge: int) -> void:
+	for h in [exit,edge]:
+		if _instances.has(h):
+			var k: int = _instances[h].type
+			totals.transfers[k] = totals.transfers.get(k,0)+1
+
+func redirected(tick: int, source: int, kind: String, id: int) -> void:
+	paid(tick,_instances.get(source,{}),0,kind,id,1)
 
 func _add(table: Dictionary, id: int, kind: String, amount: float) -> void:
 	if not table.has(id): table[id] = {}
@@ -52,6 +78,24 @@ func _add(table: Dictionary, id: int, kind: String, amount: float) -> void:
 
 func paid(tick: int, chain: Dictionary, payload: int, kind: String, target: int, amount: float) -> void:
 	if chain.is_empty() or amount<=0: return
+	for stage in chain.markers:
+		var r: int = stage.key.x
+		if not stage.has("paid"):
+			stage.paid = true
+			var count: int = _executions.get(stage.key,0)+1
+			_executions[stage.key] = count
+			totals.peak[r] = maxi(count,totals.peak.get(r,0))
+			totals.ordinal[r] = maxi(stage.ordinal,totals.ordinal.get(r,0))
+		if not stage.has("matched") and target>0 and stage.chosen==-target:
+			stage.matched = true
+			if not _groups.has(stage.group): _groups[stage.group] = {}
+			var group: Dictionary = _groups[stage.group]
+			group[target] = true
+			totals.distinct[r] = maxi(totals.distinct.get(r,0),group.size())
+	if kind=="burn":
+		var key := Vector4i(payload,chain.cast,chain.source,target)
+		_ticks[key] = _ticks.get(key,0)+1
+		totals.doses[payload] = maxi(_ticks[key],totals.doses.get(payload,0))
 	for body in chain.bodies: _add(totals.bodies,body,kind,amount)
 	for rule in chain.rules: _add(totals.rules,rule,kind,amount)
 	if payload: _add(totals.payloads,payload,kind,amount)
@@ -59,6 +103,13 @@ func paid(tick: int, chain: Dictionary, payload: int, kind: String, target: int,
 	# operation, without requiring a moving victim to be the same serial.
 	var key := "%d/%d/%d/%s"%[chain.rule,chain.type,payload,kind]
 	totals.operations[key] = totals.operations.get(key,0.0)+amount
+	if not chain.has("timed"):
+		chain.timed = true
+		# Match first useful consequence on the same branch, cast and
+		# recipient. Keep timings apart from the number of effects.
+		var mark := Vector4i(_sample,chain.cast,chain.type,target)
+		if not totals.first.has(key): totals.first[key] = {}
+		if not totals.first[key].has(mark): totals.first[key][mark] = tick
 	for hop in chain.signals:
 		if not totals.signals.has(hop[0]): totals.signals[hop[0]] = {}
 		var routes: Dictionary = totals.signals[hop[0]]

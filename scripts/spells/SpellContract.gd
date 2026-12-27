@@ -7,7 +7,7 @@ const RULES := "ledger-15"
 # The version above expires old combat approvals. Keep random streams for
 # unchanged graphs stable across balance, logging and renderer revisions.
 const DRAW_DOMAIN := "ledger-5"
-const DRAFT_DOMAIN := "walk-6.0"
+const DRAFT_DOMAIN := "earned-7.0"
 const HZ := 60
 const TARGET_RADIUS := 480
 const SHOT_RADII := {"small":5,"medium":9,"large":15}
