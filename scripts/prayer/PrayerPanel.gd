@@ -31,7 +31,7 @@ var preview_id := 0
 var _phase := ""
 var _choice_widgets := []
 var _stripped := false
-var _focus_fallback: Button
+var _focus_fallback: Control
 var _menu: Button
 var _messages := []
 var _scroll: ScrollContainer
@@ -553,7 +553,17 @@ func _upgrade_view() -> void:
 		var left: int = session.book.pending()
 		heading = Ui.lang("Level %d   ·   %d left","Уровень %d   ·   Осталось %d")%[session.book.next_level(),left]
 		heading += "   ·   "+(Ui.lang("Checking…","Проверяем…") if phase=="upgrading" else Ui.lang("Choose one","Выбери одно"))
-	Ui.label(audience,heading,22,AMBER,true)
+	var title := Ui.label(audience,heading,22,AMBER,true)
+	if phase=="upgrading":
+		# Keep/Bind disappears on activation. Give Tab a safe, visible
+		# starting point. Holding Enter here must never spend a credit.
+		title.name = "Checking"
+		title.focus_mode = FOCUS_ALL
+		title.focus_entered.connect(_mark_check.bind(title,true))
+		title.focus_exited.connect(_mark_check.bind(title,false))
+		_mark_check(title,false)
+		_focus_fallback = title
+		Ui.label(audience,Ui.lang("Shop with F1–F3 while you wait.","Пока идёт проверка, в магазине доступны F1–F3."),16,FAINT,true).name = "Progress"
 	if phase=="choosing":
 		for i in session.book.choices.size():
 			var card: Dictionary = session.book.choices[i]
@@ -572,7 +582,7 @@ func _upgrade_view() -> void:
 	if phase!="settled":
 		var skip := Ui.button(audience,"Skip",Ui.sentence("skip"),_skip.bind(session._make_ticket()),"quiet",16)
 		skip.size_flags_horizontal = SIZE_SHRINK_BEGIN
-		if _focus_fallback==null: _focus_fallback = skip
+		if phase=="upgrading": _focus_fallback.focus_next = _focus_fallback.get_path_to(skip)
 	elif session.book.equipped!=null:
 		var picked: Dictionary = session.book.last_pick
 		if not picked.is_empty():
@@ -586,6 +596,9 @@ func _upgrade_view() -> void:
 		Ui.label(audience,Ui.word("spell_idle"),16,FAINT)
 		if session.book.chosen not in ["none","skip"] and not session.book.upgrades.is_empty():
 			Ui.label(audience,Ui.word(session.book.upgrades.back().field)+" +2",18,AMBER)
+
+func _mark_check(title: Label, active: bool) -> void:
+	title.add_theme_stylebox_override("normal",Ui.box(Color.TRANSPARENT,AMBER if active else Color.TRANSPARENT,8,8,2))
 
 func _delta(card: Dictionary) -> String:
 	var guns = GameManager.fire_intervals(card.delta) if card.change.field=="attack_speed_pct" else null

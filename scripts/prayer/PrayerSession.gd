@@ -1382,7 +1382,7 @@ func _upgrades() -> void:
 		_worker.submit(_ticket,{"upgrade":context})
 		set_process(true)
 	changed.emit()
-	if phase=="choosing": focus_requested.emit("upgrade")
+	focus_requested.emit("upgrade")
 
 func choose(id: String, stats: Dictionary) -> bool:
 	if not _current() or phase!="choosing" or not book.choose(id,stats): return false
