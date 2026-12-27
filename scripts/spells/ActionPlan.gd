@@ -483,11 +483,11 @@ static func preview(plan: Dictionary, drawing: Dictionary, trigger: String, cade
 		if parts in known: continue
 		known.append(parts)
 		var maker := Composer.new()
-		var built := maker.build(parts,drawing,trigger,cadence,true,fit_amounts)
+		var built := maker.build(parts,drawing,trigger,cadence,true,fit_amounts,true)
 		# Magnitudes cannot remove an exclusion. Report a forbidden effect
 		# before a price hint or a compact alternative can hide its cause.
 		var priced: bool = not built.has("code")
-		if not priced and built.code not in ["OVER_POWER","OVER_HEAL10","OVER_BARRIER"]:
+		if not priced and built.code not in ["OVER_POWER","OVER_HEAL10","OVER_BARRIER","OVER_TRAVEL"]:
 			if problem.is_empty(): problem = built
 			continue
 		var conflicts: Array = Evidence.difference(maker._d,{"avoid":avoid}).conflicts

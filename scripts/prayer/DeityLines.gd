@@ -666,13 +666,17 @@ static func caution(report: Dictionary, detailed := false) -> String:
 	if report.has("adjusted_by"): parts.append(change_note(report.adjusted_by))
 	if report.has("reduction"):
 		var fit: Dictionary = report.reduction
-		for d in fit.changes+fit.support:
-			var group := say("Form","Форма") if d in fit.support else say("Effect","Эффект")
+		var travel: Array = fit.get("travel",[])
+		var deltas: Array = travel+fit.changes+fit.support
+		for d in deltas:
+			var group := say("Form","Форма") if d in fit.support or d in travel else say("Effect","Эффект")
 			var label := term(d[1])
 			if d[1]=="burn" and d[0] in fit.get("poison",[]): label = say("Poison","Яд")
 			if d in fit.support: label = term("heal") if d[1] in ["mend","restore","sanctuary"] else say("Shield","Щит")
-			parts.append("%s %d · %s %d → %d"%[group,d[0],label,d[2],d[3]])
-			if not detailed and fit.changes.size()+fit.support.size()>1:
+			if d in travel: label = say("Travel","Дальность")
+			var units := say(" px"," пкс") if d in travel else ""
+			parts.append("%s %d · %s %d → %d%s"%[group,d[0],label,d[2],d[3],units])
+			if not detailed and deltas.size()>1:
 				parts.append(say("More changes in Details.","Остальные изменения в подробностях."))
 				break
 	if "no_boss" in limits:

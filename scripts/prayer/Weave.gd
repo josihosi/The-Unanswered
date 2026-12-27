@@ -566,7 +566,7 @@ static func _representation(score: Dictionary, proposed: Dictionary, sketch: Dic
 			# Retain the existing explicit confirmation path for a single
 			# support split if it alone solves the entire shortage.
 			if alternative.public_info.reason=="INTEGER_FIT" and alternative.staged.plan.price_options.values().all(func(f):
-					return f.get("changes",[]).is_empty() and f.get("support",[]).size()==1):
+					return f.get("changes",[]).is_empty() and not f.has("travel") and f.get("support",[]).size()==1):
 				var advice := _cost_hint(score,cost,draft,requirements,revision,prior)
 				var edit: Dictionary = cost.get("quoted_edit",{})
 				if edit.get("key")=="traits" and "divide_power" in edit.value:
@@ -580,7 +580,7 @@ static func _representation(score: Dictionary, proposed: Dictionary, sketch: Dic
 			var rejected := {}
 			for key in ["code","part","field","stage","used","allowed","rule"]:
 				if cost.has(key): rejected[key] = cost[key]
-			rejected.hint = "All parts kept. Compare integer doses in profiles before selecting the timing." if proposal.reason=="INTEGER_FIT" else hint(cost)
+			rejected.hint = "All parts kept. Compare doses and travel distances in profiles before selecting the timing." if proposal.reason=="INTEGER_FIT" else hint(cost)
 			proposal.original_failure = rejected
 	if not result.ok:
 		if not repairing and result.feedback.code.begins_with("OVER_") and result.feedback.has_all(["used","allowed"]):
@@ -1089,7 +1089,7 @@ static func compact(name: String,feedback: Dictionary) -> Dictionary:
 		result.units = "Per actor [reach px, life ticks, speed px/s or degrees/s, maximum contacts per copy]."
 		result.next = "Illustrate actors in this order."
 		if feedback.get("counteroffer",{}).get("reason")=="INTEGER_FIT":
-			result.next = "Same actors, contacts and events at smaller amounts. Choose a listed profile and disclose the reduction. Revise if a dose was essential."
+			result.next = "Same actors, contacts and events at smaller amounts. Choose a listed profile and disclose the reduction. Revise if a dose or distance was essential."
 		elif feedback.has("counteroffer"):
 			result.next = "This is a substitute. Check original_failure against the requested interaction before drawing. Repair available roles or disclose each difference."
 	for key in keys:

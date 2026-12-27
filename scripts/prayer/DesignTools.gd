@@ -440,11 +440,11 @@ static func adjustment(draft: Dictionary, requirements: Dictionary, revision: in
 	var result := {"ok":false}
 	# Offer the same actors, timing, actions and attachments at legal
 	# integer strengths before considering a change to any of those fields.
-	if problem.code in ["OVER_POWER","OVER_HEAL10","OVER_BARRIER"]:
+	if problem.code in ["OVER_POWER","OVER_HEAL10","OVER_BARRIER","OVER_TRAVEL"]:
 		result = edit(draft,requirements,revision,"sketch_action",args,prior,true)
 		if result.ok:
 			alternative = {"reason":"INTEGER_FIT","limitation":"scale",
-				"changes":[{"field":"amounts","where":"profiles","units":"changes [effect group, effect, old, new]. support [body, utility, old HP, new HP]. Copies, times and recipients unchanged."}]}
+				"changes":[{"field":"amounts","where":"profiles","units":"changes [effect group, effect, old, new]. support [body, utility, old HP, new HP]. travel [body, motion, old px, new px]. Copies, times and recipients unchanged."}]}
 	if not result.ok:
 		alternative = Correction.suggest(args,problem)
 		if not alternative.is_empty(): result = edit(draft,requirements,revision,"sketch_action",alternative.args,prior)
@@ -604,10 +604,10 @@ static func edit(draft: Dictionary, plan: Dictionary, revision: int, name: Strin
 	# contains the original nominal strengths, so rebuild its allocation
 	# deterministically and reject any drift in an unrelated field.
 	var keep_amounts: bool = name in ["adjust_cast","refine"] and plan.has("reduction")
-	var result := Composer.new().build(state.behavior,drawing,state.trigger,state.cadence,false,fit_amounts or keep_amounts)
+	var result := Composer.new().build(state.behavior,drawing,state.trigger,state.cadence,false,fit_amounts or keep_amounts,plan.has("actions"))
 	if keep_amounts and not result.has("code"):
-		for key in ["changes","support"]:
-			if result.get("reduction",{}).get(key,[])!=plan.reduction[key]:
+		for key in ["changes","support","travel"]:
+			if result.get("reduction",{}).get(key,[])!=plan.reduction.get(key,[]):
 				return _reject({"code":"PRICE_CHANGED","hint":"That edit changes the agreed strengths. Keep the existing timing or make a new full proposal with the new amounts disclosed."})
 	var conflict := {}
 	if result.has("code") and not applied.is_empty():

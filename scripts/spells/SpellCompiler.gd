@@ -97,7 +97,7 @@ static func edit(d: Dictionary, name: String, args: Variant, prior := {}) -> Dic
 	result.feedback = feedback
 	return result
 
-static func fit(d: Dictionary, prior: Dictionary, include_support := false) -> Dictionary:
+static func fit(d: Dictionary, prior: Dictionary, include_support := false, default_travel := false) -> Dictionary:
 	# Precision hints are edits to local handles only. A copied predecessor
 	# contributes its full cost but is never rewritten in the new graph.
 	if not _validate(d,false).is_empty(): return {}
@@ -105,7 +105,7 @@ static func fit(d: Dictionary, prior: Dictionary, include_support := false) -> D
 	if not copy.copy.is_empty() and not _copy(copy,prior).is_empty(): return {}
 	var graph := Graph.check(copy,false,not copy.copy.is_empty())
 	if graph.has("code"): return {}
-	return Allocation.fit(copy,graph,d.payloads.size(),d.bodies.size() if include_support else 0)
+	return Allocation.fit(copy,graph,d.payloads.size(),d.bodies.size() if include_support else 0,default_travel)
 
 static func _validate(d: Dictionary, final: bool) -> Dictionary:
 	var shape := blank()
