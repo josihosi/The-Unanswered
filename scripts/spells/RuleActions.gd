@@ -571,7 +571,7 @@ static func _commit(engine, root: Dictionary, rid: int, r: Dictionary, e: Dictio
 		emitted.gen += 1
 	if engine.receipts:
 		emitted = emitted.duplicate()
-		emitted.cause_chain = engine.receipts.delivery(root,e,rid,engine.tick,target)
+		emitted.cause_chain = engine.receipts.delivery(root,e,rid,engine.tick,target,r.event=="timer" or r.repeat>1)
 		if r.event=="catch": engine.receipts.paid(engine.tick,emitted.cause_chain,0,"catch",0,e.damage)
 	if engine.show_ranges and r.select.kind=="near" and not Graph.named(r.actions,"create").is_empty():
 		engine.view_range("search",e.pos,r.select.radius)
@@ -616,7 +616,7 @@ static func _commit(engine, root: Dictionary, rid: int, r: Dictionary, e: Dictio
 				engine.bodies[op.h].role = engine.bodies[op.k].role
 				engine.bodies[op.k].role = role
 				engine.record("swap", {"a": op.h, "b": op.k, "pos": engine.pos(op.h)})
-			"travel": Links.start(engine, root, op.seed, a, rid)
+			"travel": Links.start(engine, root, op.seed, a, rid, emitted)
 			"transfer": Dynamics.transfer(engine, engine.bodies[e.source], op.route, e)
 			"turn", "depart": Dynamics.turn(engine, engine.bodies[e.source], a.kind == "depart", e.pos)
 			"settle": Effects.settle(engine, root, emitted, a.channel)

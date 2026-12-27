@@ -117,7 +117,9 @@ static func gain(before: Compiler.Compiled, after: Compiler.Compiled, change: Di
 		# forced launch may not erase an existing payment. Lower yield
 		# on immediate invocation ranks behind other options in Draft.
 		return not b.operations.is_empty() and (before.data.trigger=="invoke" or Trace.preserved(a,b))
-	if not Trace.preserved(a,b): return false
+	var timing := f in Edits.CLOCK
+	if not Trace.preserved(a,b,timing): return false
+	if timing and not _keeps_schedule(before,after,change,balance): return false
 	if f in ["damage","burn","burn_ticks"] and result.damage<base.damage: return false
 	if f in ["pull","push"] and result.displacement<=base.displacement: return false
 	if f in ["slow","slow_time"] and result.slow<=base.slow: return false
@@ -131,6 +133,38 @@ static func gain(before: Compiler.Compiled, after: Compiler.Compiled, change: Di
 			"catch_limit","intercept","ward","life","capacity","vitality","outbound","threshold"]:
 		return false
 	return _boundary(before,after,change,ids,balance)
+
+# The moving trials can leave a legal firing unobserved. Isolate the
+# clock on a durable target, with and without neighbors. Use the real
+# queue, including ties, expiry and delayed descendants. This check can
+# veto a loss. It cannot create proof of a gain.
+static func _keeps_schedule(before: Compiler.Compiled, after: Compiler.Compiled, change: Dictionary, balance: Balance) -> bool:
+	var s := before.data
+	if not s.effective.rules.any(func(r):return r.repeat>1): return true
+	var slot: int = Edits.binding(s,change).slot
+	var mode: String = s.choice.get("mode","")
+	var casts := slot if mode=="sequence" else 1
+	var draw: int = Balance.SEEDS[0]
+	if mode=="seeded":
+		# Probe the edited branch under a real run seed. The comparison
+		# uses the pre-edit draw key on both sides, like the moving trials.
+		for n in 64:
+			if Runtime.Choices.slot(s.choice,n,s.draw_key,0,1)==slot:
+				draw = n
+				break
+	var layout := {"center":Balance.ORIGIN,"focus":Vector2(100,0),"foes":[Vector2(100,0)],
+		"slot":slot,"dodge":false,"kind":"","shots":[],"late":-1,"capacity":0,
+		"seed":draw,"casts":maxi(casts,1)}
+	var last := maxi(s.bounds.last,after.data.bounds.last)
+	var aligned := Balance._with_draw(after,s.draw_key)
+	for group in [false,true]:
+		if group: layout.foes.append_array([Vector2(100,36),Vector2(100,-36)])
+		var a := _play(before,layout,last,balance)
+		if not a: return false
+		if a.firings.is_empty(): continue
+		var b := _play(aligned,layout,last,balance)
+		if not b or not Trace.preserves_firings(a,b): return false
+	return true
 
 static func _layout(s: Dictionary,change: Dictionary,step: int) -> Dictionary:
 	var center := Runtime.World.ARENA.get_center()
@@ -230,7 +264,7 @@ static func _layout(s: Dictionary,change: Dictionary,step: int) -> Dictionary:
 
 static func _play(spell: Compiler.Compiled, layout: Dictionary, last: int, balance: Balance) -> Dictionary:
 	var w := Runtime.World.new()
-	w.run_seed = Balance.SEEDS[0]
+	w.run_seed = layout.get("seed",Balance.SEEDS[0])
 	w.caster = layout.center
 	w.hp = 20
 	w.focus = w.caster+layout.focus
@@ -244,11 +278,13 @@ static func _play(spell: Compiler.Compiled, layout: Dictionary, last: int, balan
 	rt.receipts.begin()
 	if layout.slot and spell.data.choice.get("mode")=="manual": rt.manual = layout.slot
 	var shots := []
-	for i in last+2:
+	var launches: int = layout.get("casts",1)
+	var duration: int = last+2+(launches-1)*spell.data.cooldown
+	for i in duration:
 		if i%32==0 and balance.token.requested(): break
 		w.before = w.caster
 		if layout.dodge and i>0 and w.foes.has(1): w.foes[1].pos = w.focus+Vector2(0,minf(80,i*5.0))
-		if rt.stats.casts: rt.ready_at = last+3
+		if rt.stats.casts>=launches: rt.ready_at = duration+1
 		for spec in layout.shots:
 			if spec.at!=i: continue
 			var shot := Balance.Volley.new()
@@ -260,7 +296,10 @@ static func _play(spell: Compiler.Compiled, layout: Dictionary, last: int, balan
 		for projectile in shots:
 			projectile.before = projectile.after
 			projectile.after += projectile.velocity
-		rt.step(i==0,i==0 and spell.data.trigger=="hurt",shots)
+		var fire: bool = i==0 or (launches>1 and i%spell.data.cooldown==0 and rt.stats.casts<launches)
+		if fire and layout.has("casts") and spell.data.trigger=="weapon_hit":
+			rt.weapon_hit({"credit":"gun","accepted":true,"applied":1,"serial":1,"source":1})
+		rt.step(fire,fire and spell.data.trigger=="hurt",shots)
 		if i==layout.late or layout.kind=="refill_barrier" and i%8==3: rt.absorb(16)
 		if shots: shots = shots.filter(func(p):return not p.done and p.after.x>layout.center.x-72)
 		if rt.stopped: break
@@ -277,7 +316,7 @@ static func _boundary(before: Compiler.Compiled, after: Compiler.Compiled, chang
 	var a := _play(before,layout,last,balance)
 	if a.is_empty(): return false
 	var b := _play(Balance._with_draw(after,before.data.draw_key),layout,last,balance)
-	if b.is_empty() or not Trace.preserved(a,b): return false
+	if b.is_empty() or not Trace.preserved(a,b,change.field in Edits.CLOCK): return false
 	for id in ids:
 		if _pays(a,b,after.data.effective,change.field,id,step): return true
 	return false
