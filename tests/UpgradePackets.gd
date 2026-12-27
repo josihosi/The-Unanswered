@@ -119,7 +119,7 @@ func _blast(t) -> void:
 			t.check(false,"blast hand")
 			return
 		for c in book.choices:
-			if c.change.id==2: seen[c.change.field] = seed_value
+			if c.change.id==2 and c.change.field in ["damage","burn","radius"]: seen[c.change.field] = seed_value
 		if seen.size()==3: break
 	t.check(seen.size()==3,"all three independent edits reachable")
 	for row in [["skip",43,[88,90,100,100]],["radius",43,[88,90,90,100]],["damage",47,[87,89,100,100]],["burn",55,[85,87,100,100]]]:

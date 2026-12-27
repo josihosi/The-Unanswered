@@ -292,8 +292,13 @@ static func _has_draws(d: Dictionary) -> bool:
 # give both edits the same trailing observation window and the original
 # stream of random decisions. These extra reports cannot issue offers.
 func comparison(before: Compiler.Compiled, after: Compiler.Compiled) -> Dictionary:
-	var native := evaluate(after)
-	if not native.ok: return {"ok":false}
+	if not evaluate(after).ok: return {"ok":false}
+	return aligned(before,after)
+
+# A random edit often fails on the shared rolls. Test those first in
+# the draft, then run native admission for every surviving card. This
+# avoids simulating a second random stream for a failed comparison.
+func aligned(before: Compiler.Compiled, after: Compiler.Compiled) -> Dictionary:
 	var last := maxi(before.data.bounds.last,after.data.bounds.last)
 	var base := _evaluate(before,last,before.data.draw_key,true)
 	if not base.ok or token.requested(): return {"ok":false}

@@ -193,6 +193,7 @@ static func value(s: Dictionary, change: Dictionary) -> int:
 static func _step(item: Dictionary, key: String, delta: int, bound: int) -> bool:
 	if item.is_empty() or not item.has(key): return false
 	var n: int = item[key]
+	if delta==0 or (delta>0 and n>=bound) or (delta<0 and n<=bound): return false
 	item[key] = mini(n+delta,bound) if delta>0 else maxi(n+delta,bound)
 	return item[key]!=n
 

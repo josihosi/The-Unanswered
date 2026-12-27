@@ -195,8 +195,10 @@ static func _preview(context: Dictionary, balance: Balance, row: Dictionary) -> 
 	if before==after or next.data.topology!=spell.data.topology or next.data.copy_id!=spell.data.copy_id: return {}
 	var locks: Array = context.get("excluded",[])
 	if locks and not Evidence.difference(next.data.effective,{"avoid":locks}).conflicts.is_empty(): return {}
-	var proof := balance.comparison(spell,next)
+	var proof := balance.aligned(spell,next)
 	if not proof.ok or not Proof.gain(spell,next,change,proof,balance): return {}
+	# A matched trial can reject but cannot authorize the changed spell.
+	if balance.token.requested() or not balance.evaluate(next).ok: return {}
 	var reduced: bool = change.field=="cadence" and proof.result.useful<proof.base.useful and not proof.base.has("sustained")
 	return {"change":change,"before":before,"after":after,"role":row.role,
 		"next":next.data.id,"cost":upgraded.bounds.power,"budget":upgraded.bounds.budget,

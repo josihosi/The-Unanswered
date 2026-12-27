@@ -182,9 +182,18 @@ static func _layout(s: Dictionary,change: Dictionary,step: int) -> Dictionary:
 		"reach": foes = [Vector2(band+19,0)]
 		"outer": foes = [Vector2(band+b.shape.width+16,0)]
 		"legs","sweep","targets":
-			for i in step:
-				var arc := deg_to_rad(band if change.field=="sweep" else 120.0)
-				foes.append(Vector2.from_angle(arc*(float(i)/maxi(1,step-1)-0.5))*84)
+			var count := step
+			if change.field=="sweep":
+				# Step is an angle, not a victim count. Size the flank by
+				# the funded contact budget of the actual blade.
+				count = 0
+				for r in s.effective.rules:
+					if r.source==role.body and r.event=="contact":
+						count = maxi(count,r.each+1)
+				if not count or count>32: return {}
+			var arc := deg_to_rad(band if change.field=="sweep" else 120.0)
+			for i in count:
+				foes.append(Vector2.from_angle(arc*(float(i)/maxi(1,count-1)-0.5))*84)
 		_: foes = [Vector2(band,0)]
 	return {"center":center,"foes":foes,"dodge":dodge,"slot":role.slot,"kind":u.get("kind",""),
 		"shots":shots,"late":late,"capacity":step if change.field=="capacity" else 0}
