@@ -1,0 +1,387 @@
+extends Node
+## A reproducible controller, not a balance oracle or a human playtest.
+## --fidelity-test --map=cloister --role=warden --seed=18027
+## Use an isolated user directory. No model requests, state injection, forced kills
+## or timer manipulation. Additional prayers use explicit authored receipts.
+const Starter := preload("res://scripts/spells/StarterPrayer.gd")
+const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
+const Balance := preload("res://scripts/spells/SpellBalancer.gd")
+const Adapter := preload("res://scripts/prayer/ModelAdapter.gd")
+const MOVES := ["move_left","move_right","move_up","move_down"]
+const WATCHDOG_MSEC := 900000
+const MAX_WAVE_TICKS := 21600 # 6 minutes at the unmodified 60 Hz simulation.
+var main
+var started := 0
+var map_id := "cloister"
+var role_id := "warden"
+var run_seed := 18027
+var authored := []
+var next_authored := 0
+var wave_record := {}
+var seen := {}
+var previous_choices := 0
+var total_choices := 0
+var total_options := 0
+var altar_count := 0
+var valve_count := 0
+var last_secret := false
+var last_capture := 0
+var purchase_count := 0
+var slot_casts := []
+var slot_damage := []
+var wave_kills := 0
+var wave_start_wallet := 0
+var wave_start_hp := 0.0
+var interlude_ticks := 0
+var shop_ticks := 0
+var controller_ticks := 0
+var result := ""
+
+func _ready() -> void:
+	_run.call_deferred()
+
+func _emit(event:String, data:Dictionary) -> void:
+	print("FIDELITY_RUN ",JSON.stringify({"event":event,"map":map_id,"role":role_id,"seed":run_seed}.merged(data,true)))
+
+func _arg(name:String, fallback:String) -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--"+name+"="): return a.get_slice("=",1)
+	return fallback
+
+func _stop_movement() -> void:
+	for a in MOVES: Input.action_release(a)
+
+func _move(dir:Vector2) -> void:
+	_stop_movement()
+	if dir.x < -0.22: Input.action_press("move_left")
+	if dir.x > 0.22: Input.action_press("move_right")
+	if dir.y < -0.22: Input.action_press("move_up")
+	if dir.y > 0.22: Input.action_press("move_down")
+
+func _interact() -> void:
+	# Production interaction dispatch (same method the E action invokes).
+	main.director.interact()
+
+func _fixture_prayers() -> void:
+	# Distinct, conservative variants of the production-authored starter.
+	# Every variant must compile AND pass measured Book.issue authority.
+	var first:=Starter.compile()
+	if not first.has("spell"): return
+	# All auto-directed, so each slot works without a hidden action injection.
+	var variants := [
+		["Dusklance",90,18,8,480,"ice"],
+		["Kindled comet",120,24,10,420,"gold"],
+		["Silver needle",48,8,4,700,"ice"],
+		["Moonstone",150,30,11,330,"gold"],
+		["Pale spark",60,10,6,520,"ice"],
+	]
+	var balance:=Balance.new()
+	for v in variants:
+		var s:Dictionary=first.spell.data.source.duplicate(true)
+		s.cast.cooldown=v[1]
+		s.payloads[0].effects[0].amount=v[2]
+		s.bodies[0].shape.radius=v[3]
+		s.bodies[0].path.speed=v[4]
+		s.drawings[0].palette=v[5]
+		var compiled:=Compiler.compile(s)
+		if not compiled.has("spell"):
+			_emit("authored_compile_rejected",{"name":v[0]})
+			continue
+		var report:=balance.evaluate(compiled.spell)
+		authored.append({"name":v[0],"spell":compiled.spell,"report":report})
+	_emit("authored_fixture_inventory",{"candidates":authored.size(),"source":"offline authored; production compiler and measured proof"})
+
+func _run() -> void:
+	started=Time.get_ticks_msec()
+	map_id=_arg("map",map_id)
+	role_id=_arg("role",role_id)
+	run_seed=int(_arg("seed",str(run_seed)))
+	seed(run_seed)
+	main=load("res://scenes/Main.tscn").instantiate()
+	get_tree().root.add_child(main)
+	get_tree().current_scene=main
+	await get_tree().process_frame
+	if not GameManager.fidelity_mode or main.director==null:
+		await _finish("fixture_error_fidelity_flag_missing",1)
+		return
+	if not GameManager.map_unlocked(map_id):
+		await _finish("fixture_error_map_locked",1)
+		return
+	var map_button=main.title_screen.find_child("MapCard_"+map_id,true,false)
+	var role_button=main.title_screen.find_child("CharCard_"+role_id,true,false)
+	if map_button==null or role_button==null or map_button.disabled:
+		await _finish("fixture_error_invalid_map_or_role",1)
+		return
+	# Replace the adapter before any prayer, with an inert disabled adapter.
+	main.shop.prayer.session.configure(Adapter.new())
+	_fixture_prayers()
+	map_button.pressed.emit()
+	role_button.pressed.emit()
+	seed(run_seed)
+	main.title_screen.get_node("Panel/VBox/StartBtn").pressed.emit()
+	_emit("begin",{"native_seed":GameManager.run_seed,"provider":"disabled offline","max_hp":GameManager.player_stats.max_hp})
+	while true:
+		await get_tree().physics_frame
+		controller_ticks+=1
+		var state:String=GameManager.game_state
+		if not wave_record.is_empty() and state!="fight":
+			_end_wave(state)
+		if state in ["gameover","win"]:
+			await _finish(state,0)
+			return
+		if Time.get_ticks_msec()-started>WATCHDOG_MSEC:
+			if not wave_record.is_empty(): _end_wave("wall_watchdog")
+			await _finish("wall_watchdog",2)
+			return
+		match state:
+			"interlude":
+				interlude_ticks+=1
+				_walk_altar()
+				if interlude_ticks>2400:
+					await _finish("interlude_watchdog",2)
+					return
+			"shop":
+				interlude_ticks=0
+				_stop_movement()
+				shop_ticks+=1
+				# Decisions on render frames, and give the real native proof
+				# worker clock time to resolve every earned blessing.
+				if shop_ticks%4==0: _shop()
+				if shop_ticks>9000:
+					await _finish("shop_watchdog",2)
+					return
+			"fight":
+				shop_ticks=0
+				if wave_record.is_empty(): _begin_wave()
+				_observe_wave()
+				if main.wave_manager.age>MAX_WAVE_TICKS:
+					_end_wave("wave_watchdog")
+					await _finish("wave_watchdog",2)
+					return
+				if controller_ticks%8==0: _fight_move()
+			_:
+				await _finish("unexpected_state_"+state,2)
+				return
+
+func _walk_altar() -> void:
+	var target:Vector2=main.director.CENTER+main.director.altar
+	var p:Vector2=main.player.global_position
+	if p.distance_to(target)<62:
+		_stop_movement()
+		if main.director.interact():
+			altar_count+=1
+			_emit("altar_arrival",{"after_wave":GameManager.wave,"wallet":GameManager.player_stats.materials,"walk_ticks":interlude_ticks})
+	else: _move(p.direction_to(target))
+
+func _shop() -> void:
+	var session=main.shop.prayer.session
+	var book=GameManager.book
+	if not book.has_attack():
+		var starter=main.shop.find_child("AuthoredSunshard",true,false)
+		if is_instance_valid(starter) and not starter.disabled:
+			starter.pressed.emit()
+			_emit("starter",{"wave":GameManager.wave,"slots":book.all_spells().size(),"source":"native UI authored Sunshard"})
+		return
+	if session.phase=="choosing":
+		if book.choices.size()!=3: return
+		var best:=0
+		var score:float=-INF
+		for i in book.choices.size():
+			var field:String=book.choices[i].change.field
+			var weight:float=1.0
+			if field=="max_hp" and GameManager.player_stats.hp<GameManager.player_stats.max_hp*0.55: weight=10
+			elif field=="armor": weight=7
+			elif field in ["damage","amount","cooldown","attack_speed_pct","speed"]: weight=6
+			if weight>score:
+				best=i
+				score=weight
+		var btn=main.shop.find_child("Choose"+str(best),true,false)
+		if is_instance_valid(btn) and not btn.disabled:
+			var before:int=book.pending()
+			var card:Dictionary=book.choices[best]
+			btn.pressed.emit()
+			if book.pending()==before-1:
+				total_choices+=1
+				total_options+=3
+				_emit("blessing",{"after_wave":GameManager.wave,"choice_index":best,"options":3,"change":card.change,"remaining":book.pending()})
+		return
+	if session.phase=="upgrading":
+		OS.delay_msec(2)
+		return
+	if not book.settled and book.pending()>0:
+		session.keep()
+		return
+	if book.pending()>0: return
+	if next_authored<authored.size() and not book.needs_replacement() and GameManager.player_stats.materials>=book.binding_price():
+		if book.settled and not session.another_prayer(): return
+		var candidate:Dictionary=authored[next_authored]
+		next_authored+=1
+		var cost:int=book.binding_price()
+		var wallet:int=GameManager.player_stats.materials
+		var edit:=100+next_authored
+		var offer:Dictionary=book.issue(candidate.spell,edit,candidate.report)
+		if not offer.is_empty() and book.bind_slot(offer.id,edit,false,GameManager.player_stats):
+			_emit("authored_binding",{"after_wave":GameManager.wave,"name":candidate.name,"price":cost,"wallet_before":wallet,"wallet_after":GameManager.player_stats.materials,"slots":book.all_spells().size(),"source":"offline production-authority receipt; not model or UI offer replay"})
+			session._upgrades()
+		else:
+			_emit("authored_binding_rejected",{"after_wave":GameManager.wave,"name":candidate.name,"price":cost})
+			session.keep()
+		return
+	if not book.settled:
+		session.keep()
+		return
+	# Spend only real earnings through the same transaction used by purchase buttons.
+	# At most one defensive investment per visit, prioritizing health when wounded.
+	if purchase_count<altar_count and GameManager.wave>0:
+		purchase_count=altar_count
+		var preferred: String="max_hp" if GameManager.player_stats.hp<GameManager.player_stats.max_hp*0.8 else "armor"
+		for def in GameManager.BODY_UPGRADES:
+			if def.id!=preferred: continue
+			var cost:int=main.shop._price(def)
+			var reserve:int=book.binding_price() if not book.needs_replacement() else 0
+			if GameManager.player_stats.materials>=cost+reserve and GameManager.get_body_upgrade_level(preferred)<def.max_level:
+				var previous:int=GameManager.player_stats.materials
+				main.shop._transaction("train",def,-1,main.shop._generation)
+				if previous>GameManager.player_stats.materials:
+					_emit("body_purchase",{"after_wave":GameManager.wave,"id":preferred,"price":previous-GameManager.player_stats.materials})
+			break
+	if not main.shop.continue_btn.disabled:
+		main.shop.continue_btn.pressed.emit()
+
+func _begin_wave() -> void:
+	var n:int=GameManager.book.all_spells().size()
+	seen.clear()
+	slot_casts.resize(n)
+	slot_damage.resize(n)
+	slot_casts.fill(0)
+	slot_damage.fill(0)
+	wave_kills=int(GameManager.player_stats.total_kills)
+	wave_start_hp=float(GameManager.player_stats.hp)
+	wave_start_wallet=int(GameManager.player_stats.materials)
+	wave_record={"wave":GameManager.wave,"elapsed":0.0,"enemy_births":{},"max_simultaneous":0,"min_hp":wave_start_hp,"slots":n,"overtime":false,"shrine_start":main.director.captured.size(),"secret_start":main.director.secret_claimed,"choices_so_far":total_choices}
+	_emit("wave_start",{"wave":GameManager.wave,"time_budget":GameManager.get_wave_duration(),"hp":wave_start_hp,"wallet":wave_start_wallet,"slots":n})
+
+func _observe_wave() -> void:
+	var d=main.director
+	var stats:Dictionary=GameManager.player_stats
+	wave_record.elapsed=float(main.wave_manager.age)/60.0
+	wave_record.min_hp=minf(wave_record.min_hp,stats.hp)
+	wave_record.max_simultaneous=maxi(wave_record.max_simultaneous,GameManager.enemies.size())
+	wave_record.overtime=main.wave_manager.overtime
+	for enemy in GameManager.enemies.values():
+		if not is_instance_valid(enemy) or seen.has(enemy.serial): continue
+		seen[enemy.serial]=true
+		var kind:String=("boss_"+enemy.boss_ability) if enemy.is_boss else enemy.silhouette
+		wave_record.enemy_births[kind]=int(wave_record.enemy_births.get(kind,0))+1
+	if d.captured.size()>last_capture:
+		_emit("shrine_captured",{"wave":GameManager.wave,"captured":d.captured.duplicate(),"hp":stats.hp,"wallet":stats.materials})
+		last_capture=d.captured.size()
+	if d.secret_claimed and not last_secret:
+		_emit("secret_claimed",{"wave":GameManager.wave,"hp":stats.hp,"wallet":stats.materials})
+		last_secret=true
+	var magic=main.wave_manager.magic
+	if magic!=null:
+		for i in magic.runtimes.size():
+			slot_casts[i]=magic.runtimes[i].stats.casts
+			slot_damage[i]=magic.runtimes[i].stats.damage
+
+func _end_wave(state:String) -> void:
+	_stop_movement()
+	var stats:Dictionary=GameManager.player_stats
+	wave_record.elapsed=float(main.wave_manager.age)/60.0
+	wave_record["outcome"]=state
+	wave_record["kills"]=int(stats.total_kills)-wave_kills
+	wave_record["hp_start"]=wave_start_hp
+	wave_record["hp_end"]=stats.hp
+	wave_record["max_hp"]=stats.max_hp
+	wave_record["wallet_start"]=wave_start_wallet
+	wave_record["wallet_end"]=stats.materials
+	wave_record["xp"]=stats.xp
+	wave_record["level"]=stats.level
+	wave_record["pending_choices"]=GameManager.book.pending()
+	wave_record["slot_casts_sampled_before_stop"]=slot_casts.duplicate()
+	wave_record["slot_damage_sampled_before_stop"]=slot_damage.duplicate()
+	wave_record["shrines_end"]=main.director.captured.size()
+	wave_record["secret_end"]=main.director.secret_claimed
+	_emit("wave_end",wave_record)
+	wave_record={}
+
+func _danger(p:Vector2) -> Vector2:
+	var push:=Vector2.ZERO
+	for e in GameManager.enemies.values():
+		if not is_instance_valid(e) or not e.targetable(): continue
+		var offset:Vector2=p-e.global_position
+		var distance:=maxf(10.0,offset.length())
+		if distance<175:
+			push+=offset.normalized()*pow(1.0-distance/175.0,2.0)*(3.0 if e.is_boss else 1.0)
+	for bullet in get_tree().get_nodes_in_group("enemy_bullets"):
+		var delta:Vector2=p-bullet.global_position
+		if delta.length()<80: push+=delta.normalized()*0.8
+	return push
+
+func _fight_move() -> void:
+	var d=main.director
+	var stats:Dictionary=GameManager.player_stats
+	var p:Vector2=main.player.global_position
+	var danger:=_danger(p)
+	var target:Vector2=d.CENTER+Vector2(350,0).rotated(float(main.wave_manager.age)/120.0)
+	var goal: String="patrol"
+	if d.secret_revealed and not d.secret_claimed:
+		target=d.CENTER+d.map.secret
+		goal="secret"
+	elif map_id=="foundry" and not d.secret_revealed:
+		target=d.CENTER+d.map.valve
+		goal="valve"
+	else:
+		var chapter:=floori(float(maxi(0,GameManager.wave-1))/5.0)
+		if chapter not in d.captured_chapters:
+			var near_dist:=INF
+			for i in d.map.shrines.size():
+				if i in d.captured or (map_id=="observatory" and i!=d.beacon): continue
+				var loc:Vector2=d.CENTER+d.map.shrines[i]
+				if p.distance_to(loc)<near_dist:
+					target=loc
+					near_dist=p.distance_to(loc)
+					goal="shrine"
+	if goal in ["valve","secret"] and p.distance_to(target)<60:
+		if d.interact():
+			if goal=="valve":
+				valve_count+=1
+				_emit("valve_quenched",{"wave":GameManager.wave})
+	if goal=="patrol":
+		# Opportunistic collection and reasonable boss pursuit; never camp at the
+		# arena boundary nor teleport to a drop.
+		var nearest:=180.0
+		for drop in get_tree().get_nodes_in_group("drops"):
+			var dd:float=p.distance_to(drop.global_position)
+			if dd<nearest and _danger(drop.global_position).length()<0.45:
+				target=drop.global_position
+				nearest=dd
+		for e in GameManager.enemies.values():
+			if is_instance_valid(e) and e.is_boss and p.distance_to(e.global_position)>350:
+				target=e.global_position
+				break
+	var to_target:=p.direction_to(target)
+	if goal=="shrine" and p.distance_to(target)<35:
+		to_target=Vector2.ZERO
+	var edge:=Vector2.ZERO
+	if p.x<70: edge.x=0.8
+	if p.x>1210: edge.x=-0.8
+	if p.y< -180: edge.y=0.8
+	if p.y>960: edge.y=-0.8
+	if map_id=="foundry" and d.suppression<=0 and fmod(d.clock,9.0)>4.8:
+		var x:float=p.x-d.CENTER.x
+		if absf(absf(x)-235)<65:
+			edge.x+=1.2*signf(x-signf(x)*235)
+	var avoid_weight:=2.8 if stats.hp<stats.max_hp*0.5 else 1.8
+	_move(to_target+danger.limit_length(1.5)*avoid_weight+edge)
+
+func _finish(outcome:String, code:int) -> void:
+	_stop_movement()
+	var stats:Dictionary=GameManager.player_stats
+	_emit("result",{"outcome":outcome,"wave_reached":GameManager.wave,"kills":stats.get("total_kills",0),"hp":stats.get("hp",0),"currency":stats.get("materials",0),"slots":GameManager.book.all_spells().size(),"blessings_picked":total_choices,"choice_options_seen":total_options,"altar_count":altar_count,"valve_count":valve_count,"shrines":last_capture,"secret_claimed":last_secret,"wall_seconds":float(Time.get_ticks_msec()-started)/1000.0})
+	if is_instance_valid(main):
+		main.queue_free()
+		await get_tree().process_frame
+		await get_tree().process_frame
+	get_tree().quit(code)
