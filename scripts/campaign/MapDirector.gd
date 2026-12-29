@@ -21,6 +21,8 @@ var secret_claimed := false
 var suppression := 0.0
 var heat_cooldown := 0.0
 var status := ""
+var status_until := 0.0
+var valve_ready_at := 0.0
 var panel: PanelContainer
 var label: Label
 var hint: Label
@@ -35,7 +37,7 @@ class MiniMap extends Control:
 		var d=director
 		for i in d.map.shrines.size():
 			var p: Vector2 = size*(Vector2(d.map.shrines[i])+Vector2(650,650))/1300
-			draw_circle(p,3,Ui.MINT if i not in d.captured else Ui.DIM)
+			draw_circle(p,3,Ui.MINT if d.shrine_available(i) else Ui.DIM)
 		if GameManager.game_state=="interlude":
 			draw_circle(size*(d.altar+Vector2(650,650))/1300,4,Ui.GOLD)
 		if d.secret_revealed and not d.secret_claimed:
@@ -87,6 +89,8 @@ func start_run() -> void:
 	suppression=0.0
 	heat_cooldown=0.0
 	status=""
+	status_until=0.0
+	valve_ready_at=0.0
 	interlude()
 	show()
 	panel.show()
@@ -106,7 +110,17 @@ func begin_wave() -> void:
 	active_shrine=-1
 	beacon=posmod(GameManager.wave-1,3)
 	status=""
+	status_until=0.0
+	valve_ready_at=0.0
 	_refresh()
+
+func shrine_available(index: int) -> bool:
+	var chapter:=floori(float(maxi(0,GameManager.wave-1))/5.0)
+	return GameManager.game_state=="fight" and index not in captured and chapter not in captured_chapters and (map.id!="observatory" or index==beacon)
+
+func _notice(message: String) -> void:
+	status=message
+	status_until=clock+4.0
 
 func tick(delta: float) -> void:
 	if map.is_empty(): return
@@ -126,10 +140,8 @@ func tick(delta: float) -> void:
 		host.player.take_damage(7)
 	var chapter:=floori(float(maxi(0,GameManager.wave-1))/5.0)
 	var eligible:= -1
-	if chapter not in captured_chapters:
-		for i in map.shrines.size():
-			if i in captured or (map.id=="observatory" and i!=beacon): continue
-			if p.distance_to(map.shrines[i])<=SHRINE_RADIUS: eligible=i
+	for i in map.shrines.size():
+		if shrine_available(i) and p.distance_to(map.shrines[i])<=SHRINE_RADIUS: eligible=i
 	if eligible!=active_shrine:
 		active_shrine=eligible
 		dwell=0.0
@@ -141,7 +153,7 @@ func tick(delta: float) -> void:
 			GameManager.player_stats["materials"]+=12+chapter*3
 			active_shrine=-1
 			dwell=0.0
-			status="Shrine consecrated · vow rewarded!"
+			_notice("Shrine consecrated · +%d offerings!"%(12+chapter*3))
 			if map.id=="cloister" and captured.size()>=2: secret_revealed=true
 			if map.id=="observatory" and captured.size()>=3: secret_revealed=true
 	_refresh()
@@ -153,35 +165,45 @@ func interact() -> bool:
 		return host.open_altar()
 	if GameManager.game_state not in ["fight","interlude"]: return false
 	if map.id=="foundry" and p.distance_to(map.valve)<=INTERACT_RADIUS:
+		if suppression>0 or clock<valve_ready_at:
+			_notice("Valve recharging.")
+			_refresh()
+			return true
 		suppression=11.0
+		valve_ready_at=clock+22.0
 		secret_revealed=true
-		status="Conduit cooled. A Cinder Seal glows."
+		_notice("Conduit cooled. A Cinder Seal glows.")
 		_refresh()
 		return true
 	if secret_revealed and not secret_claimed and p.distance_to(map.secret)<=INTERACT_RADIUS:
 		secret_claimed=true
 		GameManager.player_stats["materials"]+=35
 		host.player.heal(20)
-		status="Hidden relic discovered · +35 offerings, +20 health"
+		_notice("Hidden relic discovered · +35 offerings, +20 health")
 		_refresh()
 		return true
 	return false
 
 func _refresh() -> void:
 	if map.is_empty(): return
-	label.text=map.name
+	label.text=map.name+"  ·  "+str(captured.size())+"/3"
 	var p: Vector2=host.player.global_position-CENTER
-	var msg:=status
+	var msg:=status if clock<status_until else ""
 	if GameManager.game_state=="interlude":
 		msg=Ui.action("interact_world")+" · Open altar" if p.distance_to(altar)<=INTERACT_RADIUS else "Walk to the gilded altar."
+	elif map.id=="foundry" and fmod(clock,9.0)>4.8 and suppression<=0 and absf(absf(p.x)-235)<65:
+		msg="HEAT WARNING · leave the copper lanes"
 	elif active_shrine>=0:
 		msg="Keep the vigil · %d%%" % int(dwell/3.0*100)
 	elif secret_revealed and not secret_claimed and p.distance_to(map.secret)<=INTERACT_RADIUS:
 		msg=Ui.action("interact_world")+" · Claim hidden relic"
 	elif map.id=="foundry" and p.distance_to(map.valve)<=INTERACT_RADIUS:
-		msg=Ui.action("interact_world")+" · Quench furnace"
+		msg="Valve recharging" if suppression>0 or clock<valve_ready_at else Ui.action("interact_world")+" · Quench furnace"
 	elif msg.is_empty():
-		msg="Hold a shrine for 3 seconds" if map.id!="observatory" else "Follow the active star"
+		if secret_revealed and not secret_claimed: msg="Find the violet relic inlay"
+		elif captured.size()==3: msg="All shrines consecrated"
+		elif floori(float(maxi(0,GameManager.wave-1))/5.0) in captured_chapters: msg="Next shrine opens next chapter"
+		else: msg="Hold a shrine for 3 seconds" if map.id!="observatory" else "Follow the active star"
 		if map.id=="foundry" and fmod(clock,9.0)>4.8 and suppression<=0: msg="HEAT WARNING · leave the copper lanes"
 	hint.text=msg
 	minimap.queue_redraw()
@@ -197,7 +219,7 @@ func _draw() -> void:
 	var c:=Color(map.palette[3])
 	for i in map.shrines.size():
 		var p: Vector2=map.shrines[i]
-		var available: bool=i not in captured and (map.id!="observatory" or i==beacon)
+		var available: bool=shrine_available(i)
 		_ring(p,SHRINE_RADIUS,Ui.MINT if available else Color("4c5868"))
 		if i==active_shrine:
 			draw_arc(p,SHRINE_RADIUS+5,-PI/2,-PI/2+TAU*dwell/3.0,65,c,5,true)
@@ -206,7 +228,10 @@ func _draw() -> void:
 		_ring(map.valve,45,Ui.MINT if suppression>0 else Ui.WARN)
 		if suppression<=0 and GameManager.game_state=="fight" and fmod(clock,9.0)>=4.8:
 			for x in [-235,235]:
-				draw_rect(Rect2(x-45,-620,90,1240),Color(1.0,0.36,0.06,0.22 if fmod(clock,9.0)>=6.5 else 0.09))
+				draw_rect(Rect2(x-45,-620,90,1240),Color(1.0,0.36,0.06,0.32 if fmod(clock,9.0)>=6.5 else 0.15))
+				var edge:=Ui.WARN if fmod(clock,9.0)>=6.5 else Ui.GOLD
+				draw_line(Vector2(x-45,-620),Vector2(x-45,620),edge,2,true)
+				draw_line(Vector2(x+45,-620),Vector2(x+45,620),edge,2,true)
 	# Even before discovery, a deliberately unusual inlay hints at the secret.
 	var s: Vector2=map.secret
 	if not secret_claimed:
