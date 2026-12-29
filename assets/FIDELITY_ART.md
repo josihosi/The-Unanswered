@@ -41,3 +41,22 @@ python3 tools/art/generate_fidelity_world.py --output-dir "$OUT" --verify-agains
 ```
 
 `--output-dir` is required. Existing destination files are refused unless `--overwrite` is explicitly supplied; the reference directory cannot equal the output directory. `--verify-against assets` checks every regenerated image against its committed counterpart by exact decoded RGBA pixels and reports a deterministic manifest digest. All 48 images were independently regenerated to a fresh directory and verified against Git's committed PNG bytes as well as decoded pixels using the recorded Pillow version. No engine import or network access is required.
+
+## Realm fauna and earned pilgrims
+
+Nine additional original 16×16 RGBA transparent sprites, independently
+regenerated to identical pixel and PNG bytes with hard alpha. Each has a
+unique shape, not a generic recolor: Moon Wisp (crescent vapor), Veiled
+Acolyte (masked staff bearer), Kiln Ram (angular horn), Cinder Vent (chimney
+and grate), Astral Watcher (geometric eye), Beacon Moth (winged silhouette).
+The three earned pilgrim avatars are Moonward (green-silver crescent cloak),
+Ash Courier (copper messenger with scarf and satchel), and Starbound (violet
+astral scholar). They use the existing render scales and original CC0 asset
+terms, without any copied or externally downloaded art.
+
+Reproduce the six creatures with `tools/art/generate_realm_enemies.py` and
+the three pilgrims with `tools/art/generate_unlockable_pilgrims.py`, each
+with an explicit `--output-dir` and optional `--verify-against` path.
+The entire fidelity entity/icon/world-marker set now has 57 original PNGs:
+46 16×16 and 11 24×24. Existing prayer renderer and native hit geometry are
+not modified by source artwork.
