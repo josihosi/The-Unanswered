@@ -181,7 +181,7 @@ func _type() -> void:
 	count.visible = _composer.visible and n>session.limit()-40
 	count.text = "%d / %d"%[n,session.limit()]
 	count.add_theme_color_override("font_color",Ui.WARN if n>session.limit() else _muted())
-	send_btn.disabled = invalid or not session.provider.enabled or waiting() or not editor.editable or confirm_id!=""
+	send_btn.disabled = invalid or not session.provider.enabled or waiting() or not editor.editable or confirm_id!="" or not session.can_afford_request()
 	if n>session.limit(): count.text += "    "+Ui.sentence("shorten")
 	var suggest := audience.find_child("Suggest",true,false) as Button
 	if suggest!=null: suggest.disabled = n>0 or not editor.editable
@@ -287,7 +287,7 @@ func _refresh() -> void:
 		modes[id].disabled = not can_edit or (id=="reshape" and session.book.equipped==null)
 		Ui.decor(modes[id],"selected" if id==session.mode else "quiet",15)
 	var exhausted: bool = can_edit and details.enabled and session.calls_left()==0
-	editor.editable = can_edit and not session.awaiting_delivery() and not exhausted
+	editor.editable = can_edit and not session.awaiting_delivery() and not exhausted and session.can_afford_request()
 	editor.placeholder_text = Ui.lang("Write a prayer…","Напиши молитву…") if session.mode=="new" else Ui.sentence(session.mode+"_context")
 	if waiting(): editor.placeholder_text = Ui.lang("Listening…","Слушаю…")
 	if _campaign() and session.showing_offer() and not waiting():
@@ -525,7 +525,7 @@ func _campaign_audience() -> void:
 	if session.awaiting_delivery():
 		var recovery:=Ui.row(audience,10)
 		var retry:=Ui.button(recovery,"RetryDraft",Ui.lang("Retry tested draft","Запросить снова"),session.retry_delivery,"gold",17)
-		retry.disabled=not session.provider.enabled or session.calls_left()==0
+		retry.disabled=not session.provider.enabled or session.calls_left()==0 or not session.can_afford_request()
 		var restart:=Ui.button(recovery,"StartOver",Ui.lang("New wish","Новая просьба"),_mode.bind("new"),"quiet",16)
 		_focus_fallback=restart if retry.disabled else retry
 	elif session.calls_left()==0 and session.provider.enabled:

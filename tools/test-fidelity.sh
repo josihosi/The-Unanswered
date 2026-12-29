@@ -31,6 +31,7 @@ run StarterChoices res://tests/StarterChoices.tscn -- --fidelity-test
 run AuthoredPurchases res://tests/AuthoredPurchases.tscn -- --fidelity-test
 run AuthoredCompanions res://tests/AuthoredCompanions.tscn -- --fidelity-test
 run OfflineIsolationNative res://tests/OfflineIsolationNative.tscn -- --fidelity-test
+run PrayerAffordability res://tests/PrayerAffordability.tscn -- --fidelity-test
 run ResonanceEventGateChecks --script res://tests/ResonanceEventGateChecks.gd
 run MoonFerryNative res://tests/MoonFerryNative.tscn -- --fidelity-test
 run LastAddressNative res://tests/LastAddressNative.tscn -- --fidelity-test

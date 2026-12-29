@@ -27,6 +27,8 @@ func capture(book:Book,mode:="new")->Dictionary:
 	add_child(session)
 	session.enable(true)
 	session.enter(book,1,"en")
+	# Controlled capture fixture funds the real campaign request gate.
+	if book.loadout_mode: GameManager.player_stats.materials=2000
 	if mode!="new":check(session.pick_mode(mode),"selected reshape operation")
 	check(session.submit("A golden spark toward enemies"),"real session submits captured transport request")
 	var result:=adapter.wire_context.duplicate(true)

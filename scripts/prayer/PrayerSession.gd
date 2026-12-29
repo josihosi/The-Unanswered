@@ -325,14 +325,46 @@ func _selected_binding() -> Dictionary:
 	return _offer_bindings[selected] if selected>=0 and selected<_offer_bindings.size() else {}
 
 func _binding_valid(intent:Dictionary) -> bool:
-	return not intent.is_empty() and intent.get("stamp",[])==book._stamp() and intent.get("slot",-1)==book.selected_slot
+	return not intent.is_empty() and intent.get("stamp",[])==book._stamp() and intent.get("slot",-1)==book.selected_slot and intent.get("price",-1)==book.binding_price()
+
+# The exact current wallet and binding quote are checked before spending
+# provider calls, not merely when the eventual offer is accepted. A pending
+# wish keeps its captured quote across clarifications/revisions/retries.
+# Independent authored purchases and free earned blessings use other paths.
+func request_affordability() -> Dictionary:
+	var available:=int(GameManager.player_stats.get("materials",0))
+	if book==null or not book.loadout_mode:
+		return {"status":"ready","price":0,"available":available,"shortfall":0}
+	var price:int=book.binding_price()
+	var intent:Dictionary={}
+	var needs_intent:=false
+	if phase in WAIT or mode in ["reply","continue"]:
+		intent=_active_binding
+		needs_intent=true
+	elif mode=="counter":
+		intent=_selected_binding()
+		needs_intent=true
+	var shortfall:=maxi(0,price-available)
+	var state:="ready"
+	if needs_intent and not _binding_valid(intent):state="stale"
+	elif shortfall>0:state="unaffordable"
+	return {"status":state,"price":price,"available":available,"shortfall":shortfall}
+
+func can_afford_request() -> bool:
+	return request_affordability().status=="ready"
+
+func _affordability_failure() -> String:
+	var status:String=request_affordability().status
+	if status=="stale":return "STALE"
+	if status=="unaffordable":return "UNAFFORDABLE"
+	return ""
 
 func _capture_binding() -> bool:
 	if not book.loadout_mode: return true
 	match mode:
 		"new","reshape":
 			_active_binding={"stamp":book._stamp(),"slot":book.selected_slot,
-				"replace":mode=="reshape" or book.needs_replacement()}
+				"replace":mode=="reshape" or book.needs_replacement(),"price":book.binding_price()}
 		"counter": _active_binding=_selected_binding()
 		"reply","continue": pass
 		_: return false
@@ -425,6 +457,11 @@ func retry_delivery() -> bool:
 
 func _begin(raw: String, delivery: bool) -> bool:
 	if not _current() or phase in WAIT or book.settled or not provider_access_allowed(): return false
+	var affordability:=_affordability_failure()
+	if affordability!="":
+		notice=affordability
+		changed.emit()
+		return false
 	var text := clean(raw)
 	if not delivery and (text=="" or text.length()>limit() or raw.length()>4096):
 		notice = "LENGTH"
@@ -636,6 +673,10 @@ func _next() -> void:
 	if not provider_access_allowed():
 		_fail("CANCELLED")
 		return
+	var affordability:=_affordability_failure()
+	if affordability!="":
+		_fail(affordability)
+		return
 	if Time.get_ticks_msec()>=_turn_deadline:
 		_fail("TIMEOUT")
 		return
@@ -726,6 +767,12 @@ func _complete(ticket: Dictionary, reply: Dictionary) -> void:
 	for key in totals:
 		totals[key] += usage.get(key,0)
 	if usage.has("input_tokens") and usage.has("output_tokens"): metered_requests += 1
+	# A reply already received may have incurred a call; preserve its
+	# metering but do not process or dispatch another unaffordable wish.
+	var affordability:=_affordability_failure()
+	if affordability!="":
+		_fail(affordability)
+		return
 	if reply.get("status")!="CALL":
 		cause = reply.get("cause","PROVIDER")
 		decision_complete.emit("",cause)
@@ -1367,6 +1414,14 @@ func _balanced(proof: Dictionary) -> void:
 	focus_requested.emit("offer")
 
 func _process(_delta: float) -> void:
+	# Market purchases may spend the same wallet while a wish is active.
+	# Cancel the outstanding transport/proof if the player can no longer
+	# bind it; do not cancel the separate free blessing worker.
+	if phase in WAIT and _current():
+		var affordability:=_affordability_failure()
+		if affordability!="":
+			_fail(affordability)
+			return
 	if phase in WAIT and _ticket.is_empty() and (phase=="checking" or not _dispatch_queued):
 		_fail("STALE")
 		return
@@ -1413,7 +1468,7 @@ func _fail(reason: String) -> void:
 		_new_intent()
 	if mode=="reply": axis = _previous_axis
 	notice = reason if reason in ["UNAVAILABLE","BUSY","TIMEOUT","BAD_RESPONSE","INCOMPATIBLE","REFUSED",
-		"ALLOWANCE","CANCELLED","UNAUTHORIZED","STALE","NO_PROGRESS"] else "BAD_RESPONSE"
+		"ALLOWANCE","CANCELLED","UNAUTHORIZED","STALE","NO_PROGRESS","UNAFFORDABLE"] else "BAD_RESPONSE"
 	# A checked draft is not an offer. If delivery failed late, keep
 	# only its accepted handle chain for an explicit player follow-up.
 	# No automatic request, reissued allowance or inferred model verdict.

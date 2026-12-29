@@ -67,6 +67,7 @@ static func system_error(code: String) -> String:
 		"BAD_RESPONSE","INCOMPATIBLE": return say("Luna returned an unsupported response. No changes were applied.","Ответ Луны не поддерживается. Изменений нет.")
 		"REFUSED": return say("Luna declined the request. Your spell is unchanged.","Луна отклонила запрос. Заклинание не изменилось.")
 		"STALE": return say("This offer has expired. Your spell is unchanged.","Срок предложения истёк. Заклинание не изменилось.")
+		"UNAFFORDABLE": return say("Not enough offerings. A previously sent request may still incur charges.","Недостаточно подношений. Отправленный запрос может подлежать оплате.")
 		"ALLOWANCE": return say("This prayer reached its limit. Start a new prayer or keep playing.","Лимит этой молитвы исчерпан. Начни новую или продолжай игру.")
 		"CANNOT_COMPLETE": return say("I couldn't connect those effects into a working spell. Start a new wish with the most important part or keep playing.","Не получилось соединить эффекты. Начни новую просьбу с самого важного или играй дальше.")
 		"UNPROVEN": return say("The trial spell had no effect in battle. Try a wider reach or a different trigger.","В испытании заклинание не сработало. Попробуй увеличить дальность или изменить условие.")
