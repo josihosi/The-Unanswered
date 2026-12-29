@@ -1,0 +1,73 @@
+# The Unanswered — prayerbound campaign (feature/game-fidelity)
+**Work in progress; the original benchmark and model-training snapshot remain independent.**
+The default game now leads into a campaign; launch with `-- --legacy` for
+the inherited benchmark-facing loop. No generated model responses are shipped.
+
+## Design direction
+- **Every offensive implement is a prayer.** Six independent binding slots,
+  their own cooldowns, authored offline Sunshard clearly labeled, free first
+  generated prayer, then escalating prices. Full slots require explicit
+  replacement. An attackless set cannot enter combat.
+- **Spatial decisions, not only menus.** A safe, walkable interlude after each
+  trial sends the pilgrim to an actual altar. During combat, holding a shrine
+  for three seconds exposes the player to the crowd. Map clues reward detours.
+  Earned blessings surface first at the altar; choose one of three checked
+  options, then bargain for new prayers if desired.
+- **Twenty encounters, four guardians.** Shorter openings and deliberate
+  variations in crowd composition. Ordinary waves stop on their timer,
+  guardian waves on defeating their guardian. No endless fresh enemy
+  spawns after guardian overtime. Shared runtime keeps real contacts and
+  the deterministic compiler; no fabricated provider replies.
+
+| Realm | Distinct encounter and activity | Progression |
+| --- | --- | --- |
+| Moonwell Cloister | Slate paths, green moonwells; hold two wells across the vigil to reveal the Mossbound Reliquary | Available |
+| Cinder Foundry | Timed hot copper conduits with visible warning; step away or reach cooling valve, which reveals the Cinder Seal | Available, harder |
+| Eclipse Observatory | Star atlas, active beacon rotates; complete each beacon across the vigil to reveal Missing Star | Unlock after consecrating both prior realms |
+
+All maps stay within the native 1300×1300 rectangular arena, so generated
+spell-wall/collision semantics do not change. Painted architectural lines
+are not fake collision obstacles. New terrain effects use real combat health.
+Progress is stored locally in `user://campaign-progress-v1.cfg`.
+
+## Controls
+- WASD (or remap): movement
+- E: interact with nearby world altar, valve, or revealed relic
+- Q: invoke selected prayer
+- R: switch its mode if present
+- 1–6: select prayer slot
+- Mouse: aim; UI buttons show actual equipped/upgrade options
+- Esc: pause in the arena
+
+Original role portraits, enemy sprites and relic icons are documented in
+[asset provenance](../assets/FIDELITY_ART.md). Eight pilgrims have distinct
+silhouettes and real survivability, movement or materials tradeoffs.
+
+## Research inspirations (mechanical principles, not copied assets)
+- [Megabonk official store](https://store.steampowered.com/app/3405340/) and
+  [developer updates](https://steamcommunity.com/app/3405340/allnews/?l=english):
+  spatial opportunities and recognizable interactable markers.
+- [Brotato official store](https://store.steampowered.com/app/1942280/):
+  readable encounter budgets and a predictable preparation window.
+- [Vampire Survivors Adventures FAQ](https://poncle.games/adventures-faq):
+  distinct chapter objectives and unlock conditions.
+- [Risk of Rain 2 official developer updates](https://store.steampowered.com/news/posts/?appids=632360&enddate=1555083966):
+  macro time/reward and readable objective progression.
+- [Hades developer FAQ](https://www.supergiantgames.com/blog/hades-faq/):
+  meaningful combinations and choice identity.
+
+## Verification
+Use a fresh isolated XDG config/data/cache directory in CI; never write fixture
+progress into a real player's saves. Run headless Godot native fixtures:
+
+```sh
+godot --headless --path . --script res://tests/PrayerLoadout.gd
+godot --headless --path . --fixed-fps 60 res://tests/PrayerCombat.tscn
+godot --headless --path . --fixed-fps 60 res://tests/FidelityCampaign.tscn -- --fidelity-test
+godot --headless --path . --fixed-fps 60 --script res://tests/run.gd -- Fields Control Choices Weaving BossRoute UpgradeRules
+```
+
+The campaign fixture uses production Main and native UI handlers as well as
+real E input. Purpose-built setup controls place the player at selected map
+features and invoke map completion for the persistence test; this is not
+evidence of a full 20-wave win, graphical quality, or live LLM output.
