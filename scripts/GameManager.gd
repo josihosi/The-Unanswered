@@ -615,7 +615,7 @@ func _campaign_gift_heal(effect:String) -> void:
 # Run-local discovery names only, never raw wishes, inferred recipes or
 # persistent power. Called after actual campaign-owned physical effect.
 func record_resonance(id:String,expected_run:int,expected_wave:int)->bool:
-	if not fidelity_mode or run_id!=expected_run or not live(expected_wave) or id!="moon_ferry":return false
+	if not fidelity_mode or run_id!=expected_run or not live(expected_wave) or id not in ["moon_ferry","last_address"]:return false
 	if id not in resonance_discoveries:resonance_discoveries.append(id)
 	resonance_counts[id]=int(resonance_counts.get(id,0))+1
 	return true

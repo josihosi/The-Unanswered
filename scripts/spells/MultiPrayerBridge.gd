@@ -14,6 +14,16 @@ func hit(id:int,damage:int,packet:=0,source:=0,credit:="spell")->Dictionary:
 		coordinator.note_hit(slot,receipt)
 		if coordinator.resonance!=null:coordinator.resonance.after_hit(candidate,receipt)
 	return receipt
+func displace(id:int,delta:Vector2)->float:
+	var observer=coordinator.resonance if coordinator!=null else null
+	var enemy=GameManager.enemies.get(id) if observer!=null else null
+	var relevant:bool=observer!=null and observer.normal_enemy(enemy)
+	var from:Vector2=enemy.global_position if relevant else Vector2.ZERO
+	var snapshot:Vector2=_player.global_position if relevant else Vector2.ZERO
+	var paid:=super.displace(id,delta)
+	if relevant and is_instance_valid(enemy):observer.note_displacement(slot,id,from,enemy.global_position,paid,snapshot)
+	return paid
+
 func hide_owner(value:bool)->void:
 	concealed=value
 	if coordinator==null: return

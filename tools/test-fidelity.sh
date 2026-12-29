@@ -32,6 +32,7 @@ run AuthoredPurchases res://tests/AuthoredPurchases.tscn -- --fidelity-test
 run AuthoredCompanions res://tests/AuthoredCompanions.tscn -- --fidelity-test
 run ResonanceEventGateChecks --script res://tests/ResonanceEventGateChecks.gd
 run MoonFerryNative res://tests/MoonFerryNative.tscn -- --fidelity-test
+run LastAddressNative res://tests/LastAddressNative.tscn -- --fidelity-test
 run ShrineRewards res://tests/ShrineRewards.tscn -- --fidelity-test
 run RunGifts res://tests/RunGifts.tscn -- --fidelity-test
 run PrayerLoadout --script res://tests/PrayerLoadout.gd

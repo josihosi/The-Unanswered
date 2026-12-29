@@ -7,7 +7,7 @@ const SFX_DIR := "res://assets/sfx/"
 
 const SFX_IDS := [
 	"pistol_fire", "shotgun_fire", "sniper_fire", "smg_fire", "flamer_fire", "minigun_fire",
-	"chime", "crack", "prayer_cast_chime", "prayer_cast_crack", "resonance_ferry", "enemy_hit", "enemy_die", "player_hurt", "boss_die", "level_up", "combine", "buy",
+	"chime", "crack", "prayer_cast_chime", "prayer_cast_crack", "resonance_ferry", "resonance_address", "enemy_hit", "enemy_die", "player_hurt", "boss_die", "level_up", "combine", "buy",
 ]
 
 var _streams: Dictionary = {}
@@ -64,6 +64,7 @@ func _make_procedural(id: String) -> AudioStream:
 		"prayer_cast_chime": return _make_prayer_cast(false)
 		"prayer_cast_crack": return _make_prayer_cast(true)
 		"resonance_ferry": return _make_tone(610.0,0.12,0.11)
+		"resonance_address": return _make_tone(390.0,0.10,0.12)
 		"pistol_fire":  return _make_tone(820.0, 0.06, 0.18)
 		"shotgun_fire": return _make_noise(0.14, 0.45)
 		"sniper_fire":  return _make_tone(240.0, 0.22, 0.30)

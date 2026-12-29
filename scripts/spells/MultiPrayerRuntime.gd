@@ -80,6 +80,9 @@ func move_player() -> void:
 		r.world.caster=walked
 		r.move_player()
 	for r in runtimes: r.world.caster=player.global_position
+func note_player_motion(from:Vector2,to:Vector2)->void:
+	if resonance!=null:resonance.note_owner_motion(from,to)
+
 func note_enemy_motion(enemy,from:Vector2)->void:
 	if resonance!=null:resonance.note_motion(enemy,from,control_claims)
 

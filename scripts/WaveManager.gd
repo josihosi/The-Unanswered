@@ -224,6 +224,7 @@ func _physics_process(delta: float) -> void:
 	var before: Vector2 = player.global_position
 	if magic != null: magic.before_movement()
 	player.advance(delta)
+	if GameManager.fidelity_mode and GameManager.book.loadout_mode and magic!=null:magic.note_player_motion(before,player.global_position)
 	if magic!=null:
 		magic.world.caster = player.global_position
 		magic.move_player()

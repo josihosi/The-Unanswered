@@ -29,6 +29,12 @@ var damage_timer: float = 0.0
 var is_dying: bool  = false
 var _orig_color := Color.WHITE
 var _visual_step := 0.0
+# Ephemeral campaign redirection, not a spell order or an ownership claim.
+const ADDRESS_TICKS:=24
+var address_until:=-1
+var address_site:=Vector2.ZERO
+var address_last_player_distance:=0.0
+var address_travelled:=0.0
 
 # Boss-поля
 var guardian_summoned := false
@@ -128,7 +134,51 @@ func apply_order(value: String, direction: Vector2) -> void:
 		order = value
 	directed = direction
 
+func address_eligible()->bool:
+	return GameManager.fidelity_mode and targetable() and not is_boss and not guardian_summoned and realm_ai==null and speed>0.0 and not immobilized and order==""
+
+func begin_address(site:Vector2,player_at:Vector2,expected_wave:int)->bool:
+	if not address_eligible() or generation!=expected_wave or address_until>=0 or not site.is_finite():return false
+	if global_position.distance_to(site)<=12.0 or player_at.distance_to(site)<12.0:return false
+	if global_position.direction_to(site).dot(global_position.direction_to(player_at))>=0.985:return false
+	address_until=GameManager.active_tick+ADDRESS_TICKS
+	address_site=site
+	address_last_player_distance=player_at.distance_to(site)
+	address_travelled=0.0
+	return true
+
+func cancel_address()->void:
+	address_until=-1
+
+func _advance_address(delta:float,player:Node2D)->bool:
+	if not address_eligible() or GameManager.active_tick>address_until:
+		cancel_address()
+		return false
+	var distance:float=player.global_position.distance_to(address_site)
+	if distance<=address_last_player_distance+0.01:
+		cancel_address()
+		return false
+	address_last_player_distance=distance
+	var from:=global_position
+	var goal:=from.direction_to(address_site)
+	var normal:=from.direction_to(player.global_position)
+	if from.distance_to(address_site)<=4.0 or goal.dot(normal)>=0.985:
+		cancel_address()
+		return false
+	velocity=goal*speed*slow_factor
+	move_and_collide(velocity*delta)
+	_clamp_to_arena()
+	var actual:=global_position-from
+	if actual.length()>0.01 and actual.dot(goal)>0.0 and actual.normalized().dot(normal)<0.985:
+		address_travelled+=actual.length()
+	# Physical contact remains dangerous and is checked against the real
+	# player, not the reflection. No hard control, attacks or ownership.
+	_check_player_contact(delta,player)
+	_visual_pose(delta)
+	return true
+
 func advance(delta: float, player: Node2D) -> void:
+	if address_until>=0 and not address_eligible():cancel_address()
 	if not active_enemy():
 		if realm_ai!=null:realm_ai.interrupt(self)
 		velocity = Vector2.ZERO
@@ -157,6 +207,7 @@ func advance(delta: float, player: Node2D) -> void:
 		_visual_pose(delta)
 		queue_redraw()
 		return
+	if address_until>=0 and _advance_address(delta,player):return
 	if _dashing:
 		_update_dash(delta)
 	elif not immobilized:
