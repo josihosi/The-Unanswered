@@ -185,7 +185,7 @@ func update_hud(time_left: float) -> void:
 	timer_label.text = "%02d:%02d" % [floori(ceili(time_left)/60.0),ceili(time_left)%60]
 	if GameManager.fidelity_mode and GameManager.game_state=="interlude":
 		wave_label.text="Before the vigil" if GameManager.wave==0 else ("Guardian fallen · %02d/20"%GameManager.wave if GameManager.wave%5==0 else "Trial %02d cleared"%GameManager.wave)
-		timer_label.text="ALTAR"
+		timer_label.text=Ui.lang("NEXT","ДАЛЕЕ") if _compact_mode() and GameManager.book.has_attack() else "ALTAR"
 		reserve.hide()
 		if _compact_mode():
 			_sync_compact_slots()
@@ -198,8 +198,8 @@ func update_hud(time_left: float) -> void:
 		var pop:Vector2i=waves.clear_population()
 		wave_label.text=Ui.lang("%02d · Clear","%02d · Зачистка")%GameManager.wave
 		timer_label.text=str(pop.x)
-		if waves.clear_block in ["no_kills","no_damage"]:
-			wave_label.text=Ui.lang("Not cleared · Esc","Не пройдено · Esc")
+		if waves.clear_block=="no_damage":wave_label.text=Ui.lang("Prayers paused · Esc","Молитвы остановлены · Esc")
+		elif waves.clear_block=="no_kills":wave_label.text=Ui.lang("Not cleared · Esc","Не пройдено · Esc")
 		elif waves.clear_ready_at>=0:
 			wave_label.text=Ui.lang("Collect","Собери")
 			timer_label.text=str(ceili(float(maxi(0,waves.clear_ready_at-waves.age))/60.0))

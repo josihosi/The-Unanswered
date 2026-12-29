@@ -351,7 +351,12 @@ func _finish_clear_if_ready()->void:
 	var pop:=clear_population()
 	if pop.y>0:
 		clear_ready_at=-1
-		clear_block="no_damage" if not GameManager.book.has_attack() else ""
+		var operational:=false
+		if magic!=null and GameManager.book.loadout_mode:
+			for runtime in magic.runtimes:
+				if not runtime.stopped and runtime.spell.bounds.damage>0 and runtime.spell.trigger!="weapon_hit":operational=true;break
+		elif magic!=null:operational=not magic.stopped and magic.spell.bounds.damage>0 and magic.spell.trigger!="weapon_hit"
+		clear_block="no_damage" if not GameManager.book.has_attack() or not operational else ""
 		return
 	if GameManager.campaign_ordinary_kills<=0:
 		# An impossible or empty no-defeat trial is not victory. The existing

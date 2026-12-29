@@ -41,6 +41,7 @@ run OfflineIsolationNative res://tests/OfflineIsolationNative.tscn -- --fidelity
 run PrayerAffordability res://tests/PrayerAffordability.tscn -- --fidelity-test
 run CampaignAutomaticChecks res://tests/CampaignAutomaticChecks.tscn -- --fidelity-test
 run CombatBlessing res://tests/CombatBlessing.tscn -- --fidelity-test
+run CombatBlessingNormal res://tests/CombatBlessing.tscn -- --fidelity-test --normal-blessing
 run NormalCampaignFlow res://tests/NormalCampaignFlow.tscn -- --fidelity-test
 run NormalCampaignFlowLarge res://tests/NormalCampaignFlow.tscn -- --fidelity-test --large-flow
 run HybridWaveClear res://tests/HybridWaveClear.tscn -- --fidelity-test

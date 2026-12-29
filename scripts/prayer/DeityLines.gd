@@ -766,6 +766,28 @@ static func summary(s: Dictionary) -> String:
 	if effects.is_empty(): return ", ".join(entities)
 	return ", ".join(entities)+"   →   "+", ".join(effects)
 
+# A normal campaign offer shows real compiled effect units at the actual
+# triggering event, not an unconditional damage promise or the wish text.
+static func compact_effects(s:Dictionary)->String:
+	var d:Dictionary=s.effective
+	var lines:=PackedStringArray()
+	var seen:={}
+	for rule in d.rules:
+		for action in rule.actions:
+			if action.kind!="apply" or action.payload<1 or action.payload>d.payloads.size():continue
+			var key:=[rule.event,action.payload,rule.get("branch",{}).get("slot",0),rule.get("condition",""),rule.tests]
+			if seen.has(key):continue
+			seen[key]=true
+			var trigger:=term(rule.event)
+			var slot:int=rule.get("branch",{}).get("slot",0)
+			if slot>0:trigger="ABCD"[slot-1]+" · "+trigger
+			if rule.has("condition"):trigger+=" · "+_guard(rule.condition)
+			var parts:=_effects(d.payloads[action.payload-1],d.get("channels",[]))
+			if not parts.is_empty():lines.append(trigger+": "+parts)
+	if lines.is_empty():return summary(s)
+	if lines.size()>2:return "\n".join(lines.slice(0,2))+"\n"+say("More in Details.","Подробнее в описании.")
+	return "\n".join(lines)
+
 static func limits(s: Dictionary) -> String:
 	var b: Dictionary = s.bounds
 	var text := say("Power %d/%d. Up to %d damage in %d effect applications. Ends within %s.",

@@ -125,7 +125,7 @@ func open() -> void:
 	_disclosure = Ui.column(page,4)
 	_disclosure.name = "Disclosure"
 	Ui.label(_disclosure,Ui.sentence("privacy"),16,_ink(),true)
-	Ui.label(_disclosure,Ui.sentence("fees"),14,_muted(),true)
+	Ui.label(_disclosure,Ui.lang("Provider charges separately. Up to 20 calls per message. Storage request disabled; provider retention rules apply.","Вызовы оплачиваются отдельно. До 20 запросов на сообщение. Хранение отключено в запросе; действуют правила провайдера.") if _campaign() else Ui.sentence("fees"),14,_muted(),true)
 	_build_editor(page)
 	Ui.decor(pass_btn,"quiet",15)
 	session.enter(GameManager.book,GameManager.wave+1,Ui.language)
@@ -292,7 +292,8 @@ func _refresh() -> void:
 		var meter := Ui.lang("%d calls left","Осталось %d выз.")%session.calls_left()
 		status.text = (status.text if mock else Ui.lang("Paid API","Платный API"))+" · "+meter
 	status.visible = status.text!="" and (not _campaign() or not settled)
-	connect_btn.text = Ui.sentence("disconnect" if details.enabled else "connect")
+	connect_btn.text = (Ui.lang("Disconnect","Отключить") if details.enabled else Ui.lang("Connect","Подключить")) if _campaign() else Ui.sentence("disconnect" if details.enabled else "connect")
+	if _campaign():connect_btn.tooltip_text=Ui.lang("Connect the configured OpenAI provider. Provider usage is separate.","Подключить настроенный OpenAI. Вызовы оплачиваются отдельно.")
 	if mock: connect_btn.text = Ui.lang("Disconnect","Отключить") if details.enabled else Ui.lang("Begin chat","Начать диалог")
 	connect_btn.visible = details.configured and not settled and session.provider_access_allowed()
 	connect_btn.disabled = not connect_btn.visible or waiting()
@@ -615,6 +616,16 @@ func read_key(event: InputEventKey) -> bool:
 	# traversal returns to the last visible transcript action. Empty or
 	# offline prayers skip the disabled Send button and reach Keep directly.
 	if focus==editor and event.keycode==KEY_TAB:
+		if _normal_campaign():
+			var candidate:Control=editor.find_prev_valid_focus() if event.shift_pressed else editor.find_next_valid_focus()
+			for i in 20:
+				if candidate==null or candidate==editor:break
+				if candidate.is_visible_in_tree() and candidate.focus_mode!=FOCUS_NONE and not (candidate is Button and candidate.disabled):
+					candidate.grab_focus();return true
+				candidate=candidate.find_prev_valid_focus() if event.shift_pressed else candidate.find_next_valid_focus()
+			var back:Control=get_tree().current_scene.get_node_or_null("Shop/Panel/VBox/Footer/ContinueBtn") as Control if get_tree().current_scene!=null else null
+			if is_instance_valid(back) and back.is_visible_in_tree() and not back.disabled:back.grab_focus()
+			return true
 		var target: Control = editor.find_prev_valid_focus() if event.shift_pressed else send_btn
 		if target==null or target==editor or not target.is_visible_in_tree() or (target is Button and target.disabled):
 			target = pass_btn
@@ -669,7 +680,7 @@ func _card(s: Dictionary, proposal: bool) -> void:
 		Ui.label(labels,Ui.lang("Previous wish","Предыдущая просьба"),15,_muted(),true)
 	Ui.label(labels,Lines.spell_name(s),19 if _campaign() else 20,_accent(),true)
 	Ui.label(labels,Lines.cadence(s),16,_muted(),true)
-	var summary := Lines.summary(s) if _normal_campaign() else Lines.brief(s)
+	var summary := Lines.compact_effects(s) if _normal_campaign() else Lines.brief(s)
 	if summary!="": Ui.label(column,summary,16 if _campaign() else 17,_ink(),true)
 	var omitted := Lines.omission(s)
 	if omitted!="" and not _normal_campaign(): Ui.label(column,omitted,17,Ui.WARN,true)
@@ -685,8 +696,9 @@ func _card(s: Dictionary, proposal: bool) -> void:
 	if proposal and _campaign() and not _normal_campaign():
 		var wallet:=Ui.label(column,_offer_wallet_text(),15,Ui.WARN if GameManager.player_stats.materials<session.book.binding_price() else Ui.MUTED,true)
 		wallet.name="OfferWallet"
-	if proposal and _normal_campaign() and not session.book.has_attack() and not session.book.attacking(session.current_offer().spell):
-		Ui.label(column,Ui.lang("Your first prayer must be able to damage foes. Refine this prayer or start again.","Первая молитва должна наносить урон. Уточни её или начни новую."),15,Ui.MUTED,true)
+	if proposal and _normal_campaign() and not session.book.can_bind_attack(session.current_offer().id,session.requires_replacement()):
+		var blocked:=Ui.lang("Your first prayer must show actual damage in testing. Refine it or start again.","Первая молитва должна показать урон в испытании. Уточни её или начни новую.") if not session.book.has_attack() else Ui.lang("Keep at least one independently damaging prayer. Refine this offer or choose another slot.","Сохрани хотя бы одну молитву с подтверждённым уроном.")
+		Ui.label(column,blocked,15,Ui.MUTED,true)
 	var actions := Ui.row(column,8)
 	var more := Ui.button(actions,"Timeline",Ui.lang("Hide details","Скрыть") if expanded else Ui.lang("Details","Подробнее"),_expand,"quiet",16)
 	if proposal and confirm_id=="":

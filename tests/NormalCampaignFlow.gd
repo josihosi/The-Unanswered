@@ -59,6 +59,12 @@ func _run()->void:
 	prayer.connect_btn.pressed.emit()
 	await frames()
 	check(prayer.editor.visible and prayer.editor.editable and inside(prayer._price_row) and prayer._price_amount.text=="0","free binding price before any provider request")
+	prayer.editor.grab_focus();await frames()
+	var tab:=InputEventKey.new();tab.keycode=KEY_TAB;tab.physical_keycode=KEY_TAB;tab.pressed=true
+	Input.parse_input_event(tab);await frames()
+	tab=tab.duplicate();tab.pressed=false;Input.parse_input_event(tab);await frames()
+	var focus:=get_viewport().gui_get_focus_owner()
+	check(focus!=null and focus!=prayer.editor and focus.is_visible_in_tree() and not (focus is Button and focus.disabled),"actual Tab leaves blank prayer editor for visible enabled action")
 	prayer.editor.text="A tiny dart that chills creatures"
 	prayer._type()
 	prayer.send()
@@ -82,6 +88,8 @@ func _run()->void:
 	check(session.showing_offer(),"actual normal compiled proof offers weapon")
 	if not session.showing_offer():_finish();return
 	check(prayer.audience.find_child("SpellCard",true,false)!=null and not label_contains(prayer,"Partial offer"),"compact offer has real weapon and no red partial badge")
+	var details_text:=preload("res://scripts/prayer/DeityLines.gd").compact_effects(session.current_offer().spell.data)
+	check(not details_text.is_empty() and label_contains(prayer,details_text) and details_text.contains(":"),"normal offer displays actual compiled effect amounts and trigger")
 	check(inside(prayer.audience.find_child("Bind",true,false)) and inside(prayer.audience.find_child("TrySpell",true,false)),"actual offer actions fit viewport")
 	check(not label_contains(prayer,"Partial offer"),"truthful detailed limitations are not an intrusive default badge")
 	prayer.audience.find_child("Timeline",true,false).pressed.emit();await frames()
@@ -96,6 +104,7 @@ func _run()->void:
 	main.shop.continue_btn.pressed.emit();await frames()
 	check(GameManager.game_state=="interlude" and not GameManager.visit_open and GameManager.wave==0,"Leave altar returns arena, no wave increment")
 	check(not GameManager.campaign_prayer_available() and not main.open_altar(),"wallet4 below24 hides and denies altar without provider call")
+	check("next trial" in main.director.hint.text.to_lower() and "altar" not in main.director.hint.text.to_lower(),"actual interlude guidance directs to next trial when altar unavailable")
 	var requests:int=adapter.requests
 	main.player.global_position=main.director.CENTER+main.director.next_gate()
 	check(main.director.interact(),"actual next-trial marker can start without another prayer")
@@ -133,6 +142,21 @@ func _run()->void:
 		var proof:=Balance.new().evaluate(support.spell)
 		var receipt:=empty.issue(support.spell,1,proof)
 		check(not receipt.is_empty() and not empty.bind_slot(receipt.id,1,false,{"materials":0}) and empty.binding_price()==0 and not empty.has_attack(),"first zero-damage utility cannot consume free attack binding")
+		var attack=Starter.compile("sunshard").spell
+		var actual:=Balance.new().evaluate(attack)
+		# Controlled diagnostic receipt alteration ONLY: simulated absence of
+		# observed damage despite a positive theoretical damage bound. Not a
+		# claim that native proof produced that altered report.
+		var absent:=actual.duplicate(true);absent.damage=0.0;absent.slow=1.0
+		var theoretical:=empty.issue(attack,2,absent)
+		check(attack.data.bounds.damage>0 and not theoretical.is_empty() and not empty.can_bind_attack(theoretical.id,false) and not empty.bind_slot(theoretical.id,2,false,{"materials":0}),"diagnostic unobserved positive damage bound cannot consume free slot")
+		var genuine:=empty.issue(attack,3,actual)
+		var wallet:={"materials":24}
+		check(not genuine.is_empty() and empty.bind_slot(genuine.id,3,false,wallet) and empty.has_attack() and wallet.materials==24,"actual witnessed attack enables independent attack authority")
+		check(empty.restart_visit(),"new actual proof visit for replacement negative")
+		var utility:=empty.issue(support.spell,4,proof)
+		check(not utility.is_empty() and not empty.can_bind_attack(utility.id,true) and not empty.bind_slot(utility.id,4,true,wallet,true) and wallet.materials==24 and empty.has_attack(),"last witnessed attack replacement denied before binding or payment")
+		check(empty.can_bind_attack(utility.id,false) and empty.bind_slot(utility.id,4,false,wallet) and empty.has_attack() and wallet.materials==0,"actual zero-damage companion can coexist with witnessed attacking slot")
 	_finish()
 func _finish()->void:
 	print("RESULT normal campaign flow checks=",checks," failures=",failures)

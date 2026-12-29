@@ -198,15 +198,23 @@ static func _preview(context: Dictionary, balance: Balance, row: Dictionary) -> 
 	var proof := balance.aligned(spell,next)
 	if not proof.ok or not Proof.gain(spell,next,change,proof,balance): return {}
 	# A matched trial can reject but cannot authorize the changed spell.
-	if balance.token.requested() or not balance.evaluate(next).ok: return {}
+	if balance.token.requested():return {}
+	var independent:=balance.evaluate(next)
+	if not independent.ok:return {}
+	var witnessed_attack:bool=next.data.bounds.damage>0 and next.data.trigger!="weapon_hit" and float(independent.get("damage",0))>0.0
+	if context.get("campaign_attack_required",false) and not witnessed_attack:return {}
 	var reduced: bool = change.field=="cadence" and proof.result.useful<proof.base.useful and not proof.base.has("sustained")
-	return {"change":change,"before":before,"after":after,"role":row.role,
+	var card:={"change":change,"before":before,"after":after,"role":row.role,
 		"next":next.data.id,"cost":upgraded.bounds.power,"budget":upgraded.bounds.budget,
 		"mechanics":next.data.mechanics,"weaker":reduced}
+	if context.get("campaign_witness",false):card.attack_proven=witnessed_attack
+	return card
 
 static func _test(context: Dictionary, balance: Balance, row: Dictionary) -> Dictionary:
-	var key := C.fingerprint([C.DRAFT_DOMAIN,context.spell.data.id,context.spell.data.mechanics,
-		context.get("excluded",[]),context.prior.get("id",""),row.change])
+	var key_parts:=[C.DRAFT_DOMAIN,context.spell.data.id,context.spell.data.mechanics,
+		context.get("excluded",[]),context.prior.get("id",""),row.change]
+	if context.get("campaign_witness",false):key_parts.append(["campaign_witness",context.get("campaign_attack_required",false)])
+	var key:=C.fingerprint(key_parts)
 	if not balance.card_cache.has(key):
 		var card := _preview(context,balance,row)
 		if balance.token.requested(): return {}

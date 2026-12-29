@@ -22,9 +22,18 @@ func key(code: int)->void:
 	e.pressed=false
 	Input.parse_input_event(e)
 	await get_tree().process_frame
+func settle_modal()->void:
+	var until:=Time.get_ticks_msec()+60000
+	while main!=null and main.combat_blessing.blocks_input() and Time.get_ticks_msec()<until:
+		if GameManager.book.choices.size()==3:
+			var button=main.combat_blessing.find_child("CombatChoose0",true,false)
+			if button!=null:button.pressed.emit()
+		await get_tree().process_frame
+		OS.delay_msec(2)
 func _ready()->void:
 	_run.call_deferred()
 func _run()->void:
+	seed(18027)
 	GameManager.completed_maps=[]
 	GameManager.hard_completed_maps=[]
 	main=load("res://scenes/Main.tscn").instantiate()
@@ -84,11 +93,13 @@ func _run()->void:
 	await ticks(192)
 	check(0 in director.captured,"three second shrine vigil pays in live wave")
 	check(GameManager.player_stats["materials"]>=12,"shrine materials credited")
+	await settle_modal()
 	# Fixture advances only world position to exercise the actual reward path.
 	director.captured_chapters.clear()
 	main.player.global_position=director.CENTER+director.map.shrines[1]
 	await ticks(192)
 	check(director.secret_revealed,"second shrine reveals Mossbound Reliquary")
+	await settle_modal()
 	main.player.global_position=director.CENTER+director.map.secret
 	var mats:int=GameManager.player_stats["materials"]
 	await key(KEY_E)
@@ -123,22 +134,35 @@ func _run()->void:
 					if choice!=null:choice.pressed.emit()
 				await get_tree().process_frame
 				OS.delay_msec(2)
-		if main.wave_manager.clearing:
+		# A simple actual-input controller, not an unconditional contact rush.
+		# Keep the short ranged prayer in range while preserving distance.
+		if i%6==0:
 			for action in ["move_up","move_down","move_left","move_right"]:Input.action_release(action)
-			var remaining:Vector2=main.wave_manager.clear_target_position()
-			if remaining.is_finite():
-				var delta:Vector2=remaining-main.player.global_position
-				if absf(delta.x)>8:Input.action_press("move_right" if delta.x>0 else "move_left")
-				if absf(delta.y)>8:Input.action_press("move_down" if delta.y>0 else "move_up")
-		elif i%150==0:
-			Input.action_release("move_up")
-			Input.action_release("move_down")
-			Input.action_press("move_up" if (i/150)%2==0 else "move_down")
+			var p:Vector2=main.player.global_position
+			var toward:=Vector2.ZERO
+			var nearest:float=INF
+			for enemy in GameManager.enemies.values():
+				if not is_instance_valid(enemy) or not enemy.targetable():continue
+				var d:float=p.distance_to(enemy.global_position)
+				if d<nearest:nearest=d;toward=p.direction_to(enemy.global_position)
+			var move:=Vector2.from_angle(float(main.wave_manager.age)/120.0)
+			if toward!=Vector2.ZERO:
+				if nearest<105:move=-toward+toward.orthogonal()*0.5
+				elif main.wave_manager.clearing and nearest>200:move=toward
+				else:move=toward.orthogonal()
+			elif main.wave_manager.clearing:move=Vector2.ZERO
+			if p.x<70:move.x+=1.2
+			if p.x>1210:move.x-=1.2
+			if p.y< -180:move.y+=1.2
+			if p.y>960:move.y-=1.2
+			if absf(move.x)>0.15:Input.action_press("move_right" if move.x>0 else "move_left")
+			if absf(move.y)>0.15:Input.action_press("move_down" if move.y>0 else "move_up")
 		await ticks(1)
 	Input.action_release("move_up")
 	Input.action_release("move_down")
 	Input.action_release("move_left")
 	Input.action_release("move_right")
+	print("Natural clear trajectory state=",GameManager.game_state," hp=",GameManager.player_stats.hp," age=",main.wave_manager.age," kills=",GameManager.player_stats.total_kills," remaining=",main.wave_manager.clear_population())
 	check(GameManager.game_state=="interlude","naturally survived and cleared every ordinary foe into safe world interlude")
 	if GameManager.game_state=="interlude":
 		main.player.global_position=director.CENTER+director.altar

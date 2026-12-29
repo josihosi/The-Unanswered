@@ -11,6 +11,7 @@ var authored_enabled := false
 var selected_slot := 0
 var _slots := []
 var _generated := 0
+var _selected_attack_proven:=false
 var _authored_claimed: Array[String] = []
 var _companion_claimed: String = ""
 const COMPANION_PRICE:=24
@@ -25,7 +26,7 @@ func enable_loadout(allow_authored:=false) -> void:
 
 func _save_slot() -> void:
 	if not loadout_mode or equipped==null or selected_slot>=_slots.size(): return
-	_slots[selected_slot] = {"spell":equipped,"design":design,"copy":copy_source,"excluded":exclusions,"recent":_recent,"favorite":_favorite,"last":last_pick}
+	_slots[selected_slot] = {"spell":equipped,"design":design,"copy":copy_source,"excluded":exclusions,"recent":_recent,"favorite":_favorite,"last":last_pick,"attack_proven":_selected_attack_proven}
 
 func all_spells() -> Array:
 	if not loadout_mode: return [] if equipped==null else [equipped]
@@ -47,6 +48,7 @@ func select_slot(index: int) -> bool:
 	_recent=slot.recent
 	_favorite=slot.favorite
 	last_pick=slot.last
+	_selected_attack_proven=slot.get("attack_proven",false)
 	revision+=1
 	_offers.clear()
 	if settled: choices=[]
@@ -61,8 +63,27 @@ func needs_replacement() -> bool:
 static func attacking(spell) -> bool:
 	return spell!=null and spell.data.bounds.damage>0 and spell.data.trigger!="weapon_hit"
 
+func _proved_other_attack(exclude:=-1)->bool:
+	_save_slot()
+	for i in _slots.size():
+		if i!=exclude and bool(_slots[i].get("attack_proven",false)) and attacking(_slots[i].spell):return true
+	return false
+
 func has_attack() -> bool:
-	return all_spells().any(attacking)
+	if not loadout_mode or authored_enabled:return all_spells().any(attacking)
+	return _proved_other_attack()
+
+func can_bind_attack(id:String,replacing:bool)->bool:
+	if not _offers.has(id):return false
+	var offer:Dictionary=_offers[id]
+	if authored_enabled:
+		var others:=all_spells()
+		if replacing:others.remove_at(selected_slot)
+		return not (replacing or others.size()>=SLOT_LIMIT-1) or attacking(offer.spell) or others.any(attacking)
+	# A theoretical damage bound does not establish that a harmful event
+	# actually happened. Other proven utility may be bound only alongside
+	# at least one independently damaging, witnessed prayer.
+	return (attacking(offer.spell) and float(offer.report.get("damage",0))>0.0) or _proved_other_attack(selected_slot if replacing else -1)
 
 func bind_slot(id:String, edit:int, confirmed:bool, stats:Dictionary, reshape:=false) -> bool:
 	if not loadout_mode or not _offers.has(id): return false
@@ -70,10 +91,7 @@ func bind_slot(id:String, edit:int, confirmed:bool, stats:Dictionary, reshape:=f
 	if stats.materials<price: return false
 	var replace:=reshape and equipped!=null or needs_replacement()
 	if replace and not confirmed: return false
-	var next = _offers[id].spell
-	var others:=all_spells()
-	if replace: others.remove_at(selected_slot)
-	if (not authored_enabled or replace or others.size()>=SLOT_LIMIT-1) and not attacking(next) and not others.any(attacking): return false
+	if not can_bind_attack(id,replace):return false
 	if not bind(id,edit,true): return false
 	if not replace:
 		selected_slot=_slots.size()
@@ -198,6 +216,7 @@ func reset(id: int, seed_value: int) -> void:
 	_slots.clear()
 	selected_slot=0
 	_generated=0
+	_selected_attack_proven=false
 	_authored_claimed.clear()
 	_companion_claimed=""
 	_solo_cache.clear()
@@ -346,6 +365,7 @@ func bind(id: String, edit: int, replace: bool) -> bool:
 	copy_source = history if check.spell.data.copy_id != "" else {}
 	design = {}
 	equipped = check.spell
+	_selected_attack_proven=attacking(equipped) and float(offer.report.get("damage",0))>0.0
 	revision += 1
 	return keep()
 
@@ -380,9 +400,13 @@ func prepare_context() -> Dictionary:
 	return _context(visit+1,[])
 
 func _context(at_visit: int, stamp: Array) -> Dictionary:
-	return {"stamp":stamp,"binding":[run,revision],"level":next_level(),"seed_value":run_seed,"visit":at_visit,"spell":equipped,
+	var context:={"stamp":stamp,"binding":[run,revision],"level":next_level(),"seed_value":run_seed,"visit":at_visit,"spell":equipped,
 		"prior":copy_source,"upgrades":upgrades.duplicate(true),"excluded":exclusions,
 		"recent":_recent.duplicate(true),"favorite":_favorite.duplicate(),"loadout":loadout_mode}
+	if loadout_mode and not authored_enabled:
+		context.campaign_witness=true
+		context.campaign_attack_required=not _proved_other_attack(selected_slot)
+	return context
 
 func accept_choices(result: Dictionary) -> bool:
 	if not open or not settled or chosen!="" or pending()<=0 or not choices.is_empty() or result.get("stamp",[])!=_stamp(): return false
@@ -416,7 +440,11 @@ func choose(id: String, stats: Dictionary) -> bool:
 				return false
 			if check.bounds.power!=card.get("cost") or check.bounds.budget!=card.get("budget"): return false
 			if Draft.value(equipped.data,change)!=card.get("before") or Draft.value(check.spell.data,change)!=card.get("after"): return false
-			if not _respects_exclusions(check.spell,{"excluded":exclusions}): return false
+			if not _respects_exclusions(check.spell,{"excluded":exclusions}):return false
+			if loadout_mode and not authored_enabled:
+				if not card.has("attack_proven"):return false
+				if not bool(card.attack_proven) and not _proved_other_attack(selected_slot):return false
+				_selected_attack_proven=bool(card.attack_proven) and attacking(check.spell)
 			_favorite = change.duplicate()
 			equipped = check.spell
 			revision += 1

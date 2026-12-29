@@ -383,7 +383,7 @@ func _remember_binding() -> void:
 func can_commit_offer() -> bool:
 	if not book.loadout_mode:return true
 	if not _binding_valid(_selected_binding()):return false
-	if not book.authored_enabled and not book.has_attack() and showing_offer():return book.attacking(current_offer().spell)
+	if not book.authored_enabled and showing_offer():return book.can_bind_attack(current_offer().id,requires_replacement())
 	return true
 
 func requires_replacement() -> bool:

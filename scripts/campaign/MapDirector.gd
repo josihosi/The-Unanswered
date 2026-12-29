@@ -183,7 +183,7 @@ func interlude() -> void:
 	altar=map.altars[posmod(GameManager.wave,map.altars.size())]
 	active_shrine=-1
 	dwell=0.0
-	status="The altar is open. Approach and press "+Ui.action("interact_world")+"."
+	status="The next trial is ready." if not GameManager.is_offline_practice() and GameManager.book.has_attack() else "Approach the marked altar."
 	_refresh()
 
 func begin_wave() -> void:
@@ -412,7 +412,11 @@ func _refresh() -> void:
 	var p: Vector2=host.player.global_position-CENTER
 	var msg:=status if clock<status_until else ""
 	if GameManager.game_state=="interlude":
-		msg=Ui.action("interact_world")+" · Open altar" if p.distance_to(altar)<=INTERACT_RADIUS else "Follow gold arrow · altar %d away"%ceili(p.distance_to(altar))
+		if not GameManager.is_offline_practice() and GameManager.book.has_attack():
+			if GameManager.campaign_prayer_available() and p.distance_to(altar)<=INTERACT_RADIUS:msg=Ui.action("interact_world")+" · Pray"
+			elif GameManager.campaign_market_available() and p.distance_to(market_gate())<=INTERACT_RADIUS:msg=Ui.action("interact_world")+" · Market"
+			else:msg=Ui.action("interact_world")+" · Next trial" if p.distance_to(next_gate())<=INTERACT_RADIUS else "Follow mint arrow · next trial %d away"%ceili(p.distance_to(next_gate()))
+		else:msg=Ui.action("interact_world")+" · Open altar" if p.distance_to(altar)<=INTERACT_RADIUS else "Follow gold arrow · altar %d away"%ceili(p.distance_to(altar))
 		if _tutorial and GameManager.wave==0 and p.distance_to(altar)>INTERACT_RADIUS:
 			msg="%s/%s/%s/%s · follow gold arrow"%[Ui.action("move_up"),Ui.action("move_left"),Ui.action("move_down"),Ui.action("move_right")]
 	elif map.id=="foundry" and p.distance_to(map.valve)<=INTERACT_RADIUS and can_earn_valve_credit():

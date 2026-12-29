@@ -19,8 +19,8 @@ the inherited benchmark-facing loop. No generated model responses are shipped.
   the chapter ladder and next encounter are compactly signposted; altar
   interludes are deliberate breathers. Hard vigils add an extra surge/pincer
   and earlier/more local specialists rather than blanket HP inflation.
-  Ordinary waves stop on their timer,
-  guardian waves on defeating their guardian. No endless fresh enemy
+  Ordinary waves stop spawning at their timer, then require actual foes
+  cleared and a short collection phase. Guardian waves end on their defeat. No endless fresh enemy
   spawns after guardian overtime. Guardian trials use smaller realm-specific
   live budgets (26/32/38 including the guardian and its echoes, rather than
   55 survival enemies); once the guardian warning appears, reinforcement
@@ -53,9 +53,9 @@ boundaries. These are design-token calculations, not a live accessibility audit.
 Realm/mode selection and Pilgrim selection are separate focused pages with
 pinned primary navigation, concise real lock conditions, and no title tagline
 or provider wall. The actual altar explains offline and connected prayer use.
-The altar changes its focus with the live dialogue or offered binding; earned
-blessing rather than repeating an explanation on every screen. Market cards
-show true equipped names/triggers and combined buying actions/costs. The
+The altar changes focus with the live dialogue or offered binding; a separate
+combat blessing presents earned free choices. Market cards show their actual
+buying actions and costs without a prayer navigation bar. The
 first vigil teaches movement, local altar interaction, then the first actual
 paid prayer hit and earned blessing through contextual gameplay messages.
 Only real positive spell hits and successful material claims generate the
