@@ -311,12 +311,19 @@ func _redraw_audience() -> void:
 		var b=session.book
 		var text:=Ui.lang("Prayer slots %d/6 · next prayer %d offerings","Молитвы %d/6 · цена %d подношений") % [b.all_spells().size(),b.binding_price()]
 		Ui.label(audience,text,16,AMBER,true)
-		if not b.settled and not waiting() and not session.showing_offer():
+		var targeting:bool=b.settled and session.phase in ["upgrading","choosing"] and b.pending()>0
+		if targeting or (not b.settled and not waiting() and not session.showing_offer()):
+			var spells:Array=b.all_spells()
+			if targeting and not spells.is_empty():
+				var target:String=Lines.spell_name(spells[b.selected_slot].data)
+				Ui.label(audience,Ui.lang("Upgrade target: slot %d · %s","Цель улучшения: ячейка %d · %s")%[b.selected_slot+1,target],18,AMBER,true)
+				Ui.label(audience,Ui.lang("Switch slots before choosing. Your level pick is not spent.","Смени ячейку до выбора. Улучшение не потрачено."),15,FAINT,true)
 			var slots:=Ui.row(audience,5)
-			for i in b.all_spells().size():
+			for i in spells.size():
 				var btn:=Ui.button(slots,"Slot"+str(i+1),str(i+1),session.select_loadout.bind(i),"selected" if i==b.selected_slot else "quiet",16)
-				btn.tooltip_text="Select prayer slot for level upgrades or explicit replacement"
-			if not b.has_attack():
+				btn.tooltip_text=Lines.spell_name(spells[i].data)
+				if targeting: btn.disabled=i==b.selected_slot
+			if not b.settled and not b.has_attack():
 				Ui.button(audience,"AuthoredSunshard","Bind Sunshard · free authored starter",session.authored_starter,"gold",17)
 		if b.settled and session.phase=="settled":
 			Ui.button(audience,"AnotherPrayer","Pray again",session.another_prayer,"gold",17)

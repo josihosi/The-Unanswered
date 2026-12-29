@@ -24,7 +24,10 @@ func all_spells() -> Array:
 	return _slots.map(func(slot): return slot.spell)
 
 func select_slot(index: int) -> bool:
-	if not loadout_mode or not open or settled or index<0 or index>=_slots.size(): return false
+	if not loadout_mode or not open or index<0 or index>=_slots.size(): return false
+	# A settled binding may still retarget its *unspent* level reward.
+	# Invalidate the old hand, not the credit, and keep the visit settled.
+	if settled and (pending()<=0 or chosen!="" or index==selected_slot): return false
 	_save_slot()
 	selected_slot=index
 	var slot: Dictionary=_slots[index]
@@ -37,6 +40,7 @@ func select_slot(index: int) -> bool:
 	last_pick=slot.last
 	revision+=1
 	_offers.clear()
+	if settled: choices=[]
 	return true
 
 func binding_price() -> int:

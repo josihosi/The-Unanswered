@@ -1383,8 +1383,14 @@ func cancel() -> void:
 	focus_requested.emit("editor")
 
 func select_loadout(index:int) -> bool:
-	if not _current() or phase in WAIT or showing_offer() or not book.select_slot(index): return false
-	changed.emit()
+	if not _current() or phase in WAIT or showing_offer(): return false
+	if book.settled and phase not in ["upgrading","choosing"]: return false
+	if not book.select_slot(index): return false
+	if book.settled:
+		# Cancel or discard old worker results via a new ticket; all new
+		# choices carry the revised Grimoire stamp for the selected slot.
+		_upgrades()
+	else: changed.emit()
 	return true
 
 func another_prayer() -> bool:

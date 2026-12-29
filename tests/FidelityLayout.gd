@@ -147,6 +147,23 @@ func _blessing() -> void:
 	if main.shop.continue_btn.disabled or not GameManager.book.has_attack():
 		_check(false,"blessing fixture requires bound starter")
 		return
+	# Install a second differently compiled prayer through the real authority;
+	# this is an explicit offline layout fixture, never a provider response.
+	_check(prayer.session.another_prayer(),"second prayer visit opens")
+	var source:Dictionary=preload("res://scripts/spells/StarterPrayer.gd").compile().spell.data.source.duplicate(true)
+	source.cast.cooldown=108
+	source.payloads[0].effects[0].amount=16
+	source.drawings[0].palette="jade"
+	var second:=preload("res://scripts/spells/SpellCompiler.gd").compile(source)
+	if not second.has("spell"):
+		_check(false,"second fixture prayer compiles")
+		return
+	var book=GameManager.book
+	var offer:Dictionary=book.issue(second.spell,1,preload("res://scripts/spells/SpellBalancer.gd").new().evaluate(second.spell))
+	_check(not offer.is_empty() and book.bind_slot(offer.id,1,false,GameManager.player_stats),"second distinct prayer binds via real proof")
+	prayer.session._upgrades()
+	await _frames(4)
+	_check(book.all_spells().size()==2 and book.selected_slot==1,"two distinct equipped prayer slots before first earned pick")
 	main.shop.continue_btn.pressed.emit()
 	await _frames(3)
 	_check(GameManager.game_state=="fight","first trial started for blessing layout")
@@ -166,8 +183,8 @@ func _blessing() -> void:
 	_check(GameManager.game_state=="shop","next spatial altar reached for blessing")
 	if GameManager.game_state!="shop": return
 	_check(main.shop.continue_btn.disabled,"continue disabled while earned pick pending")
-	for i in 2000:
-		if prayer.session.phase=="choosing": break
+	var deadline:=Time.get_ticks_msec()+30000
+	while prayer.session.phase!="choosing" and Time.get_ticks_msec()<deadline:
 		await get_tree().process_frame
 		OS.delay_msec(2)
 	_check(prayer.session.phase=="choosing","native proof worker exposes choices")
@@ -177,6 +194,26 @@ func _blessing() -> void:
 	if not is_instance_valid(conversation):
 		_check(false,"choice conversation scroll exists")
 		return
+	var target:Button=prayer.find_child("Slot1",true,false)
+	var current:Button=prayer.find_child("Slot2",true,false)
+	_usable(target,_rect(conversation),"explicit alternate upgrade target",false)
+	_check(is_instance_valid(current) and current.disabled and book.selected_slot==1,"current target highlighted and alternative is selectable")
+	if not is_instance_valid(target): return
+	var stale:String=book.choices[0].id
+	target.grab_focus()
+	await _frames(6)
+	_check(get_viewport().gui_get_focus_owner()==target,"upgrade target keyboard focus")
+	_check(_contains(_rect(target),_rect(conversation)),"alternate target scrolls into view")
+	target.pressed.emit()
+	await _frames(3)
+	_check(book.selected_slot==0 and book.pending()==1,"actual target button switches only unspent blessing")
+	deadline=Time.get_ticks_msec()+30000
+	while prayer.session.phase!="choosing" and Time.get_ticks_msec()<deadline:
+		await get_tree().process_frame
+		OS.delay_msec(2)
+	_check(prayer.session.phase=="choosing" and book.choices.size()==3 and not prayer.session.choose(stale,GameManager.player_stats),"new target gets three real cards and stale card cannot spend")
+	if prayer.session.phase!="choosing" or book.choices.size()!=3: return
+	var before_spells:Array=book.all_spells().map(func(s):return s.data.id)
 	var buttons:Array[Button]=[]
 	for i in 3:
 		var b:Button=prayer.find_child("Choose"+str(i),true,false)
@@ -202,9 +239,18 @@ func _blessing() -> void:
 		return
 	var before:int=GameManager.book.pending()
 	var upgrades:int=GameManager.book.upgrades.size()
-	buttons[2].pressed.emit()
+	var chosen_index:=-1
+	for i in 3:
+		if book.choices[i].change.id>=0:
+			chosen_index=i
+			break
+	_check(chosen_index>=0,"targeted hand includes a genuine spell improvement")
+	if chosen_index<0:return
+	buttons[chosen_index].pressed.emit()
 	await _frames(8)
 	_check(GameManager.book.pending()==before-1 and GameManager.book.upgrades.size()==upgrades+1,"one native choice spends exactly one credit")
+	var after_spells:Array=book.all_spells().map(func(s):return s.data.id)
+	_check(after_spells[0]!=before_spells[0] and after_spells[1]==before_spells[1],"native chosen card modifies only explicit target spell")
 	_check(prayer.session.phase=="settled" and not main.shop.continue_btn.disabled,"continue enabled after single choice")
 	_usable(main.shop.continue_btn,viewport,"continue remains visible after choosing")
 

@@ -22,7 +22,8 @@ enemies, and ordinary reinforcements stop when a guardian enters overtime.
    collect purple crystals (your offerings) and survive.
 4. During combat, remain near an available moonwell for three seconds to
    claim its reward. Earned level-up blessings appear at the next altar.
-   Choose one of three checked improvements, or explicitly skip that credit.
+   Select which equipped prayer receives the blessing before choosing one of
+   three checked improvements, or explicitly skip that credit.
 5. After a wave, walk to the new golden altar and press **E** again.
    Bargain for new prayers, improve your pilgrim and continue.
 

@@ -55,9 +55,28 @@ func _initialize()->void:
 	var draft:=Draft.generate(other.upgrade_context(),balance)
 	check(draft.get("choices",[]).size()==3 and other.accept_choices(draft),"three real proven choice cards")
 	if other.choices.size()==3:
-		var card:Dictionary=other.choices[0]
-		check(other.choose(card.id,stats) and other.pending()==0,"exactly one level credit consumed")
-		check(not other.choose(card.id,stats),"choice cannot be spent twice")
+		var stale_id:String=other.choices[0].id
+		var stale_stamp:Array=draft.stamp
+		var before:Array=other.all_spells().map(func(prayer):return prayer.data.id)
+		check(other.select_slot(4) and other.settled and other.pending()==1,"settled earned pick can retarget to another prayer")
+		check(other.choices.is_empty() and other.upgrade_context().stamp!=stale_stamp,"switch clears old cards and changes authority stamp")
+		check(not other.accept_choices(draft) and not other.choose(stale_id,stats),"old async hand and old card rejected without spending")
+		var new_draft:=Draft.generate(other.upgrade_context(),balance)
+		check(new_draft.get("choices",[]).size()==3 and other.accept_choices(new_draft),"new target receives three independently proven cards")
+		check(not other.choose(stale_id,stats) and other.pending()==1,"old card rejected even with a replacement hand")
+		var spell_cards:Array=other.choices.filter(func(c):return c.change.id>=0)
+		check(not spell_cards.is_empty(),"targeted prayer has real spell upgrade")
+		if not spell_cards.is_empty():
+			var card:Dictionary=spell_cards[0]
+			check(other.choose(card.id,stats) and other.pending()==0,"exactly one level credit consumed")
+			var after:Array=other.all_spells().map(func(prayer):return prayer.data.id)
+			check(after[4]==card.next and after[4]!=before[4],"selected target only receives chosen spell upgrade")
+			var unchanged:=true
+			for i in before.size():
+				if i!=4 and before[i]!=after[i]: unchanged=false
+			check(unchanged,"all other prayer slots preserved")
+			check(not other.choose(card.id,stats),"choice cannot be spent twice")
+			check(not other.select_slot(2),"spent level cannot be retargeted")
 	var reactive_source:Dictionary=spell.data.source.duplicate(true)
 	reactive_source.cast.trigger="weapon_hit"
 	var reactive:=Compiler.compile(reactive_source)
