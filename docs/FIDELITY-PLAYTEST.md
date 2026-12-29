@@ -440,3 +440,13 @@ currency; it could not afford a lasting gift until after this checkpoint.
 The earlier controller did purchase a healing gift for only 4 missing HP,
 which is an example of a poor scripted decision, not a recommendation to players.
 No extra provider calls, fabricated offers, injected kills or forced waves.
+
+A subsequent 30-pair native automatic-delivery comparison measured a real
+shortcoming in the authored utility identity. Three variants produced 0/10,
+8/10 and 9/10 bounded physical consequences respectively, all preserving
+exact damage10, XP3, one kill, direct offerings2, and two original drops;
+the stationary negative produced none in every condition. The chosen authored
+utility delivery passed actual compiler and 12-sample measured-effect checks,
+with zero damage and unchanged control duration, potency, cadence and price.
+The 122-check fixture holds both native authority and original combat receipts
+constant, and does not change any generated spell or the Weave interface.

@@ -83,7 +83,8 @@ static func _rain_bead() -> Dictionary:
 	s.drawings=[{"size":16,"scale":100,"palette":"ice","period":24,"stride":16,"motion":"still","sockets":[],"parts":[
 		_part(0,"body","ellipse",8,12,0,0,2),
 		_part(1,"ornament","ellipse",3,5,-2,-2,3)]}]
-	s.bodies=[{"kind":"shot","life":60,"art":1,"shape":{"kind":"disk","radius":5},"path":{"kind":"line","speed":600},"loss":"expire","track":0}]
+	## A fast, zero-damage leading control bead has its own travel identity.
+	s.bodies=[{"kind":"shot","life":60,"art":1,"shape":{"kind":"disk","radius":5},"path":{"kind":"line","speed":900},"loss":"expire","track":0}]
 	s.payloads=[_packet(1)]
 	s.payloads[0].effects=[{"kind":"slow","amount":30,"duration":48}]
 	s.payloads[0].element="water"
