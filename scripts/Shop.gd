@@ -1,6 +1,7 @@
 ## Purchases and prayer share one visit but never consume each other's currency.
 extends CanvasLayer
 
+signal leave_visit_pressed
 signal continue_pressed
 
 @onready var wave_label:   Label         = $Panel/VBox/WaveLabel
@@ -22,6 +23,7 @@ signal continue_pressed
 const Ui := preload("res://scripts/ui/Ui.gd")
 const Lines:=preload("res://scripts/prayer/DeityLines.gd")
 const Art:=preload("res://scripts/spells/SpriteCompiler.gd")
+const Icons:=preload("res://scripts/ui/PrayerIconStrip.gd")
 const PRAYER := preload("res://scenes/PrayerPanel.tscn")
 const Trial := preload("res://scripts/prayer/SpellTrial.gd")
 var trial: Trial
@@ -43,6 +45,9 @@ var _weapon_offers: Array[Dictionary] = []
 var _sold := {}
 var _generation := 0
 var _gift_header:Label
+var _visit_kind:="combined"
+var _wallet_symbol:Control
+func _separate()->bool:return _visit_kind in ["prayer","market"]
 
 func _ready() -> void:
 	Ui.surface($Panel,Ui.BG,22)
@@ -52,6 +57,9 @@ func _ready() -> void:
 	$Panel/VBox.move_child(heading,0)
 	wave_label.reparent(heading)
 	mats_label.reparent(heading)
+	_wallet_symbol=Icons.crystal(heading,18)
+	heading.move_child(_wallet_symbol,mats_label.get_index())
+	_wallet_symbol.hide()
 	wave_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	wave_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tab_prayer_btn = Ui.button($Panel/VBox/Tabs,"TabPrayerBtn","",_switch_tab.bind("pray"))
@@ -146,13 +154,15 @@ func _layout_visit(praying: bool) -> void:
 	else:
 		Ui.surface($Panel,Ui.BG,22)
 
-func open_shop() -> void:
+func open_shop(kind:="combined") -> void:
 	if not GameManager.visit_open or prayer.session.phase!="closed": return
 	_generation += 1
+	_visit_kind=kind
+	_wallet_symbol.visible=_separate()
 	show()
 	wave_label.text = "Before first trial" if GameManager.book.loadout_mode and GameManager.wave==0 else Ui.word("cleared") % GameManager.wave
 	if GameManager.book.loadout_mode:
-		wave_label.text="Next · %s"%GameManager.Campaign.phase(GameManager.wave+1)
+		wave_label.text=Ui.lang("Market","Обмен") if _visit_kind=="market" else "Next · %s"%GameManager.Campaign.phase(GameManager.wave+1)
 	Ui.typeface(wave_label,23,Ui.GOLD)
 	Ui.typeface(mats_label,17,Ui.MINT)
 	Ui.typeface(hint,14,Ui.MUTED,true)
@@ -182,7 +192,7 @@ func open_shop() -> void:
 	prayer.open()
 	_refresh_market()
 	for section in sections: section.scroll_vertical = 0
-	_switch_tab("pray" if GameManager.book.loadout_mode or GameManager.wave==1 else "weapon")
+	_switch_tab("body" if _visit_kind=="market" else ("pray" if GameManager.book.loadout_mode or GameManager.wave==1 else "weapon"))
 
 func close_shop() -> void:
 	_generation += 1
@@ -194,7 +204,7 @@ func close_shop() -> void:
 	_sold.clear()
 
 func _refresh_market() -> void:
-	mats_label.text = (Ui.lang("%d offerings","Подношения  %d") if GameManager.book.loadout_mode else Ui.word("wallet")) % int(GameManager.player_stats.materials)
+	mats_label.text = str(int(GameManager.player_stats.materials)) if _separate() else (Ui.lang("%d offerings","Подношения  %d") if GameManager.book.loadout_mode else Ui.word("wallet")) % int(GameManager.player_stats.materials)
 	for grid in [body_grid,item_grid,slots_grid,shop_weapons_grid]: Ui.clear(grid)
 	for upg in GameManager.BODY_UPGRADES:
 		if not GameManager.book.loadout_mode or upg.id in ["max_hp","armor","speed","dodge"]: _training(upg)
@@ -337,7 +347,9 @@ func _buy(v: VBoxContainer, content: String, cost: int, locked: bool, command: C
 		button.disabled=locked or GameManager.player_stats.materials<cost
 		if cost>0 and GameManager.player_stats.materials<cost:button.tooltip_text="Need %d more offerings"%(cost-GameManager.player_stats.materials)
 		return
-	if cost>0: Ui.label(v,Ui.word("cost") % cost,14,Ui.GOLD)
+	if cost>0:
+		if _separate():Icons.crystal_row(v,str(cost),16)
+		else:Ui.label(v,Ui.word("cost") % cost,14,Ui.GOLD)
 	var btn := Ui.button(v,"Purchase",content,command)
 	btn.disabled = locked or GameManager.player_stats.materials<cost
 
@@ -346,6 +358,7 @@ func _price(def: Dictionary) -> int:
 
 func _transaction(kind: String, def: Dictionary, slot: int, generation: int) -> void:
 	if generation!=_generation or not visible or not GameManager.visit_open: return
+	if _separate() and _visit_kind!="market":return
 	var account := GameManager.player_stats
 	if GameManager.book.loadout_mode and kind in ["buy","sell","combine"]: return
 	match kind:
@@ -416,6 +429,7 @@ func _refresh_footer() -> void:
 		if GameManager.book.loadout_mode: label=["Prayers","Body","Gifts","Altar"][i]
 		if i==3 and open: label += "  +"+str(remaining)
 		tabs[i].text = label if GameManager.book.loadout_mode else label+"    F"+str(i+1)
+		tabs[i].visible=not _separate() or (_visit_kind=="market" and i in [1,2])
 		tabs[i].tooltip_text="F"+str(i+1)
 		Ui.decor(tabs[i],"selected" if index==i else "normal")
 	var warning := Ui.lang("Next wave skips your pick.","Переход отменит выбор.") if remaining==1 else Ui.lang("Next wave skips all %d picks.","Переход отменит все улучшения (%d).")%remaining
@@ -453,9 +467,21 @@ func _refresh_footer() -> void:
 		# Keep the footer a spacer there, rather than duplicate wrapped copy
 		# beside Market when the modal is constrained at 1280x720.
 		hint.text="Bind a damaging prayer first." if not GameManager.book.has_attack() else ("Choose or skip each blessing." if remaining>0 and not praying else "")
+	if _separate():
+		prayer.pass_btn.hide()
+		cancel_btn.visible=active
+		cancel_btn.text=Ui.word("cancel")
+		continue_btn.visible=not active
+		continue_btn.disabled=active
+		continue_btn.text=Ui.lang("Leave altar","Покинуть алтарь") if _visit_kind=="prayer" else Ui.lang("Leave market","Покинуть обмен")
+		continue_btn.tooltip_text=Ui.lang("Return to the arena without advancing the trial.","Вернись в арену без начала испытания.")
+		hint.text=""
+		Ui.decor(continue_btn,"quiet",16)
+	else:continue_btn.show()
 
 func _switch_tab(tab: String) -> void:
 	if trial!=null or not visible or not GameManager.visit_open or tab not in TABS: return
+	if _visit_kind=="prayer" and tab!="pray" or _visit_kind=="market" and tab not in ["body","item"]:return
 	_current_tab = tab
 	if GameManager.book.loadout_mode and tab!="pray":_refresh_market()
 	_layout_visit(tab=="pray")
@@ -468,6 +494,7 @@ func _cancel() -> void:
 	if prayer.can_cancel():
 		_switch_tab("pray")
 		prayer.cancel()
+	elif _separate():leave_visit_pressed.emit()
 	elif _current_tab=="pray":
 		_switch_tab("weapon")
 
@@ -488,7 +515,7 @@ func _input(event: InputEvent) -> void:
 	if trial!=null:
 		if trial.handle(event): get_viewport().set_input_as_handled()
 		return
-	if event.keycode==KEY_ESCAPE and (prayer.can_cancel() or _current_tab=="pray"): _cancel()
+	if event.keycode==KEY_ESCAPE and (prayer.can_cancel() or _current_tab=="pray" or _separate()): _cancel()
 	elif event.ctrl_pressed and event.keycode==KEY_N: _on_continue_pressed()
 	elif event.keycode in [KEY_F1,KEY_F2,KEY_F3,KEY_F4]: _switch_tab(TABS[event.keycode-KEY_F1])
 	elif _current_tab=="pray" and event.ctrl_pressed and event.keycode in [KEY_ENTER,KEY_KP_ENTER]:
@@ -507,5 +534,8 @@ func _on_tab_item() -> void:
 
 func _on_continue_pressed() -> void:
 	if trial!=null or not visible or not GameManager.visit_open: return
+	if _separate():
+		if not prayer.can_cancel():leave_visit_pressed.emit()
+		return
 	if GameManager.book.loadout_mode and (not GameManager.book.has_attack() or GameManager.book.pending()>0 or prayer.can_cancel()): return
 	continue_pressed.emit()

@@ -1,6 +1,7 @@
 extends CanvasLayer
 const Ui := preload("res://scripts/ui/Ui.gd")
 const Art := preload("res://scripts/spells/SpriteCompiler.gd")
+const Icons:=preload("res://scripts/ui/PrayerIconStrip.gd")
 
 @onready var hp_bar: ProgressBar = $TopBar/HPSection/HPBar
 @onready var hp_label: Label = $TopBar/HPSection/HPLabel
@@ -19,6 +20,11 @@ var cooldown: Label
 var slots_line:Label
 var meter: ProgressBar
 var reserve: Label
+var _legacy_row:Control
+var _slot_icons:Control
+var _wallet_symbol:Control
+var _slot_ids:Array=[]
+var _slot_large:=false
 var _last_prayer_slot := -1
 var _feedback_run:=-1
 var _previous_offerings:=0
@@ -37,6 +43,9 @@ func _ready() -> void:
 	$TopBar.alignment = BoxContainer.ALIGNMENT_CENTER
 	for panel in [$TopBar/HPSection,$TopBar/XPSection]:
 		panel.add_theme_constant_override("separation",9)
+	_wallet_symbol=Icons.crystal($TopBar,18)
+	$TopBar.move_child(_wallet_symbol,mats_label.get_index())
+	_wallet_symbol.hide()
 	for l in [wave_label,mats_label]:
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -50,6 +59,10 @@ func _ready() -> void:
 	corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	corner.add_theme_stylebox_override("panel",Ui.box(Color(Ui.BG,0.94),Ui.EDGE,12))
 	var row := Ui.row(corner,12)
+	_legacy_row=row
+	_slot_icons=Icons.new()
+	corner.add_child(_slot_icons)
+	_slot_icons.hide()
 	emblem = Ui.icon(row,null,42)
 	var v := Ui.column(row,5)
 	var line := Ui.row(v,16)
@@ -83,6 +96,9 @@ func _bar(bar: ProgressBar, color: Color) -> void:
 	bar.add_theme_stylebox_override("fill",Ui.box(color,Color.TRANSPARENT,0,4))
 
 func localize() -> void:
+	_wallet_symbol.visible=GameManager.fidelity_mode
+	_wallet_symbol.custom_minimum_size=Vector2.ONE*Ui.font(18)
+	if GameManager.fidelity_mode:mats_label.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
 	var h := 60 if Ui.large else 48
 	ribbon.offset_bottom = h
 	$TopBar.custom_minimum_size.y = h
@@ -103,8 +119,28 @@ func localize() -> void:
 	Ui.typeface(slots_line,14,Ui.MUTED,true)
 	slots_line.custom_minimum_size.x=370 if Ui.large else 320
 
+func _compact_mode()->bool:return GameManager.fidelity_mode and not GameManager.is_offline_practice()
+
+func _sync_compact_slots()->void:
+	var spells:Array=GameManager.book.all_spells()
+	var ids:Array=spells.map(func(spell):return spell.data.id)
+	if ids!=_slot_ids or Ui.large!=_slot_large or _slot_icons.get_child_count()!=6:
+		_slot_ids=ids
+		_slot_large=Ui.large
+		_slot_icons.bind_spells(spells,Callable(),-1,36)
+	_legacy_row.hide()
+	_slot_icons.show()
+	corner.add_theme_stylebox_override("panel",Ui.box(Color.TRANSPARENT,Color.TRANSPARENT,0,0,0))
+	corner.show()
+
 func begin_wave() -> void:
 	_last_prayer_slot=-1
+	if _compact_mode():
+		_sync_compact_slots()
+		return
+	_legacy_row.show()
+	_slot_icons.hide()
+	corner.add_theme_stylebox_override("panel",Ui.box(Color(Ui.BG,0.94),Ui.EDGE,12))
 	slots_line.visible=GameManager.book.loadout_mode
 	var equipped = GameManager.book.equipped
 	emblem.visible = equipped!=null
@@ -131,8 +167,9 @@ func update_hud(time_left: float) -> void:
 	xp_bar.value = s.xp
 	level_label.text = Ui.word("lv") % int(s.level)
 	if GameManager.book.pending()>0: level_label.text += "  +"+str(GameManager.book.pending())
-	level_label.tooltip_text = Ui.lang("Level picks at the next shop · %d","Выборов в следующем магазине · %d")%GameManager.book.pending()
-	mats_label.text = (Ui.lang("%d offerings","Подношения  %d") if GameManager.fidelity_mode else Ui.word("wallet")) % int(s.materials)
+	level_label.tooltip_text = Ui.lang("Earned blessings · %d","Благословений: %d")%GameManager.book.pending() if GameManager.fidelity_mode else Ui.lang("Level picks at the next shop · %d","Выборов в следующем магазине · %d")%GameManager.book.pending()
+	mats_label.text = str(int(s.materials)) if GameManager.fidelity_mode else Ui.word("wallet")%int(s.materials)
+	mats_label.tooltip_text=Ui.lang("Offerings","Подношения")
 	if GameManager.fidelity_mode:
 		var offerings:int=s.materials
 		if _feedback_run!=GameManager.run_id:
@@ -149,7 +186,10 @@ func update_hud(time_left: float) -> void:
 		wave_label.text="Before the vigil" if GameManager.wave==0 else ("Guardian fallen · %02d/20"%GameManager.wave if GameManager.wave%5==0 else "Trial %02d cleared"%GameManager.wave)
 		timer_label.text="ALTAR"
 		reserve.hide()
-		corner.hide()
+		if _compact_mode():
+			_sync_compact_slots()
+			for i in 6:_slot_icons.set_status(i,-1.0)
+		else:corner.hide()
 		return
 	if GameManager.fidelity_mode:
 		wave_label.text="%02d / 20 · %s"%[GameManager.wave,GameManager.Campaign.phase(GameManager.wave)]
@@ -160,6 +200,15 @@ func update_hud(time_left: float) -> void:
 	if reserve.visible:
 		reserve.text = Ui.lang("Borrowed pistol on · Esc","Запасной пистолет · Esc") if waves.player.loan_active else Ui.lang("Draw pistol · Esc","Взять пистолет · Esc")
 	var magic = waves.magic
+	if _compact_mode():
+		_sync_compact_slots()
+		if magic!=null:
+			for i in magic.runtimes.size():
+				var r=magic.runtimes[i]
+				var left:int=maxi(0,r.ready_at-r.tick)
+				_slot_icons.set_status(i,float(left)/maxf(1.0,float(r.spell.cooldown)),r.stopped,Ui.word("fault") if r.stopped else Ui.seconds(left))
+		reserve.hide()
+		return
 	if magic==null:
 		corner.visible = GameManager.wave==1 and (waves.age<330 or time_left<4.0)
 		return

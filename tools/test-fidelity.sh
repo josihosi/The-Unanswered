@@ -34,6 +34,8 @@ run OfflineIsolationNative res://tests/OfflineIsolationNative.tscn -- --fidelity
 run PrayerAffordability res://tests/PrayerAffordability.tscn -- --fidelity-test
 run CampaignAutomaticChecks res://tests/CampaignAutomaticChecks.tscn -- --fidelity-test
 run CombatBlessing res://tests/CombatBlessing.tscn -- --fidelity-test
+run NormalCampaignFlow res://tests/NormalCampaignFlow.tscn -- --fidelity-test
+run NormalCampaignFlowLarge res://tests/NormalCampaignFlow.tscn -- --fidelity-test --large-flow
 run ResonanceEventGateChecks --script res://tests/ResonanceEventGateChecks.gd
 run MoonFerryNative res://tests/MoonFerryNative.tscn -- --fidelity-test
 run LastAddressNative res://tests/LastAddressNative.tscn -- --fidelity-test

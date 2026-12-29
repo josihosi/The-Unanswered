@@ -75,6 +75,7 @@ func _ready() -> void:
 	reserve_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	reserve_button.hide()
 	shop.continue_pressed.connect(_on_shop_continue)
+	shop.leave_visit_pressed.connect(return_from_altar)
 	if GameManager.fidelity_mode:
 		combat_blessing=CombatBlessing.new()
 		add_child(combat_blessing)
@@ -232,9 +233,28 @@ func start_game() -> void:
 	else: _start_wave()
 
 func open_altar() -> bool:
-	if not GameManager.open_altar_visit(): return false
+	if not GameManager.campaign_prayer_available() or not GameManager.open_altar_visit():return false
 	hud.hide()
-	shop.open_shop()
+	shop.open_shop("combined" if GameManager.is_offline_practice() else "prayer")
+	return true
+
+func open_market()->bool:
+	if GameManager.is_offline_practice() or not GameManager.campaign_market_available() or not GameManager.open_altar_visit():return false
+	hud.hide()
+	shop.open_shop("market")
+	return true
+
+func return_from_altar()->bool:
+	if shop.prayer.can_cancel() or not GameManager.return_from_altar():return false
+	shop.close_shop()
+	hud.show()
+	if director!=null:director.interlude()
+	get_viewport().gui_release_focus()
+	return true
+
+func begin_next_trial()->bool:
+	if not GameManager.fidelity_mode or GameManager.is_offline_practice() or GameManager.game_state!="interlude" or GameManager.visit_open or not GameManager.book.has_attack() or GameManager.book.pending()>0:return false
+	_advance_trial()
 	return true
 
 func _character_sprite() -> void:
@@ -289,6 +309,9 @@ func _on_shop_continue() -> void:
 	if not GameManager.close_visit():
 		return
 	shop.close_shop()
+	_advance_trial()
+
+func _advance_trial()->void:
 	GameManager.wave += 1
 	GameManager.wave_changed.emit(GameManager.wave)
 	_start_wave()
@@ -354,6 +377,10 @@ func selection_sound() -> void:
 	AudioBus.play("buy")
 
 func _input(event: InputEvent) -> void:
+	if director!=null and GameManager.game_state in ["fight","interlude"] and not get_tree().paused and event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_F3:
+		director.toggle_minimap()
+		get_viewport().set_input_as_handled()
+		return
 	if is_instance_valid(exit_dialog) and exit_dialog.is_open():return
 	if GameManager.game_state=="title" and front.input(event):
 		get_viewport().set_input_as_handled()

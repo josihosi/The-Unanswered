@@ -8,6 +8,8 @@ const Ui := preload("res://scripts/ui/Ui.gd")
 const Session := preload("res://scripts/prayer/PrayerSession.gd")
 const Lines := preload("res://scripts/prayer/DeityLines.gd")
 const Art := preload("res://scripts/spells/SpriteCompiler.gd")
+const Icons:=preload("res://scripts/ui/PrayerIconStrip.gd")
+const Ritual:=preload("res://scripts/ui/PrayerRitualArt.gd")
 const AMBER := Color("ffd18e")
 const INK := Color("f8ecfa")
 const FAINT := Color("c1aeca")
@@ -37,6 +39,14 @@ var _messages := []
 var _scroll: ScrollContainer
 var _composer: HBoxContainer
 var _disclosure: VBoxContainer
+var _wallet_amount:Label
+var _price_amount:Label
+var _price_row:Control
+func _normal_campaign()->bool:return _campaign() and not GameManager.is_offline_practice()
+func _deity_name()->String:return Ui.lang("Vesper","Веспер") if _campaign() else Ui.lang("Luna","Луна")
+func _system_message(code:String)->String:
+	var msg:=Lines.system_error(code)
+	return msg.replace("Luna","Vesper").replace("Луна","Веспер").replace("Луны","Веспера") if _campaign() else msg
 
 # Campaign surfaces share the game's semantic palette. The independent
 # legacy prayer benchmark keeps its own colors and exact UI wording.
@@ -81,9 +91,13 @@ func open() -> void:
 	page.size_flags_horizontal = SIZE_EXPAND_FILL
 	page.size_flags_vertical = SIZE_EXPAND_FILL
 	var top := Ui.row(page,10)
-	var title := Ui.label(top,Ui.lang("Luna","Луна"),24 if _campaign() else 30,_accent())
+	var title := Ui.label(top,_deity_name(),24 if _campaign() else 30,_accent())
 	title.size_flags_horizontal = SIZE_EXPAND_FILL
-	status = Ui.label(top,"",15,_muted())
+	status = Ui.label(top,"",13 if _campaign() else 15,_muted())
+	if _campaign():
+		var wallet:=Icons.crystal_row(top,str(int(GameManager.player_stats.materials)),18)
+		wallet.name="PrayerWallet"
+		_wallet_amount=wallet.get_node("Amount")
 	connect_btn = Ui.button(top,"Connect","",_enable,"quiet",15)
 	_menu = Ui.button(top,"Options",Ui.lang("Options","Выбор"),_toggle_menu,"quiet",15)
 	_separator(page)
@@ -145,7 +159,12 @@ func _build_editor(page: Control) -> void:
 	editor.tooltip_text = Ui.sentence("submit")+"   Ctrl+Enter"
 	if "accessibility_name" in editor: editor.accessibility_name = Ui.word("pray")
 	_composer.add_child(editor)
-	send_btn = Ui.button(_composer,"Submit",Ui.sentence("submit"),send,"gold",18)
+	if _campaign():
+		_price_row=Icons.crystal_row(_composer,"0",16)
+		_price_row.name="PrayerPriceBadge"
+		_price_row.tooltip_text=Ui.lang("Binding price in offerings. Provider usage is separate.","Цена молитвы. Вызовы провайдера оплачиваются отдельно.")
+		_price_amount=_price_row.get_node("Amount")
+	send_btn = Ui.button(_composer,"Submit",Ui.lang("Pray","Молиться") if _campaign() else Ui.sentence("submit"),send,"gold",18)
 	send_btn.custom_minimum_size = Vector2(Ui.font(106),Ui.font(52))
 	send_btn.size_flags_vertical = SIZE_SHRINK_CENTER
 	send_btn.tooltip_text = "Ctrl+Enter"
@@ -302,6 +321,14 @@ func _refresh() -> void:
 		modes.reshape.text=Ui.lang("Reshape slot %d","Изменить ячейку %d")%(session.book.selected_slot+1)
 		modes.counter.text=Ui.lang("Revise offer","Уточнить")
 		_composer.visible=_composer.visible and details.enabled
+	if _normal_campaign():
+		action_row.visible=can_edit and details.enabled and (not session.book.all_spells().is_empty() or session.showing_offer()) and session.can_afford_request()
+		modes.new.visible=session.mode!="new" or session.showing_offer()
+		modes.reshape.text=Ui.lang("Reshape","Изменить")
+		modes.counter.text=Ui.lang("Refine","Уточнить")
+		_composer.visible=_composer.visible and session.can_afford_request() and not waiting()
+		if is_instance_valid(_price_row):_price_row.visible=_composer.visible
+	if _campaign() and is_instance_valid(_price_amount):_price_amount.text=str(session.book.binding_price())
 	editor.visible = _composer.visible
 	send_btn.visible = _composer.visible
 	pass_btn.disabled = not can_edit
@@ -326,7 +353,7 @@ func _bubble(player: bool, content: String) -> void:
 	line.add_theme_constant_override("margin_left" if player else "margin_right",32 if Ui.large else 72)
 	audience.add_child(line)
 	var block := Ui.column(line,4)
-	var who := Ui.label(block,Ui.lang("You","Ты") if player else Ui.lang("Luna","Луна"),15,Ui.LAVENDER if player else _accent())
+	var who := Ui.label(block,Ui.lang("You","Ты") if player else _deity_name(),15,Ui.LAVENDER if player else _accent())
 	var message := Ui.label(block,content,19,_ink(),true)
 	if player:
 		who.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -358,7 +385,7 @@ func _redraw_audience() -> void:
 				Ui.label(audience,Ui.lang("Connect OpenAI outside the game to send a prayer.","Чтобы отправить молитву, настрой OpenAI вне игры."),17,_muted(),true)
 		for entry in _messages: _bubble(entry[0],entry[1])
 		if session.notice!="" and session.phase!="declined":
-			Ui.label(audience,Lines.system_error(session.notice),16,Ui.WARN,true)
+			Ui.label(audience,_system_message(session.notice),16,Ui.WARN,true)
 		if waiting():
 			Ui.label(audience,Ui.lang("Luna is listening…","Луна слушает…"),19,_accent(),true)
 		else:
@@ -392,6 +419,11 @@ func _redraw_audience() -> void:
 # in the conversation while composing; offer and blessing screens replace
 # it with the real executable actions, not a second explanatory transcript.
 func _slot_target(spells:Array,blessing:bool) -> void:
+	if _normal_campaign():
+		var strip:=Icons.new()
+		audience.add_child(strip)
+		strip.bind_book(session.book,session.select_loadout if session.can_select_loadout() else Callable(),session.book.selected_slot,42)
+		return
 	if spells.is_empty(): return
 	var selected:int=session.book.selected_slot
 	var target:String=Lines.spell_name(spells[selected].data)
@@ -470,6 +502,12 @@ func _campaign_audience() -> void:
 	var spells:Array=book.all_spells()
 	var phase:String=session.phase
 	if book.settled:
+		if _normal_campaign():
+			_slot_target(spells,false)
+			if book.equipped!=null:_card(book.equipped.data,false)
+			if session.provider_access_allowed() and session.provider.capabilities().configured and session.can_afford_request():
+				_focus_fallback=Ui.button(audience,"AnotherPrayer",Ui.lang("Another prayer","Новая молитва"),session.another_prayer,"normal",16)
+			return
 		if phase in ["upgrading","choosing"] and book.pending()>0: _slot_target(spells,true)
 		_upgrade_view()
 		if phase=="settled":
@@ -486,13 +524,22 @@ func _campaign_audience() -> void:
 				if _focus_fallback==null: _focus_fallback=again
 		return
 	if session.showing_offer():
-		if session.notice!="": Ui.label(audience,Lines.system_error(session.notice),15,Ui.WARN,true)
+		if session.notice!="": Ui.label(audience,_system_message(session.notice),15,Ui.WARN,true)
 		_offer()
 		return
 	if phase=="ready":
-		var wallet:=Ui.label(audience,_wallet_summary(),15,Ui.GOLD,true)
-		wallet.name="PrayerPrice"
-		if session.can_select_loadout(): _slot_target(spells,false)
+		if _normal_campaign():
+			audience.alignment=BoxContainer.ALIGNMENT_CENTER
+			_slot_target(spells,false)
+			var affordability:Dictionary=session.request_affordability()
+			if affordability.status=="unaffordable":
+				Ui.label(audience,Ui.lang("Vesper awaits %d more offerings.","Веспер ждёт ещё %d подношений.")%affordability.shortfall,17,Ui.MUTED,true)
+			elif session.provider.enabled and _messages.is_empty():
+				Ui.label(audience,Ui.lang("What is your prayer?","Какова твоя молитва?"),24,Ui.PALE,true)
+		else:
+			var wallet:=Ui.label(audience,_wallet_summary(),15,Ui.GOLD,true)
+			wallet.name="PrayerPrice"
+			if session.can_select_loadout(): _slot_target(spells,false)
 		var available:Array=book.authored_remaining()
 		if session.mode=="new" and not available.is_empty():
 			if book.needs_replacement():
@@ -509,15 +556,22 @@ func _campaign_audience() -> void:
 			elif not book.has_attack():
 				Ui.label(audience,Ui.lang("Vesper is unavailable. Connect a configured provider, or return to choose Offline Practice.","Веспер недоступен. Подключи провайдера или вернись в учебный режим."),16,Ui.MUTED,true)
 				Ui.button(audience,"ReturnToRealms",Ui.lang("Return to realms","К мирам"),_return_to_realms,"quiet",16)
-		if session.provider.enabled and _messages.is_empty():
-			Ui.label(audience,Ui.lang("What would you ask of Luna?","О чём ты попросишь Луну?"),18,Ui.PALE,true)
+		if not _normal_campaign() and session.provider.enabled and _messages.is_empty():
+			Ui.label(audience,Ui.lang("What would you ask of Vesper?","О чём ты попросишь Веспера?"),18,Ui.PALE,true)
 		# In this state the current target name and slot row are enough;
 		# the large card belongs on the offer or settled screen.
 	for entry in _messages: _bubble(entry[0],entry[1])
 	if session.notice!="" and phase!="declined":
-		Ui.label(audience,Lines.system_error(session.notice),15,Ui.WARN,true)
+		Ui.label(audience,_system_message(session.notice),15,Ui.WARN,true)
 	if waiting():
-		Ui.label(audience,Ui.lang("Luna is listening…","Луна слушает…"),17,Ui.GOLD,true)
+		var ritual:=Ritual.new()
+		audience.add_child(ritual)
+		ritual.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+		ritual.set_reduced_motion(GameManager.reduced_motion)
+		ritual.set_phase(session.phase)
+		var phase_text:=Ui.lang("The prayer takes shape…","Молитва обретает форму…") if session.phase=="composing" else Ui.lang("Testing your prayer…","Проверка молитвы…")
+		var message:=Ui.label(audience,phase_text,18,Ui.GOLD,true)
+		message.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		return
 	if session.mode=="reply" and Lines.suggestion(session.axis)!="":
 		var suggest:=Ui.button(audience,"Suggest",Ui.lang("Suggest a reply","Подсказать ответ"),_suggest,"quiet",16)
@@ -615,11 +669,11 @@ func _card(s: Dictionary, proposal: bool) -> void:
 		Ui.label(labels,Ui.lang("Previous wish","Предыдущая просьба"),15,_muted(),true)
 	Ui.label(labels,Lines.spell_name(s),19 if _campaign() else 20,_accent(),true)
 	Ui.label(labels,Lines.cadence(s),16,_muted(),true)
-	var summary := Lines.brief(s)
+	var summary := Lines.summary(s) if _normal_campaign() else Lines.brief(s)
 	if summary!="": Ui.label(column,summary,16 if _campaign() else 17,_ink(),true)
 	var omitted := Lines.omission(s)
-	if omitted!="": Ui.label(column,omitted,17,Ui.WARN,true)
-	if proposal:
+	if omitted!="" and not _normal_campaign(): Ui.label(column,omitted,17,Ui.WARN,true)
+	if proposal and not _normal_campaign():
 		var warning := Lines.caution(session.current_offer().report)
 		if warning!="": Ui.label(column,warning,16,Ui.WARN,true)
 	if proposal and session.requires_replacement():
@@ -628,9 +682,11 @@ func _card(s: Dictionary, proposal: bool) -> void:
 			Ui.label(column,Lines.differences(s,session.book.equipped),15,_ink(),true)
 			if session.book.pending()>0:
 				Ui.label(column,Ui.lang("Level picks with this spell · %d","Выборов для нового заклинания · %d")%session.book.pending(),15,_accent(),true)
-	if proposal and _campaign():
+	if proposal and _campaign() and not _normal_campaign():
 		var wallet:=Ui.label(column,_offer_wallet_text(),15,Ui.WARN if GameManager.player_stats.materials<session.book.binding_price() else Ui.MUTED,true)
 		wallet.name="OfferWallet"
+	if proposal and _normal_campaign() and not session.book.has_attack() and not session.book.attacking(session.current_offer().spell):
+		Ui.label(column,Ui.lang("Your first prayer must be able to damage foes. Refine this prayer or start again.","Первая молитва должна наносить урон. Уточни её или начни новую."),15,Ui.MUTED,true)
 	var actions := Ui.row(column,8)
 	var more := Ui.button(actions,"Timeline",Ui.lang("Hide details","Скрыть") if expanded else Ui.lang("Details","Подробнее"),_expand,"quiet",16)
 	if proposal and confirm_id=="":
@@ -644,7 +700,8 @@ func _card(s: Dictionary, proposal: bool) -> void:
 		if session.book.loadout_mode and confirm_id=="":
 			var price:int=session.book.binding_price()
 			var action:=Ui.lang("Replace slot %d","Заменить ячейку %d")%(session.replacement_slot()+1) if session.requires_replacement() else Ui.lang("Bind prayer","Принять молитву")
-			_focus_fallback=Ui.button(actions,"Bind",action+Ui.lang(" · %d offerings"," · %d подношений")%price,_bind.bind(o.id),"gold",17)
+			if _normal_campaign():Icons.crystal_row(actions,str(price),16)
+			_focus_fallback=Ui.button(actions,"Bind",action+("" if _normal_campaign() else Ui.lang(" · %d offerings"," · %d подношений")%price),_bind.bind(o.id),"gold",17)
 			_focus_fallback.disabled=not session.can_commit_offer() or GameManager.player_stats.materials<price
 		elif confirm_id=="":
 			_focus_fallback = Ui.button(actions,"Bind",Ui.lang("Accept spell","Принять"),_bind.bind(o.id),"gold",17)
@@ -693,6 +750,9 @@ func _commit_offer(_id:String,confirmed:bool) -> void:
 
 func _details(s: Dictionary, proposal: bool) -> void:
 	_preview(s)
+	if _normal_campaign():
+		var omitted:=Lines.omission(s)
+		if not omitted.is_empty():Ui.label(audience,omitted,15,Ui.MUTED,true)
 	for pair in [["happens",Lines.summary(s)],["when",Lines.when(s)],["limits",Lines.limits(s)]]:
 		_pair(Ui.sentence(pair[0]),pair[1])
 	if proposal:
@@ -821,6 +881,8 @@ func _delta(card: Dictionary) -> String:
 func refresh_numbers() -> void:
 	for widget in _choice_widgets: widget[0].text = _delta(widget[1])
 	if not _campaign() or not is_instance_valid(audience) or session.phase=="closed": return
+	if is_instance_valid(_wallet_amount):_wallet_amount.text=str(int(GameManager.player_stats.materials))
+	if is_instance_valid(_price_amount):_price_amount.text=str(session.book.binding_price())
 	var wallet:=audience.find_child("PrayerPrice",true,false) as Label
 	if wallet!=null: wallet.text=_wallet_summary()
 	var offer_wallet:=audience.find_child("OfferWallet",true,false) as Label

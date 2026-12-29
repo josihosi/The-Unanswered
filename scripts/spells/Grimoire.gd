@@ -73,7 +73,7 @@ func bind_slot(id:String, edit:int, confirmed:bool, stats:Dictionary, reshape:=f
 	var next = _offers[id].spell
 	var others:=all_spells()
 	if replace: others.remove_at(selected_slot)
-	if (replace or others.size()>=SLOT_LIMIT-1) and not attacking(next) and not others.any(attacking): return false
+	if (not authored_enabled or replace or others.size()>=SLOT_LIMIT-1) and not attacking(next) and not others.any(attacking): return false
 	if not bind(id,edit,true): return false
 	if not replace:
 		selected_slot=_slots.size()

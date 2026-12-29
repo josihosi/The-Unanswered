@@ -683,7 +683,8 @@ func _language() -> void:
 		else:Ui.focus(header.get_node("Language"))
 
 func _key_ids() -> Array:
-	return KEYS+ ["interact_world"] if game.fidelity_mode else KEYS
+	if game.fidelity_mode and not game.selected_offline_practice:return KEYS.slice(0,4)+["interact_world"]
+	return KEYS+["interact_world"] if game.fidelity_mode else KEYS
 
 func show_options() -> void:
 	panel.hide()

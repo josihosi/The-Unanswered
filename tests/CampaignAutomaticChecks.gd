@@ -97,7 +97,10 @@ func _combat(spell,proof:Dictionary)->void:
 	check(main.director.interact(),"actual altar opens via world authority")
 	var receipt:Dictionary=GameManager.book.issue(spell,90,proof)
 	check(not receipt.is_empty() and GameManager.book.bind_slot(receipt.id,90,false,GameManager.player_stats),"actual normal world binds canonical automatic prayer")
-	main._on_shop_continue()
+	main.shop.continue_btn.pressed.emit()
+	await get_tree().process_frame
+	main.player.global_position=main.director.CENTER+main.director.next_gate()
+	check(main.director.interact(),"actual next trial world marker advances without market")
 	await get_tree().physics_frame
 	var magic=main.wave_manager.magic
 	check(magic!=null and GameManager.game_state=="fight","actual normal combat begins")

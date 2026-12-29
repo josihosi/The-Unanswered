@@ -318,6 +318,25 @@ func record_chronicle(relic:bool)->bool:
 	last_chronicle_save_failed=not _save_campaign_progress()
 	return true
 
+func campaign_prayer_available()->bool:
+	return fidelity_mode and (run_offline_practice or (book.pending()==0 and int(player_stats.materials)>=book.binding_price()))
+
+func campaign_market_available()->bool:
+	if not fidelity_mode or not book.has_attack() or book.pending()>0:return false
+	for item in BODY_UPGRADES:
+		if item.id in ["max_hp","armor","speed","dodge"] and get_body_upgrade_level(item.id)<item.max_level and int(player_stats.materials)>=int(item.cost)+floori(get_body_upgrade_level(item.id)*item.cost/3.0):return true
+	if not campaign_gift_choice().is_empty():return false
+	for gift in campaign_gift_offers():
+		if gift.id not in campaign_gifts_owned and int(player_stats.materials)>=int(gift.cost) and (gift.id!="pilgrim_balm" or float(player_stats.hp)<float(player_stats.max_hp)):return true
+	return false
+
+func return_from_altar()->bool:
+	if not fidelity_mode or run_offline_practice or game_state!="shop" or not visit_open or book.pending()>0:return false
+	book.close()
+	visit_open=false
+	game_state="interlude"
+	return true
+
 func open_altar_visit() -> bool:
 	if not fidelity_mode or game_state!="interlude" or visit_open: return false
 	leave_fight("shop")

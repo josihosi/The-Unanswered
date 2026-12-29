@@ -50,6 +50,8 @@ var valve_label: Label
 var guardian_label: Label
 var star_label: Label
 var minimap: Control
+var _map_details:Control
+var _mini_enabled:=false
 var _large_layout:=false
 var _tutorial:=false
 var _first_hit_wave:=-1
@@ -108,18 +110,21 @@ func setup(main) -> void:
 	panel.name="CampaignStatus"
 	host.hud.add_child(panel)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	panel.offset_left=-282
+	panel.offset_left=-92
 	panel.offset_right=-12
-	panel.offset_top=115
-	Ui.surface(panel,Color(Ui.BG,0.93),10)
+	panel.offset_top=64
+	Ui.surface(panel,Color(Ui.BG,0.72),4)
+	panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	var row:=Ui.row(panel,10)
 	minimap=MiniMap.new()
 	minimap.director=self
-	minimap.custom_minimum_size=Vector2(88,88)
+	minimap.custom_minimum_size=Vector2(68,68)
 	minimap.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
 	minimap.size_flags_vertical=Control.SIZE_SHRINK_BEGIN
 	row.add_child(minimap)
 	var column:=Ui.column(row,3)
+	_map_details=column
+	_map_details.hide()
 	label=Ui.label(column,"",14,Ui.GOLD,true)
 	label.custom_minimum_size.x=144
 	chapter_label=Ui.label(column,"",12,Ui.GOLD,true)
@@ -160,7 +165,17 @@ func start_run() -> void:
 	_first_pick_until=0.0
 	interlude()
 	show()
-	panel.show()
+	panel.visible=_mini_enabled
+
+func toggle_minimap()->void:
+	_mini_enabled=not _mini_enabled
+	panel.visible=_mini_enabled and GameManager.game_state in ["fight","interlude"]
+
+func next_gate()->Vector2:
+	return (altar+Vector2(0,220 if altar.y<0 else -220)).clamp(Vector2(-520,-520),Vector2(520,520))
+
+func market_gate()->Vector2:
+	return (altar+Vector2(220 if altar.x<0 else -220,0)).clamp(Vector2(-520,-520),Vector2(520,520))
 
 func interlude() -> void:
 	if map.is_empty(): return
@@ -312,8 +327,13 @@ func advance_vigil()->void:
 func interact() -> bool:
 	if map.is_empty(): return false
 	var p: Vector2=host.player.global_position-CENTER
-	if GameManager.game_state=="interlude" and p.distance_to(altar)<=INTERACT_RADIUS:
-		return host.open_altar()
+	if GameManager.game_state=="interlude":
+		if not GameManager.is_offline_practice() and GameManager.book.has_attack():
+			if p.distance_to(next_gate())<=INTERACT_RADIUS:return host.begin_next_trial()
+			if p.distance_to(market_gate())<=INTERACT_RADIUS and GameManager.campaign_market_available():return host.open_market()
+		if p.distance_to(altar)<=INTERACT_RADIUS:
+			if GameManager.campaign_prayer_available():return host.open_altar()
+			return false
 	if GameManager.game_state not in ["fight","interlude"]: return false
 	var vow:=_vigil_site()
 	if vow>=0 and daring.arm(GameManager.run_id,GameManager.wave_id,GameManager.active_tick,vow,CENTER+map.shrines[vow],host.player.global_position,true,true):
@@ -354,8 +374,8 @@ func _refresh() -> void:
 	if map.is_empty(): return
 	if _large_layout!=Ui.large:
 		_large_layout=Ui.large
-		panel.offset_left=-354 if Ui.large else -282
-		minimap.custom_minimum_size=Vector2(100,100) if Ui.large else Vector2(88,88)
+		panel.offset_left=-108 if Ui.large else -92
+		minimap.custom_minimum_size=Vector2(84,84) if Ui.large else Vector2(68,68)
 		label.custom_minimum_size.x=200 if Ui.large else 144
 		hint.custom_minimum_size.x=200 if Ui.large else 144
 		Ui.typeface(label,14,Ui.GOLD,true)
@@ -426,8 +446,25 @@ func _refresh() -> void:
 		else: msg="Hold a shrine for 3 seconds" if map.id!="observatory" else "Follow the active star"
 		if map.id=="foundry" and fmod(clock,9.0)>4.8 and suppression<=0: msg="HEAT WARNING · leave the copper lanes"
 	hint.text=msg
-	minimap.queue_redraw()
+	panel.visible=_mini_enabled and GameManager.game_state in ["fight","interlude"]
+	if _mini_enabled:minimap.queue_redraw()
 	queue_redraw()
+
+func _world_prompt(at:Vector2,text:String,color:Color)->void:
+	var font:=ThemeDB.fallback_font
+	var size_px:=Ui.font(15)
+	var width:=font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,size_px).x
+	var pos:=at+Vector2(-width*0.5,-47)
+	draw_string_outline(font,pos,text,HORIZONTAL_ALIGNMENT_LEFT,-1,size_px,4,Ui.BG)
+	draw_string(font,pos,text,HORIZONTAL_ALIGNMENT_LEFT,-1,size_px,color)
+
+func _way_arrow(p:Vector2,target:Vector2,color:Color)->void:
+	if p.distance_to(target)<=INTERACT_RADIUS:return
+	var direction:=p.direction_to(target)
+	var side:=direction.orthogonal()
+	var tip:=p+direction*86
+	draw_line(p+direction*58,tip-direction*8,color,4,true)
+	draw_colored_polygon(PackedVector2Array([tip,tip-direction*15+side*9,tip-direction*15-side*9]),color)
 
 func _ring(p: Vector2,r: float,c: Color) -> void:
 	draw_circle(p,r,Color(c,0.07))
@@ -476,15 +513,26 @@ func _draw() -> void:
 			draw_rect(Rect2(p-Vector2(34,34),Vector2(68,68)),Ui.LAVENDER,false,2)
 	_draw_vigil()
 	if GameManager.game_state=="interlude":
-		_ring(altar,INTERACT_RADIUS,c)
-		_marker("altar",altar)
 		var p:Vector2=host.player.global_position-CENTER
-		if p.distance_to(altar)>INTERACT_RADIUS:
-			var direction:=p.direction_to(altar)
-			var side:=direction.orthogonal()
-			var tip:=p+direction*86
-			draw_line(p+direction*58,tip-direction*8,Ui.GOLD,4,true)
-			draw_colored_polygon(PackedVector2Array([tip,tip-direction*15+side*9,tip-direction*15-side*9]),Ui.GOLD)
+		var prayer_open:=GameManager.campaign_prayer_available()
+		if prayer_open:
+			_ring(altar,INTERACT_RADIUS,c)
+			_marker("altar",altar)
+			if p.distance_to(altar)<=150:
+				_world_prompt(altar,Ui.action("interact_world")+" · "+Ui.lang("Pray","Молитва"),Ui.GOLD)
+		if not GameManager.is_offline_practice() and GameManager.book.has_attack():
+			var gate:=next_gate()
+			_ring(gate,INTERACT_RADIUS,Ui.MINT)
+			var arrow:=PackedVector2Array([gate+Vector2(-16,9),gate+Vector2(0,-11),gate+Vector2(16,9)])
+			draw_polyline(arrow,Ui.MINT,5,true)
+			if p.distance_to(gate)<=150:_world_prompt(gate,Ui.action("interact_world")+" · "+Ui.lang("Next trial","Испытание"),Ui.MINT)
+			_way_arrow(p,gate,Ui.MINT)
+			if GameManager.campaign_market_available():
+				var market:=market_gate()
+				_ring(market,INTERACT_RADIUS,Ui.LAVENDER)
+				draw_colored_polygon(PackedVector2Array([market+Vector2(0,-20),market+Vector2(13,-6),market+Vector2(0,20),market+Vector2(-13,-6)]),Ui.GOLD)
+				if p.distance_to(market)<=150:_world_prompt(market,Ui.action("interact_world")+" · "+Ui.lang("Market","Обмен"),Ui.LAVENDER)
+		elif prayer_open:_way_arrow(p,altar,Ui.GOLD)
 	if GameManager.game_state=="fight":
 		var pattern:String=host.wave_manager.active_surge_pattern()
 		if pattern!="":
@@ -496,6 +544,12 @@ func _draw() -> void:
 				for distance in [76.0,95.0]:
 					var tip:=at+Vector2(float(side)*distance,0)
 					draw_polyline(PackedVector2Array([tip+Vector2(-float(side)*10,-10),tip,tip+Vector2(-float(side)*10,10)]),Ui.WARN,3.0,true)
+	if GameManager.game_state=="fight":
+		var local:Vector2=host.player.global_position-CENTER
+		if active_shrine>=0:_world_prompt(map.shrines[active_shrine],str(int(dwell/3.0*100))+"%",Ui.MINT)
+		elif _vigil_site()>=0:_world_prompt(map.shrines[_vigil_site()],Ui.action("interact_world")+" · "+Ui.lang("Vigil","Бдение"),Ui.GOLD)
+		elif map.id=="foundry" and local.distance_to(map.valve)<=INTERACT_RADIUS:_world_prompt(map.valve,Ui.action("interact_world")+" · "+Ui.lang("Quench","Охладить"),Ui.GOLD)
+		elif secret_revealed and not secret_claimed and local.distance_to(map.secret)<=INTERACT_RADIUS:_world_prompt(map.secret,Ui.action("interact_world")+" · "+Ui.lang("Relic","Реликвия"),Ui.LAVENDER)
 	if map.id=="foundry":
 		_ring(map.valve,45,Ui.MINT if suppression>0 else Ui.WARN)
 		if can_earn_valve_credit(): _ring(map.valve,INTERACT_RADIUS,Ui.GOLD)
