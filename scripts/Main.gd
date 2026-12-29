@@ -293,8 +293,12 @@ func _show_win() -> void:
 	if not _leave_fight("win"):
 		return
 	if director!=null:
-		var recorded:=GameManager.complete_map()
-		if recorded:GameManager.record_chronicle(director.secret_claimed)
+		# One validated terminal save records both completion and actual
+		# Chronicle receipt together. Direct legacy fixture callers may
+		# still use complete_map() with its default immediate persistence.
+		var recorded:=GameManager.complete_map(false)
+		if recorded and not GameManager.record_chronicle(director.secret_claimed):
+			if not GameManager._save_campaign_progress():GameManager.last_unlock+=" Progress could not be saved."
 		win_screen.get_node("Panel/VBox/Title").text="Hard vigil mastered" if GameManager.is_hard_mode() else "Realm consecrated"
 		var reward:Label=win_screen.get_node("Panel/VBox/Sub")
 		reward.text=GameManager.last_unlock if recorded else "Victory progress could not be recorded."

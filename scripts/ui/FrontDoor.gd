@@ -22,6 +22,7 @@ var difficulty_normal:Button
 var difficulty_hard:Button
 var difficulty_hint:Label
 var chronicle_discoveries:Label
+var progress_notice:Label
 var difficulty_heading:Label
 var realm_page:VBoxContainer
 var pilgrim_page:VBoxContainer
@@ -163,6 +164,9 @@ func _campaign_layout(col: VBoxContainer) -> void:
 	chronicle_discoveries=Ui.label(realm_page,"",13,Ui.MUTED,true)
 	chronicle_discoveries.name="ChronicleDiscoveries"
 	chronicle_discoveries.hide()
+	progress_notice=Ui.label(realm_page,"",13,Ui.WARN,true)
+	progress_notice.name="ProgressNotice"
+	progress_notice.hide()
 	var modes:=Ui.row(realm_page,10)
 	difficulty_heading=Ui.label(modes,"",16,Ui.PALE)
 	difficulty_normal=Ui.button(modes,"NormalMode",Ui.lang("Normal","Обычный"),_choose_difficulty.bind("normal"),"selected",16)
@@ -216,6 +220,9 @@ func _campaign_refresh() -> void:
 	Ui.typeface(chronicle_discoveries,13,Ui.LAVENDER,true)
 	chronicle_discoveries.text=Ui.lang("Discovered · ","Открыто · ")+" · ".join(observed)
 	chronicle_discoveries.visible=not observed.is_empty()
+	Ui.typeface(progress_notice,13,Ui.WARN,true)
+	progress_notice.text=game.campaign_progress_warning
+	progress_notice.visible=not progress_notice.text.is_empty()
 	Ui.clear(cards)
 	for ch in game.character_roster(): _pilgrim_card(ch)
 	Ui.typeface(difficulty_heading,16,Ui.PALE)
@@ -353,7 +360,7 @@ func show_chronicle_marks(screen:CanvasLayer)->void:
 			"relic":parts.append(Ui.lang("New relic","Новая реликвия"))
 			"vigil":parts.append(Ui.lang("Daring vigil recorded","Бдение в летописи"))
 			"phenomenon":parts.append(Ui.lang("Discovery: ","Открытие: ")+_phenomenon_name(mark.id))
-	if game.last_chronicle_save_failed:parts.append(Ui.lang("Chronicle could not be saved","Летопись не сохранена"))
+	if game.last_chronicle_save_failed:parts.append(Ui.lang("Progress could not be saved","Прогресс не сохранён"))
 	note.text=" · ".join(parts)
 	note.visible=not parts.is_empty()
 

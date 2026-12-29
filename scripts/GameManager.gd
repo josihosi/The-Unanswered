@@ -168,6 +168,10 @@ var fidelity_mode := false
 const CAMPAIGN_REALMS := ["cloister","foundry","observatory"]
 const CAMPAIGN_PROGRESS_PATH := "user://campaign-progress-v1.cfg"
 const Chronicle:=preload("res://scripts/campaign/PilgrimChronicle.gd")
+const ProgressStore:=preload("res://scripts/campaign/CampaignProgressStore.gd")
+var _campaign_revision:=0
+var _campaign_writable:=true
+var campaign_progress_warning:=""
 var selected_map := "cloister"
 var selected_difficulty := "normal"
 var run_map := "cloister"
@@ -234,20 +238,18 @@ func _validated_clear_list(raw:Variant) -> Array:
 	return records
 
 func load_campaign_progress() -> void:
-	var cfg:=ConfigFile.new()
-	completed_maps=[]
-	hard_completed_maps=[]
-	var saved_chronicle:Variant={}
-	if cfg.load(CAMPAIGN_PROGRESS_PATH)==OK:
-		# v1 stores only completed. Keep those genuine normal clears as-is;
-		# hard records must have an independently earned normal prerequisite.
-		completed_maps=_validated_clear_list(cfg.get_value("campaign","completed",[]))
-		hard_completed_maps=_validated_clear_list(cfg.get_value("campaign","hard_completed",[])).filter(func(id):return id in completed_maps)
-		saved_chronicle=cfg.get_value("campaign","chronicle",{})
-	chronicle=Chronicle.migrate_clears(saved_chronicle,completed_maps,hard_completed_maps)
+	# The autoload starts before legacy/fidelity profile selection. Read a
+	# recovered valid copy, but do not mutate a file merely on startup.
+	var result:=ProgressStore.load_progress(CAMPAIGN_PROGRESS_PATH,false)
+	completed_maps=result.normal.duplicate()
+	hard_completed_maps=result.hard.duplicate()
+	chronicle=result.chronicle.duplicate(true)
+	_campaign_revision=result.revision
+	_campaign_writable=result.writable
+	campaign_progress_warning=result.warning
 	validate_campaign_selection()
 
-func complete_map() -> bool:
+func complete_map(persist:=true) -> bool:
 	last_unlock=""
 	# The production final Guardian signal transitions through leave_fight("win").
 	# A visit, title, loss, earlier trial or repeated signal cannot award progress.
@@ -266,18 +268,23 @@ func complete_map() -> bool:
 		for ch in PILGRIMS:
 			if ch.get("requires","")==run_map: unlocked_messages.append(ch.name+" unlocked!")
 	if was_locked and map_unlocked("observatory"): unlocked_messages.append("Eclipse Observatory unlocked!")
-	if not _save_campaign_progress(): unlocked_messages.append("Progress could not be saved.")
+	if persist and not _save_campaign_progress(): unlocked_messages.append("Progress could not be saved.")
 	last_unlock=" ".join(unlocked_messages)
 	return true
 
 func _save_campaign_progress()->bool:
-	var cfg:=ConfigFile.new()
-	# Preserve unrelated future config sections as well as both old clear keys.
-	cfg.load(CAMPAIGN_PROGRESS_PATH)
-	cfg.set_value("campaign","completed",completed_maps)
-	cfg.set_value("campaign","hard_completed",hard_completed_maps)
-	cfg.set_value("campaign","chronicle",chronicle)
-	return cfg.save(CAMPAIGN_PROGRESS_PATH)==OK
+	if not _campaign_writable:
+		if campaign_progress_warning.is_empty():campaign_progress_warning="Progress is read-only. Existing files were preserved."
+		return false
+	var result:=ProgressStore.save_progress(CAMPAIGN_PROGRESS_PATH,completed_maps,hard_completed_maps,chronicle,_campaign_revision)
+	campaign_progress_warning=result.warning
+	_campaign_writable=result.writable
+	if not result.ok:return false
+	_campaign_revision=result.revision
+	completed_maps=result.normal.duplicate()
+	hard_completed_maps=result.hard.duplicate()
+	chronicle=result.chronicle.duplicate(true)
+	return true
 
 func record_chronicle(relic:bool)->bool:
 	# Only the live fight-to-terminal transition stamps this run receipt.
