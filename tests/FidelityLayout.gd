@@ -1,0 +1,178 @@
+extends Node
+## Native layout geometry and focus smoke test. Not pixel/render verification.
+## Use --fidelity-test with an isolated user profile and 1280x720 viewport.
+const Ui := preload("res://scripts/ui/Ui.gd")
+const Adapter := preload("res://scripts/prayer/ModelAdapter.gd")
+const EPS := 2.0
+var main
+var checks := 0
+var failures := 0
+var mode := ""
+
+func _ready() -> void:
+	_run.call_deferred()
+
+func _check(ok:bool, what:String, evidence:Dictionary={}) -> void:
+	checks+=1
+	if not ok: failures+=1
+	print(("PASS " if ok else "FAIL ")+mode+" "+what+" "+JSON.stringify(evidence))
+
+func _frames(n:=5) -> void:
+	for i in n: await get_tree().process_frame
+
+func _rect(c:Control) -> Rect2:
+	return c.get_global_rect()
+
+func _horizontal(r:Rect2, outer:Rect2) -> bool:
+	return r.position.x>=outer.position.x-EPS and r.end.x<=outer.end.x+EPS
+
+func _contains(r:Rect2, outer:Rect2) -> bool:
+	return _horizontal(r,outer) and r.position.y>=outer.position.y-EPS and r.end.y<=outer.end.y+EPS
+
+func _usable(c:Control, outer:Rect2, label:String, require_full:=true) -> void:
+	if not is_instance_valid(c):
+		_check(false,label+" exists")
+		return
+	var r:=_rect(c)
+	var ok:=_contains(r,outer) if require_full else _horizontal(r,outer)
+	_check(c.is_visible_in_tree() and r.size.x>0 and r.size.y>0 and ok,label,{"rect":str(r),"container":str(outer)})
+
+func _key(k:int) -> void:
+	var e:=InputEventKey.new()
+	e.physical_keycode=k
+	e.keycode=k
+	e.pressed=true
+	Input.parse_input_event(e)
+	await _frames(2)
+	e=e.duplicate()
+	e.pressed=false
+	Input.parse_input_event(e)
+	await _frames(2)
+
+func _boot(large:bool) -> void:
+	mode="150%" if large else "100%"
+	Ui.large=large
+	Ui.language="en"
+	main=load("res://scenes/Main.tscn").instantiate()
+	get_tree().root.add_child(main)
+	get_tree().current_scene=main
+	await _frames(8)
+	main.shop.prayer.session.configure(Adapter.new())
+	await _frames(4)
+
+func _title() -> void:
+	var viewport:=get_viewport().get_visible_rect()
+	var front=main.front
+	var scroll:ScrollContainer=front.scroll
+	_check(main.title_screen.visible and GameManager.fidelity_mode,"campaign title visible")
+	_usable(front.panel,viewport,"title panel")
+	_usable(front.start,viewport,"pinned Start")
+	_usable(front.run_summary,viewport,"pinned run summary")
+	_usable(scroll,viewport,"selection scrolling region")
+	_check(_rect(front.start).position.y>=_rect(scroll).end.y-EPS and _rect(front.run_summary).position.y>=_rect(scroll).end.y-EPS,"footer outside vertical scroll")
+	_check(scroll.follow_focus and scroll.horizontal_scroll_mode==ScrollContainer.SCROLL_MODE_DISABLED,"focus follows vertical scroll; no horizontal scrolling")
+	var map_cards:Array=front.map_cards.get_children()
+	_check(map_cards.size()==3,"three map cards")
+	for realm in GameManager.Campaign.MAPS:
+		var b:Button=main.title_screen.find_child("MapCard_"+realm.id,true,false)
+		_usable(b,_rect(scroll),"map card fits width "+realm.id,false)
+		if is_instance_valid(b): _check(b.disabled==(realm.id=="observatory"),"correct lock "+realm.id)
+	var roles:Array=front.cards.get_children()
+	_check(roles.size()==8,"eight role cards")
+	for role in GameManager.character_roster():
+		var b:Button=main.title_screen.find_child("CharCard_"+role.id,true,false)
+		_usable(b,_rect(scroll),"role fits width "+role.id,false)
+		if is_instance_valid(b):
+			_check(not b.disabled and b.focus_mode!=Control.FOCUS_NONE,"role keyboard-focusable "+role.id)
+			# Native card content must fit its button. Vertical clipping from the
+			# enclosing scroll is intentional, but inside-card text must fit.
+			for child in b.get_children():
+				if child is Control and child.is_visible_in_tree():
+					_check(_contains(_rect(child),_rect(b)),"role inner content "+role.id,{"rect":str(_rect(child)),"card":str(_rect(b))})
+	if roles.size()==8:
+		var first:Button=roles[0]
+		var last:Button=roles[7]
+		first.grab_focus()
+		await _frames(6)
+		_check(get_viewport().gui_get_focus_owner()==first,"first role receives focus")
+		await _key(KEY_TAB)
+		_check(get_viewport().gui_get_focus_owner()==roles[1],"native Tab advances role focus")
+		last.grab_focus()
+		await _frames(8)
+		_check(get_viewport().gui_get_focus_owner()==last,"last role receives focus")
+		_check(_contains(_rect(last),_rect(scroll)),"last role automatically scrolled into view",{"scroll_y":scroll.scroll_vertical,"role_rect":str(_rect(last)),"scroll_rect":str(_rect(scroll))})
+		_usable(front.start,viewport,"Start still visible after scrolling")
+		_usable(front.run_summary,viewport,"summary still visible after scrolling")
+		last.pressed.emit()
+		_check(GameManager.selected_character==String(last.name).trim_prefix("CharCard_"),"focused role selection updates game")
+		_check(not front.run_summary.text.is_empty(),"selection summary live")
+
+func _altar() -> void:
+	var viewport:=get_viewport().get_visible_rect()
+	var role:Button=main.title_screen.find_child("CharCard_warden",true,false)
+	if is_instance_valid(role): role.pressed.emit()
+	var map_button:Button=main.title_screen.find_child("MapCard_cloister",true,false)
+	if is_instance_valid(map_button): map_button.pressed.emit()
+	main.front.start.pressed.emit()
+	await _frames(3)
+	_check(GameManager.game_state=="interlude","first peaceful altar world")
+	# Walk with genuine inputs to the initial altar, then dispatch native E.
+	Input.action_press("move_up")
+	for i in 51: await get_tree().physics_frame
+	Input.action_release("move_up")
+	await _key(KEY_E)
+	await _frames(8)
+	_check(GameManager.game_state=="shop" and main.shop.visible,"spatial altar opens")
+	if GameManager.game_state!="shop": return
+	var prayer:Control=main.shop.prayer
+	var starter:Button=prayer.find_child("AuthoredSunshard",true,false)
+	_usable(main.shop.get_node("Panel"),viewport,"altar panel")
+	_usable(prayer,viewport,"prayer panel")
+	_usable(main.shop.continue_btn,viewport,"pinned continue")
+	_check(main.shop.continue_btn.disabled,"continue requires first attack")
+	_usable(starter,_rect(prayer),"starter fits horizontal prayer panel",false)
+	if is_instance_valid(starter):
+		starter.grab_focus()
+		await _frames(6)
+		_check(get_viewport().gui_get_focus_owner()==starter,"starter keyboard focus")
+		_check(_contains(_rect(starter),_rect(prayer)),"starter visible within prayer scroll",{"rect":str(_rect(starter)),"prayer":str(_rect(prayer))})
+		starter.pressed.emit()
+		await _frames(8)
+		_check(GameManager.book.has_attack() and not main.shop.continue_btn.disabled,"native starter enables continue")
+		_usable(main.shop.continue_btn,viewport,"continue still visible after binding")
+
+func _dispose() -> void:
+	if is_instance_valid(main):
+		main.queue_free()
+		await _frames(5)
+
+func _run() -> void:
+	get_tree().root.size=Vector2i(1280,720)
+	# Intentionally use the native campaign setting, not a fake unlock.
+	# Isolated test user directory must be clean to represent the initial title.
+	await _boot(false)
+	_check(not GameManager.map_unlocked("observatory"),"clean profile required")
+	_check(get_viewport().get_visible_rect().size==Vector2(1280,720),"1280x720 logical viewport",{"viewport":str(get_viewport().get_visible_rect())})
+	await _title()
+	await _altar()
+	await _dispose()
+	await _boot(false)
+	mode="150% toggle"
+	main.front.show_options()
+	await _frames(6)
+	var toggle:Button=main.front.options.find_child("Text",true,false)
+	_usable(toggle,get_viewport().get_visible_rect(),"font toggle")
+	if is_instance_valid(toggle): toggle.pressed.emit()
+	await _frames(6)
+	_check(Ui.large,"large typography enabled via native options")
+	var back:Button=main.front.options.find_child("Return",true,false)
+	_usable(back,get_viewport().get_visible_rect(),"options return at large font")
+	if is_instance_valid(back): back.pressed.emit()
+	await _frames(8)
+	mode="150%"
+	await _title()
+	await _altar()
+	await _dispose()
+	Ui.large=false
+	print("RESULT fidelity layout checks=",checks," failures=",failures)
+	get_tree().quit(0 if failures==0 else 1)
