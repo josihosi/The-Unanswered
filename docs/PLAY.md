@@ -26,7 +26,7 @@ enemies, and ordinary reinforcements stop when a guardian enters overtime.
    can create your first generated prayer. The game requires at least one
    independently damaging prayer before entering a trial.
 3. Continue the vigil. Automatic prayers cast when their conditions are met;
-   select slots with **1–6** and press **Q** for a manual invocation. Move,
+   select slots with **1–6** and press **Q** for a manual invocation. The HUD keeps all six cooldowns visible alongside the selected prayer’s actual trigger. Move,
    collect purple crystals (your offerings) and survive.
 4. During combat, remain near an available moonwell for three seconds to
    claim its reward. Earned level-up blessings appear at the next altar.
@@ -192,7 +192,7 @@ Choose **Try spell** to fight a practice group without binding the offer.
 Movement, mouse aim, casting and switching modes use your normal controls.
 Use **Change group** for a swarm, column, boss or wall, and **Reset** for a
 fresh attempt. These short fights use practice opponents, simulated damage and
-test crystals. You keep no rewards. **Esc** returns to the same card. Practice
+test crystals. You keep no rewards. A waiting escape prayer explains when there is no safe route; find nearby danger and invoke again. **Esc** returns to the same card. Practice
 doesn’t send any requests or change the run.
 
 Spells can cycle between forms, select a form at random, or let you change modes

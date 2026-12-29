@@ -1039,7 +1039,11 @@ static func _guard(test: String) -> String:
 		"source_clear":["no foes within 96 px of the source","нет врагов в радиусе 96 пкс от источника"],
 		"source_near":["a foe within 96 px of the source","враг в радиусе 96 пкс от источника"],
 		"isolated":["at most 1 foe within 128 px","не более 1 врага в радиусе 128 пкс"],
-		"foe_near":["a foe within 128 px","враг в радиусе 128 пкс"]}
+		"foe_near":["a foe within 128 px","враг в радиусе 128 пкс"],
+		# Existing runtime unavailable reasons, not spell schema additions.
+		"no_route":["a safe escape route from nearby danger","безопасный путь от ближайшей опасности"],
+		"crowd_limit":["fewer nearby hazards","меньше опасностей рядом"],
+		"recovery_window":["a fresh recovery window","время для нового восстановления"]}
 	return say(words[test][0],words[test][1])
 
 static func _condition(f: Dictionary) -> String:

@@ -16,6 +16,7 @@ var corner: PanelContainer
 var emblem: TextureRect
 var condition: Label
 var cooldown: Label
+var slots_line:Label
 var meter: ProgressBar
 var reserve: Label
 var _last_prayer_slot := -1
@@ -54,6 +55,8 @@ func _ready() -> void:
 	var line := Ui.row(v,16)
 	condition = Ui.label(line,"")
 	cooldown = Ui.label(line,"")
+	slots_line=Ui.label(v,"",14,Ui.MUTED,true)
+	slots_line.hide()
 	meter = ProgressBar.new()
 	v.add_child(meter)
 	_bar(hp_bar,Ui.WARN)
@@ -97,9 +100,12 @@ func localize() -> void:
 	Ui.typeface(reserve,15,Ui.GOLD)
 	Ui.typeface(condition,15)
 	Ui.typeface(cooldown,15,Ui.MINT)
+	Ui.typeface(slots_line,14,Ui.MUTED,true)
+	slots_line.custom_minimum_size.x=370 if Ui.large else 320
 
 func begin_wave() -> void:
 	_last_prayer_slot=-1
+	slots_line.visible=GameManager.book.loadout_mode
 	var equipped = GameManager.book.equipped
 	emblem.visible = equipped!=null
 	cooldown.visible = equipped!=null
@@ -165,10 +171,13 @@ func update_hud(time_left: float) -> void:
 				continue
 			var r=magic.runtimes[i]
 			var left:int=maxi(0,r.ready_at-r.tick)
-			labels.append("%s%d: %s"%[["","▶"][int(i==magic.selected)],i+1,Ui.word("ready") if left==0 else Ui.seconds(left)])
-		condition.text="  ".join(labels)
+			var slot_state:String=Ui.lang("Paused","Пауза") if r.stopped else (Ui.word("ready") if left==0 else Ui.seconds(left))
+			labels.append("%s%d: %s"%[["","▶"][int(i==magic.selected)],i+1,slot_state])
+		slots_line.text="1–6 · "+"  ".join(labels)
+		slots_line.show()
 		var selected: int=magic.selected
 		magic=magic.runtimes[selected]
+		condition.text=Ui.trigger(magic.spell.trigger)
 		if _last_prayer_slot!=selected:
 			_last_prayer_slot=selected
 			emblem.texture=Art.atlas(magic.spell.art[0]).idle[0].texture
@@ -185,6 +194,8 @@ func update_hud(time_left: float) -> void:
 	var left: int = maxi(0,magic.ready_at-magic.tick)
 	if magic.spell.choice.get("mode")=="manual":
 		condition.text = " %s · %s · %s ↔" % [("A" if magic.manual==1 else "B"),Ui.trigger(magic.spell.trigger),Ui.action("switch_spell")]
+	# Campaign slot cooldowns live on their own compact line: selecting any
+	# manual/reactive/automatic prayer always retains its actual trigger/key.
 	meter.value = meter.max_value-left
 	if magic.tick<=magic.unavailable_until:
 		if left>0: cooldown.text = Ui.lang("Blocked · ","Преграда · ")+Ui.seconds(left)

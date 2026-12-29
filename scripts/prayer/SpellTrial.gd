@@ -73,7 +73,7 @@ func _strip(top: bool) -> HBoxContainer:
 	add_child(panel)
 	panel.set_anchors_and_offsets_preset(PRESET_TOP_WIDE if top else PRESET_BOTTOM_WIDE)
 	panel.grow_vertical = GROW_DIRECTION_END if top else GROW_DIRECTION_BEGIN
-	panel.add_theme_stylebox_override("panel",Ui.box(Color("170f21"),LINE,15,0))
+	panel.add_theme_stylebox_override("panel",Ui.box(Ui.BG if GameManager.fidelity_mode else Color("170f21"),Ui.EDGE if GameManager.fidelity_mode else LINE,15,0))
 	return Ui.row(panel,12)
 
 func _gap(bar: Control) -> void:
@@ -111,8 +111,8 @@ func restart() -> void:
 	field.add_child(view)
 	view.setup(runtime,_quiet)
 	var setups := [Ui.lang("Swarm","Рой"),Ui.lang("Column","Колонна"),Ui.lang("Boss","Босс"),Ui.lang("At the wall","У стены")]
-	_title.text = Ui.lang("Spell trial","Испытание")+"    /    "+setups[layout]
-	if runtime.spell.trigger=="weapon_hit": _title.text += Ui.lang(" + test shots"," + выстрелы")
+	_title.text = Ui.lang("Practice","Тренировка")+" · "+setups[layout] if GameManager.fidelity_mode else Ui.lang("Spell trial","Испытание")+"    /    "+setups[layout]
+	if runtime.spell.trigger=="weapon_hit": _title.text += (Ui.lang(" · test hits"," · тестовые попадания") if GameManager.fidelity_mode else Ui.lang(" + test shots"," + выстрелы"))
 	var amount: int = [9,6,4,6][layout]
 	for i in amount:
 		var offset := Vector2.from_angle(i*2.4)*(72.0+18.0*i)
@@ -255,7 +255,7 @@ func _redraw() -> void:
 	field.queue_redraw()
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO,size),Color("0e0b19"))
+	draw_rect(Rect2(Vector2.ZERO,size),Ui.VOID if GameManager.fidelity_mode else Color("0e0b19"))
 
 func _sprite(tex: Texture2D, position_in_map: Vector2, width: int, tint := Color.WHITE) -> void:
 	var extent := Vector2.ONE*width
@@ -264,12 +264,14 @@ func _sprite(tex: Texture2D, position_in_map: Vector2, width: int, tint := Color
 
 func _paint() -> void:
 	if world==null or _closed: return
-	field.draw_rect(Arena.ARENA,FLOOR)
+	var floor_color:=Ui.TILE if GameManager.fidelity_mode else FLOOR
+	var line_color:=Ui.EDGE.darkened(0.35) if GameManager.fidelity_mode else LINE
+	field.draw_rect(Arena.ARENA,floor_color)
 	var center := Arena.ARENA.get_center()
 	for v in range(-600,601,80):
-		field.draw_line(center+Vector2(v,-650),center+Vector2(v,650),LINE)
-		field.draw_line(center+Vector2(-650,v),center+Vector2(650,v),LINE)
-	field.draw_rect(Arena.ARENA,Color("a57960"),false,3)
+		field.draw_line(center+Vector2(v,-650),center+Vector2(v,650),line_color)
+		field.draw_line(center+Vector2(-650,v),center+Vector2(650,v),line_color)
+	field.draw_rect(Arena.ARENA,Ui.GOLD.darkened(0.25) if GameManager.fidelity_mode else Color("a57960"),false,3)
 	for point in world.materials.values():
 		field.draw_colored_polygon(PackedVector2Array([point+Vector2(0,-7),point+Vector2(5,0),point+Vector2(0,7),point+Vector2(-5,0)]),Ui.LAVENDER)
 	for f in world.foes.values():
