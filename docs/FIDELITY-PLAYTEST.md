@@ -504,3 +504,69 @@ increase damage taken in this sample; this is not evidence that the route is
 universally dangerous or that the challenge is well balanced for a human.
 Native failed controls verify real harm and forgone bonus when unsafe or
 leaving; human play and harder-route evidence remain next checks.
+
+
+## Full natural authored campaign — current candidate
+
+Runtime revision `941a898119a9934dbc29b78128061be138b64924`, native Godot
+60 Hz, Cloister variant1, ordinary Pilgrim, distinct seed18028 (native
+2816318937), no provider and no debug wave skip. Real earned purchases use
+only the shipped authored attacks and one optional utility. Actual native
+combat resolved all twenty trials and reached terminal victory, exit0 with
+no engine errors. Isolated native config persisted the actual normal realm
+clear, 20 best trials, the winning Pilgrim, relic, optional vigil and only
+the genuinely observed phenomenon (no Hard clear).
+
+| Metric | Actual natural result |
+| --- | ---: |
+| Combat seconds | 1164.85 |
+| Defeats | 393 |
+| Peak occupied slots | 4 |
+| Actual earned choices / options | 8 / 24 |
+| Offerings spent: authored attacks / utility | 66 / 24 |
+| Offerings spent: gifts / body | 166 / 522 |
+| End offerings | 174 |
+| End HP / max HP | 104.264 / 168 |
+| Observed total HP loss | 87.41 |
+| Natural bounded hidden physical consequences | 29 |
+| Native consequence travel | 1115.75px |
+| Shrines / relic / optional vigil | 3 / yes / yes |
+| Max measured headless combat-step p95 | 15.331ms |
+
+Guardian5/10/15/20 actual times were 42.63 / 167.88 / 294.90 / 95.43s and
+actual HP losses 0 / 9.57 / 0 / 62.44 respectively, with active populations
+never exceeding their configured caps. The cautious nearest-target controller
+spent an unacceptably long harmless interval on guardian15 (723/750HP from
+about 80s until 240s, then began doing sustained damage as crowd fell to
+one or two). This is an observed pacing/target-opportunity problem for that
+build and policy; it is not proof every human route stalls. A more deliberate
+close guardian pursuit policy is a pending comparison, not a game rewrite.
+The final boss provided actual prolonged damage pressure and the run won
+without any forced outcome. Performance figure measures only native headless
+combat steps, not rendered frame rate or human fun.
+
+## Portable Windows internal candidate
+
+Runtime revision `941a8981`, built from allow-listed committed game files
+with a separate build-only user-data profile to protect the old install.
+Official matching Godot 4.8 Windows x86-64 release template (embedded full
+engine commit `6b1d9928daae3867beddb1110a99468b4b09cf34`) is retrieved over
+official HTTPS byte ranges; member CRC and size verified, full archive digest
+not recomputed. Exported EXE is byte-identical to that template. Native
+resource inspection passed358 entries with expected game resources and no
+tests/tools/logs/keys/training artifacts, and an actual native clean-profile
+PCK launch passed with the matching Linux engine. Separate paired EXE/PCK
+ZIP has complete game/engine notices, corrected historical scaffold MIT
+notice and asset-specific provenance. ZIP SHA256
+`4d8da427bf59267dedaad959dc0284a03dabedd5f16704e0b4a82026caab7874`.
+The Windows executable itself and current visual output have not yet been
+launched or inspected on Windows. The cloud has no usable graphical display.
+This remains an internal candidate, not an offline-only Steam Playtest or
+published release. Earlier verified Windows install and saves are untouched.
+
+The complete clean committed-source campaign regression subsequently passed
+all **30 native fixtures / 2,958 checks** (including authored compile and
+purchase authority, hidden physical effects, progress migration, all nine
+layouts, optional vigil, old campaign/ecology/encounter mechanics, both UI
+font sizes and feedback). No failure, script error or leak warning was
+observed. These remain native/headless checks, not graphical Windows QA.
