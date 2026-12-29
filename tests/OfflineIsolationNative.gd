@@ -65,7 +65,7 @@ func _run()->void:
 	var book=GameManager.book
 	check(not GameManager.is_offline_practice() and not book.authored_enabled and session.provider_access_allowed(),"live run captures no authored fallback while real transport remains eligible")
 	check(main.shop.prayer.find_child("AuthoredSunshard",true,false)==null and main.shop.prayer.find_child("AuthoredRainBead",true,false)==null,"no authored cards on actual live first altar")
-	check(main.shop.continue_btn.disabled and not GameManager.close_visit(),"no attack blocks both native UI and connected-run visit authority")
+	check(not main.begin_next_trial() and not GameManager.close_visit() and not main.shop.continue_btn.disabled,"no attack blocks trial authority while Leave altar remains available")
 	check(not session.authored_starter() and not session.authored_companion("rain_bead",{}),"session cannot bypass live authored gate")
 	check(not GameManager.select_offline_practice(true),"cannot switch live altar into practice during run")
 	main.shop.close_shop()

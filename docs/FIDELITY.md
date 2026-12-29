@@ -11,12 +11,12 @@ the inherited benchmark-facing loop. No generated model responses are shipped.
 - **Spatial decisions, not only menus.** A safe, walkable interlude after each
   trial sends the pilgrim to an actual altar. During combat, holding a shrine
   for three seconds exposes the player to the crowd. Map clues reward detours.
-  Earned blessings surface first at the altar; choose one of three checked
+  Earned blessings pause the same combat wave immediately; choose one of three checked
   options, then bargain for new prayers if desired.
 - **Four chapters, twenty encounters, four guardians.** Each chapter has
   Opening, Pursuit, MEGAWAVE, Onslaught and Guardian. Real scheduled surges
   replace some ordinary cadence, flank warnings precede native birth markers,
-  the chapter ladder and next encounter are always visible, and altar
+  the chapter ladder and next encounter are compactly signposted; altar
   interludes are deliberate breathers. Hard vigils add an extra surge/pincer
   and earlier/more local specialists rather than blanket HP inflation.
   Ordinary waves stop on their timer,
@@ -53,7 +53,7 @@ boundaries. These are design-token calculations, not a live accessibility audit.
 Realm/mode selection and Pilgrim selection are separate focused pages with
 pinned primary navigation, concise real lock conditions, and no title tagline
 or provider wall. The actual altar explains offline and connected prayer use.
-The altar changes its focus with the live dialogue, offered binding, or earned
+The altar changes its focus with the live dialogue or offered binding; earned
 blessing rather than repeating an explanation on every screen. Market cards
 show true equipped names/triggers and combined buying actions/costs. The
 first vigil teaches movement, local altar interaction, then the first actual
@@ -132,6 +132,6 @@ Keep the generated executable and pack together. Preserve the existing
 normal-game executable, shortcut and saves. For automated tests use an
 isolated profile; for a human smoke-test choose a separate Windows user or
 disposable Godot user-data environment, start without an API key, walk to
-the altar, bind Sunshard, hit an enemy in real combat, earn an upgrade and
+explicit Offline Practice altar, bind Sunshard, hit an enemy in real combat, earn an upgrade and
 choose one of the three blessings before the next trial. Do not replace
 the normal release until that build has been verified graphically.

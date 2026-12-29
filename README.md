@@ -23,14 +23,16 @@ privacy. The [campaign design notes](docs/FIDELITY.md) describe map
 activities, and [native playtest evidence](docs/FIDELITY-PLAYTEST.md) records
 the measured controller outcomes.
 
-Move with WASD or arrows. Walk to the marked altar and press **E**.
-Bind the free authored **Sunshard** to start without an API key, or enable
-Luna to generate a prayer from your own words. Automatic conditions cast
-themselves, **Q** invokes a manual prayer, **1–6** selects a bound slot,
-and **R** switches its mode. Between trials return to the new altar,
-choose one of three earned blessings, and bind further prayers using
-collected offerings. Replacing a full slot requires confirmation. **Esc**
-pauses; you may remap keys and enlarge text under **F2**.
+Move with WASD or arrows. Choose **Begin** for the normal generated-prayer
+campaign; Vesper's first attacking prayer costs zero offerings. All normal
+prayers activate automatically or on their real conditions. At an earned XP
+threshold, pause the same wave for a free three-option blessing. Defeat
+ordinary enemies after the spawn timer ends, or defeat the Guardian. In the
+interlude, approach the next-trial marker; the optional prayer altar and
+separate market appear only when affordable. **Offline Practice** explicitly
+uses curated native authored prayers and makes no live provider calls.
+Six actual equipped icons show each cooldown. **Esc** pauses; Options include
+borderless/windowed display, keyboard, text size, sound and reduced motion.
 
 ## Contributor skills
 
