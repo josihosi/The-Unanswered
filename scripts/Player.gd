@@ -6,6 +6,7 @@ var last_direction := Vector2.RIGHT
 var pointer := Vector2.INF
 var world_target := Vector2.INF
 var defense
+var _visual_step := 0.0
 
 @onready var sprite: Sprite2D            = $Sprite
 @onready var collision: CollisionShape2D = $Collision
@@ -60,6 +61,7 @@ func _sync_stats() -> void:
 	pointer = Vector2.INF
 	world_target = Vector2.INF
 	last_direction = Vector2.RIGHT
+	if is_instance_valid(sprite) and GameManager.fidelity_mode: sprite.position.y=0
 	weapon_cooldowns.clear()
 	for _w in GameManager.player_weapons:
 		weapon_cooldowns.append(0.0)
@@ -84,6 +86,12 @@ func _handle_movement(delta: float) -> void:
 		last_direction = dir
 	velocity = dir * float(GameManager.player_stats["speed"])
 	move_and_collide(velocity * delta)
+	if GameManager.fidelity_mode and sprite:
+		if absf(dir.x)>0.1: sprite.flip_h=dir.x<0
+		if GameManager.reduced_motion or dir.is_zero_approx(): sprite.position.y=0.0
+		else:
+			_visual_step=fmod(_visual_step+delta*10.0,TAU)
+			sprite.position.y=-roundf(absf(sin(_visual_step))*3.0)
 
 func _clamp_to_arena() -> void:
 	global_position.x = clampf(global_position.x, ARENA_MIN.x + HALF.x, ARENA_MAX.x - HALF.x)

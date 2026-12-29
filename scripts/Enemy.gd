@@ -26,6 +26,7 @@ var mat_reward: int = 2
 var damage_timer: float = 0.0
 var is_dying: bool  = false
 var _orig_color := Color.WHITE
+var _visual_step := 0.0
 
 # Boss-поля
 var is_boss: bool       = false
@@ -85,6 +86,7 @@ func setup(p_hp: float, p_speed: float, p_damage: float, p_xp: int, p_mat: int) 
 func setup_boss(p_hp: float, p_speed: float, p_damage: float, p_xp: int, p_mat: int, ability: String) -> void:
 	setup(p_hp, p_speed, p_damage, p_xp, p_mat)
 	is_boss = true
+	if GameManager.fidelity_mode: _update_health_bar()
 	boss_ability = ability
 	add_to_group("bosses")
 	_ability_timer = 2.5
@@ -124,6 +126,7 @@ func advance(delta: float, player: Node2D) -> void:
 		move_and_collide(velocity*delta)
 		_clamp_to_arena()
 		if Arena.contact_order(order): _check_player_contact(delta,player)
+		_visual_pose(delta)
 		return
 	if _dashing:
 		_update_dash(delta)
@@ -136,6 +139,37 @@ func advance(delta: float, player: Node2D) -> void:
 		_check_player_contact(delta, player)
 	if is_boss and not _dashing and targetable():
 		_boss_ai(delta)
+	_visual_pose(delta)
+
+func _visual_pose(delta: float) -> void:
+	if not GameManager.fidelity_mode or not is_instance_valid(sprite): return
+	if absf(velocity.x)>1.0: sprite.flip_h=velocity.x<0
+	if not sprite.visible or GameManager.reduced_motion or immobilized or velocity.length_squared()<1.0:
+		sprite.position.y=0.0
+	else:
+		var cadence:=5.0 if is_boss else (12.0 if silhouette=="light" else 8.0)
+		_visual_step=fmod(_visual_step+delta*cadence,TAU)
+		sprite.position.y=-roundf(absf(sin(_visual_step+float(posmod(serial,4))))* (4.0 if is_boss else 2.0))
+	# Keep the existing collision/scale/illusion behavior untouched; these
+	# floor cues are visual only and use actual boss ability state.
+	if is_boss: queue_redraw()
+
+func _draw() -> void:
+	if not GameManager.fidelity_mode: return
+	var width:=36.0 if is_boss else 15.0
+	draw_set_transform(Vector2(0,width*0.68),0,Vector2(1,0.3))
+	draw_circle(Vector2.ZERO,width,Color("080e19a8"))
+	draw_set_transform(Vector2.ZERO)
+	if is_boss:
+		var warn:=_ability_timer<0.7 or _dashing
+		var color:=Color("ffba6b") if warn else Color("ad7896")
+		draw_arc(Vector2.ZERO,width+7.0,0,TAU,48,color,2,true)
+		if _dashing:
+			var end:=_dash_target-global_position
+			draw_line(Vector2.ZERO,end,Color("ffad6d88"),5,true)
+			draw_arc(end,28.0,0,TAU,32,color,2,true)
+		elif warn:
+			draw_arc(Vector2.ZERO,width+11.0,-PI/2,-PI/2+TAU*(1.0-clampf(_ability_timer/0.7,0,1)),48,color,3,true)
 
 func _seek_player(delta: float, player: Node2D) -> void:
 	velocity = (player.global_position - global_position).normalized() * speed * slow_factor
