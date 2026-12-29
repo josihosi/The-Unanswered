@@ -1,54 +1,100 @@
-# The Unanswered
+# The Unanswered — prayerbound campaign
 
-Survive twenty waves in one arena. Collect the purple crystals and spend your materials
-between waves. The Warden starts with extra health. Red warning rings mark incoming
-enemies. On waves 5, 10, 15 and 20 the boss must fall.
+Choose the realm where you will keep your vigil. Moonwell Cloister is the easier
+opening, Cinder Foundry is a harder trial, and finishing both unlocks Eclipse
+Observatory. Survive twenty encounters; the guardians of waves 5, 10, 15 and
+20 must fall. Defeat a guardian even if its timer runs out. Red warning rings
+mark incoming enemies.
 
-If you enter a boss wave without a weapon, a borrowed pistol is available
-until the wave ends. It starts holstered if your spell has demonstrated damage
-against a lone boss without gunfire. Press Esc to draw or holster it at any time.
-The loan cannot be sold or combined. Defeat the boss even if time runs out.
+## Quick start
+
+1. At the title, choose **Moonwell Cloister** and **Pilgrim** (or Warden for
+   extra health), then select **Begin vigil**.
+2. Walk to the marked golden altar and press **E** nearby. You begin without
+   ordinary weapons. Bind **Sunshard**, the free, clearly labeled authored
+   starter, to play without an API key. Alternatively a configured provider
+   can create your first generated prayer. The game requires at least one
+   independently damaging prayer before entering a trial.
+3. Continue the vigil. Automatic prayers cast when their conditions are met;
+   select slots with **1–6** and press **Q** for a manual invocation. Move,
+   collect purple crystals and survive.
+4. During combat, remain near an available moonwell for three seconds to
+   claim its reward. Earned level-up blessings appear at the next altar.
+   Choose one of three checked improvements, or explicitly skip that credit.
+5. After a wave, walk to the new golden altar and press **E** again.
+   Bargain for new prayers, improve your pilgrim and continue.
+
+The authored starter is real compiled game content, not a model response.
+Creating other prayers from your own words requires a configured provider.
+Six slots run independently. The first generated prayer is free; later
+bindings cost 24, 42, 60 and progressively more crystals. When the slots are
+full, a new prayer needs explicit replacement confirmation. You cannot
+replace the last independent damaging prayer with a utility-only prayer
+if that would leave the loadout unable to attack.
+
+## Map opportunities
+
+- **Moonwell Cloister:** hold two available wells across different chapters to
+  reveal a hidden reliquary. Follow the violet inlay to claim the secret.
+- **Cinder Foundry:** copper lanes display a visible warning band before they
+  become hazardous. Leave the lanes or reach the valve and press **E** to
+  cool them temporarily; the valve has a recharge period.
+- **Eclipse Observatory:** follow the rotating active beacon and complete all
+  three across the vigil to reveal the missing star.
+
+Only one shrine belongs to each five-wave chapter. The map panel shows your
+progress and available goals. Your unlocked realms save locally.
+
+## Start
+
+For a Linux release, extract the whole archive and keep
+`TheUnanswered.pck` beside `TheUnanswered.x86_64`. Open the executable or
+run `./TheUnanswered.x86_64` from the directory. If necessary use
+`chmod +x TheUnanswered.x86_64`. The game uses OpenGL Compatibility.
+A Windows build, when separately exported and verified, runs from its
+own extracted folder with its corresponding pack. Do not mix files from
+different revisions.
+
+For source testing on Windows, use the matching official Godot Standard editor:
+open `project.godot` from the checked-out feature branch, import the project,
+and run its main scene. Use an isolated test user-data directory or separate
+disposable build; leave the normal release/shortcut and player saves untouched.
+The acceptance smoke follows the quick start above without an API key,
+observes an actual damaging combat hit, earns a level and verifies the visible
+three-choice altar UI before continuing with the bound prayer intact.
+Headless fixture checks are not a substitute for graphical Windows review.
+
+## Controls
+
+| Where | Keys | What happens |
+| --- | --- | --- |
+| Title | Tab, Shift+Tab, Enter | Choose a realm and pilgrim, then begin |
+| Title | F2 | Remap controls, enlarge text, mute sound or reduce motion |
+| Arena | WASD or arrows | Move |
+| Arena | E | Interact with a nearby altar, valve, or revealed relic |
+| Arena | Mouse, Q | Aim directional prayers and invoke the selected manual prayer |
+| Arena | 1–6 | Select a bound prayer slot |
+| Arena | R | Switch A/B on the selected two-mode prayer, sharing its own cooldown |
+| Arena | Esc | Pause or resume |
+| Altar | F1, F2, F3, F4 | Prayer slots, pilgrim gifts, relics, prayer |
+| Pray | Ctrl+Enter | Send the current message |
+| Pray | Esc | Cancel a request or replacement confirmation; when idle, go back |
+| Altar | Ctrl+N | Begin the next trial only when a damaging prayer is bound and all earned picks are settled |
+
+## At the moon's altar
+
+Each level grants 5 maximum HP and restores up to 10 HP immediately. You also
+earn a free upgrade choice for the next altar: choose one of three improvements
+(or explicitly skip). An earned blessing opens automatically. Upgrades to the
+pilgrim last for the run, while replacing a prayer removes only its own
+upgrades. Choose a slot to target that prayer, and use **Pray again** after a
+settled visit to bargain for another prayer if you can afford it.
 
 When an area is too crowded for a complete search, the spell indicator
 shows a warning. An automatic cast will retry. For a manual cast, move
 out of the crowd and press your cast key again. A blocked launch costs no
 cooldown. A spell already in flight keeps its original cooldown.
 
-## Start
-
-Extract the whole archive on Linux x86_64. Keep `TheUnanswered.pck` beside
-`TheUnanswered.x86_64`. Open the executable or run `./TheUnanswered.x86_64`
-from the extracted directory. If an archive tool lost the executable bit, restore it
-with `chmod +x TheUnanswered.x86_64`. The game uses OpenGL Compatibility.
-
-## Controls
-
-| Where | Keys | What happens |
-| --- | --- | --- |
-| Title | Tab, Shift+Tab, Enter | Choose a wanderer and begin |
-| Title | F2 | Remap movement or casting, enlarge text, mute sound or reduce motion |
-| Arena | WASD or arrows | Move. Guns fire at the nearest enemy in range |
-| Arena | Mouse, Q | Aim directional spells and invoke an equipped manual spell |
-| Arena | E | Switch A/B on a two-mode spell. Both modes share one cooldown |
-| Arena | Esc | Pause or resume |
-| Shop | F1, F2, F3, F4 | Weapons, training, relics, prayer |
-| Pray | Ctrl+Enter | Send the current message |
-| Pray | Esc | Cancel a request or a replacement confirmation. When idle, go back to the shop |
-| Shop | Ctrl+N | Go to the next wave. Cancel the pending request and forfeit any remaining choices |
-
-## At the moon's altar
-
-Each level grants 5 maximum HP and restores up to 10 HP immediately. You also
-earn one upgrade choice for the next shop. Look for the count on **Pray**.
-Prayer is optional. Pass, keep your spell or accept a new one to spend this
-visit's choices. Without a level you can still bind a spell and make purchases.
-
-Pick one of three improvements or skip that level. If you earned several, the
-next hand reflects your previous choice. Upgrades to your character last for
-the run. Replacing a spell removes its upgrades. Press **Tab** or **Shift+Tab**
-to leave the prayer editor without sending your draft. Select **Keep & upgrade**
-to improve the spell you already have. You can switch tabs to shop between
-picks without redrawing your hand. Combining identical weapon tiers can free a slot.
 
 A helper can gain another shot, your sword can swing in a wider arc, and a
 returning bolt can fly farther before turning back. One choice pays for the
@@ -68,10 +114,7 @@ motion. An upgrade to a spell with alternating looks applies to every look.
 On a spell with different modes, check the letter. The panel shows the last
 choice once you've spent your credits.
 
-Fire rate affects ordinary guns. The card previews the gap between volleys
-with a target in range, in ticks at 60 per second. If the gap stays the same,
-the bonus can still help with a later purchase, merge or another rate bonus.
-Spell cooldown has its own card. Automatic healing respects the same rolling
+Each prayer has its own cooldown and upgrade options. Automatic healing respects the same rolling
 limit after an upgrade. For a spell that only heals automatically, the game
 checks when each dose actually lands. It leaves out a shorter cooldown if
 you would fall behind on healing during its sustained injury test.
@@ -86,7 +129,7 @@ own answer or select **Suggest a reply**. You can edit that suggestion before
 pressing **Send**. Your draft stays available while you switch shop tabs.
 
 You can specify details that change the fight. Tell Luna whether a spell
-should start when you lose health or when a normal weapon hurts an enemy.
+should start when you lose health or when another independently cast prayer actually harms an enemy.
 For a chain, say if the next effect should hit the same enemy or a different
 one. A helper can deliver an attack itself, send it with a projectile, or
 keep a copy. You can ask for a visual cue when the effect actually lands.
@@ -200,7 +243,7 @@ up to three ordinary foes toward its source. A line between two posts can
 stun or shove enemies that cross it. You can still walk through it.
 Poison and burning deal damage over time. Panic makes a foe change direction repeatedly.
 Charm temporarily recruits one living enemy per application for up to one
-six-damage attack against another ordinary foe. Your weapons skip allies until
+six-damage attack against another ordinary foe. Your prayers skip allies until
 they turn back. Bosses resist all three effects. Spreading a spell across
 more targets or copies shortens these effects. Check **Details** for the
 duration of each one. Shrinking halves an ordinary enemy's size and speed
@@ -226,12 +269,12 @@ the change and press **Send**. Use **Earlier** and **Latest** to compare.
 Choose **Accept spell** to equip one. Use **Options** to begin a new prayer,
 reshape an equipped spell or go offline. Replacing a spell needs a second
 confirmation and removes its spell-specific upgrades.
-A run has one spell slot. A new run starts empty. Watch the trigger and cooldown
+A run has six independently executing prayer slots. A new run starts empty; bind the free authored Sunshard or create a prayer at the first altar. Watch the trigger and cooldown
 in the arena. Some casts are automatic or require taking a hit.
 
 ## Connection and privacy
 
-Offline play includes all twenty waves, purchases and free upgrades. A bound spell
+Offline play includes all three realms subject to normal unlocks, twenty waves, purchases, the free authored Sunshard and checked free upgrades. A bound prayer
 keeps working for the rest of the run if the connection drops. Making a new one or
 reshaping it needs OpenAI GPT-6 Luna. The game contains no key, model weights,
 recorded answers or offline text generator.
