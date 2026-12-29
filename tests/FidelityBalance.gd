@@ -23,6 +23,7 @@ func _run()->void:
 	add_child(objects)
 	GameManager.fidelity_mode=true
 	GameManager.reset()
+	GameManager.selected_map="cloister"
 	GameManager.wave=15
 	GameManager.begin_fight()
 	var player=preload("res://scripts/Player.gd").new()
@@ -43,15 +44,15 @@ func _run()->void:
 	player.take_damage(20.0)
 	check(is_equal_approx(GameManager.player_stats.hp,88.6),"legacy armor retains one HP floor")
 	GameManager.fidelity_mode=true
-	check(GameManager.guardian_reserved and GameManager.campaign_spawn_room()==54,"guardian slot reserved before warning or birth")
-	for i in 54: _enemy()
-	check(GameManager.enemies.size()==54 and GameManager.campaign_spawn_room()==0,"54 ordinary live enemies fills reserved arena")
+	check(GameManager.guardian_reserved and GameManager.campaign_spawn_room()==25,"guardian slot reserved before warning or birth")
+	for i in 25: _enemy()
+	check(GameManager.enemies.size()==25 and GameManager.campaign_spawn_room()==0,"25 ordinary live enemies fills Cloister reserved arena")
 	var rejected=_enemy()
 	check(rejected.serial==0 and rejected.is_queued_for_deletion(),"actual late ordinary birth refused")
 	var guardian=_enemy(true)
-	check(guardian.serial>0 and GameManager.enemies.size()==55 and not GameManager.guardian_reserved,"guardian consumes reserved slot at actual birth")
+	check(guardian.serial>0 and GameManager.enemies.size()==26 and not GameManager.guardian_reserved,"guardian consumes reserved slot at actual birth")
 	guardian._boss_summon()
-	check(_summoned().is_empty() and GameManager.enemies.size()==55,"guardian summons obey global live cap")
+	check(_summoned().is_empty() and GameManager.enemies.size()==26,"guardian summons obey global live cap")
 	# Remove ordinary enemies from actual registry to permit normal summon tests.
 	for e in GameManager.enemies.values():
 		if e!=guardian:
@@ -89,4 +90,36 @@ func _run()->void:
 	GameManager.fidelity_mode=true
 	GameManager.begin_fight()
 	check(not GameManager.guardian_overtime and GameManager.guardian_reserved,"new guardian wave clears overtime and reserves its slot")
+	# Native enrollment in each map and the unmodified normal-wave ceiling.
+	for map_id in ["cloister","foundry","observatory"]:
+		GameManager.selected_map=map_id
+		GameManager.wave=10
+		GameManager.begin_fight()
+		var cap:int={"cloister":26,"foundry":32,"observatory":38}[map_id]
+		check(GameManager.campaign_enemy_cap()==cap and GameManager.campaign_spawn_room()==cap-1,map_id+" guardian cap and reservation")
+		for i in cap-1: _enemy()
+		var overflow=_enemy()
+		var boss=_enemy(true)
+		check(overflow.serial==0 and boss.serial>0 and GameManager.enemies.size()==cap,map_id+" actual guardian enrollment cap")
+		for e in GameManager.enemies.values(): e.queue_free()
+		GameManager.wave=9
+		GameManager.begin_fight()
+		check(GameManager.campaign_enemy_cap()==55 and GameManager.campaign_spawn_room()==55,map_id+" ordinary waves retain 55 ceiling")
+		for i in 55: _enemy()
+		check(GameManager.enemies.size()==55 and _enemy().serial==0,map_id+" ordinary actual enrollment 55")
+		for e in GameManager.enemies.values(): e.queue_free()
+	GameManager.selected_map="foundry"
+	GameManager.wave=15
+	GameManager.begin_fight()
+	var clock=preload("res://scripts/WaveManager.gd").new()
+	var normal_interval:float=GameManager.get_spawn_interval()*60.0
+	check(clock._interval()==ceili(normal_interval*1.15) and clock._campaign_reinforcement_batch()==2,"guardian pre-warning cadence and batch")
+	clock._boss_spawned=true
+	check(clock._interval()==ceili(normal_interval*2.2) and clock._campaign_reinforcement_batch()==1,"guardian post-warning cadence and batch")
+	check(clock._can_ordinary_birth(),"ordinary birth during live guardian trial permitted below cap")
+	clock.overtime=true
+	check(clock._campaign_reinforcement_batch()==0 and not clock._can_ordinary_birth(),"pending ordinary births refused in overtime")
+	GameManager.fidelity_mode=false
+	check(clock._can_ordinary_birth(),"legacy overtime spawn behavior unchanged")
+	clock.free()
 	get_tree().quit(1 if failures else 0)

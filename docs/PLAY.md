@@ -3,8 +3,10 @@
 Choose the realm where you will keep your vigil. Moonwell Cloister is the easier
 opening, Cinder Foundry is a harder trial, and finishing both unlocks Eclipse
 Observatory. Survive twenty encounters; the guardians of waves 5, 10, 15 and
-20 must fall. Defeat a guardian even if its timer runs out. Red warning rings
-mark incoming enemies.
+20 must fall. Defeat a guardian even if its timer runs out. Its warning opens
+a thinner reinforcement phase; follow the hollow double diamond on the map
+to keep the guardian within prayer range. Red warning rings mark incoming
+enemies, and ordinary reinforcements stop when a guardian enters overtime.
 
 ## Quick start
 

@@ -295,9 +295,13 @@ const CAMPAIGN_ENEMY_CAP := 55
 var guardian_reserved := false
 var guardian_overtime := false
 
+func campaign_enemy_cap() -> int:
+	if not fidelity_mode or wave not in [5,10,15,20]: return CAMPAIGN_ENEMY_CAP
+	return int({"cloister":26,"foundry":32,"observatory":38}.get(selected_map,26))
+
 func campaign_spawn_room(boss:=false) -> int:
 	if not fidelity_mode: return 2147483647
-	return maxi(0,CAMPAIGN_ENEMY_CAP-enemies.size()-int(guardian_reserved and not boss))
+	return maxi(0,campaign_enemy_cap()-enemies.size()-int(guardian_reserved and not boss))
 
 func campaign_summon_room() -> int:
 	if not fidelity_mode: return 3

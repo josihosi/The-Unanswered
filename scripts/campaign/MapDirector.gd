@@ -282,7 +282,7 @@ func _refresh() -> void:
 		elif not secret_revealed and chapter() not in valve_chapters: msg="Wait for red warning to earn seal · "+Ui.action("interact_world")+" cool now"
 		else: msg=Ui.action("interact_world")+" · Quench furnace"
 	elif msg.is_empty():
-		if is_instance_valid(boss): msg="Follow the hollow diamond; keep guardian in prayer range"
+		if is_instance_valid(boss): msg="Reinforcements thin · follow the hollow diamond"
 		elif secret_revealed and not secret_claimed: msg="Find the violet relic inlay"
 		elif captured.size()==3: msg="All shrines consecrated"
 		elif floori(float(maxi(0,GameManager.wave-1))/5.0) in captured_chapters: msg="Next shrine opens next chapter"

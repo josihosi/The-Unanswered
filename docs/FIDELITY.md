@@ -16,7 +16,11 @@ the inherited benchmark-facing loop. No generated model responses are shipped.
 - **Twenty encounters, four guardians.** Shorter openings and deliberate
   variations in crowd composition. Ordinary waves stop on their timer,
   guardian waves on defeating their guardian. No endless fresh enemy
-  spawns after guardian overtime. Shared runtime keeps real contacts and
+  spawns after guardian overtime. Guardian trials use smaller realm-specific
+  live budgets (26/32/38 including the guardian and its echoes, rather than
+  55 survival enemies); once the guardian warning appears, reinforcement
+  batches slow to one at a time to create a readable targeting opportunity.
+  Shared runtime keeps real contacts and
   the deterministic compiler; no fabricated provider replies.
 
 | Realm | Distinct encounter and activity | Progression |

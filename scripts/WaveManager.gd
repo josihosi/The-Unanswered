@@ -100,9 +100,22 @@ func _schedule(kind: String, delay: int, data := {}) -> void:
 		"run": GameManager.run_id, "generation": _wave_id, "data": data})
 
 func _interval() -> int:
-	if GameManager.fidelity_mode: return ceili(GameManager.get_spawn_interval()*60.0)
+	if GameManager.fidelity_mode:
+		var factor:=1.0
+		if GameManager.wave in BOSS_WAVES: factor=2.2 if _boss_spawned else 1.15
+		return ceili(GameManager.get_spawn_interval()*60.0*factor)
 	# The inherited cadence is 1.20 - 0.04 seconds per wave, minimum 0.30.
 	return ceili(maxi(30, 120 - GameManager.wave * 4) * 60 / 100.0)
+
+func _campaign_reinforcement_batch() -> int:
+	if overtime: return 0
+	var batch:=1+floori(GameManager.wave/7.0)
+	if GameManager.wave%5==3: batch+=1
+	if GameManager.wave in BOSS_WAVES: return 1 if _boss_spawned else mini(batch,2)
+	return batch
+
+func _can_ordinary_birth() -> bool:
+	return not GameManager.fidelity_mode or (not overtime and GameManager.campaign_spawn_room()>0)
 
 func start_wave(rect: Rect2) -> void:
 	assert(Engine.physics_ticks_per_second == 60)
@@ -229,8 +242,7 @@ func _deliver() -> void:
 					_schedule("spawn", _interval())
 				elif not overtime and age+51<timeout_tick:
 					var pending: int=deadlines.filter(func(d):return d.kind=="birth" and not d.data.boss).size()
-					var batch := 1+floori(GameManager.wave/7.0)
-					if GameManager.wave%5==3: batch+=1
+					var batch := _campaign_reinforcement_batch()
 					for i in mini(batch,maxi(0,GameManager.campaign_spawn_room()-pending)):
 						_prepare_spawn()
 					_schedule("spawn",_interval())
@@ -238,7 +250,7 @@ func _deliver() -> void:
 			"birth":
 				item.data.indicator.queue_free()
 				if item.data.boss: _spawn_boss(item.data.pos, item.data.type)
-				elif not GameManager.fidelity_mode or GameManager.campaign_spawn_room()>0: _do_spawn(item.data.pos, item.data.type)
+				elif _can_ordinary_birth(): _do_spawn(item.data.pos, item.data.type)
 
 func _prepare_spawn(boss := false) -> void:
 	if boss and _boss_spawned: return
@@ -252,6 +264,11 @@ func _prepare_spawn(boss := false) -> void:
 	var t: Dictionary
 	if boss:
 		_boss_spawned = true
+		# A warning starts the quieter guardian phase immediately, rather
+		# than letting an already queued fast-cadence spawn slip through.
+		if GameManager.fidelity_mode:
+			for item in deadlines:
+				if item.kind=="spawn": item.due=maxi(item.due,age+_interval())
 		warning.radius = 60.0
 		t = _find_boss_def(GameManager.wave)
 	else:
