@@ -36,6 +36,10 @@ var interlude_ticks := 0
 var shop_ticks := 0
 var controller_ticks := 0
 var result := ""
+var starter_only := false
+var peak_slots := 0
+var binding_spend := 0
+var body_spend := 0
 
 func _ready() -> void:
 	_run.call_deferred()
@@ -96,6 +100,7 @@ func _run() -> void:
 	map_id=_arg("map",map_id)
 	role_id=_arg("role",role_id)
 	run_seed=int(_arg("seed",str(run_seed)))
+	starter_only="--starter-only" in OS.get_cmdline_user_args()
 	seed(run_seed)
 	main=load("res://scenes/Main.tscn").instantiate()
 	get_tree().root.add_child(main)
@@ -114,12 +119,12 @@ func _run() -> void:
 		return
 	# Replace the adapter before any prayer, with an inert disabled adapter.
 	main.shop.prayer.session.configure(Adapter.new())
-	_fixture_prayers()
+	if not starter_only: _fixture_prayers()
 	map_button.pressed.emit()
 	role_button.pressed.emit()
 	seed(run_seed)
 	main.title_screen.get_node("Panel/VBox/StartBtn").pressed.emit()
-	_emit("begin",{"native_seed":GameManager.run_seed,"provider":"disabled offline","max_hp":GameManager.player_stats.max_hp})
+	_emit("begin",{"native_seed":GameManager.run_seed,"provider":"disabled offline","starter_only":starter_only,"max_hp":GameManager.player_stats.max_hp})
 	while true:
 		await get_tree().physics_frame
 		controller_ticks+=1
@@ -221,6 +226,7 @@ func _shop() -> void:
 		var edit:=100+next_authored
 		var offer:Dictionary=book.issue(candidate.spell,edit,candidate.report)
 		if not offer.is_empty() and book.bind_slot(offer.id,edit,false,GameManager.player_stats):
+			binding_spend+=cost
 			_emit("authored_binding",{"after_wave":GameManager.wave,"name":candidate.name,"price":cost,"wallet_before":wallet,"wallet_after":GameManager.player_stats.materials,"slots":book.all_spells().size(),"source":"offline production-authority receipt; not model or UI offer replay"})
 			session._upgrades()
 		else:
@@ -238,11 +244,12 @@ func _shop() -> void:
 		for def in GameManager.BODY_UPGRADES:
 			if def.id!=preferred: continue
 			var cost:int=main.shop._price(def)
-			var reserve:int=book.binding_price() if not book.needs_replacement() else 0
+			var reserve:int=book.binding_price() if not starter_only and not book.needs_replacement() else 0
 			if GameManager.player_stats.materials>=cost+reserve and GameManager.get_body_upgrade_level(preferred)<def.max_level:
 				var previous:int=GameManager.player_stats.materials
 				main.shop._transaction("train",def,-1,main.shop._generation)
 				if previous>GameManager.player_stats.materials:
+					body_spend+=previous-GameManager.player_stats.materials
 					_emit("body_purchase",{"after_wave":GameManager.wave,"id":preferred,"price":previous-GameManager.player_stats.materials})
 			break
 	if not main.shop.continue_btn.disabled:
@@ -250,6 +257,7 @@ func _shop() -> void:
 
 func _begin_wave() -> void:
 	var n:int=GameManager.book.all_spells().size()
+	peak_slots=maxi(peak_slots,n)
 	seen.clear()
 	slot_casts.resize(n)
 	slot_damage.resize(n)
@@ -379,7 +387,7 @@ func _fight_move() -> void:
 func _finish(outcome:String, code:int) -> void:
 	_stop_movement()
 	var stats:Dictionary=GameManager.player_stats
-	_emit("result",{"outcome":outcome,"wave_reached":GameManager.wave,"kills":stats.get("total_kills",0),"hp":stats.get("hp",0),"currency":stats.get("materials",0),"slots":GameManager.book.all_spells().size(),"blessings_picked":total_choices,"choice_options_seen":total_options,"altar_count":altar_count,"valve_count":valve_count,"shrines":last_capture,"secret_claimed":last_secret,"wall_seconds":float(Time.get_ticks_msec()-started)/1000.0})
+	_emit("result",{"outcome":outcome,"wave_reached":GameManager.wave,"kills":stats.get("total_kills",0),"hp":stats.get("hp",0),"currency":stats.get("materials",0),"peak_slots":peak_slots,"binding_spend":binding_spend,"body_spend":body_spend,"starter_only":starter_only,"blessings_picked":total_choices,"choice_options_seen":total_options,"altar_count":altar_count,"valve_count":valve_count,"shrines":last_capture,"secret_claimed":last_secret,"wall_seconds":float(Time.get_ticks_msec()-started)/1000.0})
 	if is_instance_valid(main):
 		main.queue_free()
 		await get_tree().process_frame
