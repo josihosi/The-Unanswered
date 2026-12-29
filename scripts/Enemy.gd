@@ -228,6 +228,7 @@ func take_hit(dmg: float, spell := false, packet := 0, source := 0, credit := "g
 	GameManager.player_stats["total_damage"] += applied
 	_update_health_bar()
 	_show_damage_number(applied, spell)
+	if GameManager.fidelity_mode and spell:AudioBus.play_feedback("enemy_hit",5)
 	var ls := float(GameManager.player_stats["lifesteal"])
 	if not spell and ls > 0.0:
 		var player := get_tree().get_first_node_in_group("player")

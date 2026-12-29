@@ -38,4 +38,5 @@ run RealmEnemiesTest res://tests/RealmEnemiesTest.tscn -- --fidelity-test
 run EncounterPacing res://tests/EncounterPacing.tscn -- --fidelity-test
 run EncounterDirector res://tests/EncounterDirector.tscn -- --fidelity-test
 run FidelityLayout res://tests/FidelityLayout.tscn -- --fidelity-test
+run FidelityPresentation res://tests/FidelityPresentation.tscn -- --fidelity-test
 echo "PASS all fidelity fixtures"

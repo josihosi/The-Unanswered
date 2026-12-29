@@ -24,6 +24,7 @@ func claim() -> bool:
 	claimed = true
 	GameManager.forget_material(serial,self)
 	GameManager.player_stats["materials"] += 1
+	if GameManager.fidelity_mode:AudioBus.play_feedback("chime",8)
 	queue_free()
 	return true
 

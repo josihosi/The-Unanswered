@@ -126,6 +126,7 @@ static func action(id: String) -> String:
 	return e.as_text()
 
 static func trigger(id: String) -> String:
+	if GameManager.fidelity_mode and id=="weapon_hit":return lang("After another prayer hits","При попадании другой молитвы")
 	return word(id) % action("cast_spell") if id=="invoke" else word(id)
 
 static func connection(adapter) -> String:

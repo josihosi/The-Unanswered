@@ -48,6 +48,11 @@ var guardian_label: Label
 var star_label: Label
 var minimap: Control
 var _large_layout:=false
+var _tutorial:=false
+var _first_hit_wave:=-1
+var _first_hit_until:=0.0
+var _first_pick_wave:=-1
+var _first_pick_until:=0.0
 
 class MiniMap extends Control:
 	var director
@@ -135,6 +140,11 @@ func start_run() -> void:
 	status_until=0.0
 	valve_ready_at=0.0
 	valve_chapters.clear()
+	_tutorial=GameManager.completed_maps.is_empty()
+	_first_hit_wave=-1
+	_first_hit_until=0.0
+	_first_pick_wave=-1
+	_first_pick_until=0.0
 	interlude()
 	show()
 	panel.show()
@@ -215,6 +225,15 @@ func tick(delta: float) -> void:
 		return
 	if GameManager.game_state!="fight": return
 	clock+=delta
+	# First-vigil guidance follows actual paid prayer damage and actual earned
+	# XP credits. No invented accomplishments or special tutorial rewards.
+	if _tutorial:
+		if _first_hit_wave<0 and float(GameManager.player_stats.total_damage)>0:
+			_first_hit_wave=GameManager.wave
+			_first_hit_until=clock+6.0
+		if _first_pick_wave<0 and GameManager.book.pending()>0:
+			_first_pick_wave=GameManager.wave
+			_first_pick_until=clock+6.0
 	suppression=maxf(0,suppression-delta)
 	heat_cooldown=maxf(0,heat_cooldown-delta)
 	if map.id=="observatory" and clock-last_shift>=11.0:
@@ -322,6 +341,8 @@ func _refresh() -> void:
 	var msg:=status if clock<status_until else ""
 	if GameManager.game_state=="interlude":
 		msg=Ui.action("interact_world")+" · Open altar" if p.distance_to(altar)<=INTERACT_RADIUS else "Follow gold arrow · altar %d away"%ceili(p.distance_to(altar))
+		if _tutorial and GameManager.wave==0 and p.distance_to(altar)>INTERACT_RADIUS:
+			msg="%s/%s/%s/%s · follow gold arrow"%[Ui.action("move_up"),Ui.action("move_left"),Ui.action("move_down"),Ui.action("move_right")]
 	elif map.id=="foundry" and p.distance_to(map.valve)<=INTERACT_RADIUS and can_earn_valve_credit():
 		msg=Ui.action("interact_world")+" · Red quench now! Step off hot lane."
 	elif map.id=="foundry" and fmod(clock,9.0)>=4.8 and suppression<=0 and absf(absf(p.x)-235)<65:
@@ -335,7 +356,11 @@ func _refresh() -> void:
 		elif not secret_revealed and chapter() not in valve_chapters: msg="Wait for red warning to earn seal · "+Ui.action("interact_world")+" cool now"
 		else: msg=Ui.action("interact_world")+" · Quench furnace"
 	elif msg.is_empty():
-		if is_instance_valid(boss): msg="Reinforcements thin · follow the hollow diamond"
+		if _tutorial and _first_pick_wave==GameManager.wave and clock<_first_pick_until:msg="Blessing earned · choose at the next altar"
+		elif _tutorial and _first_hit_wave==GameManager.wave and clock<_first_hit_until:msg="Prayer hit · collect offering crystals"
+		elif _tutorial and _first_hit_wave<0 and GameManager.wave==1 and GameManager.book.equipped!=null:
+			msg="Move · "+Ui.trigger(GameManager.book.equipped.data.trigger)
+		elif is_instance_valid(boss): msg="Reinforcements thin · follow the hollow diamond"
 		elif secret_revealed and not secret_claimed: msg="Find the violet relic inlay"
 		elif captured.size()==3: msg="All shrines consecrated"
 		elif floori(float(maxi(0,GameManager.wave-1))/5.0) in captured_chapters: msg="Next shrine opens next chapter"

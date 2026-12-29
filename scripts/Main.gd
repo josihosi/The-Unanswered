@@ -93,7 +93,7 @@ func _toggle_pause() -> void:
 		if director!=null:
 			var note:Label=pause_screen.find_child("CampaignSummary",true,false)
 			if note!=null:
-				note.text="%s · %s · Trial %d / 20 · %s\n%s"%[director.map.name,"Hard" if GameManager.is_hard_mode() else "Normal",GameManager.wave,GameManager.Campaign.phase(GameManager.wave),director.hint.text]
+				note.text="%s · %s · %d/20 · %s\n%s"%[director.map.name,"Hard" if GameManager.is_hard_mode() else "Normal",GameManager.wave,GameManager.Campaign.phase(GameManager.wave),director.hint.text]
 		pause_screen.get_node("Panel/VBox/ResumeBtn").grab_focus()
 	else: get_viewport().gui_release_focus()
 
@@ -211,7 +211,14 @@ func _result_summary(screen: CanvasLayer, slots: int) -> void:
 	var note:Label=screen.find_child("CampaignSummary",true,false)
 	if note==null: return
 	var pilgrim:=GameManager.get_selected_character()
-	note.text="%s · %s · %s\n%d/3 shrines consecrated · %s · %d prayers bound"%[director.map.name,pilgrim.name,"Hard" if GameManager.is_hard_mode() else "Normal",director.captured.size(),"Hidden relic discovered" if director.secret_claimed else "Hidden relic undiscovered",slots]
+	note.text="%s · %s · %s"%[director.map.name,"Hard" if GameManager.is_hard_mode() else "Normal",pilgrim.name]
+	var stats:GridContainer=screen.get_node("Panel/VBox/Stats")
+	var values:={"Trials":"%d/20"%maxi(0,GameManager.wave-int(GameManager.game_state!="win")),
+		"Kills":str(GameManager.player_stats.total_kills),"Dmg":str(int(GameManager.player_stats.total_damage)),
+		"Mats":str(GameManager.player_stats.materials),"Lvl":str(GameManager.player_stats.level),
+		"Prayers":"%d/6"%slots,"Shrines":"%d/3"%director.captured.size(),"Secret":"Found" if director.secret_claimed else "Not found"}
+	for key in values:
+		if stats.has_node(key+"Val"):stats.get_node(key+"Val").text=values[key]
 
 func _on_player_died() -> void:
 	var slots: int=GameManager.book.all_spells().size() if director!=null else 0
@@ -236,11 +243,10 @@ func _show_win() -> void:
 		return
 	if director!=null:
 		var recorded:=GameManager.complete_map()
-		var subtitle:String=("Hard vigil mastered. " if GameManager.is_hard_mode() else "The realm is consecrated. ")+GameManager.last_unlock
-		if not recorded: subtitle="Victory progress could not be recorded."
-		elif GameManager.last_unlock.is_empty():
-			subtitle+="%d of 3 realms cleared on %s."%[GameManager.hard_completed_maps.size() if GameManager.is_hard_mode() else GameManager.completed_maps.size(),"Hard" if GameManager.is_hard_mode() else "Normal"]
-		win_screen.get_node("Panel/VBox/Sub").text=subtitle
+		win_screen.get_node("Panel/VBox/Title").text="Hard vigil mastered" if GameManager.is_hard_mode() else "Realm consecrated"
+		var reward:Label=win_screen.get_node("Panel/VBox/Sub")
+		reward.text=GameManager.last_unlock if recorded else "Victory progress could not be recorded."
+		reward.visible=reward.text!=""
 		_result_summary(win_screen,slots)
 	win_screen.get_node("Panel/VBox/Stats/KillsVal").text = str(GameManager.player_stats["total_kills"])
 	win_screen.get_node("Panel/VBox/Stats/DmgVal").text   = str(int(GameManager.player_stats["total_damage"]))

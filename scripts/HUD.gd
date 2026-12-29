@@ -19,6 +19,9 @@ var cooldown: Label
 var meter: ProgressBar
 var reserve: Label
 var _last_prayer_slot := -1
+var _feedback_run:=-1
+var _previous_offerings:=0
+var _gain_until:=0
 
 func _ready() -> void:
 	ribbon = PanelContainer.new()
@@ -124,10 +127,20 @@ func update_hud(time_left: float) -> void:
 	if GameManager.book.pending()>0: level_label.text += "  +"+str(GameManager.book.pending())
 	level_label.tooltip_text = Ui.lang("Level picks at the next shop · %d","Выборов в следующем магазине · %d")%GameManager.book.pending()
 	mats_label.text = (Ui.lang("%d offerings","Подношения  %d") if GameManager.fidelity_mode else Ui.word("wallet")) % int(s.materials)
+	if GameManager.fidelity_mode:
+		var offerings:int=s.materials
+		if _feedback_run!=GameManager.run_id:
+			_feedback_run=GameManager.run_id
+			_previous_offerings=offerings
+			_gain_until=0
+		if offerings>_previous_offerings and GameManager.game_state=="fight":_gain_until=Time.get_ticks_msec()+500
+		_previous_offerings=offerings
+		mats_label.add_theme_color_override("font_color",Ui.MINT if not GameManager.reduced_motion and GameManager.game_state=="fight" and Time.get_ticks_msec()<_gain_until else Ui.GOLD)
+		level_label.add_theme_color_override("font_color",Ui.MINT if GameManager.book.pending()>0 else Ui.PALE)
 	wave_label.text = Ui.word("wave") % GameManager.wave
 	timer_label.text = "%02d:%02d" % [floori(ceili(time_left)/60.0),ceili(time_left)%60]
 	if GameManager.fidelity_mode and GameManager.game_state=="interlude":
-		wave_label.text="Before the vigil" if GameManager.wave==0 else "Trial %02d cleared"%GameManager.wave
+		wave_label.text="Before the vigil" if GameManager.wave==0 else ("Guardian fallen · %02d/20"%GameManager.wave if GameManager.wave%5==0 else "Trial %02d cleared"%GameManager.wave)
 		timer_label.text="ALTAR"
 		reserve.hide()
 		corner.hide()

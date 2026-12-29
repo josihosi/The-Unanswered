@@ -425,7 +425,7 @@ func _overlays() -> void:
 		var p: PanelContainer = screen.get_node("Panel")
 		var v: VBoxContainer = p.get_node("VBox")
 		Ui.surface(p,Color(Ui.BG,0.9),32)
-		v.add_theme_constant_override("separation",18)
+		v.add_theme_constant_override("separation",12 if game.fidelity_mode else 18)
 		var pause: bool = screen==host.pause_screen
 		var win: bool = screen==host.win_screen
 		v.get_node("Title").text = Ui.word("pause" if pause else ("won" if win else "loss"))
@@ -440,25 +440,48 @@ func _overlays() -> void:
 				note.name="CampaignSummary"
 				note.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 				v.move_child(note,b.get_index())
-			Ui.typeface(note,17,Ui.MUTED,true)
+			Ui.typeface(note,16,Ui.MUTED,true)
+			v.move_child(note,1)
 		Ui.decor(b,"gold",20)
 		b.custom_minimum_size.x = 320
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		if pause:
+			v.get_node("Hint").visible=not game.fidelity_mode
 			v.get_node("Hint").text = "Esc    "+Ui.word("resume")
+			b.tooltip_text="Esc"
 			Ui.typeface(v.get_node("Hint"),16,Ui.MUTED)
 			continue
 		if win:
-			v.get_node("Sub").text = Ui.word("victory")
-			Ui.typeface(v.get_node("Sub"),20,Ui.MINT)
-		else: Ui.typeface(v.get_node("WaveLabel"),20,Ui.MINT)
+			var unlock:Label=v.get_node("Sub")
+			unlock.text = Ui.word("victory") if not game.fidelity_mode else ""
+			unlock.visible=not game.fidelity_mode
+			Ui.typeface(unlock,16 if game.fidelity_mode else 20,Ui.MINT,true)
+			if game.fidelity_mode:v.move_child(unlock,b.get_index()-1)
+		else:
+			v.get_node("WaveLabel").visible=not game.fidelity_mode
+			Ui.typeface(v.get_node("WaveLabel"),20,Ui.MINT)
 		var stats: GridContainer = v.get_node("Stats")
 		stats.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		stats.add_theme_constant_override("h_separation",90)
-		for key in ["Kills","Dmg","Mats","Lvl"]:
+		stats.add_theme_constant_override("h_separation",64 if game.fidelity_mode else 90)
+		stats.add_theme_constant_override("v_separation",4)
+		var keys:=["Kills","Dmg","Mats","Lvl"]
+		var captions:={"Kills":Ui.word("kills"),"Dmg":Ui.word("damage"),"Mats":Ui.word("materials"),"Lvl":Ui.word("level")}
+		if game.fidelity_mode:
+			keys=["Trials","Kills","Dmg","Mats","Lvl","Prayers","Shrines","Secret"]
+			captions.merge({"Trials":"Trials cleared","Mats":"Offerings left","Prayers":"Prayers bound","Shrines":"Shrines","Secret":"Hidden relic"},true)
+			for i in keys.size():
+				var key:String=keys[i]
+				if not stats.has_node(key+"Lbl"):
+					var caption:=Ui.label(stats,"",16,Ui.MUTED)
+					caption.name=key+"Lbl"
+					var value:=Ui.label(stats,"",16,Ui.PALE)
+					value.name=key+"Val"
+				stats.move_child(stats.get_node(key+"Lbl"),i*2)
+				stats.move_child(stats.get_node(key+"Val"),i*2+1)
+		for key in keys:
 			if not stats.has_node(key+"Lbl"): continue
-			stats.get_node(key+"Lbl").text = Ui.lang("Offerings","Подношения") if game.fidelity_mode and key=="Mats" else Ui.word({"Kills":"kills","Dmg":"damage","Mats":"materials","Lvl":"level"}[key])
-			Ui.typeface(stats.get_node(key+"Lbl"),18,Ui.MUTED)
+			stats.get_node(key+"Lbl").text = captions[key]
+			Ui.typeface(stats.get_node(key+"Lbl"),16 if game.fidelity_mode else 18,Ui.MUTED)
 			Ui.typeface(stats.get_node(key+"Val"),18,Ui.PALE)
 
 func _language() -> void:

@@ -53,6 +53,15 @@ boundaries. These are design-token calculations, not a live accessibility audit.
 Realm/mode selection and Pilgrim selection are separate focused pages with
 pinned primary navigation, concise real lock conditions, and no title tagline
 or provider wall. The actual altar explains offline and connected prayer use.
+The altar changes its focus with the live dialogue, offered binding, or earned
+blessing rather than repeating an explanation on every screen. Market cards
+show true equipped names/triggers and combined buying actions/costs. The
+first vigil teaches movement, local altar interaction, then the first actual
+paid prayer hit and earned blessing through contextual gameplay messages.
+Only real positive spell hits and successful material claims generate the
+throttled existing hit/chime cues; reduced motion avoids the HUD color pulse.
+Pause and result use one actionable primary and real per-run stats, with
+separate earned-reward notice only when a realm completion unlocks something.
 
 ## Controls
 - WASD (or remap): movement

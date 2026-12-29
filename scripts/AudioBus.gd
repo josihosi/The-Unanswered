@@ -13,6 +13,8 @@ const SFX_IDS := [
 var _streams: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
 var _next_player: int = 0
+var _feedback_run:=-1
+var _feedback_ticks:={}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -33,6 +35,18 @@ func play(id: String) -> void:
 	_next_player = (_next_player + 1) % POOL_SIZE
 	p.stream = _streams[id]
 	p.play()
+
+# Only actual committed campaign feedback, limited by the native tick clock
+# so several simultaneous hits or pickups cannot drown out a guardian cue.
+func play_feedback(id:String,spacing:int)->void:
+	if not GameManager.fidelity_mode:return
+	if _feedback_run!=GameManager.run_id:
+		_feedback_run=GameManager.run_id
+		_feedback_ticks.clear()
+	var tick:int=GameManager.active_tick
+	if tick-int(_feedback_ticks.get(id,-10000))<spacing:return
+	_feedback_ticks[id]=tick
+	play(id)
 
 # Берём mp3 из assets/sfx/, если файла нет — генерируем процедурный тон как раньше
 func _load_sfx(id: String) -> AudioStream:
