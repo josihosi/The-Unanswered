@@ -1,6 +1,8 @@
 extends Node
 ## A reproducible controller, not a balance oracle or a human playtest.
 ## --fidelity-test --map=cloister --role=warden --seed=18027
+## Optional --starter=moonring|thorn_wisp --gifts=swift|ward --through=5
+## Checkpoints end only after a genuinely cleared trial and are not wins.
 ## Use an isolated user directory. No model requests, state injection, forced kills
 ## or timer manipulation. Additional prayers use explicit authored receipts.
 const Starter := preload("res://scripts/spells/StarterPrayer.gd")
@@ -31,6 +33,10 @@ var last_capture := 0
 var purchase_count := 0
 var slot_casts := []
 var slot_damage := []
+var slot_control := []
+var slot_slow := []
+var slot_displacement := []
+var slot_blocked := []
 var wave_kills := 0
 var wave_start_wallet := 0
 var wave_start_hp := 0.0
@@ -39,6 +45,20 @@ var shop_ticks := 0
 var controller_ticks := 0
 var result := ""
 var starter_only := false
+var starter_id := "sunshard"
+var gift_style := "none"
+var prioritize_gift:=false
+var through_trial := 20
+var offline_additions:=false
+var companion_id:=""
+var companion_first:=false
+var attack_limit:=2
+var offline_attacks:=1
+var authored_spend:=0
+var companion_spend:=0
+var resonance_sample:={}
+var gift_spend := 0
+var gift_pages := {}
 var peak_slots := 0
 var binding_spend := 0
 var body_spend := 0
@@ -108,6 +128,17 @@ func _run() -> void:
 	difficulty=_arg("difficulty",difficulty)
 	run_seed=int(_arg("seed",str(run_seed)))
 	starter_only="--starter-only" in OS.get_cmdline_user_args()
+	starter_id=_arg("starter",starter_id)
+	gift_style=_arg("gifts",gift_style)
+	prioritize_gift="--prioritize-gift" in OS.get_cmdline_user_args()
+	offline_additions="--offline-additions" in OS.get_cmdline_user_args()
+	companion_id=_arg("companion",companion_id)
+	companion_first="--companion-first" in OS.get_cmdline_user_args()
+	attack_limit=clampi(int(_arg("attack-limit",str(attack_limit))),1,3)
+	through_trial=clampi(int(_arg("through",str(through_trial))),1,20)
+	if starter_id not in Starter.IDS or gift_style not in ["none","swift","ward"] or companion_id not in ["","rain_bead","knell"]:
+		await _finish("fixture_error_loadout_policy",1)
+		return
 	seed(run_seed)
 	main=load("res://scenes/Main.tscn").instantiate()
 	get_tree().root.add_child(main)
@@ -155,13 +186,16 @@ func _run() -> void:
 	if GameManager.run_difficulty!=difficulty:
 		await _finish("fixture_error_difficulty_not_committed",1)
 		return
-	_emit("begin",{"native_seed":GameManager.run_seed,"provider":"disabled offline","starter_only":starter_only,"max_hp":GameManager.player_stats.max_hp})
+	_emit("begin",{"native_seed":GameManager.run_seed,"provider":"disabled offline","starter_only":starter_only,"starter":starter_id,"gift_policy":gift_style,"prioritize_gift":prioritize_gift,"offline_additions":offline_additions,"companion":companion_id,"companion_first":companion_first,"attack_limit":attack_limit,"through_trial":through_trial,"max_hp":GameManager.player_stats.max_hp})
 	while true:
 		await get_tree().physics_frame
 		controller_ticks+=1
 		var state:String=GameManager.game_state
 		if not wave_record.is_empty() and state!="fight":
 			_end_wave(state)
+			if state=="interlude" and GameManager.wave>=through_trial and through_trial<20:
+				await _finish("checkpoint_"+str(through_trial),0)
+				return
 		if state in ["gameover","win"]:
 			await _finish(state,0)
 			return
@@ -213,10 +247,11 @@ func _shop() -> void:
 	var session=main.shop.prayer.session
 	var book=GameManager.book
 	if not book.has_attack():
-		var starter=main.shop.find_child("AuthoredSunshard",true,false)
+		var buttons:={"sunshard":"AuthoredSunshard","moonring":"AuthoredMoonring","thorn_wisp":"AuthoredThornWisp"}
+		var starter=main.shop.find_child(buttons[starter_id],true,false)
 		if is_instance_valid(starter) and not starter.disabled:
 			starter.pressed.emit()
-			_emit("starter",{"wave":GameManager.wave,"slots":book.all_spells().size(),"source":"native UI authored Sunshard"})
+			if book.has_attack():_emit("starter",{"wave":GameManager.wave,"slots":book.all_spells().size(),"starter":starter_id,"source":"native UI authored starter"})
 		return
 	if session.phase=="choosing":
 		if book.choices.size()!=3: return
@@ -248,6 +283,7 @@ func _shop() -> void:
 		session.keep()
 		return
 	if book.pending()>0: return
+	if offline_additions and _offline_purchase():return
 	if next_authored<authored.size() and not book.needs_replacement() and GameManager.player_stats.materials>=book.binding_price():
 		if book.settled and not session.another_prayer(): return
 		var candidate:Dictionary=authored[next_authored]
@@ -267,9 +303,13 @@ func _shop() -> void:
 	if not book.settled:
 		session.keep()
 		return
+	# Optional distinct deliberately labelled build policies. Native gift
+	# authority and UI pay the actual wallet; no planted offerings.
+	if gift_style!="none":
+		_choose_gift()
 	# Spend only real earnings through the same transaction used by purchase buttons.
 	# At most one defensive investment per visit, prioritizing health when wounded.
-	if purchase_count<altar_count and GameManager.wave>0:
+	if purchase_count<altar_count and GameManager.wave>0 and (not prioritize_gift or gift_style=="none" or not GameManager.campaign_gift_choice().is_empty()):
 		purchase_count=altar_count
 		var preferred: String="max_hp" if GameManager.player_stats.hp<GameManager.player_stats.max_hp*0.8 else "armor"
 		for def in GameManager.BODY_UPGRADES:
@@ -286,15 +326,95 @@ func _shop() -> void:
 	if not main.shop.continue_btn.disabled:
 		main.shop.continue_btn.pressed.emit()
 
+func _offline_purchase()->bool:
+	var book=GameManager.book
+	var session=main.shop.prayer.session
+	if book.needs_replacement() or book.pending()>0:return false
+	var candidates:Array=[]
+	if offline_attacks<attack_limit:
+		var attack_order:Array=["sunshard","moonring","thorn_wisp"] if gift_style=="swift" else ["moonring","sunshard","thorn_wisp"]
+		for id in attack_order:
+			if id in book.authored_remaining():
+				candidates.append({"id":id,"price":book.authored_price(),"utility":false})
+				break
+	if companion_id!="" and companion_id in book.companion_remaining():
+		var choice:Dictionary={"id":companion_id,"price":book.COMPANION_PRICE,"utility":true}
+		if companion_first:candidates.push_front(choice)
+		else:candidates.append(choice)
+	if candidates.is_empty():return false
+	var choice:Dictionary=candidates.front()
+	var wallet:int=GameManager.player_stats.materials
+	if wallet<choice.price:return false
+	# Competing gift policy: buy the chapter gift before a third attack, if affordable.
+	if offline_attacks>=2 and not choice.utility and gift_style!="none" and book.settled and GameManager.campaign_gift_choice().is_empty():
+		_choose_gift()
+		wallet=GameManager.player_stats.materials
+		if wallet<choice.price:return false
+	if book.settled:
+		var another=main.shop.find_child("AnotherPrayer",true,false)
+		if is_instance_valid(another) and not another.disabled:
+			another.pressed.emit()
+			return true
+		return false
+	if session.phase!="ready" or session.mode!="new":return false
+	var names:Dictionary={"sunshard":"AuthoredSunshard","moonring":"AuthoredMoonring","thorn_wisp":"AuthoredThornWisp","rain_bead":"AuthoredRainBead","knell":"AuthoredKnell"}
+	var button=main.shop.find_child(names[choice.id],true,false)
+	if not is_instance_valid(button) or button.disabled:return false
+	var count:int=book.all_spells().size()
+	button.pressed.emit()
+	if book.all_spells().size()==count+1 and wallet-int(GameManager.player_stats.materials)==choice.price:
+		if choice.utility:companion_spend+=choice.price
+		else:
+			offline_attacks+=1
+			authored_spend+=choice.price
+		_emit("offline_purchase",{"after_wave":GameManager.wave,"id":choice.id,"utility":choice.utility,"price":choice.price,"wallet_before":wallet,"wallet_after":GameManager.player_stats.materials,"slots":book.all_spells().size(),"next_custom_cost":book.binding_price(),"source":"production native UI"})
+		return true
+	_emit("offline_purchase_rejected",{"id":choice.id,"after_wave":GameManager.wave,"price":choice.price})
+	return false
+
+func _choose_gift() -> void:
+	var chapter:int=GameManager.campaign_gift_chapter()
+	var offers:Array=GameManager.campaign_gift_offers()
+	if not gift_pages.has(chapter):
+		gift_pages[chapter]=true
+		_emit("gift_offers",{"after_wave":GameManager.wave,"chapter":chapter+1,"offered":offers.map(func(g):return {"id":g.id,"price":g.cost}),"wallet":GameManager.player_stats.materials,"policy":gift_style})
+	if not GameManager.campaign_gift_choice().is_empty():return
+	var order:Array=["wind_sandals","moth_silk","alms_seal","mercy_lantern","amber_heart","pilgrim_balm","eclipse_bell","iron_rosary"] if gift_style=="swift" else ["eclipse_bell","iron_rosary","amber_heart","pilgrim_balm","mercy_lantern","moth_silk","alms_seal","wind_sandals"]
+	for id in order:
+		if not GameManager.campaign_gift_block_reason(id).is_empty():continue
+		if prioritize_gift and id=="pilgrim_balm" and GameManager.player_stats.max_hp-GameManager.player_stats.hp<22:continue
+		var gift:Dictionary=GameManager.RunGifts.definition(id)
+		var reserve:int=GameManager.book.binding_price() if not starter_only and not GameManager.book.needs_replacement() else 0
+		if GameManager.player_stats.materials<gift.cost+reserve:continue
+		main.shop._switch_tab("item")
+		var button:Button=main.shop.find_child("GiftPurchase_"+id,true,false)
+		if not is_instance_valid(button) or button.disabled:break
+		var wallet:int=GameManager.player_stats.materials
+		button.pressed.emit()
+		if GameManager.campaign_gift_choice()==id:
+			gift_spend+=wallet-GameManager.player_stats.materials
+			_emit("gift_purchase",{"after_wave":GameManager.wave,"chapter":chapter+1,"id":id,"price":gift.cost,"wallet_before":wallet,"wallet_after":GameManager.player_stats.materials,"owned":GameManager.campaign_gifts_owned.duplicate(),"policy":gift_style})
+		main.shop._switch_tab("pray")
+		break
+
 func _begin_wave() -> void:
 	var n:int=GameManager.book.all_spells().size()
 	peak_slots=maxi(peak_slots,n)
 	seen.clear()
 	_realm_activity.clear()
+	resonance_sample.clear()
 	slot_casts.resize(n)
 	slot_damage.resize(n)
+	slot_control.resize(n)
+	slot_slow.resize(n)
+	slot_displacement.resize(n)
+	slot_blocked.resize(n)
 	slot_casts.fill(0)
 	slot_damage.fill(0)
+	slot_control.fill(0)
+	slot_slow.fill(0)
+	slot_displacement.fill(0)
+	slot_blocked.fill(0)
 	wave_kills=int(GameManager.player_stats.total_kills)
 	wave_start_hp=float(GameManager.player_stats.hp)
 	_last_hp=wave_start_hp
@@ -340,9 +460,14 @@ func _observe_wave() -> void:
 		last_secret=true
 	var magic=main.wave_manager.magic
 	if magic!=null:
+		if magic.resonance!=null:resonance_sample=magic.resonance.stats.duplicate()
 		for i in magic.runtimes.size():
 			slot_casts[i]=magic.runtimes[i].stats.casts
 			slot_damage[i]=magic.runtimes[i].stats.damage
+			slot_control[i]=magic.runtimes[i].stats.get("control",0)
+			slot_slow[i]=magic.runtimes[i].stats.get("slow",0)
+			slot_displacement[i]=magic.runtimes[i].stats.get("displacement",0)
+			slot_blocked[i]=magic.runtimes[i].stats.get("blocked",0)
 
 func _end_wave(state:String) -> void:
 	_stop_movement()
@@ -370,6 +495,13 @@ func _end_wave(state:String) -> void:
 	wave_record["pending_choices"]=GameManager.book.pending()
 	wave_record["slot_casts_sampled_before_stop"]=slot_casts.duplicate()
 	wave_record["slot_damage_sampled_before_stop"]=slot_damage.duplicate()
+	wave_record["slot_control_sampled_before_stop"]=slot_control.duplicate()
+	wave_record["slot_slow_sampled_before_stop"]=slot_slow.duplicate()
+	wave_record["slot_displacement_sampled_before_stop"]=slot_displacement.duplicate()
+	wave_record["slot_blocked_sampled_before_stop"]=slot_blocked.duplicate()
+	wave_record["resonance_sampled_before_stop"]=resonance_sample.duplicate()
+	wave_record["run_discoveries"]=GameManager.resonance_counts.duplicate()
+	wave_record["owned_gifts"]=GameManager.campaign_gifts_owned.duplicate()
 	wave_record["shrines_end"]=main.director.captured.size()
 	wave_record["secret_end"]=main.director.secret_claimed
 	wave_record["valve_chapters"]=main.director.valve_chapters.duplicate()
@@ -399,6 +531,34 @@ func _danger(p:Vector2) -> Vector2:
 	return push
 
 func _fight_move() -> void:
+	# Existing manual invocation action, not an injected spell cast. Keep
+	# the manual starter selected, wait for the real cooldown and live target.
+	if main.wave_manager.magic!=null:
+		var magic=main.wave_manager.magic
+		var manual_slot:=-1
+		for i in magic.runtimes.size():
+			if magic.runtimes[i].spell.trigger=="invoke" and magic.runtimes[i].tick>=magic.runtimes[i].ready_at:
+				manual_slot=i
+				break
+		if manual_slot>=0:
+			var nearest:float=350.0
+			var target=null
+			for enemy in GameManager.enemies.values():
+				if not is_instance_valid(enemy) or not enemy.targetable():continue
+				var distance:float=main.player.global_position.distance_to(enemy.global_position)
+				if distance<nearest:
+					nearest=distance
+					target=enemy
+			if target!=null:
+				magic.select_slot(manual_slot)
+				main.player.point_at_world(target.global_position)
+				var event:=InputEventAction.new()
+				event.action="cast_spell"
+				event.pressed=true
+				Input.parse_input_event(event)
+				var release:=event.duplicate() as InputEventAction
+				release.pressed=false
+				Input.parse_input_event(release)
 	var d=main.director
 	var stats:Dictionary=GameManager.player_stats
 	var p:Vector2=main.player.global_position
@@ -467,7 +627,7 @@ func _fight_move() -> void:
 func _finish(outcome:String, code:int) -> void:
 	_stop_movement()
 	var stats:Dictionary=GameManager.player_stats
-	_emit("result",{"outcome":outcome,"wave_reached":GameManager.wave,"kills":stats.get("total_kills",0),"hp":stats.get("hp",0),"currency":stats.get("materials",0),"peak_slots":peak_slots,"binding_spend":binding_spend,"body_spend":body_spend,"starter_only":starter_only,"blessings_picked":total_choices,"choice_options_seen":total_options,"altar_count":altar_count,"valve_count":valve_count,"shrines":last_capture,"secret_claimed":last_secret,"wall_seconds":float(Time.get_ticks_msec()-started)/1000.0})
+	_emit("result",{"outcome":outcome,"wave_reached":GameManager.wave,"kills":stats.get("total_kills",0),"hp":stats.get("hp",0),"currency":stats.get("materials",0),"peak_slots":peak_slots,"binding_spend":binding_spend,"authored_spend":authored_spend,"companion_spend":companion_spend,"companion":companion_id,"run_discoveries":GameManager.resonance_counts.duplicate(),"body_spend":body_spend,"starter_only":starter_only,"starter":starter_id,"gift_policy":gift_style,"prioritize_gift":prioritize_gift,"gift_spend":gift_spend,"owned_gifts":GameManager.campaign_gifts_owned.duplicate(),"max_hp":stats.get("max_hp",0),"blessings_picked":total_choices,"choice_options_seen":total_options,"altar_count":altar_count,"valve_count":valve_count,"shrines":last_capture,"secret_claimed":last_secret,"wall_seconds":float(Time.get_ticks_msec()-started)/1000.0})
 	if is_instance_valid(main):
 		main.queue_free()
 		await get_tree().process_frame

@@ -393,3 +393,50 @@ negative controls, including stale, unaccepted and secondary events. A separate
 view and short nonmusical effect are paid only after actual physical consequence.
 No hidden recipe or requirement is disclosed to the player. The unchanged legacy
 spell compiler and Weave interface do not learn about this campaign discovery.
+
+A second bounded hidden interaction was verified in 46 actual native checks
+and the exact receipt suite expanded to 26. In a matched controlled route,
+identical player inputs, 12 paid damage, surviving enemy HP 88, unchanged
+player HP, kills, XP, offerings and drop count produced a roughly 32.8px
+physical enemy-path difference. The consequence expires, rejects protected
+orders and cancels when movement stops. Its in-world cues expose the result,
+not the recipe. No additional damage or generated tool contract was introduced.
+
+## First chapter: distinct authored builds and real earned choices
+
+Revision `580401a47bc4ec7b6eabd9dfd738a7867f1ba0fa`, isolated no-provider
+profile, Cloister/Warden/seed 18027 (native seed 2782374333). Three actual
+first-five-trial routes use the production title, altar, combat and purchase
+controls. They stop after the actual first guardian victory, **not** a full
+campaign clear. The controller's policies differ, so this is not a causal
+comparison of weapon strength or human fun.
+
+| Actual first chapter metric | Solo close-range | Manual + close-range + utility | Ranged + utility / save for gift |
+| --- | ---: | ---: | ---: |
+| Natural combat duration (seconds) | 296.63 | 186.68 | 195.62 |
+| Guardian time (seconds, budget44) | 173.63 | 63.68 | 72.62 |
+| Defeats | 14 | 60 | 44 |
+| First earned three-choice blessing | after trial3 | after trial1 | after trial1 |
+| Actual choices consumed | 1 | 2 | 2 |
+| Peak occupied slots | 1 | 3 | 2 |
+| Earned offerings spent on authored additions | 0 | 24 | 0 |
+| Earned offerings spent on optional utility | 0 | 24 | 24 |
+| Earned offerings spent on gift | 0 | 30 | 0 |
+| Earned offerings spent on body training | 0 | 25 | 0 |
+| End offerings | 54 | 44 | 85 |
+| End HP / max HP | 110.4/140 | 142.2/145 | 145/145 |
+| Observed natural hidden physical consequences | 0 | 6 | 0 |
+
+The matched cautious solo close-range route before the range guard and
+shrine experience change cleared guardian5 in 199.2 seconds with 10 defeats
+and only its first pending blessing after the guardian. Now that route has an
+earlier actually consumed choice, 14 defeats and an earlier guardian finish,
+while taking more meaningful damage. It remains a deliberately weak single-slot
+route, not a balance target. The richer manual build bought its second actual
+attack after trial1 and utility after trial2, with each slot independently
+acting, and naturally discovered six bounded physical consequences during
+trials3–5. The second build saved offerings rather than spending all available
+currency; it could not afford a lasting gift until after this checkpoint.
+The earlier controller did purchase a healing gift for only 4 missing HP,
+which is an example of a poor scripted decision, not a recommendation to players.
+No extra provider calls, fabricated offers, injected kills or forced waves.
