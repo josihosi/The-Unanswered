@@ -298,7 +298,7 @@ func _observe_wave() -> void:
 	for enemy in GameManager.enemies.values():
 		if not is_instance_valid(enemy) or seen.has(enemy.serial): continue
 		seen[enemy.serial]=true
-		var kind:String=("boss_"+enemy.boss_ability) if enemy.is_boss else enemy.silhouette
+		var kind:String=("boss_"+enemy.boss_ability) if enemy.is_boss else ("guardian_echo" if enemy.guardian_summoned else enemy.silhouette)
 		wave_record.enemy_births[kind]=int(wave_record.enemy_births.get(kind,0))+1
 	if d.captured.size()>last_capture:
 		_emit("shrine_captured",{"wave":GameManager.wave,"captured":d.captured.duplicate(),"hp":stats.hp,"wallet":stats.materials})
