@@ -325,6 +325,20 @@ func previous_wish() -> String:
 func current_offer() -> Dictionary:
 	return offers[selected] if selected>=0 and selected<offers.size() else {}
 
+# Presentation-only: expose only the actual currently compiled artwork.
+# Never reuse a previous offer as a candidate while a new wish is composing.
+func cinematic_art() -> Dictionary:
+	if not _current():return {}
+	var spell
+	if phase=="checking" and not _ticket.is_empty():
+		var edit:Dictionary=_verdict.get("edit",{})
+		spell=edit.get("review") if _balance_only else edit.get("spell")
+	elif showing_offer():
+		spell=current_offer().get("spell")
+	if spell==null:return {}
+	var art:Array=spell.data.get("art",[])
+	return art[0] if not art.is_empty() else {}
+
 # A provider's editing mode is not the player's binding transaction.
 # Snapshot the intended action and selected slot before a wish is dispatched;
 # comparisons, clarifications and delivery retries keep that exact intent.

@@ -10,6 +10,7 @@ const Lines := preload("res://scripts/prayer/DeityLines.gd")
 const Art := preload("res://scripts/spells/SpriteCompiler.gd")
 const Icons:=preload("res://scripts/ui/PrayerIconStrip.gd")
 const Ritual:=preload("res://scripts/ui/PrayerRitualArt.gd")
+const Cinematic:=preload("res://scripts/ui/PrayerCinematic.gd")
 const AMBER := Color("ffd18e")
 const INK := Color("f8ecfa")
 const FAINT := Color("c1aeca")
@@ -42,6 +43,8 @@ var _disclosure: VBoxContainer
 var _wallet_amount:Label
 var _price_amount:Label
 var _price_row:Control
+var _cinematic:Control
+var _revealed_offers:Dictionary={}
 func _normal_campaign()->bool:return _campaign() and not GameManager.is_offline_practice()
 func _deity_name()->String:return Ui.lang("Vesper","Веспер") if _campaign() else Ui.lang("Luna","Луна")
 func _system_message(code:String)->String:
@@ -76,6 +79,8 @@ func attach_actions(footer: HBoxContainer) -> void:
 	footer.move_child(pass_btn,footer.get_child_count()-2)
 
 func open() -> void:
+	_park_cinematic(true)
+	_revealed_offers.clear()
 	_phase = ""
 	confirm_id = ""
 	expanded = false
@@ -177,6 +182,8 @@ func _clear_editor() -> void:
 		editor.clear_undo_history()
 
 func close() -> void:
+	_park_cinematic(true)
+	_revealed_offers.clear()
 	_clear_editor()
 	_messages.clear()
 	if is_instance_valid(audience): Ui.clear(audience)
@@ -361,7 +368,41 @@ func _bubble(player: bool, content: String) -> void:
 		message.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		message.add_theme_color_override("font_color",Ui.LAVENDER if _campaign() else Color("e1cfee"))
 
+# Park the stage under the visit owner before rebuilding the transcript.
+# Reparenting preserves the animation clock across genuine repeated callbacks.
+func _park_cinematic(clear_stage:bool=false)->void:
+	if not is_instance_valid(_cinematic):return
+	if _cinematic.get_parent()!=session:_cinematic.reparent(session,false)
+	_cinematic.set_animation_active(false)
+	if clear_stage:_cinematic.set_phase("")
+
+func _show_cinematic(host:Control,phase:String,token:String="")->void:
+	if not is_instance_valid(_cinematic):
+		_cinematic=Cinematic.new()
+		_cinematic.name="PrayerCinematic"
+		session.add_child(_cinematic)
+	_cinematic.reparent(host,false)
+	_cinematic.set_reduced_motion(GameManager.reduced_motion)
+	var art:Dictionary=session.cinematic_art()
+	var texture:Texture2D=null if art.is_empty() else Art.atlas(art).idle[0].texture
+	var already_seen:=phase=="offered" and _revealed_offers.has(token)
+	var continuing:bool=_cinematic.ritual_phase=="offered" and _cinematic.reveal_token==token
+	_cinematic.set_phase(phase,texture,token)
+	if phase=="offered":
+		# Old comparisons show their real art but do not replay a ceremony.
+		if already_seen and not continuing:_cinematic.finish_reveal()
+		if not token.is_empty():_revealed_offers[token]=true
+		_cinematic.custom_minimum_size=Vector2(224,126) if Ui.large else Vector2(288,162)
+		_cinematic.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+		_cinematic.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	else:
+		_cinematic.custom_minimum_size=Vector2(240,304 if Ui.large else 368)
+		_cinematic.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		_cinematic.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	_cinematic.set_animation_active(true)
+
 func _redraw_audience() -> void:
+	_park_cinematic(not _normal_campaign() or (not waiting() and not session.showing_offer()) or session.book.settled)
 	portrait.clear()
 	_choice_widgets.clear()
 	_focus_fallback = null
@@ -561,6 +602,12 @@ func _campaign_audience() -> void:
 			Ui.label(audience,Ui.lang("What would you ask of Vesper?","О чём ты попросишь Веспера?"),18,Ui.PALE,true)
 		# In this state the current target name and slot row are enough;
 		# the large card belongs on the offer or settled screen.
+	if _normal_campaign() and waiting():
+		audience.alignment=BoxContainer.ALIGNMENT_CENTER
+		_show_cinematic(audience,phase)
+		var stage_message:=Ui.label(audience,Ui.lang("Vesper listens…","Веспер слушает…") if phase=="composing" else Ui.lang("The trial of the prayer","Испытание молитвы"),17,Ui.GOLD,true)
+		stage_message.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		return
 	for entry in _messages: _bubble(entry[0],entry[1])
 	if session.notice!="" and phase!="declined":
 		Ui.label(audience,_system_message(session.notice),15,Ui.WARN,true)
@@ -672,8 +719,11 @@ func _card(s: Dictionary, proposal: bool) -> void:
 	var row := Ui.row(column,14)
 	var first: Dictionary = s.art[0]
 	var atlas := Art.atlas(first)
-	var icon := Ui.icon(row,atlas.idle[0].texture,58 if _campaign() else 68)
-	portrait = [icon,null,atlas,first]
+	if proposal and _normal_campaign():
+		_show_cinematic(row,"offered",session.current_offer().id)
+	else:
+		var icon := Ui.icon(row,atlas.idle[0].texture,58 if _campaign() else 68)
+		portrait = [icon,null,atlas,first]
 	var labels := Ui.column(row,3)
 	labels.size_flags_horizontal = SIZE_EXPAND_FILL
 	if proposal and session.reviewing and not _campaign():

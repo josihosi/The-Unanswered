@@ -139,6 +139,14 @@ bindings are saved. Abandoning a run cannot award a clear or discovery.
 
 ## At Vesper's altar
 
+The altar scene follows the actual prayer request. Vesper's chamber can
+linger during composition, and the checking scene depicts the real compiled
+candidate when one exists. A verified offer reveals its actual sprite;
+Try spell and Bind are immediately available, even during the short visual
+flourish. Cancel remains available while the request is active. Reduced
+motion shows the same stage and offer without animation.
+
+
 Each earned level adds 5 maximum HP and restores up to 10 HP immediately.
 The free blessing is separate from the offerings-based altar. It pauses
 combat and offers three checked choices without provider calls. If a changed

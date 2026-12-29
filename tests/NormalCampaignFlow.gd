@@ -74,12 +74,35 @@ func _run()->void:
 	for c in prayer.audience.get_children():
 		if c.has_method("is_ritual_active"):ritual=c
 	check(is_instance_valid(ritual) and ritual.is_visible_in_tree() and ritual.ritual_phase=="composing","real composing phase drives visible ritual")
-	check(main.shop.cancel_btn.visible and not main.shop.continue_btn.visible,"waiting offers only actual cancel, not next/market")
+	if is_instance_valid(ritual):
+		check(inside(ritual) and ritual.size.x>400 and ritual.size.y>=300 and ritual.actual_texture==null,"cinematic fills audience without stale art")
+		ritual._process(0.5)
+		var time:float=ritual._time
+		prayer._redraw_audience()
+		await frames()
+		check(prayer._cinematic==ritual and ritual._time>=time,"same live phase preserves stage and animation clock across redraw")
+	check(main.shop.cancel_btn.visible and not main.shop.continue_btn.visible and inside(main.shop.cancel_btn),"reachable cancel during cinematic")
 	main.shop.cancel_btn.pressed.emit()
 	await frames()
 	check(adapter.cancelled==1 and not session.showing_offer() and not prayer.waiting(),"actual cancel retires request")
 	adapter.replay();await frames()
 	check(not session.showing_offer() and adapter.requests==1,"late cancelled response cannot advance ritual")
+	check(not ritual.visible and not ritual.is_processing() and ritual.actual_texture==null,"cancel clears and parks all ritual imagery")
+	adapter.delayed=false
+	adapter.outcome="UNAVAILABLE"
+	prayer.editor.text="A tiny dart that chills creatures"
+	prayer._type();prayer.send()
+	await Scripted.until(get_tree(),session,["composing","checking"],10)
+	check(session.phase=="failed" and not ritual.visible and not ritual.is_processing() and prayer.editor.editable,"real failure clears cinematic and leaves retry responsive")
+	adapter.outcome=""
+	var phase_witness:Dictionary={"checking":0,"valid_art":0}
+	var observed:Callable=func():
+		if session.phase=="checking":
+			phase_witness.checking+=1
+			var art:Dictionary=session.cinematic_art()
+			if not art.is_empty() and ritual.actual_texture==preload("res://scripts/spells/SpriteCompiler.gd").atlas(art).idle[0].texture:phase_witness.valid_art+=1
+	session.changed.connect(observed)
+	if Ui.large:GameManager.reduced_motion=true
 	adapter.script_calls=preload("res://tests/Weaving.gd").example()
 	adapter.delayed=false
 	prayer.editor.text="A tiny dart that chills creatures"
@@ -87,6 +110,20 @@ func _run()->void:
 	await Scripted.until(get_tree(),session,["composing","checking"],90)
 	check(session.showing_offer(),"actual normal compiled proof offers weapon")
 	if not session.showing_offer():_finish();return
+	session.changed.disconnect(observed)
+	await frames()
+	check(phase_witness.checking>0 and phase_witness.checking==phase_witness.valid_art,"checking uses exact actual compiled candidate artwork")
+	var offer_art:Dictionary=session.current_offer().spell.data.art[0]
+	check(ritual.actual_texture==preload("res://scripts/spells/SpriteCompiler.gd").atlas(offer_art).idle[0].texture and ritual.reveal_token==session.current_offer().id and ritual.ritual_phase=="offered" and inside(ritual),"actual offer cinematic contains exact final sprite")
+	if Ui.large:
+		check(not ritual.is_processing() and ritual._reveal==1.0,"reduced-motion native offer immediately static and complete")
+	else:
+		ritual._process(0.3)
+		var old_reveal:float=ritual._reveal
+		prayer._redraw_audience();await frames()
+		check(ritual._reveal>=old_reveal,"same accepted offer does not restart reveal on redraw")
+		check(session.select(session.selected),"actual offer can be reviewed again")
+		check(ritual._reveal>=old_reveal,"review of same offer does not restart reveal")
 	check(prayer.audience.find_child("SpellCard",true,false)!=null and not label_contains(prayer,"Partial offer"),"compact offer has real weapon and no red partial badge")
 	var details_text:=preload("res://scripts/prayer/DeityLines.gd").compact_effects(session.current_offer().spell.data)
 	check(not details_text.is_empty() and label_contains(prayer,details_text) and details_text.contains(":"),"normal offer displays actual compiled effect amounts and trigger")
@@ -98,6 +135,8 @@ func _run()->void:
 	check(prayer.audience.find_child("Bind",true,false).is_visible_in_tree(),"real bind remains reachable")
 	prayer.audience.find_child("Bind",true,false).pressed.emit();await frames()
 	check(GameManager.book.has_attack() and GameManager.book.binding_price()==24 and GameManager.player_stats.materials==0,"first custom actual binding free; next price24")
+	check(not ritual.visible and not ritual.is_processing() and ritual.actual_texture==null,"binding actual prayer immediately retires cinematic")
+	if Ui.large:GameManager.reduced_motion=false
 	GameManager.player_stats.materials=4
 	prayer.refresh_numbers()
 	check(prayer._wallet_amount.text=="4","actual wallet refresh on generated ritual")
