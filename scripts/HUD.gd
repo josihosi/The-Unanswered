@@ -123,7 +123,7 @@ func update_hud(time_left: float) -> void:
 	level_label.text = Ui.word("lv") % int(s.level)
 	if GameManager.book.pending()>0: level_label.text += "  +"+str(GameManager.book.pending())
 	level_label.tooltip_text = Ui.lang("Level picks at the next shop · %d","Выборов в следующем магазине · %d")%GameManager.book.pending()
-	mats_label.text = Ui.word("wallet") % int(s.materials)
+	mats_label.text = (Ui.lang("%d offerings","Подношения  %d") if GameManager.fidelity_mode else Ui.word("wallet")) % int(s.materials)
 	wave_label.text = Ui.word("wave") % GameManager.wave
 	timer_label.text = "%02d:%02d" % [floori(ceili(time_left)/60.0),ceili(time_left)%60]
 	if GameManager.fidelity_mode and GameManager.game_state=="interlude":

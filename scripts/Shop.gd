@@ -184,7 +184,7 @@ func close_shop() -> void:
 	_sold.clear()
 
 func _refresh_market() -> void:
-	mats_label.text = Ui.word("wallet") % int(GameManager.player_stats.materials)
+	mats_label.text = (Ui.lang("%d offerings","Подношения  %d") if GameManager.book.loadout_mode else Ui.word("wallet")) % int(GameManager.player_stats.materials)
 	for grid in [body_grid,item_grid,slots_grid,shop_weapons_grid]: Ui.clear(grid)
 	for upg in GameManager.BODY_UPGRADES:
 		if not GameManager.book.loadout_mode or upg.id in ["max_hp","armor","speed","dodge"]: _training(upg)
@@ -201,7 +201,7 @@ func _refresh_market() -> void:
 				Ui.label(card,Ui.trigger(prayers[i].data.trigger),16,Ui.MUTED)
 				Ui.button(card,"SelectPrayer","Select",_select_prayer.bind(i),"quiet",16)
 			else: Ui.label(card,"Empty",15,Ui.DIM)
-		Ui.button(_card(shop_weapons_grid),"Altar","Open altar · %d crystals"%b.binding_price(),_switch_tab.bind("pray"),"gold",16)
+		Ui.button(_card(shop_weapons_grid),"Altar",Ui.lang("Open altar · %d offerings","К алтарю · %d подношений")%b.binding_price(),_switch_tab.bind("pray"),"gold",16)
 		return
 	slots_label.text = Ui.word("slots") % [GameManager.player_weapons.size(),GameManager.MAX_WEAPON_SLOTS]
 	var heading: Label = slots_grid.get_parent().get_node("ShopWeaponsLabel")
@@ -271,7 +271,7 @@ func _relic(def: Dictionary) -> void:
 	_buy(v,Ui.word("sold" if sold else "buy"),def.cost if not sold else 0,sold,_transaction.bind("relic",def,-1,_generation))
 
 func _buy(v: VBoxContainer, content: String, cost: int, locked: bool, command: Callable) -> void:
-	if cost>0: Ui.label(v,Ui.word("cost") % cost,14,Ui.GOLD)
+	if cost>0: Ui.label(v,(Ui.lang("%d offerings","Цена  %d") if GameManager.book.loadout_mode else Ui.word("cost")) % cost,14,Ui.GOLD)
 	var btn := Ui.button(v,"Purchase",content,command)
 	btn.disabled = locked or GameManager.player_stats.materials<cost
 

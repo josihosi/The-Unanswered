@@ -17,7 +17,7 @@ mark incoming enemies.
    independently damaging prayer before entering a trial.
 3. Continue the vigil. Automatic prayers cast when their conditions are met;
    select slots with **1–6** and press **Q** for a manual invocation. Move,
-   collect purple crystals and survive.
+   collect purple crystals (your offerings) and survive.
 4. During combat, remain near an available moonwell for three seconds to
    claim its reward. Earned level-up blessings appear at the next altar.
    Choose one of three checked improvements, or explicitly skip that credit.

@@ -309,7 +309,7 @@ func _redraw_audience() -> void:
 	audience.alignment = BoxContainer.ALIGNMENT_BEGIN
 	if session.book.loadout_mode:
 		var b=session.book
-		var text:="Prayer slots %d/6 · next prayer %d crystals" % [b.all_spells().size(),b.binding_price()]
+		var text:=Ui.lang("Prayer slots %d/6 · next prayer %d offerings","Молитвы %d/6 · цена %d подношений") % [b.all_spells().size(),b.binding_price()]
 		Ui.label(audience,text,16,AMBER,true)
 		if not b.settled and not waiting() and not session.showing_offer():
 			var slots:=Ui.row(audience,5)
@@ -468,7 +468,7 @@ func _card(s: Dictionary, proposal: bool) -> void:
 		if session.book.loadout_mode and confirm_id=="":
 			var price:int=session.book.binding_price()
 			var action:="Replace slot %d" % (session.book.selected_slot+1) if session.book.needs_replacement() or session.mode=="reshape" else "Bind new prayer"
-			_focus_fallback=Ui.button(actions,"Bind",action+" · %d crystals"%price,_bind.bind(o.id),"gold",17)
+			_focus_fallback=Ui.button(actions,"Bind",action+Ui.lang(" · %d offerings"," · %d подношений")%price,_bind.bind(o.id),"gold",17)
 			_focus_fallback.disabled=GameManager.player_stats.materials<price
 		elif confirm_id=="":
 			_focus_fallback = Ui.button(actions,"Bind",Ui.lang("Accept spell","Принять"),_bind.bind(o.id),"gold",17)

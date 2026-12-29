@@ -185,7 +185,7 @@ func _campaign_refresh() -> void:
 	var cap: Dictionary = host.shop.prayer.session.provider.capabilities()
 	# Status keeps its natural one-line width; the adjacent disclosure wraps.
 	# A wrapping, non-expanding HBox label collapses to a glyph-wide column.
-	Ui.label(connection,Ui.connection(host.shop.prayer.session.provider),13,Ui.MINT if cap.configured else Ui.GOLD)
+	Ui.label(connection,Ui.connection(host.shop.prayer.session.provider) if cap.configured else Ui.lang("Offline · Sunshard available","Нет сети · Солнечный осколок доступен"),13,Ui.MINT if cap.configured else Ui.GOLD)
 	var disclosure := Ui.label(connection,Ui.lang("Only submitted prayers and relevant play details are sent. New prayers need a configured provider.","Отправляются только молитвы и нужные данные игры. Для новых молитв требуется провайдер."),13,Ui.MUTED,true)
 	disclosure.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	Ui.typeface(run_summary,14,Ui.MINT,true)
@@ -283,7 +283,7 @@ func _pilgrim_card(ch: Dictionary) -> void:
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	Ui.label(title,_pilgrim_name(ch),18,Ui.PALE,true)
 	Ui.label(title,_pilgrim_description(ch),12,Ui.MUTED,true)
-	var stat := Ui.label(inside,Ui.modifiers(ch.mods),13,Ui.MINT,true)
+	var stat := Ui.label(inside,Ui.modifiers(ch.mods).replace(Ui.word("materials"),Ui.lang("Offerings","Подношения")),13,Ui.MINT,true)
 	b.tooltip_text = _pilgrim_name(ch)+". "+stat.text
 	if "accessibility_name" in b: b.accessibility_name=b.tooltip_text
 	inside.minimum_size_changed.connect(_fit_campaign_card.bind(b,inside,b.custom_minimum_size.y))
@@ -394,7 +394,7 @@ func _overlays() -> void:
 		stats.add_theme_constant_override("h_separation",90)
 		for key in ["Kills","Dmg","Mats","Lvl"]:
 			if not stats.has_node(key+"Lbl"): continue
-			stats.get_node(key+"Lbl").text = Ui.word({"Kills":"kills","Dmg":"damage","Mats":"materials","Lvl":"level"}[key])
+			stats.get_node(key+"Lbl").text = Ui.lang("Offerings","Подношения") if game.fidelity_mode and key=="Mats" else Ui.word({"Kills":"kills","Dmg":"damage","Mats":"materials","Lvl":"level"}[key])
 			Ui.typeface(stats.get_node(key+"Lbl"),18,Ui.MUTED)
 			Ui.typeface(stats.get_node(key+"Val"),18,Ui.PALE)
 
