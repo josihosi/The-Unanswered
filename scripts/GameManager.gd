@@ -167,10 +167,17 @@ const PILGRIMS := [
 var fidelity_mode := false
 const CAMPAIGN_REALMS := ["cloister","foundry","observatory"]
 const CAMPAIGN_PROGRESS_PATH := "user://campaign-progress-v1.cfg"
+const Chronicle:=preload("res://scripts/campaign/PilgrimChronicle.gd")
 var selected_map := "cloister"
 var selected_difficulty := "normal"
 var run_map := "cloister"
 var run_difficulty := "normal"
+var run_pilgrim:="pilgrim"
+var chronicle:Dictionary=Chronicle.empty()
+var last_chronicle_marks:Array=[]
+var last_chronicle_save_failed:=false
+var _terminal_chronicle_receipt:Dictionary={}
+var _recorded_chronicle_run:=-1
 var completed_maps: Array = []
 var hard_completed_maps: Array = []
 var _recorded_campaign_run := -1
@@ -229,11 +236,14 @@ func load_campaign_progress() -> void:
 	var cfg:=ConfigFile.new()
 	completed_maps=[]
 	hard_completed_maps=[]
+	var saved_chronicle:Variant={}
 	if cfg.load(CAMPAIGN_PROGRESS_PATH)==OK:
 		# v1 stores only completed. Keep those genuine normal clears as-is;
 		# hard records must have an independently earned normal prerequisite.
 		completed_maps=_validated_clear_list(cfg.get_value("campaign","completed",[]))
 		hard_completed_maps=_validated_clear_list(cfg.get_value("campaign","hard_completed",[])).filter(func(id):return id in completed_maps)
+		saved_chronicle=cfg.get_value("campaign","chronicle",{})
+	chronicle=Chronicle.migrate_clears(saved_chronicle,completed_maps,hard_completed_maps)
 	validate_campaign_selection()
 
 func complete_map() -> bool:
@@ -255,11 +265,36 @@ func complete_map() -> bool:
 		for ch in PILGRIMS:
 			if ch.get("requires","")==run_map: unlocked_messages.append(ch.name+" unlocked!")
 	if was_locked and map_unlocked("observatory"): unlocked_messages.append("Eclipse Observatory unlocked!")
+	if not _save_campaign_progress(): unlocked_messages.append("Progress could not be saved.")
+	last_unlock=" ".join(unlocked_messages)
+	return true
+
+func _save_campaign_progress()->bool:
 	var cfg:=ConfigFile.new()
+	# Preserve unrelated future config sections as well as both old clear keys.
+	cfg.load(CAMPAIGN_PROGRESS_PATH)
 	cfg.set_value("campaign","completed",completed_maps)
 	cfg.set_value("campaign","hard_completed",hard_completed_maps)
-	if cfg.save(CAMPAIGN_PROGRESS_PATH)!=OK: unlocked_messages.append("Progress could not be saved.")
-	last_unlock=" ".join(unlocked_messages)
+	cfg.set_value("campaign","chronicle",chronicle)
+	return cfg.save(CAMPAIGN_PROGRESS_PATH)==OK
+
+func record_chronicle(relic:bool)->bool:
+	# Only the live fight-to-terminal transition stamps this run receipt.
+	# Merely displaying a result screen or re-entering the title cannot write.
+	if not fidelity_mode or game_state not in ["win","gameover"] or _recorded_chronicle_run==run_id or _terminal_chronicle_receipt.is_empty():return false
+	var terminal:Dictionary=_terminal_chronicle_receipt
+	if terminal.run!=run_id or terminal.generation+1!=wave_id or terminal.state!=game_state or terminal.wave!=wave or terminal.realm!=run_map or terminal.mode!=run_difficulty or terminal.pilgrim!=run_pilgrim:return false
+	if not map_unlocked(run_map) or (run_difficulty=="hard" and not hard_unlocked(run_map)):return false
+	var won:=game_state=="win"
+	if won and _recorded_campaign_run!=run_id:return false
+	var trials:=wave if won else wave-1
+	var result:=Chronicle.record_terminal(chronicle,run_map,run_difficulty,trials,won,run_pilgrim,relic,resonance_discoveries)
+	if not result.accepted:return false
+	_recorded_chronicle_run=run_id
+	_terminal_chronicle_receipt.clear()
+	chronicle=result.state
+	last_chronicle_marks=result.new_marks
+	last_chronicle_save_failed=not _save_campaign_progress()
 	return true
 
 func open_altar_visit() -> bool:
@@ -438,6 +473,8 @@ func register_enemy(enemy: Node) -> int:
 	return _serial
 
 func leave_fight(state: String) -> void:
+	if fidelity_mode and game_state=="fight" and state in ["win","gameover"] and _terminal_chronicle_receipt.is_empty() and _recorded_chronicle_run!=run_id:
+		_terminal_chronicle_receipt={"run":run_id,"generation":wave_id,"state":state,"wave":wave,"realm":run_map,"mode":run_difficulty,"pilgrim":run_pilgrim}
 	game_state = state
 	wave_id += 1
 	_clear_wave()
@@ -460,7 +497,11 @@ func reset() -> void:
 		validate_campaign_selection()
 		run_map=selected_map
 		run_difficulty=selected_difficulty
+		run_pilgrim=selected_character
 	else: run_difficulty="normal"
+	_terminal_chronicle_receipt.clear()
+	last_chronicle_marks.clear()
+	last_chronicle_save_failed=false
 	guardian_reserved=false
 	guardian_overtime=false
 	run_id += 1

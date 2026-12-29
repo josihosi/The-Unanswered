@@ -215,6 +215,7 @@ func _result_summary(screen: CanvasLayer, slots: int) -> void:
 	if note==null: return
 	var pilgrim:=GameManager.get_selected_character()
 	note.text="%s · %s · %s"%[director.map.name,"Hard" if GameManager.is_hard_mode() else "Normal",pilgrim.name]
+	front.show_chronicle_marks(screen)
 	var stats:GridContainer=screen.get_node("Panel/VBox/Stats")
 	var values:={"Trials":"%d/20"%maxi(0,GameManager.wave-int(GameManager.game_state!="win")),
 		"Kills":str(GameManager.player_stats.total_kills),"Dmg":str(int(GameManager.player_stats.total_damage)),
@@ -227,6 +228,7 @@ func _on_player_died() -> void:
 	var slots: int=GameManager.book.all_spells().size() if director!=null else 0
 	if not _leave_fight("gameover"):
 		return
+	if director!=null:GameManager.record_chronicle(director.secret_claimed)
 	gameover_screen.get_node("Panel/VBox/WaveLabel").text        = Ui.word("reached") % GameManager.wave
 	gameover_screen.get_node("Panel/VBox/Stats/KillsVal").text  = str(GameManager.player_stats["total_kills"])
 	gameover_screen.get_node("Panel/VBox/Stats/DmgVal").text    = str(int(GameManager.player_stats["total_damage"]))
@@ -246,6 +248,7 @@ func _show_win() -> void:
 		return
 	if director!=null:
 		var recorded:=GameManager.complete_map()
+		if recorded:GameManager.record_chronicle(director.secret_claimed)
 		win_screen.get_node("Panel/VBox/Title").text="Hard vigil mastered" if GameManager.is_hard_mode() else "Realm consecrated"
 		var reward:Label=win_screen.get_node("Panel/VBox/Sub")
 		reward.text=GameManager.last_unlock if recorded else "Victory progress could not be recorded."

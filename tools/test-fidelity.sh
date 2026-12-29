@@ -43,6 +43,8 @@ run PrayerBindingIntent res://tests/PrayerBindingIntent.tscn
 run FidelityBalance res://tests/FidelityBalance.tscn
 run FidelityCampaign res://tests/FidelityCampaign.tscn -- --fidelity-test
 run CampaignProgress res://tests/CampaignProgress.tscn -- --fidelity-test
+run PilgrimChronicleChecks res://tests/PilgrimChronicleChecks.tscn -- --fidelity-test
+run PilgrimChronicleNative res://tests/PilgrimChronicleNative.tscn -- --fidelity-test
 run RealmEnemiesTest res://tests/RealmEnemiesTest.tscn -- --fidelity-test
 run EncounterPacing res://tests/EncounterPacing.tscn -- --fidelity-test
 run EncounterDirector res://tests/EncounterDirector.tscn -- --fidelity-test

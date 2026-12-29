@@ -21,6 +21,7 @@ var run_summary: Label
 var difficulty_normal:Button
 var difficulty_hard:Button
 var difficulty_hint:Label
+var chronicle_discoveries:Label
 var difficulty_heading:Label
 var realm_page:VBoxContainer
 var pilgrim_page:VBoxContainer
@@ -159,6 +160,9 @@ func _campaign_layout(col: VBoxContainer) -> void:
 	map_cards.name="RealmCards"
 	map_cards.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	realm_page.add_child(map_cards)
+	chronicle_discoveries=Ui.label(realm_page,"",13,Ui.MUTED,true)
+	chronicle_discoveries.name="ChronicleDiscoveries"
+	chronicle_discoveries.hide()
 	var modes:=Ui.row(realm_page,10)
 	difficulty_heading=Ui.label(modes,"",16,Ui.PALE)
 	difficulty_normal=Ui.button(modes,"NormalMode",Ui.lang("Normal","Обычный"),_choose_difficulty.bind("normal"),"selected",16)
@@ -206,6 +210,11 @@ func _campaign_refresh() -> void:
 	game.validate_campaign_selection()
 	Ui.clear(map_cards)
 	for realm in game.Campaign.MAPS: _realm_card(realm)
+	var observed:=PackedStringArray()
+	for id in game.chronicle.discoveries:observed.append(_phenomenon_name(id))
+	Ui.typeface(chronicle_discoveries,13,Ui.LAVENDER,true)
+	chronicle_discoveries.text=Ui.lang("Discovered · ","Открыто · ")+" · ".join(observed)
+	chronicle_discoveries.visible=not observed.is_empty()
 	Ui.clear(cards)
 	for ch in game.character_roster(): _pilgrim_card(ch)
 	Ui.typeface(difficulty_heading,16,Ui.PALE)
@@ -300,10 +309,50 @@ func _realm_card(realm: Dictionary) -> void:
 	Ui.label(text,status,12,Ui.WARN if locked else (Ui.MINT if cleared else Ui.GOLD),true)
 	var desc := Ui.label(inside,_realm_description(realm),13,Ui.MUTED,true)
 	if locked: desc.text=Ui.lang("Clear Moonwell Cloister and Cinder Foundry on Normal.","Пройди Лунную обитель и Пепельную кузницу на обычном.")
+	var record_text:=_realm_chronicle(realm.id)
+	if not locked and not record_text.is_empty():
+		var record:=Ui.label(inside,record_text,12,Ui.LAVENDER,true)
+		record.name="Chronicle_"+realm.id
 	b.tooltip_text = _realm_name(realm)+" — "+status+". "+desc.text
+	if not record_text.is_empty():b.tooltip_text+=" · "+record_text
 	if "accessibility_name" in b: b.accessibility_name = b.tooltip_text
 	inside.minimum_size_changed.connect(_fit_campaign_card.bind(b,inside,b.custom_minimum_size.y))
 	_fit_campaign_card(b,inside,b.custom_minimum_size.y)
+
+func _realm_chronicle(id:String)->String:
+	var normal:Dictionary=game.Chronicle.record_for(game.chronicle,id,"normal")
+	var hard:Dictionary=game.Chronicle.record_for(game.chronicle,id,"hard")
+	var parts:=PackedStringArray()
+	if normal.best_trials>0:parts.append(Ui.lang("N %d/20","О %d/20")%normal.best_trials)
+	if hard.best_trials>0:parts.append(Ui.lang("H %d/20","С %d/20")%hard.best_trials)
+	if normal.relic or hard.relic:parts.append(Ui.lang("Relic","Реликвия"))
+	var roles:Array=normal.clear_roles.duplicate()
+	for role in hard.clear_roles:
+		if role not in roles:roles.append(role)
+	if not roles.is_empty():parts.append(Ui.lang("%d pilgrim clears","Паломников: %d")%roles.size())
+	return " · ".join(parts)
+
+func _phenomenon_name(id:String)->String:
+	match id:
+		"moon_ferry":return Ui.lang("Moon Ferry","Лунная переправа")
+		"last_address":return Ui.lang("Last Address","Последний приют")
+	return ""
+
+func show_chronicle_marks(screen:CanvasLayer)->void:
+	var note:Label=screen.find_child("ChronicleMarks",true,false)
+	if note==null:return
+	var parts:=PackedStringArray()
+	for mark in game.last_chronicle_marks:
+		match String(mark.kind):
+			"best_trials":
+				if game.game_state!="win":parts.append(Ui.lang("New best %d/20","Новый рекорд %d/20")%mark.trials)
+			"clear":parts.append(Ui.lang("Realm recorded","Мир в летописи"))
+			"pilgrim_clear":parts.append(Ui.lang("Pilgrim mastery","Паломник освоен"))
+			"relic":parts.append(Ui.lang("New relic","Новая реликвия"))
+			"phenomenon":parts.append(Ui.lang("Discovery: ","Открытие: ")+_phenomenon_name(mark.id))
+	if game.last_chronicle_save_failed:parts.append(Ui.lang("Chronicle could not be saved","Летопись не сохранена"))
+	note.text=" · ".join(parts)
+	note.visible=not parts.is_empty()
 
 func _pilgrim_name(ch: Dictionary) -> String:
 	var ru := {"pilgrim":"Паломник","warden":"Страж","emberbound":"Искра","seer":"Провидец","penitent":"Кающийся","nomad":"Кочевник","thorn":"Терновник","fateweaver":"Прядущий судьбу","moonward":"Лунный хранитель","ash_courier":"Пепельный гонец","starbound":"Звёздный странник"}
@@ -451,6 +500,15 @@ func _overlays() -> void:
 			b.tooltip_text="Esc"
 			Ui.typeface(v.get_node("Hint"),16,Ui.MUTED)
 			continue
+		if game.fidelity_mode:
+			var journal:=v.get_node_or_null("ChronicleMarks") as Label
+			if journal==null:
+				journal=Ui.label(v,"",14,Ui.LAVENDER,true)
+				journal.name="ChronicleMarks"
+				journal.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+				journal.hide()
+			Ui.typeface(journal,14,Ui.LAVENDER,true)
+			v.move_child(journal,b.get_index())
 		if win:
 			var unlock:Label=v.get_node("Sub")
 			unlock.text = Ui.word("victory") if not game.fidelity_mode else ""

@@ -35,7 +35,7 @@ func _initialize() -> void:
 			"assets/sprites/enemy_moon_wisp.png","assets/sprites/enemy_veil_acolyte.png","assets/sprites/enemy_kiln_ram.png",
 			"assets/sprites/enemy_cinder_vent.png","assets/sprites/enemy_astral_watcher.png","assets/sprites/enemy_beacon_moth.png",
 			"assets/sprites/player_moonward.png","assets/sprites/player_ash_courier.png","assets/sprites/player_starbound.png",
-			"scripts/campaign/RunGifts.gd","scripts/campaign/CampaignResonance.gd","scripts/campaign/ResonanceEventGate.gd","scripts/campaign/ResonanceView.gd","assets/icons/gift_wind_sandals.png","assets/icons/gift_iron_rosary.png",
+			"scripts/campaign/RunGifts.gd","scripts/campaign/PilgrimChronicle.gd","scripts/campaign/CampaignResonance.gd","scripts/campaign/ResonanceEventGate.gd","scripts/campaign/ResonanceView.gd","assets/icons/gift_wind_sandals.png","assets/icons/gift_iron_rosary.png",
 			"assets/icons/gift_moth_silk.png","assets/icons/gift_alms_seal.png","assets/icons/gift_pilgrim_balm.png",
 			"assets/icons/gift_mercy_lantern.png","assets/icons/gift_eclipse_bell.png","assets/icons/gift_amber_heart.png"]:
 		if not entries.any(func(path):return path.begins_with("res://"+required)):
