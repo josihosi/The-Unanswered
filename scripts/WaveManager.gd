@@ -232,8 +232,12 @@ func _physics_process(delta: float) -> void:
 	GameManager.grid.clear()
 	for enemy in GameManager.enemies.values():
 		if not GameManager.live(_wave_id): return
+		var from:Vector2=enemy.global_position
 		enemy.advance(delta, player)
 		if not GameManager.live(_wave_id): return
+		# Native actual before/after movement, not intended velocity or
+		# displacement from another spell's prior finish phase.
+		if GameManager.fidelity_mode and GameManager.book.loadout_mode and magic!=null:magic.note_enemy_motion(enemy,from)
 		if enemy.targetable():
 			GameManager.grid.insert(enemy.serial, enemy.previous, enemy.global_position, 40.0 if enemy.is_boss else 16.0)
 	player._handle_shooting(delta)

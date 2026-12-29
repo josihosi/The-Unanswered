@@ -10,6 +10,18 @@ var velocity := Vector2.ZERO
 var generation := -1
 var serial := 0
 var claimed := false
+# Existing defeat-origin provenance, set only by the actual enemy reward
+# path. Ferry movement never creates a new drop or a new claim authority.
+var origin_enemy:=0
+var origin_packet:=-1
+var origin_source:=-1
+var origin_credit:=""
+const FERRY_SPEED:=900.0
+const FERRY_MAX_TICKS:=36
+var ferry_used:=false
+var ferry_ticks:=0
+var ferry_destination:=Vector2.ZERO
+var ferry_travelled:=0.0
 
 func _ready() -> void:
 	generation = GameManager.wave_id
@@ -28,6 +40,20 @@ func claim() -> bool:
 	queue_free()
 	return true
 
+func begin_ferry(destination:Vector2,expected_wave:int)->bool:
+	if not GameManager.fidelity_mode or generation!=expected_wave or not GameManager.live(generation):return false
+	if ferry_used or claimed or is_queued_for_deletion() or remaining<=0 or GameManager.material_drops.get(serial)!=self:return false
+	if origin_enemy<=0 or origin_packet<0 or origin_source<0 or origin_credit!="spell":return false
+	if not destination.is_finite() or global_position.distance_to(destination)<=40.0:return false
+	ferry_used=true
+	ferry_ticks=FERRY_MAX_TICKS
+	ferry_destination=destination
+	velocity=Vector2.ZERO
+	return true
+
+func cancel_ferry()->void:
+	ferry_ticks=0
+
 func advance(delta: float, player: Node2D) -> bool:
 	if not GameManager.live(generation) or is_queued_for_deletion():
 		return false
@@ -36,6 +62,18 @@ func advance(delta: float, player: Node2D) -> bool:
 		GameManager.forget_material(serial,self)
 		queue_free()
 		return false
+
+	if GameManager.fidelity_mode and ferry_ticks>0:
+		# Fixed impact snapshot, never the player's later movement. The
+		# original lifespan still ticks and ordinary physical touch is the
+		# only way to collect; no call to material payment otherwise.
+		var from:=global_position
+		global_position=global_position.move_toward(ferry_destination,FERRY_SPEED*delta)
+		ferry_travelled+=from.distance_to(global_position)
+		ferry_ticks-=1
+		if global_position.distance_squared_to(ferry_destination)<0.01:ferry_ticks=0
+		GameManager.material_positions[serial]=global_position
+		return global_position.distance_to(player.global_position)<22.0 and claim()
 
 	var dist: float = global_position.distance_to(player.global_position)
 

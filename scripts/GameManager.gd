@@ -300,6 +300,8 @@ var campaign_gifts_owned:Array[String]=[]
 var campaign_gift_chapters:Dictionary={}
 var _campaign_gift_pages:Dictionary={}
 var _last_guardian_gift_wave:=-1
+var resonance_discoveries:Array[String]=[]
+var resonance_counts:Dictionary={}
 
 var player_weapons: Array[Dictionary] = []   # {def_id, tier}
 
@@ -478,6 +480,8 @@ func reset() -> void:
 	campaign_gift_chapters.clear()
 	_campaign_gift_pages.clear()
 	_last_guardian_gift_wave=-1
+	resonance_discoveries.clear()
+	resonance_counts.clear()
 	player_weapons = []
 	player_stats = {
 		"max_hp":       100,
@@ -607,6 +611,14 @@ func _campaign_gift_heal(effect:String) -> void:
 	var extra:=0
 	for id in campaign_gifts_owned: extra+=int(RunGifts.definition(id).get(effect,0))
 	if extra>0: player_stats.hp=minf(float(player_stats.max_hp),float(player_stats.hp)+float(extra))
+
+# Run-local discovery names only, never raw wishes, inferred recipes or
+# persistent power. Called after actual campaign-owned physical effect.
+func record_resonance(id:String,expected_run:int,expected_wave:int)->bool:
+	if not fidelity_mode or run_id!=expected_run or not live(expected_wave) or id!="moon_ferry":return false
+	if id not in resonance_discoveries:resonance_discoveries.append(id)
+	resonance_counts[id]=int(resonance_counts.get(id,0))+1
+	return true
 
 func get_wave_duration() -> float:
 	if fidelity_mode: return Campaign.duration(selected_map,wave)

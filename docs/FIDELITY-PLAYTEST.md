@@ -380,3 +380,16 @@ encountered an Intel OpenGL driver access violation (`igxelpgicd64.dll`);
 repeat 200-frame graphical launch and full rendered run passed. No driver or
 system changes were made. User's normal game, saves and shortcut were not
 replaced. Actual human playtest is distinct from this repeatable native QA.
+
+## Hidden campaign interaction: native consequence check
+
+One bounded campaign-only hidden interaction was checked using real compiled
+prayers, physical enemy movement and existing material drops. The controlled
+identical revisit route had 10 damage, 3 XP, one defeat and two original drop
+births in both conditions; one extra original crystal was physically collected
+through the normal claim path only in the enabled route (wallet change 2 vs 3).
+Native evidence includes 37 actual fixture checks and 20 exact receipt-gate
+negative controls, including stale, unaccepted and secondary events. A separate
+view and short nonmusical effect are paid only after actual physical consequence.
+No hidden recipe or requirement is disclosed to the player. The unchanged legacy
+spell compiler and Weave interface do not learn about this campaign discovery.

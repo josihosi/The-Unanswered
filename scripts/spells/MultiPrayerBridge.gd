@@ -6,8 +6,13 @@ func _init(player:CharacterBody2D,generation:int,group,index:int) -> void:
 	slot=index
 	super(player,generation)
 func hit(id:int,damage:int,packet:=0,source:=0,credit:="spell")->Dictionary:
+	var candidate:Dictionary={}
+	if coordinator!=null and coordinator.resonance!=null:
+		candidate=coordinator.resonance.before_hit(slot,id,damage,packet,source,credit,coordinator.control_claims)
 	var receipt:=super.hit(id,damage,packet+slot*1000000,source+slot*1000000,credit)
-	if coordinator!=null: coordinator.note_hit(slot,receipt)
+	if coordinator!=null:
+		coordinator.note_hit(slot,receipt)
+		if coordinator.resonance!=null:coordinator.resonance.after_hit(candidate,receipt)
 	return receipt
 func hide_owner(value:bool)->void:
 	concealed=value

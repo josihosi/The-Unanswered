@@ -278,7 +278,7 @@ func _die(receipt: Dictionary) -> void:
 	if not (GameManager.fidelity_mode and guardian_summoned):
 		GameManager.player_stats["materials"] += int(round(mat_reward * mat_mult))
 		GameManager.add_xp(xp_reward)
-		_spawn_drops()
+		_spawn_drops(receipt)
 	# Партиклы цвета врага
 	var particle := HIT_PARTICLE_SCENE.instantiate()
 	get_tree().current_scene.get_node("GameObjects").add_child(particle)
@@ -295,9 +295,15 @@ func _die(receipt: Dictionary) -> void:
 		else: AudioBus.play("enemy_die")
 	queue_free()
 
-func _spawn_drops() -> void:
+func _spawn_drops(receipt:Dictionary) -> void:
 	for i in range(mat_reward):
 		var drop := DROP_SCENE.instantiate()
+		# Provenance for one campaign effect, not additional loot or reward.
+		if GameManager.fidelity_mode:
+			drop.origin_enemy=serial
+			drop.origin_packet=int(receipt.packet)
+			drop.origin_source=int(receipt.source)
+			drop.origin_credit=String(receipt.credit)
 		get_tree().current_scene.get_node("GameObjects").add_child(drop)
 		drop.global_position = global_position + Vector2(randf_range(-20, 20), randf_range(-20, 20))
 		GameManager.material_positions[drop.serial] = drop.global_position

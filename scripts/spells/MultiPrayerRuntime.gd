@@ -5,6 +5,8 @@ const Runtime := preload("res://scripts/spells/SpellRuntime.gd")
 const Bridge := preload("res://scripts/spells/MultiPrayerBridge.gd")
 const View := preload("res://scripts/spells/SpellView.gd")
 const Grid := preload("res://scripts/spells/SpatialIndex.gd")
+const Resonance:=preload("res://scripts/campaign/CampaignResonance.gd")
+var resonance:Resonance
 var runtimes: Array=[]
 var views: Array=[]
 var selected := 0
@@ -36,6 +38,9 @@ func _init(spells:Array, actor, wave:int) -> void:
 		actor.get_parent().add_child(view)
 		view.setup(r,GameManager.reduced_motion)
 		views.append(view)
+	# An independent campaign observer; legacy single-prayer path never
+	# constructs it. No generated spell or runtime contract is changed.
+	if GameManager.fidelity_mode and runtimes.size()>1:resonance=Resonance.new(actor,wave)
 
 func select_slot(index:int) -> bool:
 	if index<0 or index>=runtimes.size(): return false
@@ -59,6 +64,7 @@ func absorb(amount:float) -> float:
 		if not r.stopped and amount>0: amount=r.absorb(amount)
 	return amount
 func before_movement() -> void:
+	if resonance!=null:resonance.begin_frame(GameManager.active_tick)
 	for entry in hits:
 		for i in runtimes.size():
 			if i!=entry[0]: runtimes[i].prayer_hit(entry[1])
@@ -74,6 +80,9 @@ func move_player() -> void:
 		r.world.caster=walked
 		r.move_player()
 	for r in runtimes: r.world.caster=player.global_position
+func note_enemy_motion(enemy,from:Vector2)->void:
+	if resonance!=null:resonance.note_motion(enemy,from,control_claims)
+
 func stage(previous:Vector2,contacts:Array) -> void:
 	for i in runtimes.size():
 		var own:=[]
@@ -98,9 +107,12 @@ func finish() -> void:
 		if stopped: return
 		runtimes[i].finish()
 		if is_instance_valid(views[i]): views[i].consume()
+	# Settle only after all original root timers, contacts and payments.
+	if not stopped and resonance!=null:resonance.finish(runtimes)
 func stop() -> void:
 	if stopped: return
 	stopped=true
+	if resonance!=null:resonance.stop()
 	for r in runtimes:
 		r.stop()
 		r.world.coordinator=null
