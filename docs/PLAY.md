@@ -17,8 +17,9 @@ enemies, and ordinary reinforcements stop when a guardian enters overtime.
 
 ## Quick start
 
-1. At the title, choose **Moonwell Cloister** and **Pilgrim** (or Warden for
-   extra health), then select **Begin vigil**.
+1. On the Realm page choose **Moonwell Cloister** on Normal and select
+   **Choose pilgrim**. Choose **Pilgrim** (or Warden for extra health), then
+   select **Begin vigil**.
 2. Walk to the marked golden altar and press **E** nearby. You begin without
    ordinary weapons. Bind **Sunshard**, the free, clearly labeled authored
    starter, to play without an API key. Alternatively a configured provider

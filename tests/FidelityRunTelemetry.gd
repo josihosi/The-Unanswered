@@ -128,8 +128,7 @@ func _run() -> void:
 	main.shop.prayer.session.configure(Adapter.new())
 	if not starter_only: _fixture_prayers()
 	map_button.pressed.emit()
-	role_button.pressed.emit()
-	if GameManager.selected_map!=map_id or GameManager.selected_character!=role_id:
+	if GameManager.selected_map!=map_id:
 		await _finish("fixture_error_title_selection",1)
 		return
 	var mode_button:Button=main.title_screen.find_child("HardMode" if difficulty=="hard" else "NormalMode",true,false)
@@ -139,6 +138,17 @@ func _run() -> void:
 	mode_button.pressed.emit()
 	if GameManager.selected_difficulty!=difficulty:
 		await _finish("fixture_error_difficulty_selection",1)
+		return
+	if not main.front.choose_pilgrim.is_visible_in_tree():
+		await _finish("fixture_error_realm_page",1)
+		return
+	main.front.choose_pilgrim.pressed.emit()
+	if not role_button.is_visible_in_tree() or not main.front.start.is_visible_in_tree():
+		await _finish("fixture_error_pilgrim_page",1)
+		return
+	role_button.pressed.emit()
+	if GameManager.selected_character!=role_id:
+		await _finish("fixture_error_pilgrim_selection",1)
 		return
 	seed(run_seed)
 	main.title_screen.get_node("Panel/VBox/StartBtn").pressed.emit()

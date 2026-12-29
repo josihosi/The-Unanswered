@@ -133,6 +133,7 @@ func _restart() -> void:
 func start_game() -> void:
 	if GameManager.game_state == "fight" or (GameManager.fidelity_mode and GameManager.game_state in ["interlude","shop"]):
 		return
+	if GameManager.fidelity_mode and front.campaign_page!="pilgrim":return
 	get_tree().paused = false
 	GameManager.reset()
 	if director!=null:

@@ -43,7 +43,10 @@ func _run()->void:
 		hard.pressed.emit()
 		check(GameManager.selected_map=="foundry","map card selects unique arena")
 		easy.pressed.emit()
+	check(main.front.choose_pilgrim.is_visible_in_tree() and not main.front.start.is_visible_in_tree(),"Realm page has its own primary action and no hidden Start activation")
+	main.front.choose_pilgrim.pressed.emit()
 	if role!=null:
+		check(role.is_visible_in_tree() and main.front.start.is_visible_in_tree(),"actual Pilgrim page exposes roles and Start")
 		role.pressed.emit()
 		check(GameManager.selected_character=="warden","native custom pilgrim menu role selection")
 	main.title_screen.get_node("Panel/VBox/StartBtn").pressed.emit()

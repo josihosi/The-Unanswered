@@ -41,6 +41,19 @@ Progress is stored locally in `user://campaign-progress-v1.cfg`. The feature
 project uses a distinct custom user-data directory, **The Unanswered - Fidelity
 Playtest**, so the original release never shares its progress or logs.
 
+## Visual language and focused selection
+
+Shared interface palette: ink indigo `#141321`, panel `#1D1D30`, raised
+surface `#28263A`, parchment text `#EFE7D8`, muted gold `#E5C17A`, muted text
+`#B9AFC2`; mint for success, coral for danger, lavender for ritual effects.
+Keyboard focus has a distinct pale expanded outline; selected state uses an
+earned-gold border, disabled text remains readable. Fifty-seven opaque
+sRGB contrast calculations met minimum 4.63:1 text and 3.01:1 focus/control
+boundaries. These are design-token calculations, not a live accessibility audit.
+Realm/mode selection and Pilgrim selection are separate focused pages with
+pinned primary navigation, concise real lock conditions, and no title tagline
+or provider wall. The actual altar explains offline and connected prayer use.
+
 ## Controls
 - WASD (or remap): movement
 - E: interact with nearby world altar, valve, or revealed relic

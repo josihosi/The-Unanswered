@@ -1,17 +1,25 @@
 extends RefCounted
 ## All layout dimensions are logical pixels at a 1280 × 720 viewport.
-const BG := Color("0f1525")
-const TILE := Color("19233a")
-const RAISED := Color("24314d")
-const EDGE := Color("405170")
-const MINT := Color("80ead5")
-const GOLD := Color("ffda8a")
-const PALE := Color("edf0ff")
-const MUTED := Color("b6c1db")
-const WARN := Color("ffac96")
-const VOID := Color("111827")
-const DIM := Color("8190ae")
-const LAVENDER := Color("c3afff")
+# Shared ink / parchment palette. EDGE is decorative; CONTROL_EDGE bounds actionable UI.
+const BG := Color("141321")
+const TILE := Color("1d1d30")
+const RAISED := Color("28263a")
+const EDGE := Color("54485f")
+const MINT := Color("8fd2b9")
+const GOLD := Color("e5c17a")
+const PALE := Color("efe7d8")
+const MUTED := Color("b9afc2")
+const WARN := Color("f2a18f")
+const VOID := Color("101019")
+const DIM := Color("a89eb1")
+const LAVENDER := Color("b6a0d4")
+const CONTROL_EDGE := Color("887b97")
+const SELECTED_BG := Color("3d334a")
+const HOVER_BG := Color("353248")
+const PRESSED_BG := Color("1c1a2b")
+const GOLD_HOVER := Color("f0d39b")
+const GOLD_PRESSED := Color("c5a361")
+const FOCUS_RING := Color("f4e1ab")
 static var language := "en"
 static var large := false
 static var muted := false
@@ -153,33 +161,41 @@ static func surface(panel: PanelContainer, tint := TILE, padding := 16) -> void:
 static func decor(button: Button, style := "normal", size_px := 16) -> void:
 	var gold := style=="gold"
 	var active := style=="selected"
-	var bg := GOLD if gold else (Color("224043") if active else RAISED)
-	var border := GOLD if gold else (MINT if active else EDGE)
-	button.add_theme_stylebox_override("normal",box(bg,border,12,8))
-	button.add_theme_stylebox_override("hover",box(bg.lightened(0.1),GOLD if gold else MINT,12,8))
-	button.add_theme_stylebox_override("pressed",box(bg.darkened(0.12),MINT,12,8))
-	button.add_theme_stylebox_override("disabled",box(TILE,Color("34415c"),12,8))
-	var ring := box(Color.TRANSPARENT,Color("faf4c5"),0,8,3)
+	var bg := GOLD if gold else (SELECTED_BG if active else RAISED)
+	var border := GOLD if gold or active else CONTROL_EDGE
+	var hover := GOLD_HOVER if gold else (SELECTED_BG if active else HOVER_BG)
+	var pressed_bg := GOLD_PRESSED if gold else PRESSED_BG
+	# Selected controls retain both their accent and a stronger outline, including on hover.
+	var border_width := 2 if active else 1
+	button.add_theme_stylebox_override("normal",box(bg,border,12,8,border_width))
+	button.add_theme_stylebox_override("hover",box(hover,border,12,8,border_width))
+	button.add_theme_stylebox_override("pressed",box(pressed_bg,GOLD if gold or active else CONTROL_EDGE,12,8,border_width))
+	button.add_theme_stylebox_override("disabled",box(TILE,EDGE,12,8))
+	# An expanded, pale outline separates keyboard focus from fill and selection colors.
+	var ring := box(Color.TRANSPARENT,FOCUS_RING,0,8,3)
 	ring.set_expand_margin_all(2)
 	button.add_theme_stylebox_override("focus",ring)
-	button.add_theme_color_override("font_color",VOID if gold else (MINT if active else PALE))
-	button.add_theme_color_override("font_focus_color",VOID if gold else Color.WHITE)
-	button.add_theme_color_override("font_hover_pressed_color",VOID if gold else Color.WHITE)
-	button.add_theme_color_override("font_hover_color",VOID if gold else Color.WHITE)
-	button.add_theme_color_override("font_pressed_color",VOID if gold else PALE)
+	var text_color := VOID if gold else (GOLD if active else PALE)
+	button.add_theme_color_override("font_color",text_color)
+	button.add_theme_color_override("font_focus_color",text_color)
+	button.add_theme_color_override("font_hover_pressed_color",text_color)
+	button.add_theme_color_override("font_hover_color",text_color)
+	button.add_theme_color_override("font_pressed_color",text_color)
 	button.add_theme_color_override("font_disabled_color",DIM)
 	button.add_theme_font_size_override("font_size",font(size_px))
 	button.focus_mode = Control.FOCUS_ALL
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	if style=="quiet":
-		for state in ["normal","disabled","hover","pressed"]:
-			var shade := Color("493956") if state=="pressed" else Color("332740")
-			if state=="normal" or state=="disabled": shade = Color.TRANSPARENT
-			button.add_theme_stylebox_override(state,box(shade,Color.TRANSPARENT,8,8,0))
-		button.add_theme_color_override("font_color",Color("d1bfdb"))
+		button.add_theme_stylebox_override("normal",box(Color.TRANSPARENT,Color.TRANSPARENT,8,8,0))
+		button.add_theme_stylebox_override("disabled",box(Color.TRANSPARENT,Color.TRANSPARENT,8,8,0))
+		button.add_theme_stylebox_override("hover",box(RAISED,Color.TRANSPARENT,8,8,0))
+		button.add_theme_stylebox_override("pressed",box(SELECTED_BG,Color.TRANSPARENT,8,8,0))
+		button.add_theme_color_override("font_color",MUTED)
+		button.add_theme_color_override("font_focus_color",PALE)
+		button.add_theme_color_override("font_hover_pressed_color",GOLD)
 		button.add_theme_color_override("font_hover_color",GOLD)
-		button.add_theme_color_override("font_disabled_color",Color("94839e"))
-		button.add_theme_stylebox_override("focus",box(Color.TRANSPARENT,GOLD,0,8,2))
+		button.add_theme_color_override("font_pressed_color",GOLD)
+		button.add_theme_color_override("font_disabled_color",DIM)
 
 static func button(parent: Node, id: String, content: String, call: Callable, style := "normal", size_px := 16) -> Button:
 	var b := Button.new()

@@ -21,6 +21,12 @@ var run_summary: Label
 var difficulty_normal:Button
 var difficulty_hard:Button
 var difficulty_hint:Label
+var difficulty_heading:Label
+var realm_page:VBoxContainer
+var pilgrim_page:VBoxContainer
+var campaign_page:="realm"
+var choose_pilgrim:Button
+var back_to_realms:Button
 
 # Small authored map diagrams, deliberately not screenshots of unreleased art.
 # The geometry suggests each realm's activity and never implies solid walls.
@@ -139,80 +145,120 @@ func refresh() -> void:
 func _campaign_layout(col: VBoxContainer) -> void:
 	col.alignment = BoxContainer.ALIGNMENT_BEGIN
 	col.get_node("CharLabel").hide()
+	col.get_node("Controls").hide()
+	connection.hide()
 	scroll.remove_child(cards)
-	var body := Ui.column(scroll,9)
-	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	map_heading = Ui.label(body,"",15,Ui.GOLD,true)
-	map_cards = GridContainer.new()
-	map_cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	map_cards.add_theme_constant_override("h_separation",10)
-	map_cards.add_theme_constant_override("v_separation",10)
-	body.add_child(map_cards)
-	var modes:=Ui.row(body,8)
-	Ui.label(modes,Ui.lang("DIFFICULTY","СЛОЖНОСТЬ"),15,Ui.GOLD)
-	difficulty_normal=Ui.button(modes,"NormalMode",Ui.lang("Normal","Обычный"),_choose_difficulty.bind("normal"),"selected",15)
-	difficulty_hard=Ui.button(modes,"HardMode",Ui.lang("Hard","Сложный"),_choose_difficulty.bind("hard"),"normal",15)
-	difficulty_hint=Ui.label(body,"",13,Ui.MUTED,true)
-	role_heading = Ui.label(body,"",15,Ui.GOLD,true)
-	body.add_child(cards)
-	cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	run_summary = Ui.label(col,"",14,Ui.MINT,true)
-	run_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var body := Ui.column(scroll,12)
+	body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	body.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	realm_page=Ui.column(body,14)
+	realm_page.name="RealmPage"
+	realm_page.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	map_heading=Ui.label(realm_page,"",19,Ui.PALE)
+	map_cards=GridContainer.new()
+	map_cards.name="RealmCards"
+	map_cards.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	realm_page.add_child(map_cards)
+	var modes:=Ui.row(realm_page,10)
+	difficulty_heading=Ui.label(modes,"",16,Ui.PALE)
+	difficulty_normal=Ui.button(modes,"NormalMode",Ui.lang("Normal","Обычный"),_choose_difficulty.bind("normal"),"selected",16)
+	difficulty_hard=Ui.button(modes,"HardMode",Ui.lang("Hard","Сложный"),_choose_difficulty.bind("hard"),"normal",16)
+	difficulty_hint=Ui.label(realm_page,"",14,Ui.MUTED,true)
+	pilgrim_page=Ui.column(body,12)
+	pilgrim_page.name="PilgrimPage"
+	pilgrim_page.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	role_heading=Ui.label(pilgrim_page,"",19,Ui.PALE)
+	pilgrim_page.add_child(cards)
+	cards.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	run_summary=Ui.label(col,"",15,Ui.MUTED,true)
+	run_summary.name="RunSummary"
+	run_summary.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	col.move_child(run_summary,start.get_index())
+	choose_pilgrim=Ui.button(col,"ChoosePilgrim","",_show_pilgrim_page,"gold",19)
+	col.move_child(choose_pilgrim,start.get_index())
+	back_to_realms=Ui.button(col,"BackToRealms","",_show_realm_page,"normal",16)
+	back_to_realms.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+	col.move_child(back_to_realms,start.get_index()+1)
 
 func _campaign_refresh() -> void:
-	Ui.surface(panel,Color("171523"),24)
+	# A run result returns to realm selection; language/settings refresh keeps
+	# the current page because the title CanvasLayer is still visible.
+	if not host.title_screen.visible: campaign_page="realm"
+	Ui.surface(panel,Ui.BG,24)
 	Ui.clear(header)
-	var signet := Sigil.new()
-	signet.custom_minimum_size = Vector2(68,62)
+	var signet:=Sigil.new()
+	signet.custom_minimum_size=Vector2(60,56)
 	header.add_child(signet)
-	var title := Ui.column(header,0)
-	title.alignment = BoxContainer.ALIGNMENT_CENTER
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var main_title := Ui.label(title,"THE UNANSWERED",33 if not Ui.large else 29,Ui.GOLD)
-	main_title.add_theme_constant_override("outline_size",2)
-	Ui.label(title,Ui.lang("In a broken world, steal a little light from the moon.","В разбитом мире укради немного лунного света."),15,Ui.MUTED,true)
-	var lang_button := Ui.button(header,"Language","EN  /  RU",_language,"normal",14)
-	var settings := Ui.button(header,"Settings",Ui.word("settings")+"  F2",show_options,"normal",14)
+	var main_title:=Ui.label(header,"The Unanswered",33 if not Ui.large else 29,Ui.GOLD)
+	main_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	main_title.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	var lang_button:=Ui.button(header,"Language","EN  /  RU",_language,"normal",14)
+	var settings:=Ui.button(header,"Settings",Ui.word("settings")+"  F2",show_options,"normal",14)
 	for b in [lang_button,settings]: b.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-	map_cards.columns = 2 if Ui.large else 3
-	cards.columns = 2 if Ui.large else 4
+	map_cards.columns=2 if Ui.large else 3
+	cards.columns=2 if Ui.large else 4
 	for grid in [map_cards,cards]:
-		for key in ["h_separation","v_separation"]: grid.add_theme_constant_override(key,10)
-	Ui.typeface(map_heading,15,Ui.GOLD,true)
-	map_heading.text = Ui.lang("01    CHOOSE A REALM    ·    three realms, three challenges","01    ВЫБЕРИ МИР    ·    три мира, три испытания")
-	Ui.typeface(role_heading,15,Ui.GOLD,true)
-	role_heading.text = Ui.lang("02    CHOOSE A PILGRIM    ·    every role begins without an ordinary weapon","02    ВЫБЕРИ ПАЛОМНИКА    ·    без обычного оружия")
+		for key in ["h_separation","v_separation"]: grid.add_theme_constant_override(key,12)
+	Ui.typeface(map_heading,19,Ui.PALE)
+	map_heading.text=Ui.lang("Choose realm","Выбери мир")
+	Ui.typeface(role_heading,19,Ui.PALE)
+	role_heading.text=Ui.lang("Choose pilgrim","Выбери паломника")
 	game.validate_campaign_selection()
 	Ui.clear(map_cards)
 	for realm in game.Campaign.MAPS: _realm_card(realm)
 	Ui.clear(cards)
 	for ch in game.character_roster(): _pilgrim_card(ch)
-	Ui.clear(connection)
-	var cap: Dictionary = host.shop.prayer.session.provider.capabilities()
-	# Status keeps its natural one-line width; the adjacent disclosure wraps.
-	# A wrapping, non-expanding HBox label collapses to a glyph-wide column.
-	Ui.label(connection,Ui.connection(host.shop.prayer.session.provider) if cap.configured else Ui.lang("Offline · Sunshard available","Нет сети · Солнечный осколок доступен"),13,Ui.MINT if cap.configured else Ui.GOLD)
-	var disclosure := Ui.label(connection,Ui.lang("Only submitted prayers and relevant play details are sent. New prayers need a configured provider.","Отправляются только молитвы и нужные данные игры. Для новых молитв требуется провайдер."),13,Ui.MUTED,true)
-	disclosure.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	Ui.typeface(run_summary,14,Ui.MINT,true)
-	_mark_campaign_choices()
+	Ui.typeface(difficulty_heading,16,Ui.PALE)
+	difficulty_heading.text=Ui.lang("Difficulty","Сложность")
+	Ui.typeface(difficulty_hint,14,Ui.MUTED,true)
+	Ui.typeface(run_summary,15,Ui.MUTED,true)
+	choose_pilgrim.text=Ui.lang("Choose pilgrim","Выбрать паломника")
+	back_to_realms.text=Ui.lang("Back to realms","К мирам")
+	Ui.decor(choose_pilgrim,"gold",19)
+	Ui.decor(back_to_realms,"normal",16)
 	Ui.decor(start,"gold",19)
-	var controls := panel.get_node("VBox/Controls") as Label
-	var move := "".join(KEYS.slice(0,4).map(func(id):return Ui.action(id)))
-	controls.text = "%s %s  ·  %s  ·  %s  ·  %s  ·  %s  ·  %s" % [move,Ui.word("move"),Ui.word("aim"),Ui.trigger("invoke"),Ui.action("switch_spell")+" "+Ui.word("switch_spell"),Ui.action("interact_world")+Ui.lang(" interact"," действие"),Ui.lang("1–6 prayer slots","1–6 слоты молитв")]
-	Ui.typeface(controls,13,Ui.MUTED,true)
+	_apply_campaign_page()
+	_mark_campaign_choices()
 	_overlays()
 	host.hud.localize()
-	if panel.visible: Ui.focus(start)
+	if panel.visible: _focus_campaign_page()
+
+func _apply_campaign_page() -> void:
+	var choosing_realm:=campaign_page=="realm"
+	realm_page.visible=choosing_realm
+	pilgrim_page.visible=not choosing_realm
+	choose_pilgrim.visible=choosing_realm
+	start.visible=not choosing_realm
+	back_to_realms.visible=not choosing_realm
+	scroll.scroll_vertical=0
+
+func _focus_campaign_page() -> void:
+	var grid:GridContainer=map_cards if campaign_page=="realm" else cards
+	var id:String=("MapCard_"+game.selected_map) if campaign_page=="realm" else ("CharCard_"+game.selected_character)
+	var target:=grid.get_node_or_null(id) as Button
+	if target!=null and not target.disabled: Ui.focus(target)
+	else: Ui.focus(choose_pilgrim if campaign_page=="realm" else start)
+
+func _show_pilgrim_page() -> void:
+	if not game.map_unlocked(game.selected_map): return
+	campaign_page="pilgrim"
+	_apply_campaign_page()
+	_mark_campaign_choices()
+	_focus_campaign_page()
+
+func _show_realm_page() -> void:
+	campaign_page="realm"
+	_apply_campaign_page()
+	_mark_campaign_choices()
+	_focus_campaign_page()
 
 func _realm_name(realm: Dictionary) -> String:
 	var ru := {"cloister":"Лунная обитель","foundry":"Пепельная кузница","observatory":"Обсерватория затмения"}
 	return Ui.lang(realm.name,String(ru.get(realm.id,realm.name)))
 
 func _realm_description(realm: Dictionary) -> String:
-	var ru := {"cloister":"Разбитый сад. Удерживай лунные колодцы и найди реликвию.","foundry":"Пересекай огненные полосы, охлади канал и найди печать.","observatory":"Следуй за движущейся звездой и найди недостающую вершину."}
-	return Ui.lang(realm.desc,String(ru.get(realm.id,realm.desc)))
+	var descriptions:={"cloister":Ui.lang("Hold moonwells · uncover the reliquary","Удерживай колодцы · найди реликвию"),"foundry":Ui.lang("Quench furnaces · uncover the seal","Охлади печи · найди печать"),"observatory":Ui.lang("Follow the moving star · recover its relic","Следуй за звездой · найди реликвию")}
+	return descriptions.get(realm.id,realm.desc)
 
 func _card_content(b: Button, gap: int) -> VBoxContainer:
 	var inside := Ui.column(b,gap)
@@ -235,7 +281,7 @@ func _realm_card(realm: Dictionary) -> void:
 	var cleared: bool = realm.id in game.completed_maps
 	var hard_cleared:bool=realm.id in game.hard_completed_maps
 	var b := Ui.button(map_cards,"MapCard_"+realm.id,"",_choose_realm.bind(realm.id))
-	b.custom_minimum_size = Vector2(300 if not Ui.large else 420,121 if not Ui.large else 160)
+	b.custom_minimum_size = Vector2(300 if not Ui.large else 420,170 if not Ui.large else 190)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.disabled = locked
 	var inside := _card_content(b,5)
@@ -243,17 +289,17 @@ func _realm_card(realm: Dictionary) -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var image := RealmGlyph.new()
 	image.realm=realm
-	image.custom_minimum_size = Vector2(70,53) if not Ui.large else Vector2(82,64)
+	image.custom_minimum_size = Vector2(100,82) if not Ui.large else Vector2(116,90)
 	row.add_child(image)
 	var text := Ui.column(row,1)
 	text.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	text.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	Ui.label(text,_realm_name(realm),18,Ui.PALE,true)
-	var difficulty := {"cloister":Ui.lang("I · INITIATE","I · ПОСЛУШНИК"),"foundry":Ui.lang("II · TRIAL","II · ИСПЫТАНИЕ"),"observatory":Ui.lang("III · ASCENDANT","III · ВОСХОЖДЕНИЕ")}
-	var status := Ui.lang("LOCKED","ЗАКРЫТО") if locked else (Ui.lang("HARD CLEARED","СЛОЖНЫЙ ПРОЙДЕН") if hard_cleared else (Ui.lang("NORMAL CLEARED · HARD OPEN","ОБЫЧНЫЙ ПРОЙДЕН · СЛОЖНЫЙ ОТКРЫТ") if cleared else String(difficulty.get(realm.id,realm.difficulty))))
-	Ui.label(text,status,12,Ui.WARN if locked else (Ui.MINT if cleared else Color(realm.palette[3])),true)
+	Ui.label(text,_realm_name(realm),19,Ui.MUTED if locked else Ui.PALE,true)
+	var difficulty := {"cloister":Ui.lang("I · Initiate","I · Послушник"),"foundry":Ui.lang("II · Trial","II · Испытание"),"observatory":Ui.lang("III · Ascendant","III · Восхождение")}
+	var status := Ui.lang("Locked","Закрыто") if locked else (Ui.lang("Hard cleared","Сложный пройден") if hard_cleared else (Ui.lang("Normal cleared","Обычный пройден") if cleared else String(difficulty.get(realm.id,realm.difficulty))))
+	Ui.label(text,status,12,Ui.WARN if locked else (Ui.MINT if cleared else Ui.GOLD),true)
 	var desc := Ui.label(inside,_realm_description(realm),13,Ui.MUTED,true)
-	if locked: desc.text=Ui.lang("Finish both other realms to unlock this vigil.","Пройди оба других мира, чтобы открыть испытание.")
+	if locked: desc.text=Ui.lang("Clear Moonwell Cloister and Cinder Foundry on Normal.","Пройди Лунную обитель и Пепельную кузницу на обычном.")
 	b.tooltip_text = _realm_name(realm)+" — "+status+". "+desc.text
 	if "accessibility_name" in b: b.accessibility_name = b.tooltip_text
 	inside.minimum_size_changed.connect(_fit_campaign_card.bind(b,inside,b.custom_minimum_size.y))
@@ -263,28 +309,12 @@ func _pilgrim_name(ch: Dictionary) -> String:
 	var ru := {"pilgrim":"Паломник","warden":"Страж","emberbound":"Искра","seer":"Провидец","penitent":"Кающийся","nomad":"Кочевник","thorn":"Терновник","fateweaver":"Прядущий судьбу","moonward":"Лунный хранитель","ash_courier":"Пепельный гонец","starbound":"Звёздный странник"}
 	return Ui.lang(ch.name,String(ru.get(ch.id,ch.name)))
 
-func _pilgrim_description(ch: Dictionary) -> String:
-	var desc := {
-		"pilgrim":["Steady, no tradeoffs.","Без крайностей."],
-		"warden":["Endure the crowd.","Выдержи натиск."],
-		"emberbound":["Quick, but fragile.","Быстр, но хрупок."],
-		"seer":["Slips past danger.","Избегает опасности."],
-		"penitent":["Armour before vitality.","Броня вместо здоровья."],
-		"nomad":["Make distance your shield.","Дистанция — твой щит."],
-		"thorn":["Sturdy, deliberate steps.","Силен, но медлителен."],
-		"fateweaver":["Gather riches at a cost.","Богатство за цену."],
-		"moonward":["Shield and evade, slowly.","Щит и уклонение ценой скорости."],
-		"ash_courier":["Fast offerings, fragile flesh.","Быстрые подношения ценой здоровья."],
-		"starbound":["Riches and evasion, little vitality.","Богатство и уклонение ценой здоровья."]}
-	var pair: Array = desc.get(ch.id,[ch.desc,ch.desc])
-	return Ui.lang(pair[0],pair[1])
-
 func _pilgrim_card(ch: Dictionary) -> void:
 	var b := Ui.button(cards,"CharCard_"+ch.id,"",_choose.bind(ch.id))
 	var locked:bool=not game.character_unlocked(ch.id)
 	b.disabled=locked
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.custom_minimum_size = Vector2(220 if not Ui.large else 420,105 if not Ui.large else 157)
+	b.custom_minimum_size = Vector2(220 if not Ui.large else 420,90 if not Ui.large else 135)
 	var inside := _card_content(b,5)
 	var row := Ui.row(inside,9)
 	row.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -294,15 +324,13 @@ func _pilgrim_card(ch: Dictionary) -> void:
 	var title := Ui.column(row,1)
 	title.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	Ui.label(title,_pilgrim_name(ch),18,Ui.PALE,true)
-	Ui.label(title,_pilgrim_description(ch),12,Ui.MUTED,true)
-	var stat := Ui.label(inside,Ui.modifiers(ch.mods).replace(Ui.word("materials"),Ui.lang("Offerings","Подношения")),13,Ui.MINT,true)
+	Ui.label(title,_pilgrim_name(ch),18,Ui.MUTED if locked else Ui.PALE,true)
+	var stat := Ui.label(title,Ui.modifiers(ch.mods).replace(Ui.word("materials"),Ui.lang("Offerings","Подношения")),14,Ui.MUTED if locked else Ui.MINT,true)
 	b.tooltip_text = _pilgrim_name(ch)+". "+stat.text
 	if ch.has("requires"):
 		var realm:Dictionary=game.Campaign.get_map(ch.requires)
-		var condition:=Ui.lang("LOCKED · Clear %s on Normal","ЗАКРЫТО · Пройди %s на обычном")%_realm_name(realm)
+		var condition:=Ui.lang("Clear %s on Normal","Пройди %s на обычном")%_realm_name(realm)
 		if locked: Ui.label(inside,condition,12,Ui.WARN,true)
-		else: Ui.label(inside,Ui.lang("UNLOCKED","ОТКРЫТО"),12,Ui.MINT,true)
 		if locked: b.tooltip_text+=" · "+condition
 	if "accessibility_name" in b: b.accessibility_name=b.tooltip_text
 	inside.minimum_size_changed.connect(_fit_campaign_card.bind(b,inside,b.custom_minimum_size.y))
@@ -322,20 +350,24 @@ func _mark_campaign_choices() -> void:
 	for b in map_cards.get_children():
 		var same: bool = String(b.name).trim_prefix("MapCard_")==game.selected_map
 		Ui.decor(b,"selected" if same else "normal")
-		if same: b.add_theme_stylebox_override("normal",Ui.box(Color("302b39"),Ui.GOLD,12,8,2))
+		if same: b.add_theme_stylebox_override("normal",Ui.box(Ui.TILE,Ui.GOLD,12,8,2))
 	for b in cards.get_children():
 		var same: bool = String(b.name).trim_prefix("CharCard_")==game.selected_character
 		Ui.decor(b,"selected" if same else "normal")
-		if same: b.add_theme_stylebox_override("normal",Ui.box(Color("203a3c"),Ui.MINT,12,8,2))
+		if same: b.add_theme_stylebox_override("normal",Ui.box(Ui.TILE,Ui.GOLD,12,8,2))
 	var realm: Dictionary = game.Campaign.get_map(game.selected_map)
 	var role: Dictionary = game.get_selected_character()
 	var hard:bool=game.selected_difficulty=="hard"
 	difficulty_hard.disabled=not game.hard_unlocked(game.selected_map)
+	difficulty_normal.text=Ui.lang("Normal","Обычный")
 	difficulty_hard.text=Ui.lang("Hard · locked","Сложный · закрыт") if difficulty_hard.disabled else Ui.lang("Hard","Сложный")
-	Ui.decor(difficulty_normal,"normal" if hard else "selected",15)
-	Ui.decor(difficulty_hard,"selected" if hard else "normal",15)
-	difficulty_hint.text=Ui.lang("Clear this realm on Normal to unlock its Hard vigil.","Пройди этот мир на обычном, чтобы открыть сложное бдение.") if difficulty_hard.disabled else Ui.lang("Hard is optional. Its victories are tracked separately.","Сложный режим необязателен. Победы учитываются отдельно.")
-	run_summary.text=Ui.lang("Your vigil: ","Твоё бдение: ")+_pilgrim_name(role)+"  ·  "+_realm_name(realm)+"  ·  "+(Ui.lang("Hard","Сложный") if hard else Ui.lang("Normal","Обычный"))+Ui.lang("  ·  first prayer free","  ·  первая молитва бесплатна")
+	Ui.decor(difficulty_normal,"normal" if hard else "selected",16)
+	Ui.decor(difficulty_hard,"selected" if hard else "normal",16)
+	difficulty_hint.visible=difficulty_hard.disabled
+	difficulty_hint.text=Ui.lang("Clear this realm on Normal to unlock Hard.","Пройди этот мир на обычном, чтобы открыть сложный.")
+	var mode_name:=Ui.lang("Hard","Сложный") if hard else Ui.lang("Normal","Обычный")
+	run_summary.text=_realm_name(realm)+" · "+mode_name
+	if campaign_page=="pilgrim": run_summary.text+=" · "+_pilgrim_name(role)
 	start.text=Ui.lang("Begin vigil","Начать бдение")
 
 func _card(ch: Dictionary) -> void:
@@ -505,7 +537,11 @@ func input(event: InputEvent) -> bool:
 	if event.keycode==KEY_F2 and not options.visible:
 		show_options()
 		return true
-	if not options.visible: return false
+	if not options.visible:
+		if game.fidelity_mode and campaign_page=="pilgrim" and event.keycode==KEY_ESCAPE:
+			_show_realm_page()
+			return true
+		return false
 	if changing!="":
 		if event.keycode!=KEY_ESCAPE:
 			var code: int = event.physical_keycode if event.physical_keycode else event.keycode
