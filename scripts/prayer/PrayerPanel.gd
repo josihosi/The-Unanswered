@@ -325,6 +325,8 @@ func _redraw_audience() -> void:
 				if targeting: btn.disabled=i==b.selected_slot
 			if not b.settled and not b.has_attack():
 				Ui.button(audience,"AuthoredSunshard","Bind Sunshard · free authored starter",session.authored_starter,"gold",17)
+				if not session.provider.capabilities().configured:
+					Ui.label(audience,"Sunshard is authored and works offline. Custom prayers require a configured provider; the first generated binding is still free.",15,FAINT,true)
 		if b.settled and session.phase=="settled":
 			Ui.button(audience,"AnotherPrayer","Pray again",session.another_prayer,"gold",17)
 	if session.book.settled:

@@ -42,6 +42,7 @@ var label: Label
 var hint: Label
 var valve_label: Label
 var guardian_label: Label
+var star_label: Label
 var minimap: Control
 var _large_layout:=false
 
@@ -55,6 +56,8 @@ class MiniMap extends Control:
 		for i in d.map.shrines.size():
 			var p: Vector2 = size*(Vector2(d.map.shrines[i])+Vector2(650,650))/1300
 			draw_rect(Rect2(p-Vector2(3,3),Vector2(6,6)),Ui.MINT if d.shrine_available(i) else Ui.DIM)
+			if d.star_searching() and i==d.next_beacon() and i not in d.captured:
+				draw_rect(Rect2(p-Vector2(6,6),Vector2(12,12)),Ui.LAVENDER,false,1)
 		if GameManager.game_state=="interlude":
 			var p:Vector2=size*(d.altar+Vector2(650,650))/1300
 			draw_colored_polygon(PackedVector2Array([p+Vector2.UP*5,p+Vector2(4,4),p+Vector2(-4,4)]),Ui.GOLD)
@@ -105,6 +108,8 @@ func setup(main) -> void:
 	valve_label.hide()
 	guardian_label=Ui.label(column,"",12,Color("ffb28e"),true)
 	guardian_label.hide()
+	star_label=Ui.label(column,"",12,Ui.LAVENDER,true)
+	star_label.hide()
 	panel.hide()
 
 func start_run() -> void:
@@ -151,6 +156,15 @@ func begin_wave() -> void:
 func shrine_available(index: int) -> bool:
 	var chapter:=floori(float(maxi(0,GameManager.wave-1))/5.0)
 	return GameManager.game_state=="fight" and index not in captured and chapter not in captured_chapters and (map.id!="observatory" or index==beacon)
+
+func star_searching() -> bool:
+	return map.id=="observatory" and GameManager.game_state=="fight" and chapter() not in captured_chapters and captured.size()<map.shrines.size()
+
+func next_beacon() -> int:
+	return (beacon+1)%map.shrines.size()
+
+func star_time_left() -> float:
+	return maxf(0,11.0-(clock-last_shift))
 
 func chapter() -> int:
 	return floori(float(maxi(0,GameManager.wave-1))/5.0)
@@ -255,10 +269,17 @@ func _refresh() -> void:
 		Ui.typeface(hint,12,Ui.PALE,true)
 		Ui.typeface(valve_label,12,Ui.GOLD,true)
 		Ui.typeface(guardian_label,12,Color("ffb28e"),true)
+		Ui.typeface(star_label,12,Ui.LAVENDER,true)
 	label.text=map.name+"  ·  "+str(captured.size())+"/3"
 	valve_label.visible=map.id=="foundry" and not secret_claimed
 	if valve_label.visible:
 		valve_label.text="Seal %d/2 · quench during warning/heat in two chapters"%mini(valve_chapters.size(),2) if not secret_revealed else "Seal revealed · violet diamond"
+	star_label.visible=star_searching()
+	if star_label.visible:
+		var remaining:=star_time_left()
+		star_label.text="Star shifts in %ds · next hollow square"%ceili(remaining) if next_beacon() not in captured else "Star shifts in %ds · next star already lit"%ceili(remaining)
+		if remaining < 3.0-dwell and active_shrine>=0:
+			star_label.text="Shift before this vigil completes · %ds left"%ceili(remaining)
 	var boss=live_guardian()
 	guardian_label.visible=is_instance_valid(boss)
 	if guardian_label.visible:
@@ -268,7 +289,7 @@ func _refresh() -> void:
 	var p: Vector2=host.player.global_position-CENTER
 	var msg:=status if clock<status_until else ""
 	if GameManager.game_state=="interlude":
-		msg=Ui.action("interact_world")+" · Open altar" if p.distance_to(altar)<=INTERACT_RADIUS else "Walk to the gilded altar."
+		msg=Ui.action("interact_world")+" · Open altar" if p.distance_to(altar)<=INTERACT_RADIUS else "Follow gold arrow · altar %d away"%ceili(p.distance_to(altar))
 	elif map.id=="foundry" and p.distance_to(map.valve)<=INTERACT_RADIUS and can_earn_valve_credit():
 		msg=Ui.action("interact_world")+" · Red quench now! Step off hot lane."
 	elif map.id=="foundry" and fmod(clock,9.0)>=4.8 and suppression<=0 and absf(absf(p.x)-235)<65:
@@ -313,9 +334,18 @@ func _draw() -> void:
 		_marker(key if available else key+"_dormant",p)
 		if i==active_shrine:
 			draw_arc(p,SHRINE_RADIUS+5,-PI/2,-PI/2+TAU*dwell/3.0,65,c,5,true)
+		if star_searching() and i==next_beacon() and i not in captured:
+			draw_rect(Rect2(p-Vector2(34,34),Vector2(68,68)),Ui.LAVENDER,false,2)
 	if GameManager.game_state=="interlude":
 		_ring(altar,INTERACT_RADIUS,c)
 		_marker("altar",altar)
+		var p:Vector2=host.player.global_position-CENTER
+		if p.distance_to(altar)>INTERACT_RADIUS:
+			var direction:=p.direction_to(altar)
+			var side:=direction.orthogonal()
+			var tip:=p+direction*86
+			draw_line(p+direction*58,tip-direction*8,Ui.GOLD,4,true)
+			draw_colored_polygon(PackedVector2Array([tip,tip-direction*15+side*9,tip-direction*15-side*9]),Ui.GOLD)
 	if map.id=="foundry":
 		_ring(map.valve,45,Ui.MINT if suppression>0 else Ui.WARN)
 		if can_earn_valve_credit(): _ring(map.valve,INTERACT_RADIUS,Ui.GOLD)

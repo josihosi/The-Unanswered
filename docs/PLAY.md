@@ -24,7 +24,8 @@ enemies, and ordinary reinforcements stop when a guardian enters overtime.
    claim its reward. Earned level-up blessings appear at the next altar.
    Select which equipped prayer receives the blessing before choosing one of
    three checked improvements, or explicitly skip that credit.
-5. After a wave, walk to the new golden altar and press **E** again.
+5. After a wave, follow the gold arrow and altar distance to the new
+   golden altar and press **E** again.
    Bargain for new prayers, improve your pilgrim and continue.
 
 The authored starter is real compiled game content, not a model response.
@@ -45,7 +46,9 @@ if that would leave the loadout unable to attack.
   red warning or hot interval in two separate five-wave chapters to earn the
   Cinder Seal. Idle cooling helps survival but never earns a seal mark.
 - **Eclipse Observatory:** follow the rotating active beacon and complete all
-  three across the vigil to reveal the missing star.
+  three across the vigil to reveal the missing star. The panel counts down
+  its next shift, a hollow square marks the next unconsecrated star, and a
+  late-entry warning tells you when the current three-second hold cannot finish.
 
 Only one shrine belongs to each five-wave chapter. The map panel shows your
 progress and available goals. Your unlocked realms save locally. Violet guardian echoes do not yield

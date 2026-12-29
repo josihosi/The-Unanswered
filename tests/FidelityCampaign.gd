@@ -176,9 +176,20 @@ func _run()->void:
 	director.start_run()
 	director.begin_wave()
 	var first:int=director.beacon
+	check(director.star_label.visible and "11s" in director.star_label.text and director.next_beacon()!=first,"observatory visibly announces next beacon and countdown")
+	main.player.global_position=director.CENTER+director.map.shrines[first]
+	director.clock=9.6
+	director.tick(0.02)
+	check(director.active_shrine==first and "before this vigil completes" in director.star_label.text,"late shrine entry warns of shift before full vigil")
 	director.clock=11.2
 	director.tick(0.02)
-	check(first!=director.beacon,"observatory active beacon rotates")
+	check(first!=director.beacon and director.dwell==0.0,"observatory active beacon rotates and clears interrupted dwell")
+	check("11s" in director.star_label.text and director.next_beacon()!=director.beacon,"countdown and next marker follow actual rotation")
+	GameManager.game_state="interlude"
+	director.interlude()
+	main.player.global_position=director.CENTER+director.altar+Vector2(200,0)
+	director.tick(0.02)
+	check("Follow gold arrow" in director.hint.text and "200" in director.hint.text and not director.star_label.visible,"safe interlude exposes actual altar direction and distance")
 	finish()
 func finish()->void:
 	if is_instance_valid(main):
