@@ -183,7 +183,9 @@ func _campaign_refresh() -> void:
 	for ch in game.character_roster(): _pilgrim_card(ch)
 	Ui.clear(connection)
 	var cap: Dictionary = host.shop.prayer.session.provider.capabilities()
-	Ui.label(connection,Ui.connection(host.shop.prayer.session.provider),13,Ui.MINT if cap.configured else Ui.GOLD,true)
+	# Status keeps its natural one-line width; the adjacent disclosure wraps.
+	# A wrapping, non-expanding HBox label collapses to a glyph-wide column.
+	Ui.label(connection,Ui.connection(host.shop.prayer.session.provider),13,Ui.MINT if cap.configured else Ui.GOLD)
 	var disclosure := Ui.label(connection,Ui.lang("Only submitted prayers and relevant play details are sent. New prayers need a configured provider.","Отправляются только молитвы и нужные данные игры. Для новых молитв требуется провайдер."),13,Ui.MUTED,true)
 	disclosure.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	Ui.typeface(run_summary,14,Ui.MINT,true)
