@@ -3,7 +3,7 @@
 | Material | Source and author | Changes and distribution |
 | --- | --- | --- |
 | Original player, enemy and boss PNGs (historical scaffold) | Kenney, [Tiny Dungeon](https://kenney.nl/assets/tiny-dungeon), via Brotato Mini | CC0 1.0; campaign branch replaces these with original artwork |
-| Campaign entity sprites and relic/upgrade icons | Original authored pixel art for The Unanswered; see [FIDELITY_ART.md](../assets/FIDELITY_ART.md) | 37 original 16 × 16 RGBA PNGs |
+| Campaign entity sprites and relic/upgrade icons | Original authored pixel art for The Unanswered; see [FIDELITY_ART.md](../assets/FIDELITY_ART.md) | 37 original 16 × 16 and 11 original 24 × 24 RGBA PNGs |
 | Kenney fonts | Kenney, [Kenney Fonts](https://kenney.nl/assets/kenney-fonts), via Brotato Mini | Imported without changes. CC0 1.0 |
 | Weapon and shop icons, bullets and floor texture | BLXCKBXXST, Brotato Mini, generated with Pillow | Original files retained. CC0 per upstream credits |
 | Application icon | Original campaign eclipse sigil (historical scaffold icon: Brotato Mini, CC0) | New authored SVG for The Unanswered feature branch |

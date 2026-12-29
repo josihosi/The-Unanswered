@@ -25,3 +25,7 @@ Thumbs.db
 /dist/
 /.godot-*/
 *.log
+
+# Isolated fidelity test profiles and telemetry (never export or commit)
+/.runtime/
+/.fidelity-test-user/

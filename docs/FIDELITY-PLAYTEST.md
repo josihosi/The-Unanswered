@@ -124,12 +124,15 @@ save contains Foundry completion. 508 defeats, 196/255 HP, 710 offerings, peak 5
   the headless WaveManager step (not full rendering/frame rate).
   The map can be harder without flooding the runtime indefinitely.
 
-### Next narrow balance candidate
+### Applied narrow balance candidate
 
-Keep generated prayer strength, pricing and the compiler unchanged.
-Respect a strict total active-enemy budget including guardians, reduce
-summon crowd dilution during overtime, stop summoned echoes yielding
-farmable XP/crystals, preserve early armor protection but require a
-fraction of each damaging hit before wards, and stage the Foundry seal
+Generated prayer strength, pricing and the compiler remain unchanged.
+The branch now enforces a strict total active-enemy budget including guardians, reduces
+summon crowd dilution during overtime, stops summoned echoes yielding
+farmable XP/crystals, preserves early armor protection but requires a
+fraction of each damaging hit before wards, and stages the Foundry seal
 behind visibly timed valve quenches across different chapters. Compare
 the matched native route and a starter-only profile after these changes.
+Native focused balance checks passed 17/17; actual campaign integration
+39/39; expanded layout/three-choice checks 195/195. Full-run comparison
+remains pending.

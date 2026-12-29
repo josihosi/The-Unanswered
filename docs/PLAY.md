@@ -45,7 +45,10 @@ if that would leave the loadout unable to attack.
   three across the vigil to reveal the missing star.
 
 Only one shrine belongs to each five-wave chapter. The map panel shows your
-progress and available goals. Your unlocked realms save locally.
+progress and available goals. Your unlocked realms save locally. Violet guardian echoes do not yield
+experience or offerings; clear them to create an opening to strike their
+guardian. Armor reduces incoming harm, but at least 22% of a hit remains
+before prayer wards.
 
 ## Start
 

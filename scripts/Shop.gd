@@ -257,6 +257,8 @@ func _training(def: Dictionary) -> void:
 	var v := _card(body_grid)
 	_title(v,def.icon,Ui.word(def.id)+"   "+Ui.BODY[def.id],Ui.PALE)
 	Ui.label(v,(Ui.word("lv") % level)+" / "+str(def.max_level),14,Ui.MUTED)
+	if GameManager.fidelity_mode and def.id=="armor":
+		Ui.label(v,Ui.lang("At least 22% of a hit remains before wards.","До щита остаётся не менее 22% урона."),12,Ui.MUTED,true)
 	var full: bool = level>=def.max_level
 	_buy(v,Ui.word("max" if full else "improve"),_price(def) if not full else 0,full,_transaction.bind("train",def,-1,_generation))
 

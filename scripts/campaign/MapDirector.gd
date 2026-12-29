@@ -263,6 +263,7 @@ func _refresh() -> void:
 	guardian_label.visible=is_instance_valid(boss)
 	if guardian_label.visible:
 		guardian_label.text="Guardian %d/%d HP · hollow diamond"%[ceili(boss.hp),ceili(boss.max_hp)]
+		if boss.boss_ability=="summon": guardian_label.text+="\nViolet echoes yield no offerings."
 
 	var p: Vector2=host.player.global_position-CENTER
 	var msg:=status if clock<status_until else ""
