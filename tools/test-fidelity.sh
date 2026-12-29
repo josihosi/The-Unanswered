@@ -30,6 +30,7 @@ run() {
 run PrayerLoadout --script res://tests/PrayerLoadout.gd
 run PrayerCombat res://tests/PrayerCombat.tscn
 run FidelityPrayerContext res://tests/FidelityPrayerContext.tscn
+run PrayerBindingIntent res://tests/PrayerBindingIntent.tscn
 run FidelityBalance res://tests/FidelityBalance.tscn
 run FidelityCampaign res://tests/FidelityCampaign.tscn -- --fidelity-test
 run FidelityLayout res://tests/FidelityLayout.tscn -- --fidelity-test

@@ -42,6 +42,8 @@ var draft := {}
 var offers := []
 var _offer_origins := []
 var _offer_plans := []
+var _offer_bindings := []
+var _active_binding := {}
 var _plan := {}
 var _adjustment := {}
 var _limitation := ""
@@ -174,6 +176,8 @@ func close() -> void:
 	offers.clear()
 	_offer_origins.clear()
 	_offer_plans.clear()
+	_offer_bindings.clear()
+	_active_binding={}
 	selected = -1
 	reviewing = false
 	notice = ""
@@ -267,6 +271,7 @@ func pick_mode(value: String) -> bool:
 	if not _current() or book.settled or phase in WAIT: return false
 	if value=="reshape" and book.equipped==null: return false
 	if value=="counter" and selected<0: return false
+	if book.loadout_mode and value=="counter" and not _binding_valid(_selected_binding()): return false
 	if not value in ["new","reshape","counter"]: return false
 	mode = value
 	_new_intent(_offer_plans[selected] if value=="counter" else (book.design if value=="reshape" else {}))
@@ -279,6 +284,7 @@ func pick_mode(value: String) -> bool:
 
 func select(index: int) -> bool:
 	if not _current() or phase in WAIT or book.settled or index<0 or index>=offers.size(): return false
+	if book.loadout_mode and (index>=_offer_bindings.size() or not _binding_valid(_offer_bindings[index])): return false
 	selected = index
 	reviewing = true
 	_new_intent(_offer_plans[index])
@@ -299,6 +305,44 @@ func previous_wish() -> String:
 
 func current_offer() -> Dictionary:
 	return offers[selected] if selected>=0 and selected<offers.size() else {}
+
+# A provider's editing mode is not the player's binding transaction.
+# Snapshot the intended action and selected slot before a wish is dispatched;
+# comparisons, clarifications and delivery retries keep that exact intent.
+func _selected_binding() -> Dictionary:
+	return _offer_bindings[selected] if selected>=0 and selected<_offer_bindings.size() else {}
+
+func _binding_valid(intent:Dictionary) -> bool:
+	return not intent.is_empty() and intent.get("stamp",[])==book._stamp() and intent.get("slot",-1)==book.selected_slot
+
+func _capture_binding() -> bool:
+	if not book.loadout_mode: return true
+	match mode:
+		"new","reshape":
+			_active_binding={"stamp":book._stamp(),"slot":book.selected_slot,
+				"replace":mode=="reshape" or book.needs_replacement()}
+		"counter": _active_binding=_selected_binding()
+		"reply","continue": pass
+		_: return false
+	return _binding_valid(_active_binding)
+
+func _remember_binding() -> void:
+	_offer_bindings.append(_active_binding.duplicate(true))
+
+func can_commit_offer() -> bool:
+	return not book.loadout_mode or _binding_valid(_selected_binding())
+
+func requires_replacement() -> bool:
+	if not book.loadout_mode: return book.equipped!=null
+	return _selected_binding().get("replace",false)
+
+func replacement_slot() -> int:
+	return int(_selected_binding().get("slot",-1))
+
+func can_select_loadout() -> bool:
+	if not _current() or phase in WAIT or showing_offer(): return false
+	if book.settled: return phase in ["upgrading","choosing"]
+	return mode not in ["reply","continue"]
 
 func _base() -> Dictionary:
 	if mode=="reshape" and book.equipped!=null: return book.equipped.data.source.duplicate(true)
@@ -396,6 +440,10 @@ func _begin(raw: String, delivery: bool) -> bool:
 		return false
 	var base := _base()
 	if mode=="counter" and selected<0 or mode=="reshape" and book.equipped==null: return false
+	if not _capture_binding():
+		notice="STALE"
+		changed.emit()
+		return false
 	if counter: _new_intent(_offer_plans[selected])
 	_previous_phase = phase
 	_previous_mode = mode
@@ -566,7 +614,8 @@ func _campaign_party() -> Dictionary:
 			"independent_attack":Book.attacking(spell)})
 	return {"party":"One hero, no ordinary weapons. Each equipped prayer is an independent spell, not one shared cooldown. Design only one spell; its helpers and handles belong to that spell.",
 		"slot_capacity":Book.SLOT_LIMIT,"equipped_slots":summaries,"selected_slot":book.selected_slot+1 if not equipped_slots.is_empty() else 0,
-		"operation":mode,"binding":"New prayers fill an open slot; replacing a full slot or reshaping a selected slot requires player confirmation.",
+		"operation":mode,"binding_action":"replace_selected" if _active_binding.get("replace",false) else "append",
+		"binding":"New prayers fill an open slot; replacing a full slot or reshaping a selected slot requires player confirmation.",
 		"weapon_hit":"Only actual positive enemy HP loss from another non-weapon_hit prayer may activate this trigger; self-hits and reaction chains do not trigger it."}
 
 func _next() -> void:
@@ -1277,6 +1326,7 @@ func _balanced(proof: Dictionary) -> void:
 	provider.accepted_offer(_evidence,call)
 	decision_complete.emit(call.name,"OK")
 	offers.append(offer)
+	_remember_binding()
 	_offer_origins.append(initial)
 	var saved := _plan.duplicate(true)
 	if checked.has("excluded"): saved.avoid = checked.excluded.duplicate()
@@ -1290,6 +1340,7 @@ func _balanced(proof: Dictionary) -> void:
 		offers.pop_front()
 		_offer_origins.pop_front()
 		_offer_plans.pop_front()
+		_offer_bindings.pop_front()
 	selected = offers.size()-1
 	reviewing = false
 	phase = "offered"
@@ -1383,14 +1434,28 @@ func cancel() -> void:
 	focus_requested.emit("editor")
 
 func select_loadout(index:int) -> bool:
-	if not _current() or phase in WAIT or showing_offer(): return false
-	if book.settled and phase not in ["upgrading","choosing"]: return false
+	if not can_select_loadout() or index==book.selected_slot: return false
 	if not book.select_slot(index): return false
 	if book.settled:
 		# Cancel or discard old worker results via a new ticket; all new
 		# choices carry the revised Grimoire stamp for the selected slot.
 		_upgrades()
-	else: changed.emit()
+	else:
+		# Old comparison receipts were issued for the old slot revision.
+		# Do not leave an actionable-looking card or resumable draft behind.
+		offers.clear()
+		_offer_origins.clear()
+		_offer_plans.clear()
+		_offer_bindings.clear()
+		_active_binding={}
+		selected=-1
+		reviewing=false
+		phase="ready"
+		mode="new"
+		_new_intent()
+		notice=""
+		axis=""
+		changed.emit()
 	return true
 
 func another_prayer() -> bool:
@@ -1410,7 +1475,7 @@ func bind(confirm: bool) -> bool:
 	if not _current() or not showing_offer() or book.settled: return false
 	var offer := current_offer()
 	if book.loadout_mode:
-		if not book.bind_slot(offer.id,offer.edit,confirm,GameManager.player_stats,mode=="reshape"): return false
+		if not can_commit_offer() or not book.bind_slot(offer.id,offer.edit,confirm,GameManager.player_stats,requires_replacement()): return false
 	elif not book.bind(offer.id,offer.edit,confirm): return false
 	book.design = C.freeze(_offer_plans[selected].duplicate(true))
 	book._save_slot()

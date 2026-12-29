@@ -312,7 +312,7 @@ func _redraw_audience() -> void:
 		var text:=Ui.lang("Prayer slots %d/6 · next prayer %d offerings","Молитвы %d/6 · цена %d подношений") % [b.all_spells().size(),b.binding_price()]
 		Ui.label(audience,text,16,AMBER,true)
 		var targeting:bool=b.settled and session.phase in ["upgrading","choosing"] and b.pending()>0
-		if targeting or (not b.settled and not waiting() and not session.showing_offer()):
+		if targeting or (not b.settled and session.can_select_loadout()):
 			var spells:Array=b.all_spells()
 			if targeting and not spells.is_empty():
 				var target:String=Lines.spell_name(spells[b.selected_slot].data)
@@ -456,7 +456,7 @@ func _card(s: Dictionary, proposal: bool) -> void:
 	if proposal:
 		var warning := Lines.caution(session.current_offer().report)
 		if warning!="": Ui.label(column,warning,16,Ui.WARN,true)
-	if proposal and session.book.equipped!=null and (not session.book.loadout_mode or session.book.needs_replacement() or session.mode=="reshape"):
+	if proposal and session.requires_replacement():
 		Ui.label(column,Lines.replacement(session.book.equipped.data),16,Ui.WARN,true)
 		if confirm_id!="":
 			Ui.label(column,Lines.differences(s,session.book.equipped),15,INK,true)
@@ -474,13 +474,13 @@ func _card(s: Dictionary, proposal: bool) -> void:
 		var o := session.current_offer()
 		if session.book.loadout_mode and confirm_id=="":
 			var price:int=session.book.binding_price()
-			var action:="Replace slot %d" % (session.book.selected_slot+1) if session.book.needs_replacement() or session.mode=="reshape" else "Bind new prayer"
+			var action:="Replace slot %d" % (session.replacement_slot()+1) if session.requires_replacement() else "Bind new prayer"
 			_focus_fallback=Ui.button(actions,"Bind",action+Ui.lang(" · %d offerings"," · %d подношений")%price,_bind.bind(o.id),"gold",17)
-			_focus_fallback.disabled=GameManager.player_stats.materials<price
+			_focus_fallback.disabled=not session.can_commit_offer() or GameManager.player_stats.materials<price
 		elif confirm_id=="":
 			_focus_fallback = Ui.button(actions,"Bind",Ui.lang("Accept spell","Принять"),_bind.bind(o.id),"gold",17)
 		else:
-			_focus_fallback = Ui.button(actions,"Replace",Ui.sentence("replace"),_bind.bind(o.id),"gold",16)
+			_focus_fallback = Ui.button(actions,"Replace",Ui.sentence("replace"),_confirm_replace.bind(o.id),"gold",16)
 			Ui.button(actions,"NeverMind",Ui.word("cancel"),cancel,"quiet",16)
 	elif _focus_fallback==null:
 		_focus_fallback = more
@@ -493,8 +493,9 @@ func _select(index: int) -> void:
 	if session.select(index): focus_place("offer")
 
 func _bind(id: String) -> void:
-	if not session.showing_offer() or session.book.settled or session.current_offer().get("id","")!=id: return
-	if session.book.equipped!=null and (not session.book.loadout_mode or session.book.needs_replacement() or session.mode=="reshape") and confirm_id!=id:
+	if not session.showing_offer() or session.book.settled or session.current_offer().get("id","")!=id or not session.can_commit_offer(): return
+	if session.requires_replacement():
+		if confirm_id==id: return # Old Bind button cannot commit a queued second click.
 		confirm_id = id
 		_refresh()
 		prompt_changed.emit()
@@ -502,7 +503,13 @@ func _bind(id: String) -> void:
 		var back = audience.find_child("NeverMind",true,false)
 		if back!=null: Ui.focus(back)
 		return
-	var confirmed := confirm_id==id
+	_commit_offer(id,false)
+
+func _confirm_replace(id:String) -> void:
+	if confirm_id!=id or not session.showing_offer() or session.current_offer().get("id","")!=id or not session.requires_replacement() or not session.can_commit_offer(): return
+	_commit_offer(id,true)
+
+func _commit_offer(_id:String,confirmed:bool) -> void:
 	confirm_id = ""
 	if session.bind(confirmed):
 		_clear_editor()
