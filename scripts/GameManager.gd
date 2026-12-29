@@ -176,6 +176,7 @@ var run_pilgrim:="pilgrim"
 var chronicle:Dictionary=Chronicle.empty()
 var last_chronicle_marks:Array=[]
 var last_chronicle_save_failed:=false
+var campaign_vigil_completed:=false
 var _terminal_chronicle_receipt:Dictionary={}
 var _recorded_chronicle_run:=-1
 var completed_maps: Array = []
@@ -288,7 +289,7 @@ func record_chronicle(relic:bool)->bool:
 	var won:=game_state=="win"
 	if won and _recorded_campaign_run!=run_id:return false
 	var trials:=wave if won else wave-1
-	var result:=Chronicle.record_terminal(chronicle,run_map,run_difficulty,trials,won,run_pilgrim,relic,resonance_discoveries)
+	var result:=Chronicle.record_terminal(chronicle,run_map,run_difficulty,trials,won,run_pilgrim,relic,resonance_discoveries,campaign_vigil_completed)
 	if not result.accepted:return false
 	_recorded_chronicle_run=run_id
 	_terminal_chronicle_receipt.clear()
@@ -502,6 +503,7 @@ func reset() -> void:
 	_terminal_chronicle_receipt.clear()
 	last_chronicle_marks.clear()
 	last_chronicle_save_failed=false
+	campaign_vigil_completed=false
 	guardian_reserved=false
 	guardian_overtime=false
 	run_id += 1
@@ -655,6 +657,14 @@ func _campaign_gift_heal(effect:String) -> void:
 
 # Run-local discovery names only, never raw wishes, inferred recipes or
 # persistent power. Called after actual campaign-owned physical effect.
+func record_daring_vigil(expected_run:int,expected_wave:int)->bool:
+	# One paid run-local optional objective. The native director calls only
+	# after its physical six-second state machine has committed completion.
+	if not fidelity_mode or run_id!=expected_run or not live(expected_wave) or run_map!="cloister" or wave%5!=3 or campaign_vigil_completed:return false
+	campaign_vigil_completed=true
+	add_xp(6)
+	return true
+
 func record_resonance(id:String,expected_run:int,expected_wave:int)->bool:
 	if not fidelity_mode or run_id!=expected_run or not live(expected_wave) or id not in ["moon_ferry","last_address"]:return false
 	if id not in resonance_discoveries:resonance_discoveries.append(id)

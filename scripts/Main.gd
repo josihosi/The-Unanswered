@@ -45,6 +45,7 @@ func _ready() -> void:
 		director=Director.new()
 		add_child(director)
 		director.setup(self)
+		wave_manager.campaign_director=director
 		director.hide()
 	else:
 		$Arena.add_child(preload("res://scripts/ui/ArenaFloor.gd").new())
@@ -182,6 +183,7 @@ func _leave_fight(state: String) -> bool:
 		return false
 	# Death can arrive synchronously from inside an attack. Invalidate first,
 	# and retire nodes after physics rather than mutating a live iteration.
+	if director!=null:director.cancel_vigil("death" if state=="gameover" else "transition")
 	GameManager.leave_fight(state)
 	if state not in ["shop","interlude"]: shop.prayer.session.close()
 	wave_manager.stop_wave()

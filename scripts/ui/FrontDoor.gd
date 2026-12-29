@@ -326,6 +326,7 @@ func _realm_chronicle(id:String)->String:
 	if normal.best_trials>0:parts.append(Ui.lang("N %d/20","О %d/20")%normal.best_trials)
 	if hard.best_trials>0:parts.append(Ui.lang("H %d/20","С %d/20")%hard.best_trials)
 	if normal.relic or hard.relic:parts.append(Ui.lang("Relic","Реликвия"))
+	if normal.vigil or hard.vigil:parts.append(Ui.lang("Vigil","Бдение"))
 	var roles:Array=normal.clear_roles.duplicate()
 	for role in hard.clear_roles:
 		if role not in roles:roles.append(role)
@@ -349,6 +350,7 @@ func show_chronicle_marks(screen:CanvasLayer)->void:
 			"clear":parts.append(Ui.lang("Realm recorded","Мир в летописи"))
 			"pilgrim_clear":parts.append(Ui.lang("Pilgrim mastery","Паломник освоен"))
 			"relic":parts.append(Ui.lang("New relic","Новая реликвия"))
+			"vigil":parts.append(Ui.lang("Daring vigil recorded","Бдение в летописи"))
 			"phenomenon":parts.append(Ui.lang("Discovery: ","Открытие: ")+_phenomenon_name(mark.id))
 	if game.last_chronicle_save_failed:parts.append(Ui.lang("Chronicle could not be saved","Летопись не сохранена"))
 	note.text=" · ".join(parts)

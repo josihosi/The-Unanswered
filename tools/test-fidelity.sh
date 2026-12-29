@@ -48,6 +48,8 @@ run PilgrimChronicleNative res://tests/PilgrimChronicleNative.tscn -- --fidelity
 run RealmEnemiesTest res://tests/RealmEnemiesTest.tscn -- --fidelity-test
 run RealmLayouts res://tests/RealmLayouts.tscn -- --fidelity-test
 run RealmLayoutNative res://tests/RealmLayoutNative.tscn -- --fidelity-test
+run DaringVigilChecks --script res://tests/DaringVigilChecks.gd
+run DaringVigilNative res://tests/DaringVigilNative.tscn -- --fidelity-test
 run EncounterPacing res://tests/EncounterPacing.tscn -- --fidelity-test
 run EncounterDirector res://tests/EncounterDirector.tscn -- --fidelity-test
 run FidelityLayout res://tests/FidelityLayout.tscn -- --fidelity-test

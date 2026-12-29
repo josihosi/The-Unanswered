@@ -4,6 +4,7 @@ extends Node
 signal wave_ended
 
 @onready var player = $"../GameObjects/Player"
+var campaign_director:Node2D
 const Grid := preload("res://scripts/spells/SpatialIndex.gd")
 const ENEMY_SCENE := preload("res://scenes/Enemy.tscn")
 const Bestiary:=preload("res://scripts/campaign/RealmBestiary.gd")
@@ -146,6 +147,12 @@ func _schedule_surges()->void:
 func active_surge_pattern()->String:
 	return _surge_pattern if GameManager.fidelity_mode and GameManager.game_state=="fight" and age<_surge_until else ""
 
+func surge_warning_active()->bool:
+	if not GameManager.fidelity_mode or not GameManager.live(_wave_id) or active_surge_pattern()=="":return false
+	for pulse in _surges:
+		if age>=pulse.warning_tick and age<pulse.release_tick:return true
+	return false
+
 func surge_status()->String:
 	if _surges.is_empty() or GameManager.game_state!="fight":return ""
 	for record in surge_releases:
@@ -224,6 +231,9 @@ func _physics_process(delta: float) -> void:
 	var before: Vector2 = player.global_position
 	if magic != null: magic.before_movement()
 	player.advance(delta)
+	if GameManager.fidelity_mode and is_instance_valid(campaign_director):
+		campaign_director.advance_vigil()
+		if not GameManager.live(_wave_id):return
 	if GameManager.fidelity_mode and GameManager.book.loadout_mode and magic!=null:magic.note_player_motion(before,player.global_position)
 	if magic!=null:
 		magic.world.caster = player.global_position

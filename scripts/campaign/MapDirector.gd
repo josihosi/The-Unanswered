@@ -1,6 +1,7 @@
 extends Node2D
 const Rules := preload("res://scripts/campaign/MapRules.gd")
 const Layouts:=preload("res://scripts/campaign/RealmLayouts.gd")
+const Daring:=preload("res://scripts/campaign/DaringVigil.gd")
 const Pacing:=preload("res://scripts/campaign/EncounterPacing.gd")
 const Ui := preload("res://scripts/ui/Ui.gd")
 const FLOOR := preload("res://scripts/campaign/MapFloor.gd")
@@ -21,6 +22,7 @@ const MARKERS := {
 const SHRINE_RADIUS := 72.0
 const INTERACT_RADIUS := 92.0
 var map: Dictionary
+var daring:=Daring.new()
 var host
 var floor_view
 var clock := 0.0
@@ -134,6 +136,7 @@ func setup(main) -> void:
 
 func start_run() -> void:
 	map=Layouts.resolve(Rules.get_map(GameManager.run_map),GameManager.run_seed)
+	daring.reset(GameManager.run_id)
 	floor_view.setup(map)
 	clock=0.0
 	captured.clear()
@@ -161,6 +164,7 @@ func start_run() -> void:
 
 func interlude() -> void:
 	if map.is_empty(): return
+	cancel_vigil("transition")
 	altar=map.altars[posmod(GameManager.wave,map.altars.size())]
 	active_shrine=-1
 	dwell=0.0
@@ -280,12 +284,42 @@ func tick(delta: float) -> void:
 			if map.id=="observatory" and captured.size()>=3: secret_revealed=true
 	_refresh()
 
+func _vigil_site()->int:
+	if map.is_empty() or map.id!="cloister" or GameManager.game_state!="fight" or not host.wave_manager.surge_warning_active() or host.player.is_dead:return -1
+	var p:Vector2=host.player.global_position
+	for i in map.shrines.size():
+		if not shrine_available(i) and i not in captured:continue
+		if daring.can_arm(GameManager.run_id,GameManager.wave_id,GameManager.active_tick,i,CENTER+map.shrines[i],p,true,true):return i
+	return -1
+
+func cancel_vigil(why:String)->void:
+	var event:=daring.cancel(why)
+	if not event.is_empty():queue_redraw()
+
+func advance_vigil()->void:
+	if daring.state!="active":return
+	var event:=daring.advance(GameManager.run_id,GameManager.wave_id,GameManager.active_tick,host.player.global_position,not host.player.is_dead,GameManager.game_state=="fight")
+	if event.is_empty():return
+	if event.kind=="completed":
+		if GameManager.record_daring_vigil(GameManager.run_id,GameManager.wave_id):
+			_notice(Ui.lang("Daring vigil kept · +6 XP","Бдение выдержано · +6 опыта"))
+			AudioBus.play_feedback("prayer_cast_chime",20)
+	elif event.kind=="failed":
+		_notice(Ui.lang("Daring vigil ended · bonus unclaimed","Бдение окончено · без награды"))
+		if event.damage>0:host.player.take_damage(event.damage)
+	_refresh()
+
 func interact() -> bool:
 	if map.is_empty(): return false
 	var p: Vector2=host.player.global_position-CENTER
 	if GameManager.game_state=="interlude" and p.distance_to(altar)<=INTERACT_RADIUS:
 		return host.open_altar()
 	if GameManager.game_state not in ["fight","interlude"]: return false
+	var vow:=_vigil_site()
+	if vow>=0 and daring.arm(GameManager.run_id,GameManager.wave_id,GameManager.active_tick,vow,CENTER+map.shrines[vow],host.player.global_position,true,true):
+		_notice(Ui.lang("Daring vigil · east, then west","Бдение · восток, затем запад"))
+		_refresh()
+		return true
 	if map.id=="foundry" and p.distance_to(map.valve)<=INTERACT_RADIUS:
 		if not valve_ready():
 			_notice("Valve recharging.")
@@ -365,6 +399,12 @@ func _refresh() -> void:
 		msg=Ui.action("interact_world")+" · Red quench now! Step off hot lane."
 	elif map.id=="foundry" and fmod(clock,9.0)>=4.8 and suppression<=0 and absf(absf(p.x)-235)<65:
 		msg="HEAT WARNING · leave the copper lanes"
+	elif daring.state=="active":
+		var side:=daring.safe_side(GameManager.active_tick)
+		var left:=float(daring.sweep_remaining(GameManager.active_tick))/60.0
+		msg=(Ui.lang("Daring · East safe · %.1fs","Бдение · Восток · %.1f с")%left if side>0 else (Ui.lang("Daring · West safe · %.1fs","Бдение · Запад · %.1f с")%left if side<0 else Ui.lang("Daring · Stay inside · %.1fs","Бдение · Оставайся · %.1f с")%(float(daring.remaining(GameManager.active_tick))/60.0)))
+	elif _vigil_site()>=0:
+		msg=Ui.action("interact_world")+Ui.lang(" · Daring vigil · 6s · +6 XP"," · Бдение · 6 с · +6 опыта")
 	elif active_shrine>=0:
 		msg="Keep the vigil · %d%%" % int(dwell/3.0*100)
 	elif secret_revealed and not secret_claimed and p.distance_to(map.secret)<=INTERACT_RADIUS:
@@ -380,6 +420,7 @@ func _refresh() -> void:
 			msg="Move · "+Ui.trigger(GameManager.book.equipped.data.trigger)
 		elif is_instance_valid(boss): msg="Reinforcements thin · follow the hollow diamond"
 		elif secret_revealed and not secret_claimed: msg="Find the violet relic inlay"
+		elif map.id=="cloister" and GameManager.wave%5==3 and daring.state=="available":msg=Ui.lang("Optional · moonwell vow during surge warning","По желанию · бдение при волне")
 		elif captured.size()==3: msg="All shrines consecrated"
 		elif floori(float(maxi(0,GameManager.wave-1))/5.0) in captured_chapters: msg="Next shrine opens next chapter"
 		else: msg="Hold a shrine for 3 seconds" if map.id!="observatory" else "Follow the active star"
@@ -398,6 +439,28 @@ func _marker(key: String,p: Vector2,side: float=48.0) -> void:
 		var extent:=Vector2.ONE*side
 		draw_texture_rect(texture,Rect2(p-extent*0.5,extent),false)
 
+func _draw_vigil()->void:
+	if map.id!="cloister" or GameManager.game_state!="fight":return
+	if daring.state!="active":
+		var candidate:=_vigil_site()
+		if candidate>=0:draw_arc(map.shrines[candidate],SHRINE_RADIUS+12,0,TAU,64,Ui.GOLD,3,true)
+		return
+	var site:=daring.site-CENTER
+	var side:int=daring.safe_side(GameManager.active_tick)
+	var radius:=SHRINE_RADIUS
+	if side!=0:
+		# Draw the exact unsafe half with a visible divider and safe arrow;
+		# geometry and text carry meaning independent of color/motion.
+		var polygon:=PackedVector2Array([site])
+		var begin:=PI/2.0 if side>0 else -PI/2.0
+		for i in 33:polygon.append(site+Vector2.from_angle(begin+PI*float(i)/32.0)*radius)
+		draw_colored_polygon(polygon,Color(Ui.WARN,0.20))
+		draw_line(site+Vector2(-Daring.DEADBAND,-radius),site+Vector2(-Daring.DEADBAND,radius),Ui.WARN,2,true)
+		draw_line(site+Vector2(Daring.DEADBAND,-radius),site+Vector2(Daring.DEADBAND,radius),Ui.WARN,2,true)
+		var tip:=site+Vector2(float(side)*44.0,0)
+		draw_polyline(PackedVector2Array([tip+Vector2(-float(side)*13,-9),tip,tip+Vector2(-float(side)*13,9)]),Ui.MINT,3,true)
+	draw_arc(site,radius+8,-PI/2,-PI/2+TAU*float(daring.elapsed(GameManager.active_tick))/Daring.DURATION,64,Ui.GOLD,3,true)
+
 func _draw() -> void:
 	if map.is_empty(): return
 	var c:=Color(map.palette[3])
@@ -411,6 +474,7 @@ func _draw() -> void:
 			draw_arc(p,SHRINE_RADIUS+5,-PI/2,-PI/2+TAU*dwell/3.0,65,c,5,true)
 		if star_searching() and i==next_beacon() and i not in captured:
 			draw_rect(Rect2(p-Vector2(34,34),Vector2(68,68)),Ui.LAVENDER,false,2)
+	_draw_vigil()
 	if GameManager.game_state=="interlude":
 		_ring(altar,INTERACT_RADIUS,c)
 		_marker("altar",altar)

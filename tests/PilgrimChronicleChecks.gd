@@ -19,7 +19,7 @@ func _ready()->void:
 	check(fresh.version==1 and fresh.realms.size()==3 and fresh.discoveries.is_empty(),"bounded empty schema")
 	for realm in Journal.REALMS:
 		for mode in Journal.MODES:
-			check(fresh.realms[realm][mode]=={"best_trials":0,"cleared":false,"relic":false,"clear_roles":[]},"empty realm-mode record")
+			check(fresh.realms[realm][mode]=={"best_trials":0,"cleared":false,"relic":false,"vigil":false,"clear_roles":[]},"empty realm-mode record")
 	check(Journal.normalize(null)==fresh and Journal.normalize({"version":999})==fresh,"unknown version and null handled")
 	var malformed:={"version":1,"realms":{"outside":{"normal":{"best_trials":20,"cleared":true}},
 		"cloister":{"normal":{"best_trials":40,"cleared":"yes","relic":1,"clear_roles":["pilgrim"],"raw_wish":"private"}},
@@ -45,11 +45,11 @@ func _ready()->void:
 	conflicting.realms.cloister.normal={"best_trials":20,"cleared":true,"relic":true,"clear_roles":["pilgrim"]}
 	conflicting.realms.cloister.hard={"best_trials":20,"cleared":true,"relic":true,"clear_roles":["warden"]}
 	conflicting.realms.foundry.normal={"best_trials":20,"cleared":true,"relic":true,"clear_roles":["nomad"]}
-	conflicting.realms.foundry.hard={"best_trials":12,"cleared":false,"relic":true,"clear_roles":[]}
+	conflicting.realms.foundry.hard={"best_trials":12,"cleared":false,"relic":true,"vigil":false,"clear_roles":[]}
 	var reconciled:=Journal.migrate_clears(conflicting,["cloister"],[])
 	check(reconciled.realms.cloister.normal.cleared and reconciled.realms.cloister.normal.clear_roles==["pilgrim"],"authoritative existing normal clear keeps known role")
-	check(reconciled.realms.cloister.hard=={"best_trials":0,"cleared":false,"relic":true,"clear_roles":[]},"unsupported Hard clear removed, independent relic retained")
-	check(reconciled.realms.foundry.normal=={"best_trials":0,"cleared":false,"relic":true,"clear_roles":[]},"unsupported normal clear removed, independent relic retained")
+	check(reconciled.realms.cloister.hard=={"best_trials":0,"cleared":false,"relic":true,"vigil":false,"clear_roles":[]},"unsupported Hard clear removed, independent relic retained")
+	check(reconciled.realms.foundry.normal=={"best_trials":0,"cleared":false,"relic":true,"vigil":false,"clear_roles":[]},"unsupported normal clear removed, independent relic retained")
 	check(reconciled.realms.foundry.hard==fresh.realms.foundry.hard,"hard loss record cannot exist without authoritative Normal clear")
 	check(Journal.migrate_clears(reconciled,["cloister"],[])==reconciled,"authoritative reconciliation idempotent")
 	check(Journal.normalize(conflicting).realms.foundry.normal.cleared,"pure normalize preserves valid accepted terminal state when no authoritative arrays supplied")
@@ -82,5 +82,12 @@ func _ready()->void:
 	check(hard_win.state.realms.cloister.hard.cleared and hard_win.state.realms.cloister.hard.clear_roles==["nomad"],"actual hard win independently recorded")
 	check(Journal.normalize(hard_win.state)==hard_win.state,"record serialization roundtrip normalization")
 	check(Journal.record_for(hard_win.state,"cloister","hard")==hard_win.state.realms.cloister.hard and Journal.record_for(hard_win.state,"fake","hard").best_trials==0,"safe UI record accessor")
+	var kept:=Journal.record_terminal(fresh,"cloister","normal",3,false,"pilgrim",false,[],true)
+	check(kept.accepted and kept.state.realms.cloister.normal.vigil and mark_kinds(kept.new_marks)==["best_trials","vigil"],"actual earned optional vigil records even on later loss")
+	var repeated:=Journal.record_terminal(kept.state,"cloister","normal",3,false,"pilgrim",false,[],true)
+	check(repeated.new_marks.is_empty(),"vigil cannot generate duplicate mastery mark")
+	var other:=Journal.record_terminal(fresh,"foundry","normal",3,false,"pilgrim",false,[],true)
+	check(not other.state.realms.foundry.normal.vigil and "vigil" not in mark_kinds(other.new_marks),"no invented vigil in unrelated realm")
+	check(Journal.normalize(kept.state)==kept.state and not migrated.realms.cloister.normal.vigil,"vigil persistence and old clear migration do not invent mark")
 	print("RESULT Pilgrim Chronicle checks=",checks," failures=",failures)
 	get_tree().quit(0 if failures==0 else 1)

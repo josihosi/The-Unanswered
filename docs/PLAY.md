@@ -15,6 +15,12 @@ a thinner reinforcement phase; follow the hollow double diamond on the map
 to keep the guardian within prayer range. Red warning rings mark incoming
 enemies, and ordinary reinforcements stop when a guardian enters overtime.
 
+Each realm selects one of three authored route layouts from the run seed.
+Its actual altar, shrine and relic positions match the world and minimap.
+The Chronicle remembers earned best progress, real clear records and observed
+discoveries even if you lose; it never grants permanent combat stats or
+explains undiscovered interactions.
+
 ## Quick start
 
 1. On the Realm page choose **Moonwell Cloister** on Normal and select
@@ -32,6 +38,10 @@ enemies, and ordinary reinforcements stop when a guardian enters overtime.
 4. During combat, remain near an available moonwell for three seconds to
    claim its offerings and XP (18 XP for your first consecration, six for
    later ones). The reward is earned once per shrine, at most one per chapter.
+   On Cloister megawaves, an optional **Daring vigil** can be accepted with E
+   while near a moonwell during a real surge warning. Stay inside the ring,
+   follow its indicated safe-side sweeps and earn a small XP bonus, or simply
+   ignore the challenge. Ordinary moonwell rewards remain independent.
    Earned level-up blessings appear at the next altar.
    Select which equipped prayer receives the blessing before choosing one of
    three checked improvements, or explicitly skip that credit.
@@ -119,7 +129,7 @@ Headless fixture checks are not a substitute for graphical Windows review.
 | Title | Tab, Shift+Tab, Enter | Choose a realm and pilgrim, then begin |
 | Title | F2 | Remap controls, enlarge text, mute sound or reduce motion |
 | Arena | WASD or arrows | Move |
-| Arena | E | Interact with a nearby altar, valve, or revealed relic |
+| Arena | E | Interact with a nearby altar, valve, revealed relic or offered optional vigil |
 | Arena | Mouse, Q | Aim directional prayers and invoke the selected manual prayer |
 | Arena | 1–6 | Select a bound prayer slot |
 | Arena | R | Switch A/B on the selected two-mode prayer, sharing its own cooldown |

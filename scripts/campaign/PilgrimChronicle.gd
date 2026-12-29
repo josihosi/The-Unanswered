@@ -10,7 +10,7 @@ const PHENOMENA:=["moon_ferry","last_address"]
 const TOTAL_TRIALS:=20
 
 static func _record() -> Dictionary:
-	return {"best_trials":0,"cleared":false,"relic":false,"clear_roles":[]}
+	return {"best_trials":0,"cleared":false,"relic":false,"vigil":false,"clear_roles":[]}
 
 static func empty() -> Dictionary:
 	var realms:={}
@@ -43,6 +43,7 @@ static func normalize(saved:Variant,legacy_normal:Variant=[],legacy_hard:Variant
 					row.cleared=item.get("cleared") is bool and item.get("cleared") and row.best_trials==TOTAL_TRIALS
 					if not row.cleared and row.best_trials==TOTAL_TRIALS:row.best_trials=0
 					row.relic=item.get("relic") is bool and item.get("relic")
+					row.vigil=realm=="cloister" and item.get("vigil") is bool and item.get("vigil")
 					if row.cleared:row.clear_roles=_known(item.get("clear_roles"),PILGRIMS)
 		state.discoveries=_known(saved.get("discoveries"),PHENOMENA)
 	# v1 campaign saves historically held only two authoritative clear arrays.
@@ -82,7 +83,7 @@ static func migrate_clears(saved:Variant,normal:Array,hard:Array) -> Dictionary:
 			record.hard.clear_roles=[]
 	return state
 
-static func record_terminal(saved:Variant,realm:String,mode:String,completed_trials:int,won:bool,pilgrim:String,relic:bool,observed:Array) -> Dictionary:
+static func record_terminal(saved:Variant,realm:String,mode:String,completed_trials:int,won:bool,pilgrim:String,relic:bool,observed:Array,vigil:=false) -> Dictionary:
 	var state:=normalize(saved)
 	var marks:=[]
 	var result:={"state":state,"new_marks":marks,"accepted":false}
@@ -106,6 +107,9 @@ static func record_terminal(saved:Variant,realm:String,mode:String,completed_tri
 	if relic and not row.relic:
 		row.relic=true
 		marks.append({"kind":"relic","realm":realm,"mode":mode})
+	if vigil and realm=="cloister" and not row.vigil:
+		row.vigil=true
+		marks.append({"kind":"vigil","realm":realm,"mode":mode})
 	for id in _known(observed,PHENOMENA):
 		if id in state.discoveries:continue
 		state.discoveries.append(id)
