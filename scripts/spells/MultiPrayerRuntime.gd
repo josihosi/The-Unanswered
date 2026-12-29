@@ -42,6 +42,52 @@ func _init(spells:Array, actor, wave:int) -> void:
 	# constructs it. No generated spell or runtime contract is changed.
 	if GameManager.fidelity_mode and runtimes.size()>1:resonance=Resonance.new(actor,wave)
 
+# Replace precisely the upgraded slot at a completed native tick boundary.
+# Retire its old casts safely (no duplicate payment), retain all paid totals,
+# remaining cooldown and monotonic identity counters. Other slots, shared
+# arena, timed spawns, enemies and wave generation are untouched.
+func can_adopt_blessing(index:int,compiled)->bool:
+	return not stopped and index>=0 and index<runtimes.size() and compiled!=null and runtimes[index].spell.topology==compiled.data.topology and GameManager.live(runtimes[index].world._generation)
+
+func adopt_blessing(index:int,compiled)->bool:
+	if not can_adopt_blessing(index,compiled):return false
+	var old=runtimes[index]
+	if old.spell.id==compiled.data.id:return true
+	var generation:int=old.world._generation
+	old.world.hide_owner(false)
+	old.stop()
+	old.world.coordinator=null
+	# Remove only this slot's soft claim. Recompute the aggregate, never
+	# remove a separate prayer's still-active control.
+	for id in control_claims.keys():
+		var claims:Dictionary=control_claims[id]
+		claims.erase(index)
+		var actual:=Vector2.ZERO
+		for value in claims.values():
+			actual.x=maxf(actual.x,value.x)
+			actual.y=maxf(actual.y,value.y)
+		if claims.is_empty():control_claims.erase(id)
+		if GameManager.enemies.has(id):
+			GameManager.enemies[id].slow_factor=1.0-actual.x/100.0
+			GameManager.enemies[id].immobilized=actual.y>0
+	var next:=Runtime.new(compiled,Bridge.new(player,generation,self,index))
+	next.tick=old.tick
+	next.ready_at=old.ready_at
+	next._id=old._id
+	next._order=old._order
+	next.packet=old.packet
+	next.manual=old.manual
+	next.stats=old.stats.duplicate(true)
+	runtimes[index]=next
+	if is_instance_valid(views[index]):
+		views[index].hide()
+		views[index].queue_free()
+	var view:=View.new()
+	player.get_parent().add_child(view)
+	view.setup(next,GameManager.reduced_motion)
+	views[index]=view
+	return true
+
 func select_slot(index:int) -> bool:
 	if index<0 or index>=runtimes.size(): return false
 	selected=index

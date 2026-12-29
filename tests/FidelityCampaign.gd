@@ -96,13 +96,33 @@ func _run()->void:
 	var saved_mats:int=GameManager.player_stats["materials"]
 	await key(KEY_E)
 	check(GameManager.player_stats["materials"]==saved_mats,"secret single payout")
-	# Earn a real level credit through the production XP API, so the next
-	# altar must expose the actual three-choice blessing flow automatically.
+	# Earn a real level credit through XP; actual dedicated combat modal,
+	# no altar, provider or wave reset. Resolve all earned credits serially.
 	GameManager.add_xp(GameManager.player_stats["xp_next"])
 	check(GameManager.book.pending()>0,"level-up grants actual upgrade credit")
-	# Let the existing native wave clock resolve naturally, keeping the player moving.
+	await get_tree().process_frame
+	check(main.combat_blessing.visible and get_tree().paused,"earned blessing opens immediately in combat")
+	var generation:int=GameManager.wave_id
+	var n:int=GameManager.book.pending()
+	var deadline:=Time.get_ticks_msec()+60000
+	while GameManager.book.pending()>0 and Time.get_ticks_msec()<deadline:
+		if GameManager.book.choices.size()==3:
+			var button=main.combat_blessing.find_child("CombatChoose0",true,false)
+			if button!=null:button.pressed.emit()
+		await get_tree().process_frame
+		OS.delay_msec(2)
+	check(GameManager.book.pending()==0 and GameManager.wave_id==generation and n>0 and not get_tree().paused,"actual 3-choice modal consumes earned credits and resumes same wave")
+	# Continue natural wave clock; later earned choices are also resolved.
 	for i in 1800:
 		if GameManager.game_state!="fight":break
+		if main.combat_blessing.blocks_input():
+			var until:=Time.get_ticks_msec()+60000
+			while main.combat_blessing.blocks_input() and Time.get_ticks_msec()<until:
+				if GameManager.book.choices.size()==3:
+					var choice=main.combat_blessing.find_child("CombatChoose0",true,false)
+					if choice!=null:choice.pressed.emit()
+				await get_tree().process_frame
+				OS.delay_msec(2)
 		if i%150==0:
 			Input.action_release("move_up")
 			Input.action_release("move_down")
@@ -114,22 +134,7 @@ func _run()->void:
 	if GameManager.game_state=="interlude":
 		main.player.global_position=director.CENTER+director.altar
 		await key(KEY_E)
-		check(GameManager.game_state=="shop","next altar opens only by spatial interact")
-		for i in 2000:
-			if main.shop.prayer.session.phase=="choosing": break
-			await get_tree().process_frame
-			OS.delay_msec(2)
-		check(main.shop.prayer.session.phase=="choosing","earned blessing opens automatically")
-		var n:int=GameManager.book.pending()
-		var buttons:Array=[]
-		for i in 3:
-			var option=main.shop.find_child("Choose"+str(i),true,false)
-			if option!=null: buttons.append(option)
-		check(buttons.size()==3 and GameManager.book.choices.size()==3,"native UI shows three distinct checked blessing options")
-		if buttons.size()==3:
-			buttons[0].pressed.emit()
-			await get_tree().process_frame
-			check(GameManager.book.pending()==n-1,"one actual UI blessing consumes one credit")
+		check(GameManager.game_state=="shop" and GameManager.book.pending()==0,"next spatial altar has no forced blessing")
 	# Isolated manager fixture: completion persists and locks are real.
 	GameManager.selected_map="cloister"
 	GameManager.selected_difficulty="normal"

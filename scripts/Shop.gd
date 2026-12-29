@@ -183,14 +183,6 @@ func open_shop() -> void:
 	_refresh_market()
 	for section in sections: section.scroll_vertical = 0
 	_switch_tab("pray" if GameManager.book.loadout_mode or GameManager.wave==1 else "weapon")
-	if GameManager.book.loadout_mode and GameManager.book.pending()>0 and GameManager.book.has_attack():
-		# Earned level rewards are the first decision of an altar visit,
-		# not hidden behind the legacy keep-and-upgrade action.
-		_open_earned_picks.call_deferred(_generation)
-
-func _open_earned_picks(generation: int) -> void:
-	if generation==_generation and visible and GameManager.visit_open and GameManager.book.pending()>0 and not GameManager.book.settled:
-		prayer.session.keep()
 
 func close_shop() -> void:
 	_generation += 1

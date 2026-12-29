@@ -199,101 +199,71 @@ func _blessing() -> void:
 	await _frames(3)
 	_check(GameManager.game_state=="fight","first trial started for blessing layout")
 	if GameManager.game_state!="fight": return
-	# Controlled integration fixture: earn exactly one XP threshold through
-	# production authority, then invoke normal wave-finish handler and position
-	# by the next altar. This tests UI, not a naturally completed fight.
+	# Native dedicated earned blessing, one actual choice credit. No fake
+	# wave transition or shop visit. Both typography settings are exercised.
 	GameManager.add_xp(GameManager.player_stats.xp_next)
 	_check(GameManager.book.pending()==1,"native XP grants one pending credit")
-	main._on_wave_ended()
 	await _frames(4)
-	_check(GameManager.game_state=="interlude","native wave-end handler reaches world interlude")
-	if GameManager.game_state!="interlude": return
-	main.player.global_position=main.director.CENTER+main.director.altar
-	await _key(KEY_E)
-	await _frames(4)
-	_check(GameManager.game_state=="shop","next spatial altar reached for blessing")
-	if GameManager.game_state!="shop": return
-	_check(main.shop.continue_btn.disabled,"continue disabled while earned pick pending")
-	var deadline:=Time.get_ticks_msec()+30000
-	while prayer.session.phase!="choosing" and Time.get_ticks_msec()<deadline:
+	var modal=main.combat_blessing
+	var generation:int=GameManager.wave_id
+	var visit:int=GameManager.visit_id
+	var age:int=main.wave_manager.age
+	_check(modal.visible and get_tree().paused and not main.shop.visible and not GameManager.visit_open,"dedicated blessing pauses actual wave without shop")
+	var deadline:=Time.get_ticks_msec()+45000
+	while book.choices.size()!=3 and Time.get_ticks_msec()<deadline:
 		await get_tree().process_frame
 		OS.delay_msec(2)
-	_check(prayer.session.phase=="choosing","native proof worker exposes choices")
-	_check(GameManager.book.choices.size()==3,"authority issues three real choices")
-	if prayer.session.phase!="choosing" or GameManager.book.choices.size()!=3: return
-	_check(main.shop.hint.text.is_empty(),"choice heading and skip control make duplicate prayer footer hint unnecessary")
-	await _frames(4)
-	var footer:Control=main.shop.continue_btn.get_parent()
-	var previous_end:=_rect(footer).position.x
-	for c in footer.get_children():
-		if c is Control and c.visible:
-			_check(_rect(c).position.x>=previous_end-EPS and _horizontal(_rect(c),_rect(footer)),"visible footer item is inside its row without overlap: "+str(c.name),{"rect":str(_rect(c)),"row":str(_rect(footer))})
-			previous_end=_rect(c).end.x
-	var conversation:ScrollContainer=prayer.find_child("Conversation",true,false)
-	if not is_instance_valid(conversation):
-		_check(false,"choice conversation scroll exists")
-		return
-	var target:Button=prayer.find_child("Slot1",true,false)
-	var current:Button=prayer.find_child("Slot2",true,false)
-	_usable(target,_rect(conversation),"explicit alternate upgrade target",false)
-	_check(is_instance_valid(current) and current.disabled and book.selected_slot==1,"current target highlighted and alternative is selectable")
-	if not is_instance_valid(target): return
+	_check(book.choices.size()==3,"native proof worker exposes three authoritative choices")
+	if book.choices.size()!=3:return
+	var target:Button=modal.find_child("BlessingTarget0",true,false)
+	var current:Button=modal.find_child("BlessingTarget1",true,false)
+	_usable(target,viewport,"explicit alternate upgrade target")
+	_check(is_instance_valid(current) and book.selected_slot==1,"current target represented by distinct native icon")
+	if not is_instance_valid(target):return
 	var stale:String=book.choices[0].id
-	target.grab_focus()
-	await _frames(6)
+	target.grab_focus();await _frames(4)
 	_check(get_viewport().gui_get_focus_owner()==target,"upgrade target keyboard focus")
-	_check(_contains(_rect(target),_rect(conversation)),"alternate target scrolls into view")
-	target.pressed.emit()
-	await _frames(3)
-	_check(book.selected_slot==0 and book.pending()==1,"actual target button switches only unspent blessing")
-	deadline=Time.get_ticks_msec()+30000
-	while prayer.session.phase!="choosing" and Time.get_ticks_msec()<deadline:
+	target.pressed.emit();await _frames(3)
+	_check(book.selected_slot==0 and book.pending()==1,"actual target icon switches only unspent blessing")
+	modal._choose(stale,modal._epoch)
+	_check(book.pending()==1,"stale card cannot spend credit after target selection")
+	deadline=Time.get_ticks_msec()+45000
+	while book.choices.size()!=3 and Time.get_ticks_msec()<deadline:
 		await get_tree().process_frame
 		OS.delay_msec(2)
-	_check(prayer.session.phase=="choosing" and book.choices.size()==3 and not prayer.session.choose(stale,GameManager.player_stats),"new target gets three real cards and stale card cannot spend")
-	if prayer.session.phase!="choosing" or book.choices.size()!=3: return
+	_check(book.choices.size()==3,"new explicit target obtains actual native choices")
+	if book.choices.size()!=3:return
 	var before_spells:Array=book.all_spells().map(func(s):return s.data.id)
 	var buttons:Array[Button]=[]
 	for i in 3:
-		var b:Button=prayer.find_child("Choose"+str(i),true,false)
-		_usable(b,_rect(conversation),"choice button fits conversation width "+str(i),false)
-		if not is_instance_valid(b): continue
+		var b:Button=modal.find_child("CombatChoose"+str(i),true,false)
+		_usable(b,viewport,"choice button fits viewport "+str(i),false)
+		if not is_instance_valid(b):continue
 		buttons.append(b)
 		_check(not b.disabled and b.focus_mode!=Control.FOCUS_NONE,"choice focusable "+str(i))
 		var row:Control=b.get_parent()
-		_check(_horizontal(_rect(row),_rect(conversation)),"choice row not horizontally clipped "+str(i),{"row":str(_rect(row)),"conversation":str(_rect(conversation))})
+		_check(_horizontal(_rect(row),viewport),"choice row not horizontally clipped "+str(i))
 		for child in row.get_children():
 			if child is VBoxContainer:
 				for label in child.get_children():
-					if label is Label:
-						_check(not label.text.is_empty() and _horizontal(_rect(label),_rect(row)) and _horizontal(_rect(label),_rect(conversation)),"choice description/delta width "+str(i),{"rect":str(_rect(label)),"text":label.text})
-		b.grab_focus()
-		await _frames(8)
-		_check(get_viewport().gui_get_focus_owner()==b,"choice receives keyboard focus "+str(i))
-		_check(_contains(_rect(b),_rect(conversation)) and _contains(_rect(b),_rect(prayer)),"focused choice visible after native scroll "+str(i),{"rect":str(_rect(b)),"conversation":str(_rect(conversation))})
-		_usable(main.shop.continue_btn,viewport,"continue pinned during choice "+str(i))
-		_check(main.shop.continue_btn.disabled,"continue remains disabled before choosing "+str(i))
-	if buttons.size()!=3:
-		_check(false,"all three choice buttons exist")
-		return
-	var before:int=GameManager.book.pending()
-	var upgrades:int=GameManager.book.upgrades.size()
+					if label is Label:_check(not label.text.is_empty() and _horizontal(_rect(label),_rect(row)),"choice actual description/delta "+str(i))
+		b.grab_focus();await _frames(6)
+		_check(get_viewport().gui_get_focus_owner()==b and _contains(_rect(b),viewport),"choice keyboard focus visible "+str(i))
+		_check(modal.visible and get_tree().paused and not main.shop.visible,"combat remains paused before choice "+str(i))
+	if buttons.size()!=3:return
 	var chosen_index:=-1
 	for i in 3:
-		if book.choices[i].change.id>=0:
-			chosen_index=i
-			break
-	_check(chosen_index>=0,"targeted hand includes a genuine spell improvement")
+		if book.choices[i].change.id>=0:chosen_index=i;break
+	_check(chosen_index>=0,"targeted hand includes genuine spell improvement")
 	if chosen_index<0:return
-	buttons[chosen_index].pressed.emit()
-	await _frames(8)
-	_check(GameManager.book.pending()==before-1 and GameManager.book.upgrades.size()==upgrades+1,"one native choice spends exactly one credit")
+	buttons[chosen_index].pressed.emit();await _frames(8)
+	_check(book.pending()==0 and not get_tree().paused and not modal.visible,"one native choice spends exactly one credit and resumes")
 	var after_spells:Array=book.all_spells().map(func(s):return s.data.id)
 	_check(after_spells[0]!=before_spells[0] and after_spells[1]==before_spells[1],"native chosen card modifies only explicit target spell")
-	_check(prayer.session.phase=="settled" and not main.shop.continue_btn.disabled,"continue enabled after single choice")
-	_usable(main.shop.continue_btn,viewport,"continue remains visible after choosing")
+	_check(GameManager.wave_id==generation and GameManager.visit_id==visit and GameManager.game_state=="fight" and main.wave_manager.age>=age,"same wave and visit preserved")
 
 func _dispose() -> void:
+	get_tree().paused=false
 	if is_instance_valid(main):
 		main.queue_free()
 		await _frames(5)

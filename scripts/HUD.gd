@@ -181,11 +181,11 @@ func update_hud(time_left: float) -> void:
 		if _last_prayer_slot!=selected:
 			_last_prayer_slot=selected
 			emblem.texture=Art.atlas(magic.spell.art[0]).idle[0].texture
-			meter.max_value=magic.spell.cooldown
 			emblem.show()
 			meter.show()
 			cooldown.show()
 			corner.show()
+		meter.max_value=magic.spell.cooldown
 	if magic.stopped:
 		condition.text = Ui.word("fault")
 		cooldown.hide()

@@ -714,7 +714,7 @@ func add_xp(amount: int) -> void:
 	while player_stats["xp"] >= player_stats["xp_next"]:
 		player_stats["xp"] -= player_stats["xp_next"]
 		player_stats["level"] += 1
-		if book.earn_level(player_stats["level"]) and book.pending()==1 and book.equipped!=null and wave<TOTAL_WAVES:
+		if book.earn_level(player_stats["level"]) and book.pending()==1 and book.equipped!=null and (fidelity_mode or wave<TOTAL_WAVES):
 			upgrade_earned.emit(book)
 		player_stats["xp_next"] = int(float(player_stats["xp_next"]) * 1.4)
 		player_stats["max_hp"] = int(player_stats["max_hp"]) + 5

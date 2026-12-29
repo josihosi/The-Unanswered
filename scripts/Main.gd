@@ -4,6 +4,8 @@ const Ui := preload("res://scripts/ui/Ui.gd")
 var front := preload("res://scripts/ui/FrontDoor.gd").new()
 var reserve_button: Button
 var director
+var combat_blessing:CanvasLayer
+const CombatBlessing:=preload("res://scripts/ui/CombatBlessing.gd")
 var exit_dialog:CanvasLayer
 const ExitDialog:=preload("res://scripts/ui/ExitVigilDialog.gd")
 const Director := preload("res://scripts/campaign/MapDirector.gd")
@@ -73,7 +75,12 @@ func _ready() -> void:
 	reserve_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	reserve_button.hide()
 	shop.continue_pressed.connect(_on_shop_continue)
-	GameManager.upgrade_earned.connect(shop.prayer.session.prepare_upgrade)
+	if GameManager.fidelity_mode:
+		combat_blessing=CombatBlessing.new()
+		add_child(combat_blessing)
+		combat_blessing.setup(self)
+		GameManager.upgrade_earned.connect(combat_blessing.enqueue)
+	else: GameManager.upgrade_earned.connect(shop.prayer.session.prepare_upgrade)
 	GameManager.player_died.connect(_on_player_died)
 	GameManager.game_won.connect(_show_win)
 	GameManager.request_shake.connect(_on_request_shake)
@@ -108,6 +115,7 @@ func _physics_process(delta: float) -> void:
 	director.tick(delta)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if is_instance_valid(combat_blessing) and combat_blessing.blocks_input():return
 	if is_instance_valid(exit_dialog) and exit_dialog.is_open():return
 	if director!=null and event.is_action_pressed("interact_world") and director.interact():
 		get_viewport().set_input_as_handled()
@@ -117,6 +125,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _toggle_pause() -> void:
+	if is_instance_valid(combat_blessing) and combat_blessing.blocks_input():return
 	if is_instance_valid(exit_dialog) and exit_dialog.is_open():return
 	if GameManager.game_state!="fight" and not (GameManager.fidelity_mode and GameManager.game_state=="interlude"):
 		return
@@ -148,6 +157,7 @@ func _confirm_exit(kind:String)->void:
 	if GameManager.game_state in ["fight","interlude","shop"]:
 		# Retire prayer request/visit tickets before invalidating campaign
 		# generation. Abandonment is deliberately not a kill or victory.
+		if is_instance_valid(combat_blessing):combat_blessing.cancel()
 		if GameManager.visit_open:GameManager.close_visit()
 		shop.close_shop()
 		if director!=null:director.cancel_vigil("abandoned")
@@ -246,11 +256,13 @@ func _start_wave() -> void:
 	_character_sprite()
 	if director!=null: director.begin_wave()
 	wave_manager.start_wave(ARENA_RECT)
+	if is_instance_valid(combat_blessing):combat_blessing.prewarm()
 	title_screen.hide(); gameover_screen.hide(); win_screen.hide(); shop.hide(); pause_screen.hide(); hud.show()
 
 func _leave_fight(state: String) -> bool:
 	if GameManager.game_state != "fight":
 		return false
+	if is_instance_valid(combat_blessing):combat_blessing.cancel()
 	# Death can arrive synchronously from inside an attack. Invalidate first,
 	# and retire nodes after physics rather than mutating a live iteration.
 	if director!=null:director.cancel_vigil("death" if state=="gameover" else "transition")

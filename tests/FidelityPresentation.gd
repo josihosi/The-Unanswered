@@ -127,9 +127,16 @@ func feedback()->void:
 	main.get_node("GameObjects").add_child(b);b.global_position=at
 	check(b.claim() and GameManager.player_stats.materials==before+2 and feedback_tick>=0 and AudioBus._feedback_ticks.chime==feedback_tick,"two actual pickups pay two offerings, only one same-tick cue")
 	if GameManager.book.pending()==0:GameManager.add_xp(GameManager.player_stats.xp_next)
-	await physics(2)
-	check(GameManager.book.pending()>0 and main.director._first_pick_wave==1,"real XP threshold produces tutorial blessing guidance")
-	check("Blessing earned" in main.director.hint.text,"one context message explains next altar pick")
+	await frames(4)
+	check(GameManager.book.pending()>0 and main.combat_blessing.visible and get_tree().paused,"real XP threshold immediately opens dedicated combat reward")
+	var deadline:=Time.get_ticks_msec()+60000
+	while main.combat_blessing.blocks_input() and Time.get_ticks_msec()<deadline:
+		if GameManager.book.choices.size()==3:
+			var choice=main.combat_blessing.find_child("CombatChoose0",true,false)
+			if choice!=null:choice.pressed.emit()
+		await frames(1)
+		OS.delay_msec(2)
+	check(GameManager.book.pending()==0 and not get_tree().paused,"actual earned reward settled and same fight resumed")
 func pause_and_loss()->void:
 	if GameManager.game_state!="fight":return
 	main._toggle_pause()

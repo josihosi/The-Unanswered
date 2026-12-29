@@ -84,7 +84,7 @@ func bind_slot(id:String, edit:int, confirmed:bool, stats:Dictionary, reshape:=f
 	return true
 
 func restart_visit() -> bool:
-	if not loadout_mode or not open or not settled or pending()>0: return false
+	if combat_blessing or not loadout_mode or not open or not settled or pending()>0: return false
 	settled=false
 	chosen=""
 	revision+=1
@@ -178,6 +178,7 @@ var visit := -1
 var run_seed := 0
 var revision := 0
 var open := false
+var combat_blessing := false
 var settled := false
 var chosen := ""
 # One run-owned credit per XP threshold. The player settles the binding
@@ -245,7 +246,26 @@ func enter(id: int) -> void:
 	last_pick = {}
 	chosen = ""
 
+# Separate free combat reward: never increments the market visit, issues a
+# provider offer, accepts a purchase, or changes the live arena generation.
+func begin_combat_blessing() -> bool:
+	if not loadout_mode or open or pending()<=0 or equipped==null: return false
+	combat_blessing=true
+	open=true
+	settled=true
+	chosen=""
+	revision+=1
+	_offers.clear()
+	choices=[]
+	return true
+
+func finish_combat_blessing() -> bool:
+	if not combat_blessing or not open or pending()!=0: return false
+	close()
+	return true
+
 func close() -> void:
+	combat_blessing=false
 	# Continue forfeits only this visit's outstanding picks. Opening the
 	# shop after combat also calls close(), before the visit is open.
 	if open: expired += pending()
@@ -298,7 +318,7 @@ func _stamp() -> Array:
 
 func issue(spell: Compiler.Compiled, edit: int, report: Dictionary) -> Dictionary:
 	if loadout_mode and not authored_enabled and not Automatic.allowed_spell(spell): return {}
-	if not open or settled or report.get("id") != spell.data.mechanics: return {}
+	if combat_blessing or not open or settled or report.get("id") != spell.data.mechanics: return {}
 	if report.get("samples",0)!=12 or not Evidence.payoff(report): return {}
 	if not _respects_exclusions(spell,report): return {}
 	if spell.data.copy_id != "" and spell.data.copy_id != history.get("id",""): return {}
@@ -345,6 +365,16 @@ func upgrade_context() -> Dictionary:
 # One earned credit has a known ordinal even if the player gains
 # another level before the wave ends. The visit, launch history and
 # final binding are not authority yet. An empty stamp cannot be spent.
+func prepare_combat_context()->Dictionary:
+	# Predict the very next earned level only; no receipt or credit exists
+	# yet. The same worker caches proofs, and issue still stamps/validates
+	# the actual level and exact binding after an earned XP signal.
+	if not loadout_mode or open or equipped==null or pending()!=0:return {}
+	var context:=_context(visit,[])
+	context.level=earned+2
+	context.binding=[run,revision+1]
+	return context
+
 func prepare_context() -> Dictionary:
 	if open or equipped==null or pending()<=0: return {}
 	return _context(visit+1,[])
@@ -408,7 +438,7 @@ func _finish_pick(id: String) -> void:
 	chosen = id if pending()==0 else ""
 
 func skip(level: int) -> bool:
-	if not open or not settled or chosen!="" or level<=0 or level!=next_level(): return false
+	if combat_blessing or not open or not settled or chosen!="" or level<=0 or level!=next_level(): return false
 	skipped += 1
 	_finish_pick("skip")
 	return true

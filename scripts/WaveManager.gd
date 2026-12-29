@@ -65,6 +65,7 @@ var _wave_id := -1
 var age := 0
 var timeout_tick := 0
 var overtime := false
+var _boss_completion_pending:=false
 var deadlines := []
 var _order := 0
 const Group := preload("res://scripts/spells/MultiPrayerRuntime.gd")
@@ -207,6 +208,7 @@ func start_wave(rect: Rect2) -> void:
 		_schedule("boss",ceili(timeout_tick/3.0) if GameManager.fidelity_mode else (30 if GameManager.wave == 20 else ceili(timeout_tick / 2.0)))
 
 func stop_wave() -> void:
+	_boss_completion_pending=false
 	GameManager.guardian_overtime=false
 	GameManager.guardian_reserved=false
 	_wave_id = -1
@@ -226,6 +228,9 @@ func stop_wave() -> void:
 
 func _physics_process(delta: float) -> void:
 	if not GameManager.live(_wave_id): return
+	if _boss_completion_pending:
+		if GameManager.book.pending()==0: _finish_boss_wave()
+		return
 	var started := Time.get_ticks_usec()
 	age += 1
 	GameManager.active_tick += 1
@@ -267,7 +272,7 @@ func _physics_process(delta: float) -> void:
 		if Grid.order(b,a): return false
 		return a.get("prayer_slot",-1)<b.get("prayer_slot",-1))
 	for item in contacts:
-		if not GameManager.live(_wave_id): return
+		if not GameManager.live(_wave_id) or _boss_completion_pending: return
 		match item.kind:
 			"gun":
 				var paid: Dictionary = item.shot.commit(item.target)
@@ -276,7 +281,7 @@ func _physics_process(delta: float) -> void:
 				if item.shot.claim(): player.take_damage(item.shot.damage)
 			_:
 				if magic != null: magic.resolve(item)
-	if not GameManager.live(_wave_id): return
+	if not GameManager.live(_wave_id) or _boss_completion_pending: return
 	for shot in guns + hostile:
 		if shot.lifetime <= 0.000001: shot.queue_free()
 	for enemy in GameManager.enemies.values():
@@ -290,6 +295,9 @@ func _physics_process(delta: float) -> void:
 	last_step_usec = Time.get_ticks_usec() - started
 
 func _deliver() -> void:
+	# A reward earned on the last tick still belongs to this trial.
+	# Finish its modal before carrying out the due transition.
+	if GameManager.fidelity_mode and GameManager.book.pending()>0: return
 	if age >= timeout_tick:
 		if GameManager.wave not in BOSS_WAVES:
 			stop_wave()
@@ -436,6 +444,12 @@ static func _find_boss_def(w: int) -> Dictionary:
 func _on_boss_killed(_ability: String) -> void:
 	if not GameManager.live(_wave_id):
 		return
+	if GameManager.fidelity_mode and GameManager.book.pending()>0:
+		_boss_completion_pending=true
+		return
+	_finish_boss_wave()
+
+func _finish_boss_wave()->void:
 	if GameManager.wave == 20:
 		stop_wave()
 		GameManager.game_won.emit()

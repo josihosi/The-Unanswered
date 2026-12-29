@@ -245,7 +245,7 @@ func tick(delta: float) -> void:
 		if _first_hit_wave<0 and float(GameManager.player_stats.total_damage)>0:
 			_first_hit_wave=GameManager.wave
 			_first_hit_until=clock+6.0
-		if _first_pick_wave<0 and GameManager.book.pending()>0:
+		if _first_pick_wave<0 and not GameManager.book.upgrades.is_empty():
 			_first_pick_wave=GameManager.wave
 			_first_pick_until=clock+6.0
 	suppression=maxf(0,suppression-delta)
@@ -414,7 +414,7 @@ func _refresh() -> void:
 		elif not secret_revealed and chapter() not in valve_chapters: msg="Wait for red warning to earn seal · "+Ui.action("interact_world")+" cool now"
 		else: msg=Ui.action("interact_world")+" · Quench furnace"
 	elif msg.is_empty():
-		if _tutorial and _first_pick_wave==GameManager.wave and clock<_first_pick_until:msg="Blessing earned · choose at the next altar"
+		if _tutorial and _first_pick_wave==GameManager.wave and clock<_first_pick_until:msg="Blessing chosen · your vigil continues"
 		elif _tutorial and _first_hit_wave==GameManager.wave and clock<_first_hit_until:msg="Prayer hit · collect offering crystals"
 		elif _tutorial and _first_hit_wave<0 and GameManager.wave==1 and GameManager.book.equipped!=null:
 			msg="Move · "+Ui.trigger(GameManager.book.equipped.data.trigger)

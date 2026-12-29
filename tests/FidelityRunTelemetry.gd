@@ -229,6 +229,11 @@ func _run() -> void:
 			"fight":
 				shop_ticks=0
 				if wave_record.is_empty(): _begin_wave()
+				if main.combat_blessing.blocks_input():
+					_stop_movement()
+					if controller_ticks%4==0:_combat_choice()
+					OS.delay_msec(2)
+					continue
 				_observe_wave()
 				if main.wave_manager.age>MAX_WAVE_TICKS:
 					_end_wave("wave_watchdog")
@@ -248,6 +253,30 @@ func _walk_altar() -> void:
 			altar_count+=1
 			_emit("altar_arrival",{"after_wave":GameManager.wave,"wallet":GameManager.player_stats.materials,"walk_ticks":interlude_ticks})
 	else: _move(p.direction_to(target))
+
+func _combat_choice()->void:
+	var book=GameManager.book
+	if not main.combat_blessing.visible or book.choices.size()!=3:return
+	var best:=0
+	var score:float=-INF
+	for i in book.choices.size():
+		var field:String=book.choices[i].change.field
+		var weight:float=1.0
+		if field=="max_hp" and GameManager.player_stats.hp<GameManager.player_stats.max_hp*0.55:weight=10
+		elif field=="armor":weight=7
+		elif field in ["damage","amount","cooldown","attack_speed_pct","speed"]:weight=6
+		if weight>score:
+			best=i
+			score=weight
+	var button=main.combat_blessing.find_child("CombatChoose"+str(best),true,false)
+	if not is_instance_valid(button) or button.disabled:return
+	var before:int=book.pending()
+	var card:Dictionary=book.choices[best]
+	button.pressed.emit()
+	if book.pending()==before-1:
+		total_choices+=1
+		total_options+=3
+		_emit("blessing",{"during_wave":GameManager.wave,"choice_index":best,"options":3,"change":card.change,"remaining":book.pending()})
 
 func _shop() -> void:
 	var session=main.shop.prayer.session
