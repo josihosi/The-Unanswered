@@ -175,6 +175,24 @@ func valve_ready() -> bool:
 func can_earn_valve_credit() -> bool:
 	return map.id=="foundry" and GameManager.game_state=="fight" and not secret_revealed and chapter() not in valve_chapters and valve_ready() and fmod(clock,9.0)>=4.8
 
+# Shared with realm fauna: exact real warning lane/valve state, not a
+# duplicated future clock. A quench cancels a vent's pending warning.
+func heat_warning_at(world_position:Vector2)->bool:
+	if map.is_empty() or map.id!="foundry" or GameManager.game_state!="fight":return false
+	var p:=world_position-CENTER
+	return suppression<=0 and fmod(clock,9.0)>=4.8 and absf(absf(p.x)-235)<45.0
+
+func beacon_for_moth(player_position:Vector2)->Vector2:
+	if map.is_empty() or map.id!="observatory" or not shrine_available(beacon):return Vector2.INF
+	var target:Vector2=CENTER+map.shrines[beacon]
+	return target if player_position.distance_to(target)<=SHRINE_RADIUS+20.0 else Vector2.INF
+
+func vent_lure(player_position:Vector2)->Vector2:
+	if map.is_empty() or map.id!="foundry" or GameManager.game_state!="fight":return Vector2.INF
+	var local:=player_position-CENTER
+	var x:=235.0 if local.x>=0 else -235.0
+	return CENTER+Vector2(x,local.y) if absf(local.x-x)<=110.0 else Vector2.INF
+
 func live_guardian():
 	if GameManager.game_state!="fight": return null
 	for enemy in GameManager.enemies.values():

@@ -6,6 +6,14 @@ signal wave_ended
 @onready var player = $"../GameObjects/Player"
 const Grid := preload("res://scripts/spells/SpatialIndex.gd")
 const ENEMY_SCENE := preload("res://scenes/Enemy.tscn")
+const Bestiary:=preload("res://scripts/campaign/RealmBestiary.gd")
+const REALM_TEXTURES:={
+	"moon_wisp":preload("res://assets/sprites/enemy_moon_wisp.png"),
+	"veil_acolyte":preload("res://assets/sprites/enemy_veil_acolyte.png"),
+	"kiln_ram":preload("res://assets/sprites/enemy_kiln_ram.png"),
+	"cinder_vent":preload("res://assets/sprites/enemy_cinder_vent.png"),
+	"astral_watcher":preload("res://assets/sprites/enemy_astral_watcher.png"),
+	"beacon_moth":preload("res://assets/sprites/enemy_beacon_moth.png")}
 
 const TEX_FAST   := preload("res://assets/sprites/enemy_fast.png")
 const TEX_LIGHT  := preload("res://assets/sprites/enemy_light.png")
@@ -65,6 +73,7 @@ var magic
 var spell_view
 var last_step_usec := 0
 var campaign_rng := RandomNumberGenerator.new()
+var _realm_opening_pick:=false
 
 func _ready() -> void:
 	GameManager.boss_killed.connect(_on_boss_killed)
@@ -122,6 +131,7 @@ func start_wave(rect: Rect2) -> void:
 	_wave_id = GameManager.wave_id
 	arena_rect = rect
 	campaign_rng.seed=GameManager.run_seed+GameManager.wave*190081
+	_realm_opening_pick=false
 	overtime = false
 	GameManager.guardian_overtime=false
 	if GameManager.fidelity_mode: GameManager.guardian_reserved=GameManager.wave in BOSS_WAVES
@@ -273,23 +283,46 @@ func _prepare_spawn(boss := false) -> void:
 		t = _find_boss_def(GameManager.wave)
 	else:
 		if GameManager.fidelity_mode:
-			var weights: Array=[4,5,1,0] if GameManager.selected_map=="cloister" else ([3,2,6,0] if GameManager.selected_map=="foundry" else [5,4,3,1])
-			if GameManager.wave>=5: weights[3]+=1+floori(GameManager.wave/8.0)
-			if GameManager.wave%5==2: weights[1]+=4
-			if GameManager.wave%5==4: weights[2]+=3
-			var total:=0
-			for w in weights: total+=w
-			var roll:=campaign_rng.randi_range(0,total-1)
-			var chosen:=0
-			for i in weights.size():
-				if roll<weights[i]:
-					chosen=i
-					break
-				roll-=weights[i]
-			t=ENEMY_TYPES[chosen]
+			t=_campaign_pick()
 		else:
 			t = ENEMY_TYPES[randi() % (4 if GameManager.wave >= 5 else 3)]
 	_schedule("birth", 90 if boss else 51, {"boss": boss, "indicator": warning, "pos": pos, "type": t})
+
+func _realm_count(id:String)->int:
+	var count:=0
+	for enemy in GameManager.enemies.values():
+		if is_instance_valid(enemy) and enemy.realm_kind==id:count+=1
+	for item in deadlines:
+		if item.kind=="birth" and not item.data.boss and item.data.type.get("realm_kind","")==id:count+=1
+	return count
+
+func _campaign_pick()->Dictionary:
+	var map_id:String=GameManager.selected_map
+	var wave:int=GameManager.wave
+	var hard:bool=GameManager.is_hard_mode()
+	var weights:Array=[3,3,1,0] if map_id=="cloister" else ([2,2,4,0] if map_id=="foundry" else [3,2,2,1])
+	if wave>=5:weights[3]+=1+floori(wave/8.0)
+	if wave%5==2:weights[1]+=4
+	if wave%5==4:weights[2]+=3
+	var defs:Array=ENEMY_TYPES.duplicate()
+	for def in Bestiary.entries(map_id):
+		var weight:=Bestiary.weight(def,wave,hard,_boss_spawned,_realm_count(def.realm_kind))
+		defs.append(def)
+		weights.append(weight)
+	# Every trial begins with an identifiable local creature (if room). The
+	# rest substitute weighted local fauna for common births, never free mobs.
+	if not _realm_opening_pick:
+		for i in range(ENEMY_TYPES.size(),defs.size()):
+			if weights[i]>0:
+				_realm_opening_pick=true
+				return defs[i]
+	var total:=0
+	for w in weights:total+=w
+	var roll:=campaign_rng.randi_range(0,total-1)
+	for i in weights.size():
+		if roll<weights[i]:return defs[i]
+		roll-=weights[i]
+	return ENEMY_TYPES[0]
 
 func _do_spawn(pos: Vector2, t: Dictionary) -> void:
 	var enemy := ENEMY_SCENE.instantiate()
@@ -297,9 +330,11 @@ func _do_spawn(pos: Vector2, t: Dictionary) -> void:
 	var hp: float = float(t["base_hp"]) + float(t["hp_per_wave"]) * float(GameManager.wave)
 	if GameManager.fidelity_mode: hp=(float(t["base_hp"])+float(t["hp_per_wave"])*float(GameManager.wave)*0.63)*float(GameManager.Campaign.get_map(GameManager.selected_map).scale)
 	enemy.setup(hp, float(t["speed"]) + float(GameManager.wave) * 2.0, float(t["damage"]), int(t["xp"]), int(t["mat"]))
+	var realm_id:String=t.get("realm_kind","") if GameManager.fidelity_mode else ""
+	if realm_id!="":enemy.setup_realm(realm_id)
 	var sprite := enemy.get_node("Sprite") as Sprite2D
 	if sprite:
-		sprite.texture = _tex_for(String(t.get("tex", "fast")))
+		sprite.texture = REALM_TEXTURES.get(realm_id,_tex_for(String(t.get("tex", "fast"))))
 		sprite.modulate = t["color"]
 		enemy._orig_color = sprite.modulate
 	enemy.global_position = pos

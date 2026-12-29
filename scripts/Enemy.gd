@@ -8,6 +8,8 @@ var serial := 0
 var generation := -1
 var previous := Vector2.ZERO
 var silhouette := "fast"
+var realm_kind := ""
+var realm_ai
 var slow_factor := 1.0
 var immobilized := false
 var held := false
@@ -46,6 +48,7 @@ const HALF_E    := Vector2(16, 16)
 const HALF_BOSS := Vector2(40, 40)
 
 const Arena := preload("res://scripts/spells/Battlefield.gd")
+const RealmFoe:=preload("res://scripts/campaign/RealmFoe.gd")
 const DROP_SCENE        := preload("res://scenes/Drop.tscn")
 const FLOAT_TEXT_SCENE  := preload("res://scenes/FloatText.tscn")
 const ENEMY_BULLET_SCENE := preload("res://scenes/EnemyBullet.tscn")
@@ -85,6 +88,11 @@ func setup(p_hp: float, p_speed: float, p_damage: float, p_xp: int, p_mat: int) 
 	mat_reward = p_mat
 	_update_health_bar()
 
+func setup_realm(id:String) -> void:
+	if not GameManager.fidelity_mode or is_boss or guardian_summoned or id=="":return
+	realm_kind=id
+	realm_ai=RealmFoe.new(id)
+
 func setup_boss(p_hp: float, p_speed: float, p_damage: float, p_xp: int, p_mat: int, ability: String) -> void:
 	setup(p_hp, p_speed, p_damage, p_xp, p_mat)
 	is_boss = true
@@ -117,6 +125,7 @@ func apply_order(value: String, direction: Vector2) -> void:
 
 func advance(delta: float, player: Node2D) -> void:
 	if not active_enemy():
+		if realm_ai!=null:realm_ai.interrupt(self)
 		velocity = Vector2.ZERO
 		return
 	if _flash > 0.0:
@@ -124,11 +133,23 @@ func advance(delta: float, player: Node2D) -> void:
 		if _flash <= 0.0:
 			sprite.modulate = _orig_color
 	if order!="" and not is_boss:
+		if realm_ai!=null:realm_ai.interrupt(self)
 		velocity = directed * speed * slow_factor
 		move_and_collide(velocity*delta)
 		_clamp_to_arena()
 		if Arena.contact_order(order): _check_player_contact(delta,player)
 		_visual_pose(delta)
+		return
+	if GameManager.fidelity_mode and realm_ai!=null and not is_boss:
+		if immobilized:
+			realm_ai.interrupt(self)
+			velocity=Vector2.ZERO
+		else:
+			var regular:bool=realm_ai.advance(self,delta,player)
+			_clamp_to_arena()
+			if regular:_check_player_contact(delta,player)
+		_visual_pose(delta)
+		queue_redraw()
 		return
 	if _dashing:
 		_update_dash(delta)
@@ -164,6 +185,7 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	if guardian_summoned:
 		draw_arc(Vector2.ZERO,width+3.0,0,TAU,24,Color("d79cf2"),2,true)
+	if realm_ai!=null:realm_ai.draw(self)
 	if is_boss:
 		var warn:=_ability_timer<0.7 or _dashing
 		var color:=Color("ffba6b") if warn else Color("ad7896")

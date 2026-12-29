@@ -46,8 +46,11 @@ Playtest**, so the original release never shares its progress or logs.
 - Esc: pause in the arena
 
 Original role portraits, enemy sprites and relic icons are documented in
-[asset provenance](../assets/FIDELITY_ART.md). Eight pilgrims have distinct
-silhouettes and real survivability, movement or materials tradeoffs.
+[asset provenance](../assets/FIDELITY_ART.md). Eleven pilgrims have distinct
+silhouettes and real survivability, movement or materials tradeoffs: eight
+starting roles and three earned through ordinary realm victories. Six
+original realm enemies have real movement or telegraphed abilities and
+map interactions, not inherited sprites dressed in different colors.
 
 ## Research inspirations (mechanical principles, not copied assets)
 - [Megabonk official store](https://store.steampowered.com/app/3405340/) and

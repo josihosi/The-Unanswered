@@ -50,6 +50,16 @@ if that would leave the loadout unable to attack.
   its next shift, a hollow square marks the next unconsecrated star, and a
   late-entry warning tells you when the current three-second hold cannot finish.
 
+Each realm has two native local enemies. Moon Wisps weave sideways and
+Veiled Acolytes pause before a marked vow pulse; leave the ring. Kiln Rams
+lock a visible charge lane; move perpendicular. Cinder Vents emit a
+warning pulse only in a live copper warning lane; cooling the valve cancels
+it, but the living enemy can still deal ordinary contact damage. Astral
+Watchers telegraph a fixed line (not a projectile) and Beacon Moths pursue
+an active beacon while you try to keep the vigil. These creatures still
+obey prayer slow, displacement, immobilization, charm, hold and hit rules.
+Hard vigils introduce the realm's specialists sooner and more often.
+
 Only one shrine belongs to each five-wave chapter. The map panel shows your
 progress and available goals. Your unlocked realms save locally. Clear a realm on Normal to earn its own
 Hard vigil and a new pilgrim (Moonward, Ash Courier, or Starbound). Hard is

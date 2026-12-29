@@ -34,5 +34,6 @@ run PrayerBindingIntent res://tests/PrayerBindingIntent.tscn
 run FidelityBalance res://tests/FidelityBalance.tscn
 run FidelityCampaign res://tests/FidelityCampaign.tscn -- --fidelity-test
 run CampaignProgress res://tests/CampaignProgress.tscn -- --fidelity-test
+run RealmEnemiesTest res://tests/RealmEnemiesTest.tscn -- --fidelity-test
 run FidelityLayout res://tests/FidelityLayout.tscn -- --fidelity-test
 echo "PASS all fidelity fixtures"
