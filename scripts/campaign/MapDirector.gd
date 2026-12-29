@@ -36,9 +36,12 @@ var heat_cooldown := 0.0
 var status := ""
 var status_until := 0.0
 var valve_ready_at := 0.0
+var valve_chapters := []
 var panel: PanelContainer
 var label: Label
 var hint: Label
+var valve_label: Label
+var guardian_label: Label
 var minimap: Control
 var _large_layout:=false
 
@@ -62,6 +65,14 @@ class MiniMap extends Control:
 			var p:Vector2=size*(Vector2(d.map.valve)+Vector2(650,650))/1300
 			draw_line(p-Vector2(4,0),p+Vector2(4,0),Ui.WARN,2)
 			draw_line(p-Vector2(0,4),p+Vector2(0,4),Ui.WARN,2)
+		# A hollow double diamond marks the actual live guardian, distinct
+		# from the filled violet relic, square shrines, and triangular altar.
+		var boss=d.live_guardian()
+		if is_instance_valid(boss):
+			var bp:Vector2=size*(boss.global_position-CENTER+Vector2(650,650))/1300
+			var outline:=PackedVector2Array([bp+Vector2.UP*7,bp+Vector2.RIGHT*6,bp+Vector2.DOWN*7,bp+Vector2.LEFT*6,bp+Vector2.UP*7])
+			draw_polyline(outline,Color("ffb28e"),2,true)
+			draw_circle(bp,2,Color("ffb28e"))
 		var at: Vector2=size*(d.host.player.global_position-CENTER+Vector2(650,650))/1300
 		draw_circle(at,3,Color.WHITE)
 
@@ -90,6 +101,10 @@ func setup(main) -> void:
 	label.custom_minimum_size.x=144
 	hint=Ui.label(column,"",12,Ui.PALE,true)
 	hint.custom_minimum_size.x=144
+	valve_label=Ui.label(column,"",12,Ui.GOLD,true)
+	valve_label.hide()
+	guardian_label=Ui.label(column,"",12,Color("ffb28e"),true)
+	guardian_label.hide()
 	panel.hide()
 
 func start_run() -> void:
@@ -109,6 +124,7 @@ func start_run() -> void:
 	status=""
 	status_until=0.0
 	valve_ready_at=0.0
+	valve_chapters.clear()
 	interlude()
 	show()
 	panel.show()
@@ -135,6 +151,21 @@ func begin_wave() -> void:
 func shrine_available(index: int) -> bool:
 	var chapter:=floori(float(maxi(0,GameManager.wave-1))/5.0)
 	return GameManager.game_state=="fight" and index not in captured and chapter not in captured_chapters and (map.id!="observatory" or index==beacon)
+
+func chapter() -> int:
+	return floori(float(maxi(0,GameManager.wave-1))/5.0)
+
+func valve_ready() -> bool:
+	return suppression<=0 and clock>=valve_ready_at
+
+func can_earn_valve_credit() -> bool:
+	return map.id=="foundry" and GameManager.game_state=="fight" and not secret_revealed and chapter() not in valve_chapters and valve_ready() and fmod(clock,9.0)>=4.8
+
+func live_guardian():
+	if GameManager.game_state!="fight": return null
+	for enemy in GameManager.enemies.values():
+		if is_instance_valid(enemy) and enemy.is_boss and not enemy.is_dying: return enemy
+	return null
 
 func _notice(message: String) -> void:
 	status=message
@@ -184,14 +215,22 @@ func interact() -> bool:
 		return host.open_altar()
 	if GameManager.game_state not in ["fight","interlude"]: return false
 	if map.id=="foundry" and p.distance_to(map.valve)<=INTERACT_RADIUS:
-		if suppression>0 or clock<valve_ready_at:
+		if not valve_ready():
 			_notice("Valve recharging.")
 			_refresh()
 			return true
+		var credit:=can_earn_valve_credit()
 		suppression=11.0
 		valve_ready_at=clock+22.0
-		secret_revealed=true
-		_notice("Conduit cooled. A Cinder Seal glows.")
+		if credit:
+			valve_chapters.append(chapter())
+			if valve_chapters.size()>=2:
+				secret_revealed=true
+				_notice("Second red quench · a Cinder Seal glows!")
+			else: _notice("Red quench recorded. Repeat next chapter.")
+		elif secret_revealed: _notice("Conduit cooled.")
+		elif chapter() in valve_chapters: _notice("Conduit cooled. Seal quench already earned this chapter.")
+		else: _notice("Conduit cooled. Seal needs a warning or hot quench in combat.")
 		AudioBus.play("buy")
 		_refresh()
 		return true
@@ -214,21 +253,36 @@ func _refresh() -> void:
 		hint.custom_minimum_size.x=200 if Ui.large else 144
 		Ui.typeface(label,14,Ui.GOLD,true)
 		Ui.typeface(hint,12,Ui.PALE,true)
+		Ui.typeface(valve_label,12,Ui.GOLD,true)
+		Ui.typeface(guardian_label,12,Color("ffb28e"),true)
 	label.text=map.name+"  ·  "+str(captured.size())+"/3"
+	valve_label.visible=map.id=="foundry" and not secret_claimed
+	if valve_label.visible:
+		valve_label.text="Seal %d/2 · quench during warning/heat in two chapters"%mini(valve_chapters.size(),2) if not secret_revealed else "Seal revealed · violet diamond"
+	var boss=live_guardian()
+	guardian_label.visible=is_instance_valid(boss)
+	if guardian_label.visible:
+		guardian_label.text="Guardian %d/%d HP · hollow diamond"%[ceili(boss.hp),ceili(boss.max_hp)]
+
 	var p: Vector2=host.player.global_position-CENTER
 	var msg:=status if clock<status_until else ""
 	if GameManager.game_state=="interlude":
 		msg=Ui.action("interact_world")+" · Open altar" if p.distance_to(altar)<=INTERACT_RADIUS else "Walk to the gilded altar."
-	elif map.id=="foundry" and fmod(clock,9.0)>4.8 and suppression<=0 and absf(absf(p.x)-235)<65:
+	elif map.id=="foundry" and p.distance_to(map.valve)<=INTERACT_RADIUS and can_earn_valve_credit():
+		msg=Ui.action("interact_world")+" · Red quench now! Step off hot lane."
+	elif map.id=="foundry" and fmod(clock,9.0)>=4.8 and suppression<=0 and absf(absf(p.x)-235)<65:
 		msg="HEAT WARNING · leave the copper lanes"
 	elif active_shrine>=0:
 		msg="Keep the vigil · %d%%" % int(dwell/3.0*100)
 	elif secret_revealed and not secret_claimed and p.distance_to(map.secret)<=INTERACT_RADIUS:
 		msg=Ui.action("interact_world")+" · Claim hidden relic"
 	elif map.id=="foundry" and p.distance_to(map.valve)<=INTERACT_RADIUS:
-		msg="Valve recharging" if suppression>0 or clock<valve_ready_at else Ui.action("interact_world")+" · Quench furnace"
+		if not valve_ready(): msg="Valve recharging"
+		elif not secret_revealed and chapter() not in valve_chapters: msg="Wait for red warning to earn seal · "+Ui.action("interact_world")+" cool now"
+		else: msg=Ui.action("interact_world")+" · Quench furnace"
 	elif msg.is_empty():
-		if secret_revealed and not secret_claimed: msg="Find the violet relic inlay"
+		if is_instance_valid(boss): msg="Follow the hollow diamond; keep guardian in prayer range"
+		elif secret_revealed and not secret_claimed: msg="Find the violet relic inlay"
 		elif captured.size()==3: msg="All shrines consecrated"
 		elif floori(float(maxi(0,GameManager.wave-1))/5.0) in captured_chapters: msg="Next shrine opens next chapter"
 		else: msg="Hold a shrine for 3 seconds" if map.id!="observatory" else "Follow the active star"
@@ -263,6 +317,7 @@ func _draw() -> void:
 		_marker("altar",altar)
 	if map.id=="foundry":
 		_ring(map.valve,45,Ui.MINT if suppression>0 else Ui.WARN)
+		if can_earn_valve_credit(): _ring(map.valve,INTERACT_RADIUS,Ui.GOLD)
 		_marker("valve_quenched" if suppression>0 else "valve",map.valve)
 		if suppression<=0 and GameManager.game_state=="fight" and fmod(clock,9.0)>=4.8:
 			for x in [-235,235]:

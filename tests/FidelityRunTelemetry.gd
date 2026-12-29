@@ -340,6 +340,7 @@ func _end_wave(state:String) -> void:
 	wave_record["slot_damage_sampled_before_stop"]=slot_damage.duplicate()
 	wave_record["shrines_end"]=main.director.captured.size()
 	wave_record["secret_end"]=main.director.secret_claimed
+	wave_record["valve_chapters"]=main.director.valve_chapters.duplicate()
 	_emit("wave_end",wave_record)
 	wave_record={}
 
@@ -366,10 +367,17 @@ func _fight_move() -> void:
 	if d.secret_revealed and not d.secret_claimed:
 		target=d.CENTER+d.map.secret
 		goal="secret"
-	elif map_id=="foundry" and not d.secret_revealed:
-		target=d.CENTER+d.map.valve
-		goal="valve"
-	else:
+	# Approach the valve from off the lane when a timed window is reachable.
+	# Having credited this chapter, prioritize real shrines and combat instead.
+	elif map_id=="foundry" and not d.secret_revealed and d.chapter() not in d.valve_chapters and d.valve_ready():
+		var approach:Vector2=d.CENTER+d.map.valve+Vector2(68,0)
+		var travel:float=p.distance_to(approach)/maxf(1.0,stats.speed)
+		var cycle:float=fmod(d.clock,9.0)
+		var wait:float=maxf(0.0,4.8-cycle)
+		if (cycle<4.8 and wait<=travel+1.5) or (cycle>=4.8 and travel+0.25<9.0-cycle):
+			target=approach
+			goal="valve"
+	if goal=="patrol":
 		var chapter:=floori(float(maxi(0,GameManager.wave-1))/5.0)
 		if chapter not in d.captured_chapters:
 			var near_dist:=INF
@@ -380,11 +388,13 @@ func _fight_move() -> void:
 					target=loc
 					near_dist=p.distance_to(loc)
 					goal="shrine"
-	if goal in ["valve","secret"] and p.distance_to(target)<60:
-		if d.interact():
-			if goal=="valve":
-				valve_count+=1
-				_emit("valve_quenched",{"wave":GameManager.wave})
+	if goal=="valve" and d.can_earn_valve_credit() and p.distance_to(d.CENTER+d.map.valve)<=d.INTERACT_RADIUS:
+		var before:int=d.valve_chapters.size()
+		if d.interact() and d.valve_chapters.size()>before:
+			valve_count+=1
+			_emit("valve_quenched",{"wave":GameManager.wave,"chapter":d.chapter(),"earned_chapters":d.valve_chapters.duplicate(),"time":d.clock})
+	elif goal=="secret" and p.distance_to(target)<60:
+		d.interact()
 	if goal=="patrol":
 		# Opportunistic collection and reasonable boss pursuit; never camp at the
 		# arena boundary nor teleport to a drop.
@@ -399,7 +409,7 @@ func _fight_move() -> void:
 				target=e.global_position
 				break
 	var to_target:=p.direction_to(target)
-	if goal=="shrine" and p.distance_to(target)<35:
+	if goal in ["shrine","valve"] and p.distance_to(target)<25:
 		to_target=Vector2.ZERO
 	var edge:=Vector2.ZERO
 	if p.x<70: edge.x=0.8

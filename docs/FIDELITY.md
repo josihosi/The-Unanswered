@@ -22,7 +22,7 @@ the inherited benchmark-facing loop. No generated model responses are shipped.
 | Realm | Distinct encounter and activity | Progression |
 | --- | --- | --- |
 | Moonwell Cloister | Slate paths, green moonwells; hold two wells across the vigil to reveal the Mossbound Reliquary | Available |
-| Cinder Foundry | Timed hot copper conduits with visible warning; step away or reach cooling valve, which reveals the Cinder Seal | Available, harder |
+| Cinder Foundry | Timed hot copper conduits with visible warning; step away or reach cooling valve; quench during warning or heat in two different chapters to reveal the Cinder Seal | Available, harder |
 | Eclipse Observatory | Star atlas, active beacon rotates; complete each beacon across the vigil to reveal Missing Star | Unlock after consecrating both prior realms |
 
 All maps stay within the native 1300×1300 rectangular arena, so generated

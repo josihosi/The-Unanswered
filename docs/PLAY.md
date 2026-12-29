@@ -38,7 +38,9 @@ if that would leave the loadout unable to attack.
   reveal a hidden reliquary. Follow the violet inlay to claim the secret.
 - **Cinder Foundry:** copper lanes display a visible warning band before they
   become hazardous. Leave the lanes or reach the valve and press **E** to
-  cool them temporarily; the valve has a recharge period.
+  cool them temporarily; the valve has a recharge period. Quench during a
+  red warning or hot interval in two separate five-wave chapters to earn the
+  Cinder Seal. Idle cooling helps survival but never earns a seal mark.
 - **Eclipse Observatory:** follow the rotating active beacon and complete all
   three across the vigil to reveal the missing star.
 

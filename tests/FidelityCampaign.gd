@@ -148,9 +148,30 @@ func _run()->void:
 	director.tick(0.02)
 	check(GameManager.player_stats["hp"]<100,"furnace lane inflicts actual player damage")
 	main.player.global_position=director.CENTER+director.map.valve
-	check(director.interact() and director.suppression>0 and director.secret_revealed,"valve cools lanes and reveals Cinder Seal")
+	# Controlled direct setup of map phase; exercise actual production interaction
+	# and credit rules, not a purported full-run achievement.
+	check(director.interact() and director.suppression>0 and not director.secret_revealed and director.valve_chapters==[0],"first timed quench cools lanes, earns one chapter, does not reveal Seal")
+	check(director.interact() and director.valve_chapters==[0],"recharge blocks duplicate quench credit")
+	director.suppression=0.0
+	director.clock=33.0
+	check(director.interact() and director.valve_chapters==[0] and not director.secret_revealed,"same chapter timed quench cannot earn a second credit")
+	GameManager.wave=6
+	director.begin_wave()
+	director.suppression=0.0
+	director.clock=2.0
+	check(director.interact() and director.suppression>0 and director.valve_chapters==[0],"idle cooling in next chapter earns no seal credit")
+	director.suppression=0.0
+	director.clock=24.0
+	GameManager.game_state="interlude"
+	check(director.interact() and director.valve_chapters==[0],"interlude cooling earns no seal credit")
+	GameManager.game_state="fight"
+	director.suppression=0.0
+	director.clock=51.0
+	check(director.interact() and director.suppression>0 and director.secret_revealed and director.valve_chapters==[0,1],"second timed quench in a different chapter reveals Cinder Seal")
 	main.player.global_position=director.CENTER+director.map.secret
-	check(director.interact() and director.secret_claimed,"Cinder Seal claimed")
+	var foundry_mats:int=GameManager.player_stats["materials"]
+	check(director.interact() and director.secret_claimed and GameManager.player_stats["materials"]==foundry_mats+35,"Cinder Seal claimed for exactly 35 offerings")
+	check(not director.interact() and GameManager.player_stats["materials"]==foundry_mats+35,"Cinder Seal cannot be collected twice")
 	GameManager.selected_map="observatory"
 	director.start_run()
 	director.begin_wave()
