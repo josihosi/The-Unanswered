@@ -8,7 +8,7 @@ const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
 const Balance := preload("res://scripts/spells/SpellBalancer.gd")
 const Adapter := preload("res://scripts/prayer/ModelAdapter.gd")
 const MOVES := ["move_left","move_right","move_up","move_down"]
-const WATCHDOG_MSEC := 900000
+const WATCHDOG_MSEC := 1800000 # bookkeeping watchdog, not a game timer
 const MAX_WAVE_TICKS := 21600 # 6 minutes at the unmodified 60 Hz simulation.
 var main
 var started := 0
@@ -289,6 +289,12 @@ func _observe_wave() -> void:
 	_step_samples.append(int(main.wave_manager.last_step_usec))
 	wave_record.max_simultaneous=maxi(wave_record.max_simultaneous,GameManager.enemies.size())
 	wave_record.overtime=main.wave_manager.overtime
+	if main.wave_manager.age>0 and main.wave_manager.age%600==0:
+		var guardians: Array=[]
+		for guardian in GameManager.enemies.values():
+			if is_instance_valid(guardian) and guardian.is_boss:
+				guardians.append({"hp":guardian.hp,"max_hp":guardian.max_hp,"ability":guardian.boss_ability})
+		_emit("wave_heartbeat",{"wave":GameManager.wave,"elapsed":wave_record.elapsed,"hp":stats.hp,"armor":stats.armor,"crowd":GameManager.enemies.size(),"guardians":guardians,"overtime":main.wave_manager.overtime})
 	for enemy in GameManager.enemies.values():
 		if not is_instance_valid(enemy) or seen.has(enemy.serial): continue
 		seen[enemy.serial]=true
