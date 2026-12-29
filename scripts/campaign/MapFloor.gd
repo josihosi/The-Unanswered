@@ -19,6 +19,13 @@ func _draw() -> void:
 			draw_line(Vector2(x,-620),Vector2(x,620),tile,3)
 		for y in range(-600,601,100):
 			draw_line(Vector2(-620,y),Vector2(620,y),tile,2)
+		# Authored quiet gallery crossings stop at the live copper strip.
+		# Hazard lane positions and art remain unchanged.
+		for route in map.get("layout_paths",[]):
+			var y:float=route[0].y
+			for span in [Vector2(-610,-285),Vector2(-185,185),Vector2(285,610)]:
+				draw_rect(Rect2(Vector2(span.x,y-28.0),Vector2(span.y-span.x,56.0)),tile.darkened(0.10))
+				draw_line(Vector2(span.x,y),Vector2(span.y,y),accent.darkened(0.48),2,true)
 		for x in [-235,235]:
 			draw_rect(Rect2(x-49,-620,98,1240),tile)
 			for y in range(-600,601,48):
@@ -51,6 +58,15 @@ func _draw() -> void:
 		var p: Vector2=corner*605
 		draw_colored_polygon(PackedVector2Array([p+Vector2.UP*17,p+Vector2.RIGHT*17,p+Vector2.DOWN*17,p+Vector2.LEFT*17]),gold.darkened(0.38))
 
+func _on_route(at:Vector2,radius:float)->bool:
+	var routes:Array=map.get("layout_paths",[])
+	if routes.is_empty():return absf(at.x)<95 or absf(at.y)<75 or absf(absf(at.x)-330)<50
+	for route in routes:
+		for i in range(1,route.size()):
+			var nearest:=Geometry2D.get_closest_point_to_segment(at,route[i-1],route[i])
+			if at.distance_to(nearest)<=radius:return true
+	return false
+
 ## A ruined cloister, not a maze: all architecture is flat floor art below
 ## actors, with no collision or changes to marked shrine/altar radii.
 func _cloister(dark:Color,tile:Color,accent:Color,gold:Color) -> void:
@@ -67,8 +83,8 @@ func _cloister(dark:Color,tile:Color,accent:Color,gold:Color) -> void:
 		draw_rect(bed.grow(-6),moss.darkened(0.2),false,2)
 	for x in range(-600,601,60):
 		for y in range(-600,601,60):
-			if absi(x)>=95 and absi(y)>=75 and absi(absi(x)-330)>=50: continue
 			var at:=Vector2(x,y)
+			if not _on_route(at,78.0):continue
 			var slab:=Rect2(at-Vector2(28,28),Vector2(56,56))
 			var c:=tile.darkened(rng.randf_range(0.0,0.16))
 			draw_rect(slab,mortar)
@@ -101,6 +117,7 @@ func _cloister(dark:Color,tile:Color,accent:Color,gold:Color) -> void:
 	# Flat engraved lunar pavement, with no emissive ring or action icon.
 	# Its stone border intentionally differs from the bright interactable cues.
 	for at in [Vector2(-300,0),Vector2(300,0),Vector2(0,-300),Vector2(0,300)]:
+		if not _on_route(at,48.0):continue
 		var diamond:=PackedVector2Array([at+Vector2.UP*29,at+Vector2.RIGHT*29,at+Vector2.DOWN*29,at+Vector2.LEFT*29,at+Vector2.UP*29])
 		draw_polyline(diamond,rim,1)
 		draw_circle(at,17,patina)
@@ -109,6 +126,7 @@ func _cloister(dark:Color,tile:Color,accent:Color,gold:Color) -> void:
 	# Quiet garden ivy clusters and broken capitals. No bright dots at enemy
 	# scale; no rigid interior walls that imply unimplemented collision.
 	for at in [Vector2(-520,-410),Vector2(500,-470),Vector2(-505,455),Vector2(510,450),Vector2(-215,-480),Vector2(210,495)]:
+		if _on_route(at,110.0):continue
 		for j in 3:
 			var root:Vector2=at+Vector2(rng.randi_range(-28,28),rng.randi_range(-24,24))
 			var tip:=root+Vector2(rng.randi_range(-14,14),-18)
@@ -134,5 +152,5 @@ func _cloister(dark:Color,tile:Color,accent:Color,gold:Color) -> void:
 	# Deliberate, low-contrast surface flecks outside the walkways and wells.
 	for i in 100:
 		var at:=Vector2(rng.randi_range(-570,570),rng.randi_range(-570,570))
-		if absf(at.x)<95 or absf(at.y)<75 or absf(absf(at.x)-330)<50:continue
+		if _on_route(at,85.0):continue
 		draw_rect(Rect2(at,Vector2(2,2)),moss.darkened(0.18))

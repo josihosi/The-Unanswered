@@ -186,7 +186,7 @@ func _run() -> void:
 	if GameManager.run_difficulty!=difficulty:
 		await _finish("fixture_error_difficulty_not_committed",1)
 		return
-	_emit("begin",{"native_seed":GameManager.run_seed,"provider":"disabled offline","starter_only":starter_only,"starter":starter_id,"gift_policy":gift_style,"prioritize_gift":prioritize_gift,"offline_additions":offline_additions,"companion":companion_id,"companion_first":companion_first,"attack_limit":attack_limit,"through_trial":through_trial,"max_hp":GameManager.player_stats.max_hp})
+	_emit("begin",{"native_seed":GameManager.run_seed,"layout":main.director.map.get("layout_id","canonical"),"provider":"disabled offline","starter_only":starter_only,"starter":starter_id,"gift_policy":gift_style,"prioritize_gift":prioritize_gift,"offline_additions":offline_additions,"companion":companion_id,"companion_first":companion_first,"attack_limit":attack_limit,"through_trial":through_trial,"max_hp":GameManager.player_stats.max_hp})
 	while true:
 		await get_tree().physics_frame
 		controller_ticks+=1

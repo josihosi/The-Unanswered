@@ -184,6 +184,7 @@ func _run()->void:
 	check(director.interact() and director.secret_claimed and GameManager.player_stats["materials"]==foundry_mats+35,"Cinder Seal claimed for exactly 35 offerings")
 	check(not director.interact() and GameManager.player_stats["materials"]==foundry_mats+35,"Cinder Seal cannot be collected twice")
 	GameManager.selected_map="observatory"
+	GameManager.run_map="observatory" # controlled fixture mirrors committed run identity
 	director.start_run()
 	director.begin_wave()
 	var first:int=director.beacon

@@ -1,5 +1,6 @@
 extends Node2D
 const Rules := preload("res://scripts/campaign/MapRules.gd")
+const Layouts:=preload("res://scripts/campaign/RealmLayouts.gd")
 const Pacing:=preload("res://scripts/campaign/EncounterPacing.gd")
 const Ui := preload("res://scripts/ui/Ui.gd")
 const FLOOR := preload("res://scripts/campaign/MapFloor.gd")
@@ -132,7 +133,7 @@ func setup(main) -> void:
 	panel.hide()
 
 func start_run() -> void:
-	map=Rules.get_map(GameManager.selected_map)
+	map=Layouts.resolve(Rules.get_map(GameManager.run_map),GameManager.run_seed)
 	floor_view.setup(map)
 	clock=0.0
 	captured.clear()
@@ -331,6 +332,7 @@ func _refresh() -> void:
 		Ui.typeface(guardian_label,12,Color("ffb28e"),true)
 		Ui.typeface(star_label,12,Ui.LAVENDER,true)
 	label.text=map.name+"  ·  "+str(captured.size())+"/3"
+	label.tooltip_text=String(map.get("layout_name",map.name))
 	var next_wave:=clampi(GameManager.wave+int(GameManager.game_state=="interlude"),1,20)
 	var hard:=GameManager.is_hard_mode()
 	chapter_label.text=("Next · " if GameManager.game_state=="interlude" else "")+"Chapter %d/4 · %s
@@ -445,3 +447,12 @@ func _draw() -> void:
 	if not secret_claimed:
 		if secret_revealed: _ring(s,30,Ui.LAVENDER)
 		_marker("relic" if secret_revealed else "inlay",s,48.0 if secret_revealed else 32.0)
+		if secret_revealed and GameManager.game_state=="fight":
+			var player_local:Vector2=host.player.global_position-CENTER
+			if player_local.distance_to(s)>INTERACT_RADIUS:
+				var direction:Vector2=player_local.direction_to(s)
+				var tip:Vector2=player_local+direction*103.0
+				var tangent:Vector2=direction.orthogonal()
+				# Hollow violet arrow only after actual reveal; distinct from
+				# solid gold altar and red danger cues. No hidden target hint.
+				draw_polyline(PackedVector2Array([tip-direction*12.0+tangent*8.0,tip,tip-direction*12.0-tangent*8.0]),Ui.LAVENDER,2.0,true)

@@ -46,6 +46,8 @@ run CampaignProgress res://tests/CampaignProgress.tscn -- --fidelity-test
 run PilgrimChronicleChecks res://tests/PilgrimChronicleChecks.tscn -- --fidelity-test
 run PilgrimChronicleNative res://tests/PilgrimChronicleNative.tscn -- --fidelity-test
 run RealmEnemiesTest res://tests/RealmEnemiesTest.tscn -- --fidelity-test
+run RealmLayouts res://tests/RealmLayouts.tscn -- --fidelity-test
+run RealmLayoutNative res://tests/RealmLayoutNative.tscn -- --fidelity-test
 run EncounterPacing res://tests/EncounterPacing.tscn -- --fidelity-test
 run EncounterDirector res://tests/EncounterDirector.tscn -- --fidelity-test
 run FidelityLayout res://tests/FidelityLayout.tscn -- --fidelity-test
