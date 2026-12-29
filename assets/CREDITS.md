@@ -1,6 +1,8 @@
 # Кредиты
 
-Все ассеты — Creative Commons Zero (CC0, public domain).
+Исходные ассеты — Creative Commons Zero (CC0, public domain).
+
+Новые оригинальные спрайты и иконки ветки кампании описаны в [FIDELITY_ART.md](FIDELITY_ART.md); сведения ниже относятся к исходному scaffold.
 
 ## Спрайты сущностей (`sprites/{player,enemy_*,boss_*}.png`)
 Источник: [Kenney "Tiny Dungeon"](https://kenney.nl/assets/tiny-dungeon) — лицензия CC0.
