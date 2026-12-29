@@ -23,5 +23,9 @@ SOFTWARE.
 ---
 
 The MIT license above applies to the source code of this repository.
-Game assets (sprites, fonts, icons and sounds) are licensed separately —
-all bundled assets are CC0. See assets/CREDITS.md for details.
+Game assets (sprites, fonts, icons and sounds) have separate provenance and
+applicable licenses. Historical scaffold assets retain their documented
+licenses, including CC0 only where identified. See assets/CREDITS.md and
+notices/ASSETS.md for asset-specific provenance and rights. This notice
+does not grant rights in third-party material, player inputs or provider
+contributions beyond the applicable licenses and terms.

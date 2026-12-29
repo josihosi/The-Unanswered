@@ -1,6 +1,7 @@
 # The Unanswered — prayerbound campaign
 
-A single-player Godot roguelite. Choose one of eight pilgrims, survive twenty
+A single-player Godot roguelite. Choose from eight starting pilgrims and
+three earned pilgrims, survive twenty
 trials in each realm, and bind prayer-made weapons into six independently
 working slots. Moonwell Cloister and Cinder Foundry are available from the
 start; consecrate both to unlock Eclipse Observatory. Actual world altars,
