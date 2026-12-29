@@ -75,6 +75,8 @@ run EncounterDirector res://tests/EncounterDirector.tscn -- --fidelity-test
 run FidelityLayout res://tests/FidelityLayout.tscn -- --fidelity-test
 run MenuShellChecks res://tests/MenuShellChecks.tscn -- --fidelity-test
 run PrayerCinematicChecks res://tests/PrayerCinematicChecks.tscn -- --fidelity-test
+run PrayerRitualJourney res://tests/PrayerRitualJourney.tscn -- --fidelity-test
+run PrayerRitualJourneyLarge res://tests/PrayerRitualJourney.tscn -- --fidelity-test --large-forge
 run TitleArtChecks res://tests/TitleArtChecks.tscn -- --fidelity-test
 run ExitVigilDialog res://tests/ExitVigilDialog.tscn -- --fidelity-test
 run ExitVigilNative res://tests/ExitVigilNative.tscn -- --fidelity-test

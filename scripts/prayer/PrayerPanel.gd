@@ -383,11 +383,14 @@ func _show_cinematic(host:Control,phase:String,token:String="")->void:
 		session.add_child(_cinematic)
 	_cinematic.reparent(host,false)
 	_cinematic.set_reduced_motion(GameManager.reduced_motion)
+	var facts:Dictionary=session.cinematic_facts()
 	var art:Dictionary=session.cinematic_art()
 	var texture:Texture2D=null if art.is_empty() else Art.atlas(art).idle[0].texture
 	var already_seen:=phase=="offered" and _revealed_offers.has(token)
 	var continuing:bool=_cinematic.ritual_phase=="offered" and _cinematic.reveal_token==token
-	_cinematic.set_phase(phase,texture,token)
+	var visual_phase:="tested" if phase=="composing" and facts.stage=="tested" else phase
+	_cinematic.set_phase(visual_phase,texture,token)
+	_cinematic.set_ingredients(facts)
 	if phase=="offered":
 		# Old comparisons show their real art but do not replay a ceremony.
 		if already_seen and not continuing:_cinematic.finish_reveal()
@@ -539,6 +542,46 @@ func _purchase_companion(id:String,quote:Dictionary) -> void:
 		committed.emit()
 		AudioBus.play("combine")
 
+# Localized label codebook only. The session returns closed presentation
+# categories, never raw request text. No dashboard or estimated progress.
+func _ritual_word(code:String)->String:
+	var names:Dictionary={"familiar":["Familiar","Спутник"],"projectile":["Projectile","Снаряд"],"field":["Field","Поле"],"blade":["Blade","Клинок"],"multi":["Several forms","Несколько форм"],"seek":["Seeking","Самонаведение"],"straight":["Straight","Прямой ход"],"orbit":["Orbiting","Орбита"],"follow":["Following","Следует"],"fixed":["Placed","На месте"],"reactive":["Reactive","Реакция"],"damage":["Damage","Урон"],"venom":["Poison","Яд"],"fire":["Fire","Огонь"],"shock":["Lightning","Молния"],"control":["Control","Контроль"],"heal":["Healing","Лечение"],"guard":["Protection","Защита"],"mixed":["Combined effects","Смешанные эффекты"],"other":["Other","Другое"]}
+	var words:Array=names.get(code,["…","…"])
+	return Ui.lang(words[0],words[1])
+
+func _ritual_caption(facts:Dictionary)->String:
+	match facts.stage:
+		"proposed":return Ui.lang("Weaving a proposed prayer","Создание замысла")
+		"checking":return Ui.lang("Testing the prayer in practice","Испытание молитвы")
+		"tested":return Ui.lang("Candidate tested · preparing offer","Проверено · подготовка предложения")
+		_:return Ui.lang("Vesper listens…","Веспер слушает…")
+
+func _ritual_labels(parent:Control,facts:Dictionary)->void:
+	var row:=Ui.row(parent,9)
+	row.name="RitualIngredients"
+	var headings:Array=[Ui.lang("Form","Форма"),Ui.lang("Motion","Ход"),Ui.lang("Effect","Эффект")]
+	var colors:Array=[Ui.GOLD,Ui.LAVENDER,Ui.MINT]
+	var keys:Array=["carrier","motion","effect"]
+	for i in keys.size():
+		var column:=Ui.column(row,1)
+		column.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var title:=Ui.label(column,headings[i],12,Ui.MUTED,true)
+		title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		var code:String=facts.get(keys[i],"")
+		var value:=_ritual_word(code)
+		if i==0 and code=="multi" and facts.has("carriers"):
+			value=" + ".join(facts.carriers.slice(0,2).map(func(k):return _ritual_word(k)))
+			if facts.carriers.size()>2:value+=" +"
+		if i==2 and code=="mixed" and facts.has("effects"):
+			value=" + ".join(facts.effects.slice(0,2).map(func(k):return _ritual_word(k)))
+			if facts.effects.size()>2:value+=" +"
+		if i==1 and facts.get("trigger","")!="":
+			value+=" · "+Ui.trigger(facts.trigger)
+			if facts.get("cooldown",0)>0:value+=" "+Ui.seconds(facts.cooldown)
+		var label:=Ui.label(column,value,15,colors[i] if code!="" else Ui.MUTED,true)
+		label.name="Ingredient_"+keys[i]
+		label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+
 func _campaign_audience() -> void:
 	var book=session.book
 	var spells:Array=book.all_spells()
@@ -605,7 +648,10 @@ func _campaign_audience() -> void:
 	if _normal_campaign() and waiting():
 		audience.alignment=BoxContainer.ALIGNMENT_CENTER
 		_show_cinematic(audience,phase)
-		var stage_message:=Ui.label(audience,Ui.lang("Vesper listens…","Веспер слушает…") if phase=="composing" else Ui.lang("The trial of the prayer","Испытание молитвы"),17,Ui.GOLD,true)
+		var facts:Dictionary=session.cinematic_facts()
+		_ritual_labels(audience,facts)
+		var stage_message:=Ui.label(audience,_ritual_caption(facts),17,Ui.GOLD,true)
+		stage_message.name="RitualCaption"
 		stage_message.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		return
 	for entry in _messages: _bubble(entry[0],entry[1])

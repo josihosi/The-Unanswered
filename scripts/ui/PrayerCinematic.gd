@@ -10,7 +10,7 @@ const STONE:=Color("353044")
 const BRASS:=Color("b38a62")
 const AMBER:=Color("e5c17a")
 const PAPER:=Color("efe7d8")
-const ACTIVE:=["composing","checking","offered","upgrading"]
+const ACTIVE:=["composing","checking","tested","offered","upgrading"]
 const FOCAL:=Vector2(320,149)
 var ritual_phase:=""
 var actual_texture:Texture2D
@@ -20,6 +20,30 @@ var animation_active:=true
 var _time:=0.0
 var _reveal:=0.0
 var _since_redraw:=0.0
+const INGREDIENTS:={"carrier":["familiar","projectile","field","blade","multi","other"],"motion":["seek","straight","orbit","follow","fixed","reactive","other"],"effect":["damage","venom","fire","shock","control","heal","guard","mixed","other"]}
+const INGREDIENT_KEYS:=["carrier","motion","effect"]
+const FORGE_STAGE:=["unknown","proposed","checking","tested","offered"]
+var ingredients:Dictionary={"carrier":"","motion":"","effect":"","stage":"unknown"}
+var _forge_age:=1.0
+
+## Closed vocabulary: never display raw model text, hidden reasoning, or
+## stale proposal data. Unknown is deliberately unlit, not a prediction.
+func set_ingredients(facts:Dictionary)->void:
+	var clean:Dictionary={"carrier":"","motion":"","effect":"","stage":"unknown"}
+	var stage:Variant=facts.get("stage","unknown")
+	if stage is String and stage in FORGE_STAGE: clean.stage=stage
+	if clean.stage!="unknown":
+		for key in INGREDIENT_KEYS:
+			var value:Variant=facts.get(key,"")
+			if value is String and value in INGREDIENTS[key]:clean[key]=value
+	if clean==ingredients:return
+	var changed:=false
+	for key in INGREDIENT_KEYS:
+		if clean[key]!=ingredients[key]:changed=true
+	ingredients=clean
+	if changed:_forge_age=1.0 if motion_reduced else 0.0
+	queue_redraw()
+
 
 static func fitted_rect(view:Vector2)->Rect2:
 	var factor:=maxf(0.0,minf(view.x/DESIGN.x,view.y/DESIGN.y))
@@ -43,12 +67,15 @@ func refresh_size()->void:
 func set_phase(phase:String, texture:Texture2D=null, token:String="")->void:
 	var actual:=phase if phase in ACTIVE else ""
 	# A composition must never depict an old or fabricated candidate.
-	var preview:Texture2D=texture if actual in ["checking","offered"] else null
+	var preview:Texture2D=texture if actual in ["checking","tested","offered"] else null
 	var next_token:=token if actual=="offered" and preview!=null else ""
 	if ritual_phase==actual and actual_texture==preview and reveal_token==next_token:return
 	var is_new_offer:=actual=="offered" and preview!=null and (ritual_phase!="offered" or next_token!=reveal_token)
 	if actual!=ritual_phase:
-		_time=0.0
+		if actual not in ["checking","tested","offered"]:set_ingredients({})
+		# The chamber keeps its clock across real proposal/checking/tested
+		# beats; only a genuinely new visit or request starts from rest.
+		if ritual_phase not in ACTIVE or actual not in ACTIVE or (ritual_phase=="offered" and actual=="composing"):_time=0.0
 		_reveal=0.0
 	if is_new_offer:_reveal=0.0
 	ritual_phase=actual
@@ -64,6 +91,7 @@ func set_reduced_motion(value:bool)->void:
 	if value:
 		_time=0.0
 		_reveal=1.0
+		_forge_age=1.0
 	_sync_animation()
 	queue_redraw()
 
@@ -86,6 +114,7 @@ func _process(delta:float)->void:
 		set_process(false)
 		return
 	_time=fmod(_time+delta,4096.0)
+	_forge_age=minf(1.0,_forge_age+delta/1.1)
 	if ritual_phase=="offered":_reveal=minf(1.0,_reveal+delta/1.35)
 	_since_redraw+=delta
 	if _since_redraw>=1.0/20.0:
@@ -108,9 +137,13 @@ func _draw()->void:
 	_architecture(t)
 	_altar(t)
 	match ritual_phase:
-		"composing":_pages(t)
-		"checking":_candidate(t,false)
-		"offered":_candidate(t,true)
+		"composing":_forge(t)
+		"checking","tested":
+			_forge(t)
+			_candidate(t,false)
+		"offered":
+			_forge(t)
+			_candidate(t,true)
 		"upgrading":_blessings(t)
 	_foreground(t)
 	draw_set_transform(Vector2.ZERO)
@@ -189,27 +222,151 @@ func _altar(t:float)->void:
 		draw_line(Vector2(278,240+i*4),Vector2(310,239+i*4),Color("745754"),1)
 		draw_line(Vector2(330,239+i*4),Vector2(362,240+i*4),Color("745754"),1)
 
-func _pages(t:float)->void:
-	# Loose vellum floats in a sustained loop, not a series of completion steps.
-	for i in 7:
-		var phase:=float(i)*TAU/7.0+t*0.22
-		var p:=FOCAL+Vector2(cos(phase)*102.0,sin(phase)*56.0+22.0)
-		var lean:=sin(phase*1.4)*0.30
-		var u:=Vector2.from_angle(lean)*9.0
-		var v:=u.orthogonal()*1.5
-		_shape([p-u-v,p+u-v,p+u+v,p-u+v],Color(PAPER,0.29+0.20*(sin(phase)+1.0)*0.5))
-		draw_line(p-u*0.6,p+u*0.6,Color(BRASS,0.69),1,true)
-	draw_arc(FOCAL,91,t*0.09,t*0.09+PI*0.61,38,Color(AMBER,0.49),1.7,true)
-	draw_arc(FOCAL,98,-t*0.13+PI,-t*0.13+PI*1.55,38,Color(BRASS,0.54),1.4,true)
+# Three brass seals circle the same altar, each drawing one independently
+# known property into the focal weave. The staging describes the facts
+# given by the owner, never estimates how much model work remains.
+func _forge(t:float)->void:
+	var resolved:=actual_texture!=null and ritual_phase in ["checking","tested","offered"]
+	var center:=FOCAL+Vector2(0,5)
+	var radius:=130.0 if resolved else 104.0
+	var pulse:=sin(_forge_age*PI) if not motion_reduced else 0.0
+	var shade:=Color(AMBER,0.12 if ingredients.stage=="unknown" else 0.24)
+	draw_arc(center,radius-19,0,TAU,64,shade,1,true)
+	draw_arc(center,radius+19,0,TAU,64,Color(BRASS,0.18),1,true)
+	var known:=0
+	for i in 3:
+		var key:String=INGREDIENT_KEYS[i]
+		var value:String=ingredients[key]
+		var theta:float=-PI*0.5+float(i)*TAU/3.0
+		# Slow continuous orbit reads as a ritual (not an estimate of
+		# completion). Preserve its bearing through real phase changes.
+		theta+=t*0.12+sin(t*0.22)*0.08
+		var point:=center+Vector2.from_angle(theta)*Vector2(radius,radius*0.68)
+		var present:=value!=""
+		var accent:Color=[AMBER,Ui.LAVENDER,Ui.MINT][i]
+		if present:
+			known+=1
+			# Organic thread from the real known property to an open
+			# weave, or to the outside of genuine compiled art.
+			var thread:=PackedVector2Array()
+			var end:=center+Vector2.from_angle(theta)*(72.0 if resolved else 16.0)
+			for k in 13:
+				var u:=float(k)/12.0
+				var bend:=sin(u*PI)*sin(t*0.6+float(i))*12.0
+				thread.append(point.lerp(end,u)+Vector2.from_angle(theta+PI*0.5)*bend)
+			draw_polyline(thread,Color(accent,0.13+0.20*pulse),5,true)
+			draw_polyline(thread,Color(accent,0.65),1.5,true)
+			for k in 3:
+				var u:=0.42 if motion_reduced else fmod(t*0.35+float(k)/3.0,1.0)
+				var bead:=point.lerp(end,u)+Vector2.from_angle(theta+PI*0.5)*sin(u*PI)*sin(t*0.6+float(i))*12.0
+				_diamond(bead,2.4,Color(accent,0.8))
+		var r:=25.0 if resolved else 31.0
+		draw_circle(point,r+3,Color(INK,0.91))
+		draw_circle(point,r,Color(ROCK,0.92))
+		draw_arc(point,r,0,TAU,44,Color(accent,0.77 if present else 0.19),2,true)
+		if present:
+			draw_arc(point,r+4,-PI*0.83,-PI*0.17,24,Color(accent,0.52),1.5,true)
+			_glyph(point,value,accent,key)
+		else:
+			# Empty socket: just a hollow quadrilateral, not a guessed
+			# sword, familiar, motion, element, or percent complete.
+			var empty:=PackedVector2Array([point+Vector2(0,-8),point+Vector2(8,0),point+Vector2(0,8),point+Vector2(-8,0),point+Vector2(0,-8)])
+			draw_polyline(empty,Color(BRASS,0.41),1.2,true)
+	if not resolved:
+		# Open centre contains only thread and abstract dust, never a
+		# manufactured candidate silhouette. A genuine change gives
+		# a small low-contrast wash, not a flash or completion signal.
+		for i in 8:
+			var a:=float(i)*TAU/8.0+t*0.15
+			var q:=center+Vector2.from_angle(a)*Vector2(27.0,18.0)
+			_diamond(q,1.8,Color(AMBER,0.25+float(known)*0.08))
+		var weave:=PackedVector2Array()
+		for i in 42:
+			var a:float=TAU*float(i)/41.0
+			weave.append(center+Vector2(cos(a+t*0.18)*34.0,sin(a*2.0+t*0.23)*12.0))
+		draw_polyline(weave,Color(BRASS,0.24),6.0,true)
+		draw_polyline(weave,Color(AMBER,0.44),1.2,true)
+		draw_arc(center,24,t*0.2,t*0.2+PI*1.1,36,Color(BRASS,0.42),1.5,true)
+		draw_circle(center,33,Color(AMBER,0.035*pulse))
+
+func _glyph(at:Vector2,value:String,col:Color,key:String)->void:
+	# Hand-authored categorical signs, readable by form rather than hue.
+	match key:
+		"carrier":
+			match value:
+				"familiar":
+					_shape([at+Vector2(-16,-11),at+Vector2(-6,-7),at+Vector2(0,-12),at+Vector2(6,-7),at+Vector2(16,-11),at+Vector2(13,9),at+Vector2(0,16),at+Vector2(-13,9)],col)
+					draw_circle(at+Vector2(-6,1),2.5,INK)
+					draw_circle(at+Vector2(6,1),2.5,INK)
+				"projectile":
+					_shape([at+Vector2(-16,8),at+Vector2(2,-13),at+Vector2(16,-15),at+Vector2(12,1),at+Vector2(-9,13)],col)
+					draw_line(at+Vector2(-14,15),at+Vector2(-3,4),PAPER,2,true)
+				"field":
+					draw_arc(at,16,0,TAU,32,col,3,true)
+					draw_arc(at,10,0,TAU,24,col,2,true)
+					_diamond(at,4,PAPER)
+				"blade":
+					_shape([at+Vector2(-11,11),at+Vector2(7,-14),at+Vector2(16,-17),at+Vector2(14,-6),at+Vector2(-8,13)],col)
+					draw_line(at+Vector2(-16,1),at+Vector2(2,17),PAPER,3,true)
+				"multi":
+					for offset in [Vector2(-11,4),Vector2(0,-9),Vector2(11,4)]:_diamond(at+offset,8,col)
+				_:_diamond(at,13,col)
+		"motion":
+			match value:
+				"seek":
+					draw_arc(at+Vector2(4,0),13,PI*0.6,PI*1.9,24,col,3,true)
+					_shape([at+Vector2(13,-11),at+Vector2(17,1),at+Vector2(4,-2)],col)
+					_diamond(at+Vector2(4,2),3,PAPER)
+				"straight":
+					draw_line(at+Vector2(-16,10),at+Vector2(11,-11),col,3,true)
+					_shape([at+Vector2(16,-15),at+Vector2(13,0),at+Vector2(1,-12)],col)
+				"orbit":
+					draw_arc(at,15,0,TAU,36,col,2.5,true)
+					_diamond(at+Vector2(11,-10),6,col)
+					_diamond(at,4,PAPER)
+				"follow":
+					for j in 3:
+						var p:=at+Vector2(float(j-1)*11,0)
+						draw_polyline(PackedVector2Array([p+Vector2(-5,-9),p+Vector2(3,0),p+Vector2(-5,9)]),col,3,true)
+				"fixed":
+					draw_line(at+Vector2(0,-16),at+Vector2(0,13),col,3,true)
+					draw_line(at+Vector2(-13,13),at+Vector2(13,13),col,3,true)
+					draw_arc(at,7,0,TAU,24,col,2,true)
+				"reactive":
+					draw_polyline(PackedVector2Array([at+Vector2(-17,5),at+Vector2(-9,5),at+Vector2(-3,-13),at+Vector2(4,13),at+Vector2(10,-5),at+Vector2(17,-5)]),col,3,true)
+				_:draw_arc(at,12,0,TAU,27,col,2,true)
+		"effect":
+			match value:
+				"damage":
+					_shape([at+Vector2(-4,-17),at+Vector2(4,-5),at+Vector2(16,-8),at+Vector2(9,4),at+Vector2(14,15),at+Vector2(0,10),at+Vector2(-14,15),at+Vector2(-9,4),at+Vector2(-16,-8),at+Vector2(-4,-5)],col)
+				"venom":
+					_shape([at+Vector2(0,-17),at+Vector2(13,4),at+Vector2(9,13),at+Vector2(0,16),at+Vector2(-9,13),at+Vector2(-13,4)],col)
+					draw_circle(at+Vector2(4,6),4,INK)
+				"fire":
+					_shape([at+Vector2(-13,10),at+Vector2(-15,-1),at+Vector2(-6,-13),at+Vector2(-3,-3),at+Vector2(4,-18),at+Vector2(15,1),at+Vector2(12,13),at+Vector2(0,17)],col)
+					_diamond(at+Vector2(2,7),7,PAPER)
+				"shock":
+					_shape([at+Vector2(3,-18),at+Vector2(-15,4),at+Vector2(-3,4),at+Vector2(-5,18),at+Vector2(16,-5),at+Vector2(4,-5)],col)
+				"control":
+					draw_arc(at,15,0,TAU,28,col,2,true)
+					draw_line(at+Vector2(-11,-11),at+Vector2(11,11),col,3,true)
+					draw_line(at+Vector2(-11,11),at+Vector2(11,-11),col,3,true)
+				"heal":
+					draw_line(at+Vector2(0,-15),at+Vector2(0,15),col,7,true)
+					draw_line(at+Vector2(-15,0),at+Vector2(15,0),col,7,true)
+				"guard":
+					_shape([at+Vector2(-15,-12),at+Vector2(0,-16),at+Vector2(15,-12),at+Vector2(12,6),at+Vector2(0,17),at+Vector2(-12,6)],col)
+					_diamond(at,7,INK)
+				"mixed":
+					_diamond(at+Vector2(-6,-3),12,col)
+					_diamond(at+Vector2(7,6),9,PAPER)
+				_:_diamond(at,11,col)
 
 func _candidate(t:float,offered:bool)->void:
 	# Checking may not expose artwork yet. In that case the altar stays
 	# empty; the symmetric light geometry is not a silhouette or outcome.
-	var halo:=92.0 if offered else 88.0
-	draw_arc(FOCAL,halo,0,TAU,64,Color(AMBER,0.42),1.5,true)
-	for i in 4:
-		var v:=Vector2.from_angle(PI*0.25+float(i)*TAU/4)
-		_diamond(FOCAL+v*(halo+5),4,AMBER)
+	var halo:=92.0 if offered else (90.0 if ritual_phase=="tested" else 88.0)
+	draw_arc(FOCAL,halo,0,TAU,64,Color(Ui.MINT if ritual_phase=="tested" else AMBER,0.42),1.5,true)
 	if actual_texture==null:return
 	for i in 12:
 		var angle:=float(i)*TAU/12.0

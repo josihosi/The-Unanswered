@@ -139,9 +139,12 @@ bindings are saved. Abandoning a run cannot award a clear or discovery.
 
 ## At Vesper's altar
 
-The altar scene follows the actual prayer request. Vesper's chamber can
-linger during composition, and the checking scene depicts the real compiled
-candidate when one exists. A verified offer reveals its actual sprite;
+The altar scene follows the actual prayer request. Vesper's chamber
+weaves three seals for form, movement/cadence and effect. They begin
+unknown and light only when a real priced proposal or canonical graph
+provides that category. The checking scene depicts the real compiled
+candidate; the tested-candidate beat means the native tests completed,
+not that every wish clause was fulfilled. A checked offer reveals its actual sprite;
 Try spell and Bind are immediately available, even during the short visual
 flourish. Cancel remains available while the request is active. Reduced
 motion shows the same stage and offer without animation.

@@ -24,6 +24,7 @@ const Worker := preload("res://scripts/spells/BalanceWorker.gd")
 const Book := preload("res://scripts/spells/Grimoire.gd")
 const Upgrades := preload("res://scripts/spells/UpgradeDraft.gd")
 const Automatic := preload("res://scripts/prayer/CampaignAutomatic.gd")
+const RitualFacts:=preload("res://scripts/prayer/PrayerRitualFacts.gd")
 var _campaign_omissions:Array=[]
 
 func _automatic_campaign()->bool:
@@ -81,6 +82,8 @@ var _sections := []
 var _worker := Worker.new()
 var _reported_trials := 0
 var _verdict := {}
+var _ritual_facts:Dictionary={}
+var _ritual_tested_art:Dictionary={}
 var _start_draft := {}
 var _deadline := 0
 var _turn_deadline := 0
@@ -240,6 +243,9 @@ func _protect() -> void:
 	_requirements.emphasis = _reading.facts.outline
 
 func _clear_turn() -> void:
+	# Presentation state belongs only to this turn, never to an old wish.
+	_ritual_facts={}
+	_ritual_tested_art={}
 	_retained = {}
 	_attempted_fix = false
 	_rejected_edit = false
@@ -325,19 +331,52 @@ func previous_wish() -> String:
 func current_offer() -> Dictionary:
 	return offers[selected] if selected>=0 and selected<offers.size() else {}
 
-# Presentation-only: expose only the actual currently compiled artwork.
-# Never reuse a previous offer as a candidate while a new wish is composing.
-func cinematic_art() -> Dictionary:
-	if not _current():return {}
-	var spell
+# Presentation-only: show categories known from actual accepted game
+# decisions, an actual pending compiled candidate, or an issued offer.
+# A tested candidate can persist during the final comparison in THIS turn.
+# No raw arguments, wish words, provider reasoning or stale prior artwork.
+func _cinematic_spell():
 	if phase=="checking" and not _ticket.is_empty():
 		var edit:Dictionary=_verdict.get("edit",{})
-		spell=edit.get("review") if _balance_only else edit.get("spell")
-	elif showing_offer():
-		spell=current_offer().get("spell")
-	if spell==null:return {}
+		return edit.get("review") if _balance_only else edit.get("spell")
+	if showing_offer():return current_offer().get("spell")
+	return null
+
+func cinematic_facts()->Dictionary:
+	if not _current() or not _automatic_campaign():return RitualFacts.empty()
+	var spell=_cinematic_spell()
+	if spell!=null:return RitualFacts.from_graph(spell.data.effective,"offered" if showing_offer() else "checking")
+	if phase=="composing" and not _ritual_facts.is_empty():return _ritual_facts.duplicate(true)
+	return RitualFacts.empty()
+
+func cinematic_art() -> Dictionary:
+	if not _current():return {}
+	var spell=_cinematic_spell()
+	if spell==null:
+		if phase=="composing" and _ritual_facts.get("stage","")=="tested":return _ritual_tested_art
+		return {}
 	var art:Array=spell.data.get("art",[])
 	return art[0] if not art.is_empty() else {}
+
+func _remember_ritual(name:String,result:Dictionary,feedback:Dictionary)->void:
+	if not _automatic_campaign():return
+	if not result.ok:
+		# A rejected or superseded candidate cannot remain represented as a
+		# current proposal. Wait for fresh accepted evidence.
+		_ritual_facts={}
+		_ritual_tested_art={}
+		return
+	if name in Design.REVIEW and result.has("review") and feedback.get("simulation",{}).get("ok",false) and feedback.simulation.samples==12:
+		var candidate=result.review
+		_ritual_facts=RitualFacts.from_graph(candidate.data.effective,"tested")
+		var art:Array=candidate.data.get("art",[])
+		_ritual_tested_art=art[0] if not art.is_empty() else {}
+	elif not feedback.get("resolved",[]).is_empty():
+		_ritual_facts=RitualFacts.proposed(feedback.resolved,_plan.get("trigger",""))
+		_ritual_tested_art={}
+	elif name in ["set_cast","precision_cast","define_bodies","define_payloads","add_rules","copy_ability","replace_node"]:
+		_ritual_facts=RitualFacts.from_graph(result.get("draft",{}),"proposed")
+		_ritual_tested_art={}
 
 # A provider's editing mode is not the player's binding transaction.
 # Snapshot the intended action and selected slot before a wish is dispatched;
@@ -1088,6 +1127,7 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 		if not feedback.has("hint") and C.HINTS.has(feedback.get("code","")):
 			feedback.hint = C.HINTS[feedback.code]
 		if reply.name=="present" and feedback.get("code")!="INCOMPLETE": _page = "edit"
+	_remember_ritual(reply.name,result,feedback)
 	decision_complete.emit(reply.name,feedback.get("code","OK"))
 	if result.ok and reply.name in ["sketch_action","accept_adjustment","amend_action","weave","change_part","change_link","change_group","replace_parts"]:
 		# Only the game's normalized, closed action facts. Never include
