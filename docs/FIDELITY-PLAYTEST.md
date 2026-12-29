@@ -254,3 +254,49 @@ No changes to prayer strength, automatic targeting, binding costs or guardian HP
 The starter is sufficient for a real first-run smoke and substantial early
 campaign, not a demonstrated offline full campaign. A full multi-prayer run
 is a better balance probe than further blanket nerfs to late guardians.
+
+## Matched full Moonwell multi-prayer follow-up — real Observatory unlock
+
+Source `2a135acc9a6c89a632b4d6ccf0b2d22f8d344ed8`, Warden, seed 18027
+(native 2782374333), same adaptive controller as the original Moonwell run.
+Five independently compiled authored prayers eventually equipped, no model
+inference, wave skipping, HP injection or save editing. All 20 trials cleared
+naturally again; actual isolated save before was `["foundry"]`, after is
+`["foundry", "cloister"]`, so the Observatory title unlock is earned.
+
+| Measure | Initial Moonwell | Current |
+| --- | ---: | ---: |
+| Trials cleared | 20 | 20 |
+| Combat seconds | 1015.35 | 830.68 |
+| Defeats | 775 | 566 |
+| Offerings left | 980 | 737 |
+| Peak live crowd | 58 | 55 |
+| Guardian 5 seconds | 32.35 | 21.58 |
+| Guardian 10 seconds | 96.48 | 68.62 |
+| Guardian 15 seconds | 254.97 | 122.45 |
+| Guardian 15 peak crowd | 58 | 26 |
+| Guardian 15 defeats | 209 | 64 |
+| Guardian 15 purse gain | 440 | 246 |
+| Final guardian seconds | 67.55 | 54.03 |
+
+Current guardian 15 still reached overtime, but ended over 52% faster;
+15 actual violet no-reward echoes born. No HP loss on that window; the
+controller purchased armor 23. Guardian 10 incurred 11.97 observed HP
+loss, and the final guardian 10.65. Total observed loss 29.216 HP, ending
+160.784/175. The easy realm remains deliberately forgiving for this
+controller. The old telemetry predates observed HP-loss counters, so do not
+claim a paired total loss change. Candidate 9 real checked blessings (27
+options), five-slot cap reached, 126 binding spend, 622 body spend, three
+shrines and secret at trial 6. 731.097 wall seconds. Median altar walk 129
+simulation ticks, maximum 239 (2.15s and 3.98s at 60 ticks/s), so the new
+physical navigation is useful without evidence for teleporting shops.
+
+Same revision also passed 424 focused native checks: 67 inventory, 14
+multi-prayer combat, 20 actual offline provider-envelope, 29 binding-intent
+and confirmation, 34 pacing/balance, 43 campaign, and 217 accessible layout
+and actual target/choice/focus checks. The original legacy Audience (212),
+Choices (123), Weaving (567), BossRoute (131) and two harness checks passed
+1,035/1,035 with no engine errors. Provider-context requests now reflect six
+independent slots and no ordinary weapons; legacy envelope unchanged.
+All tests are native headless/scripted, not human or Windows graphical
+playtesting, and not a live generated-prayer quality assessment.
