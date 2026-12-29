@@ -7,6 +7,7 @@ const Links := preload("res://scripts/spells/InstanceLinks.gd")
 const INK := Color("171b35")
 const FRIEND := Color("83f8e9")
 const WARM := Color("ffcf75")
+const VENOM := Color("a6dd68")
 const ALLIES := {"fast":preload("res://assets/sprites/enemy_fast.png"),
 	"tank":preload("res://assets/sprites/enemy_tank.png"),
 	"elite":preload("res://assets/sprites/enemy_elite.png"),
@@ -29,10 +30,29 @@ var close_frames := []
 var _contact := {}
 var _trajectory := {}
 var _range := {}
+var _body_elements:Dictionary={}
+
+# Presentation derives from the compiled payload, not a guessed wish,
+# illustrator palette or a nearby actor's effect. A mixed carrier retains
+# its original visual language, with a supplemental truthful venom mark.
+static func contact_elements(source:Dictionary,body:int)->Array:
+	var result:Array=[]
+	for rule in source.rules:
+		if rule.source!=body:continue
+		for action in rule.actions:
+			if action.kind!="apply":continue
+			var packet:Dictionary=source.payloads[action.payload-1]
+			if packet.element=="venom" and not packet.effects.any(func(e):return e.kind=="burn"):continue
+			if packet.element not in result:result.append(packet.element)
+	return result
 
 func setup(runtime: Runtime, quiet := false) -> void:
 	game = runtime
 	game.show_ranges = true
+	_body_elements.clear()
+	if GameManager.fidelity_mode and not GameManager.is_offline_practice():
+		for i in game.d.bodies.size():
+			_body_elements[i+1]=contact_elements(game.d,i+1)
 	for i in game.d.bodies.size():
 		var b: Dictionary = game.d.bodies[i]
 		if b.kind not in ["actor","shot"] or b.shape.kind!="disk": continue
@@ -254,6 +274,11 @@ func frame_for(b: Dictionary) -> Dictionary:
 		sockets[key] = at+local.rotated(angle)
 	var image := {"at":at,"over_owner":over_owner,"texture":tile.texture,"track":track,"frame":frame,"flip":flip,"angle":angle,
 		"sockets":sockets,"extent":art.size*scale_factor,"tint":tint,"color":Art.PALETTES[art.palette][2]}
+	var elements:Array=_body_elements.get(b.type,[])
+	if "venom" in elements:
+		image.venom=true
+		image.venom_only=elements==["venom"]
+		if image.venom_only:image.color=VENOM
 
 	if _contact.has(b.type) and (not b.has("goal") or b.landed):
 		image.contact_radius = Dynamics._radius(b,game.tick)
@@ -283,6 +308,7 @@ func _draw_contacts() -> void:
 	for image in close_frames:
 		_pixels(contact_layer,image,image.tint)
 		_contact_edge(contact_layer,image)
+		if image.get("venom",false):_venom_carrier(contact_layer,image)
 
 # A small tethered portrait distinguishes different active roles that
 # occupy one point. Never write to a body or offset a collider, socket,
@@ -411,6 +437,7 @@ func _sprite(b: Dictionary, frame: Dictionary) -> void:
 	if not frame.over_owner:
 		_pixels(self,frame,tint)
 		_contact_edge(self,frame)
+		if frame.get("venom",false):_venom_carrier(self,frame)
 	if b.role or game.d.rules.any(func(r): return r.tests.any(func(test): return test.kind == "role")):
 		if b.def.kind == "actor": _label(at+Vector2(-4,-side*0.5-4),str(b.role+1),WARM)
 	if b.carried:
@@ -427,9 +454,25 @@ func _sprite(b: Dictionary, frame: Dictionary) -> void:
 	for entry in b.banks.values():
 		if entry.amount > 0: _label(at+Vector2(-6,-side*0.5),"+%.1f" % (entry.amount/10.0),FRIEND)
 
+# Small local moving vapor marks depict a poisoned carrier, not a
+# lingering damage region. The actual field boundary stays unchanged.
+func _venom_carrier(layer:Node2D,frame:Dictionary)->void:
+	var radius:=clampf(frame.extent*0.36,5.0,17.0)
+	var pos:Vector2=frame.at
+	var turn:=0.0 if reduced else float(game.tick%120)*TAU/120.0
+	for i in 3:
+		var direction:=Vector2.from_angle(turn+TAU*i/3.0)
+		var point:=pos+direction*radius
+		layer.draw_circle(point,3.8,INK)
+		layer.draw_arc(point,2.7,0,TAU,12,VENOM,1.5)
+		layer.draw_circle(point+Vector2(-1,-1),0.9,Color("d9f6a9"))
+
 func _trail(b: Dictionary) -> void:
 	var mode: String = game.spell.style.trail
 	var playback: bool = b.def.path.kind == "playback"
+	# A pure venom shot has a local gas mark instead of an electric-looking
+	# decorative ribbon. Keep an actual compiled route replay visible.
+	if not playback and frames.get(b.id,{}).get("venom_only",false):return
 	if reduced or b.trail.size() < 2 or mode == "none" and not playback: return
 	var color: Color = frames[b.id].color
 	if frames[b.id].sockets.has("trail"):

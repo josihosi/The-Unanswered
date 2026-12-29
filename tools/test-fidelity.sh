@@ -40,6 +40,7 @@ run AuthoredCompanions res://tests/AuthoredCompanions.tscn -- --fidelity-test
 run OfflineIsolationNative res://tests/OfflineIsolationNative.tscn -- --fidelity-test
 run PrayerAffordability res://tests/PrayerAffordability.tscn -- --fidelity-test
 run CampaignAutomaticChecks res://tests/CampaignAutomaticChecks.tscn -- --fidelity-test
+run CampaignReplayedWishes res://tests/CampaignReplayedWishes.tscn -- --fidelity-test
 run CombatBlessing res://tests/CombatBlessing.tscn -- --fidelity-test
 run CombatBlessingNormal res://tests/CombatBlessing.tscn -- --fidelity-test --normal-blessing
 run NormalCampaignFlow res://tests/NormalCampaignFlow.tscn -- --fidelity-test

@@ -730,6 +730,9 @@ func _card(s: Dictionary, proposal: bool) -> void:
 		Ui.label(labels,Ui.lang("Previous wish","Предыдущая просьба"),15,_muted(),true)
 	Ui.label(labels,Lines.spell_name(s),19 if _campaign() else 20,_accent(),true)
 	Ui.label(labels,Lines.cadence(s),16,_muted(),true)
+	if _normal_campaign():
+		var delivery:=Lines.compact_delivery(s)
+		if delivery!="":Ui.label(column,delivery,15,Ui.GOLD,true)
 	var summary := Lines.compact_effects(s) if _normal_campaign() else Lines.brief(s)
 	if summary!="": Ui.label(column,summary,16 if _campaign() else 17,_ink(),true)
 	var omitted := Lines.omission(s)

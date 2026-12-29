@@ -145,6 +145,11 @@ candidate when one exists. A verified offer reveals its actual sprite;
 Try spell and Bind are immediately available, even during the short visual
 flourish. Cancel remains available while the request is active. Reduced
 motion shows the same stage and offer without animation.
+The normal Try spell arena uses the same automatic targeting as the live
+run, not the mouse cursor. A declared movement or cardinal direction still
+works as designed. The offer describes the actual emission origin and
+repeat cadence where relevant, so a familiar's child shots can be checked
+before binding. An illustrated shape is not proof of an intended effect.
 
 
 Each earned level adds 5 maximum HP and restores up to 10 HP immediately.

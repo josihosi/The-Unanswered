@@ -9,6 +9,7 @@ const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
 const Balance := preload("res://scripts/spells/SpellBalancer.gd")
 const View := preload("res://scripts/spells/SpellView.gd")
 const Lines := preload("res://scripts/prayer/DeityLines.gd")
+const CampaignAuto:=preload("res://scripts/prayer/CampaignAutomatic.gd")
 const PLAYER := preload("res://assets/sprites/player.png")
 const TARGET := preload("res://assets/sprites/enemy_light.png")
 const HEAVY := preload("res://assets/sprites/enemy_tank.png")
@@ -36,6 +37,9 @@ var _back: Button
 var _closed := false
 var _waiting := ""
 
+func _normal_automatic()->bool:
+	return GameManager.fidelity_mode and GameManager.book.loadout_mode and not GameManager.book.authored_enabled
+
 func start(checked: Compiler.Compiled, seed_value: int, speed: float, quiet: bool) -> void:
 	_checked = checked
 	_seed_value = seed_value
@@ -58,7 +62,7 @@ func start(checked: Compiler.Compiled, seed_value: int, speed: float, quiet: boo
 	var bottom := _strip(false)
 	var controls := Ui.column(bottom,2)
 	var keys := "".join(["move_up","move_left","move_down","move_right"].map(func(k):return Ui.action(k)))
-	var move := Ui.word("move")+"  "+keys+"    ·    "+Ui.word("aim")
+	var move := Ui.word("move")+"  "+keys+"    ·    "+(Ui.lang("Automatic prayer","Автоматическая молитва") if _normal_automatic() else Ui.word("aim"))
 	Ui.label(controls,move,15,Ui.MUTED)
 	_status = Ui.label(controls,"",17,Ui.GOLD)
 	_gap(bottom)
@@ -207,9 +211,14 @@ func advance_tick(direction: Vector2, aim: Vector2) -> void:
 		world.heading = direction.normalized()
 		world.move_owner(world.caster+world.heading*_speed/60.0)
 	runtime.move_player()
-	world.focus = world.caster+aim
-	world.aim = world.heading if aim.is_zero_approx() else aim.normalized()
 	_foes()
+	if _normal_automatic():
+		world.focus=CampaignAuto.nearest_focus(world)
+		world.aim=world.caster.direction_to(world.focus)
+		if world.aim.is_zero_approx():world.aim=world.heading
+	else:
+		world.focus = world.caster+aim
+		world.aim = world.heading if aim.is_zero_approx() else aim.normalized()
 	_volleys()
 	runtime.resolve_practice(_balls)
 	# The isolated practice room has no player bullets. Use the same

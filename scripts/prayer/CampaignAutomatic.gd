@@ -24,6 +24,17 @@ static func _record(record:Dictionary,changes:Array)->String:
 		_add(changes,"timing")
 	if record.get("group") in ["choose_A_or_B","switch_A_B"] or record.get("cast_parts")=="switch_A_B" or record.get("mode")=="manual":
 		return "manual_modes"
+	# A fan with only one travelling projectile has no fan geometry; the
+	# native radial selector is fixed screen-right. In the automatic
+	# campaign resolve that degenerate request as a genuine nearest shot,
+	# before compilation/proof. Explicit cardinal or movement aim survives.
+	if record.get("copies",0)==1:
+		if record.get("actor")=="shot" and record.get("travel")=="fan_out":
+			record.travel="straight_at_enemy"
+			_add(changes,"target")
+		elif record.get("actor")=="projectile" and record.get("motion")=="fly" and record.get("toward")=="all_sides":
+			record.toward="nearest"
+			_add(changes,"target")
 	for key in ["travel","source_travel","child_travel"]:
 		if record.get(key) in ["arc_to_aim","rain_at_aim","rise_at_aim","at_aim"]: return key
 		if record.get(key)=="along_aim":
@@ -59,3 +70,16 @@ static func allowed_source(source:Dictionary)->bool:
 
 static func allowed_spell(spell)->bool:
 	return spell!=null and allowed_source(spell.data.source) and allowed_source(spell.data.effective) and spell.data.trigger!="invoke" and spell.data.choice.get("mode")!="manual"
+
+# Identical automatic focus in the live bridge and disposable preview.
+# Explicit movement/cardinal headings are handled separately by the runtime.
+static func nearest_focus(world)->Vector2:
+	var picked:=0
+	var best:=480.0*480.0
+	for id in world.foes:
+		if not world.targetable(id):continue
+		var distance:float=world.caster.distance_squared_to(world.foes[id].pos)
+		if distance<best or (is_equal_approx(distance,best) and (picked==0 or id<picked)):
+			best=distance
+			picked=id
+	return world.foes[picked].pos if picked!=0 else world.caster+world.heading*120.0

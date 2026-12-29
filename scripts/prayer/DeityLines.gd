@@ -766,6 +766,53 @@ static func summary(s: Dictionary) -> String:
 	if effects.is_empty(): return ", ".join(entities)
 	return ", ".join(entities)+"   →   "+", ".join(effects)
 
+# Show one verified graph delivery in the compact normal offer. This
+# describes where the actual object is created, not how it was wished or
+# illustrated. Timer repeats are upper limits, never guaranteed hits.
+static func compact_delivery(s:Dictionary)->String:
+	var d:Dictionary=s.effective
+	var rows:Array=[]
+	for rule in d.rules:
+		for a in rule.actions:
+			if a.kind!="create":continue
+			var form:Dictionary=d.bodies[a.body-1]
+			if form.kind not in ["shot","zone"] or form.has("pair_center") or form.has("axis_site") or form.has("at_site") or form.has("flight"):continue
+			var origin:=""
+			var parent:=false
+			if a.at=="owner" or (rule.source==0 and a.at=="impact" and rule.event=="cast"):
+				origin=say("From you","От тебя")
+			elif rule.source>0 and rule.source<=d.bodies.size() and a.at=="impact" and rule.event in ["timer","spawn","distance"]:
+				parent=true
+				origin=say("From familiar","От спутника") if d.bodies[rule.source-1].kind=="actor" else say("From parent","От источника")
+			elif a.at=="impact" and rule.event in ["contact","hit","death"]:
+				origin=say("At impact","При попадании")
+			else:continue
+			var direction:=""
+			if form.kind=="shot":
+				if a.heading=="nearest" and a.angle==0:direction=say("nearest foe","ближайший враг")
+				elif a.heading=="nearest" and a.angle==8:direction=say("away from nearest foe","от ближайшего врага")
+				elif a.heading=="move" and a.angle==0:direction=say("movement direction","по ходу движения")
+				elif a.heading=="move" and a.angle==8:direction=say("opposite movement","против хода")
+				elif a.heading=="radial" and a.count==1:
+					direction={0:say("right","вправо"),4:say("down","вниз"),8:say("left","влево"),12:say("up","вверх")}.get(a.angle,"")
+				elif a.heading=="radial" and a.count>1:direction=say("radial fan","по кругу")
+			var item:=say("shot","снаряд") if form.kind=="shot" else say("field","поле")
+			var quantity:=say("%d × %s","%d × %s")%[a.count,item]
+			var timing:=""
+			if rule.event=="timer":
+				timing=say("up to %d bursts every %s","до %d серий каждые %s")%[rule.repeat,Ui.seconds(rule.gap)] if rule.repeat>1 and rule.gap>0 else say("after %s","через %s")%Ui.seconds(rule.at+rule.delay)
+			elif rule.event=="spawn":timing=say("on appearance","при появлении")
+			elif rule.event=="distance":timing=say("along its path","по его пути")
+			var bits:=PackedStringArray([origin+" → "+quantity])
+			if timing!="":bits.append(timing)
+			if direction!="":bits.append(direction)
+			rows.append({"parent":parent,"text":" · ".join(bits)})
+	if rows.is_empty():return ""
+	# A descendant source is more informative than a plain cast line.
+	for row in rows:
+		if row.parent:return row.text
+	return rows.front().text
+
 # A normal campaign offer shows real compiled effect units at the actual
 # triggering event, not an unconditional damage promise or the wish text.
 static func compact_effects(s:Dictionary)->String:
