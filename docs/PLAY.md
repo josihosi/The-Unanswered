@@ -22,8 +22,7 @@ enemies, and ordinary reinforcements stop when a guardian enters overtime.
    select **Begin vigil**.
 2. Walk to the marked golden altar and press **E** nearby. You begin without
    ordinary weapons. Choose one free, clearly labeled authored starter:
-   **Sunshard** (automatic ranged projectile), **Moonring** (automatic close-area
-   burst) or **Thorn Wisp** (manually invoked pursuing familiar). Alternatively a
+   **Sunshard** (automatic ranged projectile), **Moonring** (automatic burst when a foe is nearby) or **Thorn Wisp** (manually invoked pursuing familiar). Alternatively a
    configured provider can create your first generated prayer, still free.
    The game requires at least one
    independently damaging prayer before entering a trial.
@@ -31,7 +30,9 @@ enemies, and ordinary reinforcements stop when a guardian enters overtime.
    select slots with **1–6** and press **Q** for a manual invocation. The HUD keeps all six cooldowns visible alongside the selected prayer’s actual trigger. Move,
    collect purple crystals (your offerings) and survive.
 4. During combat, remain near an available moonwell for three seconds to
-   claim its reward. Earned level-up blessings appear at the next altar.
+   claim its offerings and XP (18 XP for your first consecration, six for
+   later ones). The reward is earned once per shrine, at most one per chapter.
+   Earned level-up blessings appear at the next altar.
    Select which equipped prayer receives the blessing before choosing one of
    three checked improvements, or explicitly skip that credit.
 5. After a wave, follow the gold arrow and altar distance to the new

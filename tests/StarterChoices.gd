@@ -3,6 +3,8 @@ extends Node2D
 const Starter:=preload("res://scripts/spells/StarterPrayer.gd")
 const Group:=preload("res://scripts/spells/MultiPrayerRuntime.gd")
 const Grid:=preload("res://scripts/spells/SpatialIndex.gd")
+const Runtime:=preload("res://scripts/spells/SpellRuntime.gd")
+const World:=preload("res://scripts/spells/Battlefield.gd")
 var failures:=0
 var objects:Node2D
 func check(ok:bool,message:String)->void:
@@ -64,7 +66,17 @@ func _run()->void:
 			if e.hp<300.0: damaged+=1
 		print("NATIVE ",id," casts=",group.stats.casts," damage=",group.stats.damage," targets=",damaged)
 		check(group.stats.damage>0 and damaged>0,id+" damages actual arena enemies")
-		if id=="moonring": check(damaged>=2,"Moonring hits several distinct nearby enemies")
+		if id=="moonring":
+			check(damaged>=2,"Moonring hits several distinct nearby enemies")
+			var room:=World.new()
+			room.add(1,room.caster+Vector2(220,0),100.0)
+			var native:=Runtime.new(result.spell,room)
+			for i in 120:native.step()
+			check(native.stats.casts==0,"Moonring does not spend casts on distant foes")
+			room.foes[1].pos=room.caster+Vector2(80,0)
+			for i in 50:native.step()
+			check(native.stats.casts==1 and room.foes[1].hp<100.0,"actual nearby foe opens guard and receives committed pulse")
+			native.stop()
 		if id=="thorn_wisp": check(group.stats.casts==1,"Thorn Wisp requires explicit manual invocation")
 		group.stop()
 		for child in objects.get_children(): child.queue_free()

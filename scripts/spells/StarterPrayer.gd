@@ -17,7 +17,7 @@ static func admitted(id:="sunshard") -> Dictionary:
 	var proof:=Balance.new().evaluate(check.spell)
 	if proof.get("samples",0)!=12 or proof.get("id","")!=check.spell.data.mechanics or not Evidence.payoff(proof) or proof.get("damage",0)<=0:
 		return {"code":"STARTER_UNPROVEN","report":proof}
-	return check
+	return check.merged({"report":proof})
 
 static func _sunshard() -> Dictionary:
 	var s:=Compiler.blank()
@@ -43,7 +43,11 @@ static func _moonring() -> Dictionary:
 	contact.quota=3
 	contact.each=3
 	contact.policy="once"
-	s.rules=[rule(0,"cast",{"kind":"self"},[_create("owner","radial")]),contact]
+	# Use the existing verified owner-near predicate instead of burning
+	# the full close-range cooldown on distant threats.
+	var launch:=rule(0,"cast",{"kind":"self"},[_create("owner","radial")])
+	launch.condition="foe_near"
+	s.rules=[launch,contact]
 	s.style={"trail":"ribbon","sound":"chime","emphasis":"motion","fit":"direct","omissions":[]}
 	return s
 

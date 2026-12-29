@@ -262,12 +262,18 @@ func tick(delta: float) -> void:
 	if eligible>=0:
 		dwell+=delta
 		if dwell>=3.0:
+			# Claim identity is committed before XP or wallet mutation. A real
+			# three-second vigil creates a distinct earned early reward even
+			# for a crowd-control/close-range prayer. Later wells give less XP.
+			var xp_reward:=18 if captured.is_empty() else 6
+			var offerings:=12+chapter*3
 			captured.append(eligible)
 			captured_chapters.append(chapter)
-			GameManager.player_stats["materials"]+=12+chapter*3
+			GameManager.player_stats["materials"]+=offerings
+			GameManager.add_xp(xp_reward)
 			active_shrine=-1
 			dwell=0.0
-			_notice("Shrine consecrated · +%d offerings!"%(12+chapter*3))
+			_notice("Shrine consecrated · +%d offerings · +%d XP"%[offerings,xp_reward])
 			AudioBus.play("level_up")
 			if map.id=="cloister" and captured.size()>=2: secret_revealed=true
 			if map.id=="observatory" and captured.size()>=3: secret_revealed=true
