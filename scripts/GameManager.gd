@@ -290,6 +290,24 @@ func forget_material(id: int, drop: Node2D) -> void:
 
 var _serial := 0
 var active_tick := 0
+# Real living population is the authority, not the number of warning markers.
+const CAMPAIGN_ENEMY_CAP := 55
+var guardian_reserved := false
+var guardian_overtime := false
+
+func campaign_spawn_room(boss:=false) -> int:
+	if not fidelity_mode: return 2147483647
+	return maxi(0,CAMPAIGN_ENEMY_CAP-enemies.size()-int(guardian_reserved and not boss))
+
+func campaign_summon_room() -> int:
+	if not fidelity_mode: return 3
+	var existing:=0
+	for enemy in enemies.values():
+		if is_instance_valid(enemy) and enemy.guardian_summoned: existing+=1
+	var max_active:=3 if guardian_overtime else 6
+	var burst:=1 if guardian_overtime else 2
+	return mini(burst,mini(campaign_spawn_room(),maxi(0,max_active-existing)))
+
 var arena_facts := []
 var recovery := []
 var grid := preload("res://scripts/spells/SpatialIndex.gd").new()
@@ -299,6 +317,8 @@ func next_serial() -> int:
 	return _serial
 
 func _clear_wave() -> void:
+	guardian_reserved=false
+	guardian_overtime=false
 	grid.clear()
 	material_drops.clear()
 	material_positions.clear()
@@ -315,12 +335,15 @@ func begin_fight() -> void:
 	wave_id += 1
 	_serial = 0
 	_clear_wave()
+	guardian_reserved=fidelity_mode and wave in [5,10,15,20]
 	game_state = "fight"
 
 func live(generation: int) -> bool:
 	return game_state == "fight" and wave_id == generation
 
 func register_enemy(enemy: Node) -> int:
+	if fidelity_mode and campaign_spawn_room(enemy.is_boss)<=0: return 0
+	if fidelity_mode and enemy.is_boss: guardian_reserved=false
 	_serial += 1
 	enemies[_serial] = enemy
 	arena_facts.append({"kind": "birth", "enemy": _serial, "pos": enemy.global_position,
@@ -346,6 +369,8 @@ func close_visit() -> bool:
 	return true
 
 func reset() -> void:
+	guardian_reserved=false
+	guardian_overtime=false
 	run_id += 1
 	active_tick = 0
 	recovery.clear()

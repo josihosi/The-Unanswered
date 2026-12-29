@@ -65,7 +65,6 @@ var magic
 var spell_view
 var last_step_usec := 0
 var campaign_rng := RandomNumberGenerator.new()
-const MAX_CAMPAIGN_ENEMIES := 55
 
 func _ready() -> void:
 	GameManager.boss_killed.connect(_on_boss_killed)
@@ -111,6 +110,8 @@ func start_wave(rect: Rect2) -> void:
 	arena_rect = rect
 	campaign_rng.seed=GameManager.run_seed+GameManager.wave*190081
 	overtime = false
+	GameManager.guardian_overtime=false
+	if GameManager.fidelity_mode: GameManager.guardian_reserved=GameManager.wave in BOSS_WAVES
 	var unarmed := not GameManager.book.loadout_mode and GameManager.wave in BOSS_WAVES and GameManager.player_weapons.is_empty()
 	player.set_loan(unarmed,unarmed and not GameManager.book.can_hurt_boss_alone())
 	if GameManager.book.loadout_mode and not GameManager.book.all_spells().is_empty():
@@ -133,6 +134,8 @@ func start_wave(rect: Rect2) -> void:
 		_schedule("boss",ceili(timeout_tick/3.0) if GameManager.fidelity_mode else (30 if GameManager.wave == 20 else ceili(timeout_tick / 2.0)))
 
 func stop_wave() -> void:
+	GameManager.guardian_overtime=false
+	GameManager.guardian_reserved=false
 	_wave_id = -1
 	player.defense = null
 	player.set_loan(false)
@@ -210,6 +213,7 @@ func _deliver() -> void:
 			wave_ended.emit()
 			return
 		overtime = true
+		if GameManager.fidelity_mode: GameManager.guardian_overtime=true
 		timeout_tick += int(GameManager.get_wave_duration()*60)
 	# All entries are registered in stable serial order. New entries have a
 	# strictly positive delay, so never deliver them during the creating pass.
@@ -224,17 +228,17 @@ func _deliver() -> void:
 					for i in 1 + floori(GameManager.wave / 6.0): _prepare_spawn()
 					_schedule("spawn", _interval())
 				elif not overtime and age+51<timeout_tick:
-					var pending: int=deadlines.filter(func(d):return d.kind=="birth").size()
+					var pending: int=deadlines.filter(func(d):return d.kind=="birth" and not d.data.boss).size()
 					var batch := 1+floori(GameManager.wave/7.0)
 					if GameManager.wave%5==3: batch+=1
-					for i in mini(batch,maxi(0,MAX_CAMPAIGN_ENEMIES-GameManager.enemies.size()-pending)):
+					for i in mini(batch,maxi(0,GameManager.campaign_spawn_room()-pending)):
 						_prepare_spawn()
 					_schedule("spawn",_interval())
 			"boss": _prepare_spawn(true)
 			"birth":
 				item.data.indicator.queue_free()
 				if item.data.boss: _spawn_boss(item.data.pos, item.data.type)
-				else: _do_spawn(item.data.pos, item.data.type)
+				elif not GameManager.fidelity_mode or GameManager.campaign_spawn_room()>0: _do_spawn(item.data.pos, item.data.type)
 
 func _prepare_spawn(boss := false) -> void:
 	if boss and _boss_spawned: return

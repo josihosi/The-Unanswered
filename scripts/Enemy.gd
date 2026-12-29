@@ -29,6 +29,7 @@ var _orig_color := Color.WHITE
 var _visual_step := 0.0
 
 # Boss-поля
+var guardian_summoned := false
 var is_boss: bool       = false
 var boss_ability: String = ""
 var ability_cooldown: float = 2.5
@@ -58,6 +59,7 @@ func enroll() -> void:
 	if serial != 0 or not GameManager.live(generation): return
 	previous = global_position
 	serial = GameManager.register_enemy(self)
+	if serial==0 and GameManager.fidelity_mode: queue_free()
 
 func _exit_tree() -> void:
 	if GameManager.live(generation):
@@ -160,6 +162,8 @@ func _draw() -> void:
 	draw_set_transform(Vector2(0,width*0.68),0,Vector2(1,0.3))
 	draw_circle(Vector2.ZERO,width,Color("080e19a8"))
 	draw_set_transform(Vector2.ZERO)
+	if guardian_summoned:
+		draw_arc(Vector2.ZERO,width+3.0,0,TAU,24,Color("d79cf2"),2,true)
 	if is_boss:
 		var warn:=_ability_timer<0.7 or _dashing
 		var color:=Color("ffba6b") if warn else Color("ad7896")
@@ -224,9 +228,10 @@ func _die(receipt: Dictionary) -> void:
 	GameManager.enemies.erase(serial)
 	GameManager.player_stats["total_kills"] += 1
 	var mat_mult := 1.0 + float(GameManager.player_stats.get("materials_pct", 0.0))
-	GameManager.player_stats["materials"] += int(round(mat_reward * mat_mult))
-	GameManager.add_xp(xp_reward)
-	_spawn_drops()
+	if not (GameManager.fidelity_mode and guardian_summoned):
+		GameManager.player_stats["materials"] += int(round(mat_reward * mat_mult))
+		GameManager.add_xp(xp_reward)
+		_spawn_drops()
 	# Партиклы цвета врага
 	var particle := HIT_PARTICLE_SCENE.instantiate()
 	get_tree().current_scene.get_node("GameObjects").add_child(particle)
@@ -277,7 +282,7 @@ func _boss_ai(delta: float) -> void:
 			_ability_timer = 2.0
 		"summon":
 			_boss_summon()
-			_ability_timer = 5.5
+			_ability_timer = 8.75 if GameManager.fidelity_mode and GameManager.guardian_overtime else 5.5
 		_:
 			_ability_timer = 5.0
 
@@ -323,14 +328,24 @@ func _boss_shoot() -> void:
 func _boss_summon() -> void:
 	# Resolve after scene loading. Preloading our own scene is a cyclic dependency.
 	var minion_scene := load("res://scenes/Enemy.tscn") as PackedScene
-	for i in range(3):
+	var count:int=GameManager.campaign_summon_room() if GameManager.fidelity_mode else 3
+	for i in range(count):
+		if GameManager.fidelity_mode and GameManager.campaign_summon_room()<=0: break
 		var minion := minion_scene.instantiate()
 		get_tree().current_scene.get_node("GameObjects").add_child(minion)
-		var angle: float = TAU * float(i) / 3.0
+		var angle: float = TAU * float(i) / float(count)
 		minion.global_position = global_position + Vector2(cos(angle), sin(angle)) * 80.0
 		# Лёгкий быстрый враг
 		var w := float(GameManager.wave)
-		minion.call("setup", 10.0 + 2.0 * w, 130.0, 5.0, 2, 1)
+		if GameManager.fidelity_mode:
+			minion.guardian_summoned=true
+			minion.silhouette="light"
+			minion.call("setup",10.0+1.4*w,130.0,5.0,0,0)
+		else: minion.call("setup", 10.0 + 2.0 * w, 130.0, 5.0, 2, 1)
 		var s := minion.get_node_or_null("Sprite") as Sprite2D
-		if s: s.modulate = Color(0.67, 0.53, 1.0)
+		if s:
+			s.modulate = Color(0.67, 0.53, 1.0)
+			if GameManager.fidelity_mode:
+				s.texture=preload("res://assets/sprites/enemy_light.png")
+				minion._orig_color=s.modulate
 		minion.enroll()

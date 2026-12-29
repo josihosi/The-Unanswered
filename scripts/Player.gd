@@ -188,6 +188,7 @@ func take_damage(amount: float) -> void:
 		return
 	var armor: int = int(GameManager.player_stats.get("armor", 0))
 	var actual: float = maxf(amount - float(armor), 1.0)
+	if GameManager.fidelity_mode: actual=maxf(actual,amount*0.22)
 	if defense!=null:
 		actual = defense.absorb(actual)
 		if actual<=0: return
