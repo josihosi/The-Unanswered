@@ -45,6 +45,8 @@ run FidelityCampaign res://tests/FidelityCampaign.tscn -- --fidelity-test
 run CampaignProgress res://tests/CampaignProgress.tscn -- --fidelity-test
 run CampaignProgressStoreChecks res://tests/CampaignProgressStoreChecks.tscn -- --fidelity-test
 run CampaignProgressNativeStore res://tests/CampaignProgressNativeStore.tscn -- --fidelity-test
+run PlayerSettingsChecks --script res://tests/PlayerSettingsChecks.gd
+run PlayerSettingsNative res://tests/PlayerSettingsNative.tscn -- --fidelity-test
 run PilgrimChronicleChecks res://tests/PilgrimChronicleChecks.tscn -- --fidelity-test
 run PilgrimChronicleNative res://tests/PilgrimChronicleNative.tscn -- --fidelity-test
 run RealmEnemiesTest res://tests/RealmEnemiesTest.tscn -- --fidelity-test

@@ -7,6 +7,8 @@ var director
 var exit_dialog:CanvasLayer
 const ExitDialog:=preload("res://scripts/ui/ExitVigilDialog.gd")
 const Director := preload("res://scripts/campaign/MapDirector.gd")
+const PlayerSettings:=preload("res://scripts/campaign/PlayerSettings.gd")
+var player_settings
 
 @onready var player: CharacterBody2D       = $GameObjects/Player
 @onready var wave_manager: Node            = $WaveManager
@@ -41,6 +43,17 @@ func _ready() -> void:
 		var r := InputEventKey.new()
 		r.physical_keycode=KEY_R
 		InputMap.action_add_event("switch_spell",r)
+		# Only the campaign profile owns these preferences. Apply after the
+		# campaign's E/R defaults exist and before constructing any menu.
+		player_settings=PlayerSettings.new()
+		player_settings.load_profile()
+		player_settings.apply_bindings()
+		Ui.muted=player_settings.values.muted
+		Ui.large=player_settings.values.large_text
+		Ui.language=player_settings.values.language
+		GameManager.reduced_motion=player_settings.values.reduced_motion
+		AudioServer.set_bus_mute(0,Ui.muted)
+		apply_display_mode()
 		$Arena.hide()
 		# The opaque legacy fallback belongs below the campaign floor (-3)
 		# and in-world altar/shrines (-1), never over their draw commands.
@@ -73,6 +86,14 @@ func _ready() -> void:
 		add_child(exit_dialog)
 		shop.exit_blocker=exit_dialog
 	_show_title()
+
+func apply_display_mode()->void:
+	if not GameManager.fidelity_mode or player_settings==null or DisplayServer.get_name()=="headless":return
+	# The ordinary desktop fullscreen mode is borderless, not exclusive.
+	# Keep the current monitor and let the OS manage alt-tab and restoration.
+	var window:=get_window()
+	var mode:=Window.MODE_FULLSCREEN if player_settings.values.display_mode=="borderless" else Window.MODE_WINDOWED
+	if window.mode!=mode:window.mode=mode
 
 func _process(delta: float) -> void:
 	if GameManager.game_state == "fight" and not get_tree().paused:

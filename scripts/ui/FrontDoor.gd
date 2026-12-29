@@ -221,7 +221,7 @@ func _campaign_refresh() -> void:
 	chronicle_discoveries.text=Ui.lang("Discovered · ","Открыто · ")+" · ".join(observed)
 	chronicle_discoveries.visible=not observed.is_empty()
 	Ui.typeface(progress_notice,13,Ui.WARN,true)
-	progress_notice.text=game.campaign_progress_warning
+	progress_notice.text="\n".join(PackedStringArray([game.campaign_progress_warning,_settings_warning()].filter(func(line):return not line.is_empty())))
 	progress_notice.visible=not progress_notice.text.is_empty()
 	Ui.clear(cards)
 	for ch in game.character_roster(): _pilgrim_card(ch)
@@ -566,8 +566,19 @@ func _overlays() -> void:
 			Ui.typeface(stats.get_node(key+"Lbl"),16 if game.fidelity_mode else 18,Ui.MUTED)
 			Ui.typeface(stats.get_node(key+"Val"),18,Ui.PALE)
 
+func _settings_warning()->String:
+	if not game.fidelity_mode or host.player_settings==null:return ""
+	return String(host.player_settings.last_result.get("warning",""))
+
+func _persist_settings()->void:
+	if not game.fidelity_mode or host.player_settings==null:return
+	host.player_settings.set_flags(Ui.muted,Ui.large,game.reduced_motion)
+	host.player_settings.set_language(Ui.language)
+	host.player_settings.save_profile()
+
 func _language() -> void:
 	Ui.language = "ru" if Ui.language=="en" else "en"
+	_persist_settings()
 	refresh()
 	if options.visible: show_options()
 	else: Ui.focus(header.get_node("Language"))
@@ -579,50 +590,71 @@ func show_options() -> void:
 	panel.hide()
 	Ui.clear(options)
 	options.show()
-	Ui.surface(options,Ui.BG,30)
-	var v := Ui.column(options,14)
+	Ui.surface(options,Ui.BG,24)
+	var v := Ui.column(options,10)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.custom_minimum_size.x = 950
 	Ui.label(v,Ui.word("settings"),29,Ui.GOLD)
-	var strip := Ui.row(v,9)
+	var warning:=_settings_warning()
+	if not warning.is_empty():Ui.label(v,warning,13,Ui.WARN,true)
+	var strip := GridContainer.new()
+	strip.columns=3 if game.fidelity_mode else 4
+	strip.add_theme_constant_override("h_separation",9)
+	strip.add_theme_constant_override("v_separation",8)
+	v.add_child(strip)
 	var items := [
 		["Language","EN  /  RU",_language],["Text",Ui.word("type")+"   "+("150%" if Ui.large else "100%"),_large],
 		["Volume",Ui.word("volume")+"   "+Ui.word("off" if Ui.muted else "on"),_mute],
 		["Motion",Ui.word("motion")+"   "+Ui.word("on" if game.reduced_motion else "off"),_motion]]
+	if game.fidelity_mode and host.player_settings!=null:
+		var display:String=Ui.lang("Borderless","Без рамки") if host.player_settings.values.display_mode=="borderless" else Ui.lang("Windowed","Оконный")
+		items.append(["Display",display,_display])
 	for item in items:
 		var b := Ui.button(strip,item[0],item[1],item[2],"normal",15)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	Ui.label(v,Ui.word("remap"),16,Ui.MUTED)
 	var grid := GridContainer.new()
-	grid.columns = 2
+	grid.columns = 4 if game.fidelity_mode else 2
 	grid.add_theme_constant_override("v_separation",8)
-	grid.add_theme_constant_override("h_separation",56)
+	grid.add_theme_constant_override("h_separation",16 if game.fidelity_mode else 56)
 	v.add_child(grid)
 	for action in _key_ids():
 		var label := Ui.lang("Interact","Действие") if action=="interact_world" else Ui.word(action)
 		var l := Ui.label(grid,label,16)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var choose := Ui.button(grid,action,Ui.word("key") if changing==action else Ui.action(action),_rebind.bind(action),"normal",16)
-		choose.custom_minimum_size.x = 300
+		choose.custom_minimum_size.x = 125 if game.fidelity_mode else 300
 	var back := Ui.button(v,"Return",Ui.word("back")+"   Esc",hide_options,"gold",17)
 	var focus := options.find_child(focus_id,true,false) as Button if focus_id!="" else null
 	if focus == null: focus = back
 	Ui.focus(focus)
 
+func _display()->void:
+	if not game.fidelity_mode or host.player_settings==null:return
+	var mode:String="windowed" if host.player_settings.values.display_mode=="borderless" else "borderless"
+	if host.player_settings.set_display_mode(mode):
+		_persist_settings()
+		host.apply_display_mode()
+	focus_id="Display"
+	show_options()
+
 func _large() -> void:
 	Ui.large = not Ui.large
+	_persist_settings()
 	focus_id = "Text"
 	show_options()
 
 func _mute() -> void:
 	Ui.muted = not Ui.muted
 	AudioServer.set_bus_mute(0,Ui.muted)
+	_persist_settings()
 	focus_id = "Volume"
 	show_options()
 
 func _motion() -> void:
 	game.reduced_motion = not game.reduced_motion
+	_persist_settings()
 	focus_id = "Motion"
 	show_options()
 
@@ -649,19 +681,25 @@ func input(event: InputEvent) -> bool:
 		return false
 	if changing!="":
 		if event.keycode!=KEY_ESCAPE:
-			var code: int = event.physical_keycode if event.physical_keycode else event.keycode
-			var conflict: bool = code in [KEY_CTRL,KEY_ALT,KEY_SHIFT,KEY_ENTER,KEY_TAB,KEY_F2,KEY_SPACE] or \
-				_key_ids().any(func(id):return id!=changing and event.is_action(id)) or \
-				(game.fidelity_mode and code>=KEY_1 and code<=KEY_6)
-			if conflict:
-				options.find_child(changing,true,false).text = Ui.word("key_used")
-				return true
-			var new_event := InputEventKey.new()
-			new_event.physical_keycode = code
-			var old := InputMap.action_get_events(changing)
-			InputMap.action_erase_events(changing)
-			InputMap.action_add_event(changing,new_event)
-			for alternate in old.slice(1): InputMap.action_add_event(changing,alternate)
+			if game.fidelity_mode and host.player_settings!=null:
+				if not host.player_settings.bind_event(changing,event):
+					options.find_child(changing,true,false).text=Ui.word("key_used")
+					return true
+				host.player_settings.apply_bindings()
+				_persist_settings()
+			else:
+				var code: int = event.physical_keycode if event.physical_keycode else event.keycode
+				var conflict: bool = code in [KEY_CTRL,KEY_ALT,KEY_SHIFT,KEY_ENTER,KEY_TAB,KEY_F2,KEY_SPACE] or \
+					_key_ids().any(func(id):return id!=changing and event.is_action(id))
+				if conflict:
+					options.find_child(changing,true,false).text = Ui.word("key_used")
+					return true
+				var new_event := InputEventKey.new()
+				new_event.physical_keycode = code
+				var old := InputMap.action_get_events(changing)
+				InputMap.action_erase_events(changing)
+				InputMap.action_add_event(changing,new_event)
+				for alternate in old.slice(1): InputMap.action_add_event(changing,alternate)
 		changing = ""
 		show_options()
 		return true
