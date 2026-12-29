@@ -450,3 +450,18 @@ utility delivery passed actual compiler and 12-sample measured-effect checks,
 with zero damage and unchanged control duration, potency, cadence and price.
 The 122-check fixture holds both native authority and original combat receipts
 constant, and does not change any generated spell or the Weave interface.
+
+The follow-up natural route used the same ranged utility profile and seed,
+now at `fe8961426ec96882264a7c390f90cba52eb0eb6b`. The first five trials
+produced 48 defeats instead of 44 and eight actual original-crystal transport
+consequences instead of zero. It afforded and purchased a lasting 52-offering
+chapter gift before the guardian, unlike the prior route. Guardian time rose
+from 72.62 to 82.32 seconds and HP ended 144/145 rather than 145/145: this is
+an earned build trade-off, not a blanket performance improvement. The
+controller then continued one real trial, consumed its third three-choice
+blessing, purchased a second distinct 44-offering gift in chapter2, completed
+two shrines, revealed and claimed a real relic, and ended checkpoint6 at
+133/133 HP and 55 total defeats. All ten bounded physical consequences through
+trial6 moved original drops, physically collected through native claim;
+combined measured transport was 2506.88px. No injected trigger, model request,
+extra damage event or extra drop birth. Actual human fun remains unmeasured.
