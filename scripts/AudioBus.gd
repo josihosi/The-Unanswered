@@ -7,7 +7,7 @@ const SFX_DIR := "res://assets/sfx/"
 
 const SFX_IDS := [
 	"pistol_fire", "shotgun_fire", "sniper_fire", "smg_fire", "flamer_fire", "minigun_fire",
-	"chime", "crack", "enemy_hit", "enemy_die", "player_hurt", "boss_die", "level_up", "combine", "buy",
+	"chime", "crack", "prayer_cast_chime", "prayer_cast_crack", "enemy_hit", "enemy_die", "player_hurt", "boss_die", "level_up", "combine", "buy",
 ]
 
 var _streams: Dictionary = {}
@@ -61,6 +61,8 @@ func _make_procedural(id: String) -> AudioStream:
 	match id:
 		"chime": return _make_tone(938.0, 0.16, 0.10)
 		"crack": return _make_noise(0.095, 0.16)
+		"prayer_cast_chime": return _make_prayer_cast(false)
+		"prayer_cast_crack": return _make_prayer_cast(true)
 		"pistol_fire":  return _make_tone(820.0, 0.06, 0.18)
 		"shotgun_fire": return _make_noise(0.14, 0.45)
 		"sniper_fire":  return _make_tone(240.0, 0.22, 0.30)
@@ -106,4 +108,26 @@ func _make_noise(duration: float, volume: float) -> AudioStreamWAV:
 	stream.format = AudioStreamWAV.FORMAT_16_BITS
 	stream.mix_rate = SAMPLE_RATE
 	stream.data = data
+	return stream
+
+
+# Original brief non-musical spell accents, distinct from the pickup chime.
+# No external assets or simulation RNG; this is a single one-shot sound effect.
+func _make_prayer_cast(crack:bool)->AudioStreamWAV:
+	var duration:=0.105 if crack else 0.13
+	var n:=int(SAMPLE_RATE*duration)
+	var data:=PackedByteArray()
+	data.resize(n*2)
+	for i in n:
+		var t:=float(i)/float(SAMPLE_RATE)
+		var pitch:=480.0 if crack else 720.0
+		var glide:=(-1150.0 if crack else 420.0)
+		var phase:=TAU*(pitch*t+0.5*glide*t*t)
+		var envelope:=minf(1.0,t*240.0)*exp(-t*28.0)
+		var sample:float=(sin(phase)*0.68+sin(phase*2.03)*0.22+sin(phase*3.13)*0.10)*envelope*0.12
+		data.encode_s16(i*2,int(clampf(sample,-1.0,1.0)*32767.0))
+	var stream:=AudioStreamWAV.new()
+	stream.format=AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate=SAMPLE_RATE
+	stream.data=data
 	return stream

@@ -61,7 +61,11 @@ func _sync_stats() -> void:
 	pointer = Vector2.INF
 	world_target = Vector2.INF
 	last_direction = Vector2.RIGHT
-	if is_instance_valid(sprite) and GameManager.fidelity_mode: sprite.position.y=0
+	if is_instance_valid(sprite) and GameManager.fidelity_mode:
+		sprite.position.y=0
+		# Art readability only; movement/collision remain unchanged.
+		sprite.scale=Vector2(3.15,3.15)
+		queue_redraw()
 	weapon_cooldowns.clear()
 	for _w in GameManager.player_weapons:
 		weapon_cooldowns.append(0.0)
@@ -211,7 +215,9 @@ func heal(amount: float) -> void:
 func _draw() -> void:
 	# Fixed notch and shadow locate the player when an ally overlaps it.
 	draw_set_transform(Vector2(0,17),0,Vector2(1,0.35))
-	draw_circle(Vector2.ZERO,19,Color("0b1020a6"))
+	draw_circle(Vector2.ZERO,22 if GameManager.fidelity_mode else 19,Color("0b1020a6"))
 	draw_set_transform(Vector2.ZERO)
-	draw_polyline(PackedVector2Array([Vector2(-6,-31),Vector2(0,-27),Vector2(6,-31)]),Color("131525"),6)
-	draw_polyline(PackedVector2Array([Vector2(-6,-31),Vector2(0,-27),Vector2(6,-31)]),Color("ffdb8c"),3)
+	var h:float=-36.0 if GameManager.fidelity_mode else -31.0
+	var w:float=7.0 if GameManager.fidelity_mode else 6.0
+	draw_polyline(PackedVector2Array([Vector2(-w,h),Vector2(0,h+4),Vector2(w,h)]),Color("131525"),6)
+	draw_polyline(PackedVector2Array([Vector2(-w,h),Vector2(0,h+4),Vector2(w,h)]),Color("ffdb8c"),3)

@@ -60,3 +60,18 @@ with an explicit `--output-dir` and optional `--verify-against` path.
 The entire fidelity entity/icon/world-marker set now has 57 original PNGs:
 46 16×16 and 11 24×24. Existing prayer renderer and native hit geometry are
 not modified by source artwork.
+
+## Chapter gift icons and Cloister presentation
+
+Eight additional original 24×24 RGBA hard-alpha pixel icons distinguish Wind
+Sandals, Iron Rosary, Moth Silk, Alms Seal, Pilgrim Balm, Mercy Lantern, Eclipse
+Bell and Amber Heart. Original procedural CC0 asset terms, no external art.
+Reproduce with `python3 tools/art/generate_campaign_gifts.py --output-dir "$OUT"
+--verify-against assets`. Independent pixel and PNG-byte replay validated the
+full set; decoded manifest SHA-256
+`43fc3ba55cc9ac2de2a31347d3049c5c5b690dbd12a65ac2970152306e1fbb7d`.
+The fidelity set now contains 65 original PNGs (46 16×16, 19 24×24).
+The Cloister's worn stone, boundary foundations, quiet garden beds, mosaics and
+plinths are separately authored deterministic visual-only draw commands, not
+new collision. Actual paid cast, hit and death marks have a restrained original
+visual treatment; both new short synthesized SFX are non-musical one-shots.

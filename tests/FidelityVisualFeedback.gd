@@ -1,0 +1,48 @@
+extends "res://tests/FidelityPresentation.gd"
+## Controlled integration proof of presentation. No provider, no natural
+## wave-completion claim. Existing compiler, wave authority and actual
+## positive/zero contact receipts are used without changing normal gameplay.
+func _run()->void:
+	get_tree().root.size=Vector2i(1280,720)
+	var before_motion:bool=GameManager.reduced_motion
+	for quiet in [false,true]:
+		GameManager.reduced_motion=quiet
+		await boot(quiet)
+		check(is_instance_valid(main.director.minimap),"native minimap exists")
+		var geometry:Vector2=main.director.minimap.size
+		check(is_equal_approx(geometry.x,geometry.y) and geometry.x>=88.0,"native map HUD stays square "+str(geometry))
+		await enter_altar()
+		if GameManager.game_state=="fight":
+			var magic=main.wave_manager.magic
+			check(magic!=null and not magic.views.is_empty(),"bound prayer owns a native view")
+			if magic!=null and not magic.views.is_empty():
+				var view=magic.views[0]
+				check(view.reduced==quiet,"view respects reduced motion setting")
+				check(not view.cues.any(func(c):return c.kind=="prayer_cast"),"no cast feedback with no target")
+				var def:Dictionary=main.wave_manager.ENEMY_TYPES[0].duplicate(true)
+				# Controlled durable enemy permits observing actual paid contact
+				# without one-shot death hiding the short local impact effect.
+				def.base_hp=100
+				main.wave_manager._do_spawn(main.player.global_position+Vector2(88,0),def)
+				var enemy=GameManager.enemies.values().front()
+				var hp:float=enemy.hp
+				var zero:Dictionary=enemy.take_hit(0.0,true,0,0,"spell",true)
+				check(zero.accepted and zero.applied==0 and enemy.hp==hp and enemy._flash==0.0 and enemy._numbers.is_empty(),"zero paid loss never creates local hit feedback")
+				var cast_seen:=false
+				var hit_seen:=false
+				for i in 200:
+					await physics(1)
+					if not is_instance_valid(enemy):break
+					if view.cues.any(func(c):return c.kind=="prayer_cast"):cast_seen=true
+					if enemy.hp<hp and enemy._flash>0.0 and enemy._numbers.has(true):hit_seen=true
+					if cast_seen and hit_seen:break
+				check(cast_seen and magic.stats.casts>0,"committed native prayer launch produces cast mark")
+				check(hit_seen and GameManager.player_stats.total_damage>0,"real paid loss produces impact and number")
+		else: check(false,"fixture must begin actual fight")
+		get_tree().paused=false
+		main.queue_free()
+		await frames(5)
+	GameManager.reduced_motion=before_motion
+	Ui.large=false
+	print("RESULT fidelity visual feedback checks=",checks," failures=",failures)
+	get_tree().quit(1 if failures else 0)

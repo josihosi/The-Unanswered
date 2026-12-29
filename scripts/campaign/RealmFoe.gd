@@ -181,13 +181,30 @@ func draw(enemy)->void:
 	var to:Vector2=destination-enemy.global_position
 	if kind in ["veil_acolyte","cinder_vent"]:
 		enemy.draw_circle(from,radius,Color(color,0.12))
+		enemy.draw_arc(from,radius,0,TAU,48,Color("2c1e32"),5.0,true)
 		enemy.draw_arc(from,radius,0,TAU,48,color,2.0,true)
-		enemy.draw_arc(from,radius+4,-PI/2,-PI/2+TAU*(1.0-clampf(timer/duration,0,1)),48,color,3.0,true)
+		enemy.draw_arc(from,radius+4,-PI/2,-PI/2+TAU*(1.0-clampf(timer/duration,0,1)),48,Color("fff0d9"),3.0,true)
+		# Interior inward-facing chevrons distinguish an unsafe pulse from
+		# the friendly solid shrine ring without relying on hue.
+		for i in 4:
+			var axis:=Vector2.from_angle(i*TAU/4.0)
+			var side:=axis.orthogonal()
+			var tip:=from+axis*(radius-10.0)
+			enemy.draw_polyline(PackedVector2Array([tip+axis*7-side*5,tip,tip+axis*7+side*5]),color,2.0,true)
 	else:
 		var side:Vector2=(to-from).normalized().orthogonal()*radius
 		var band:=PackedVector2Array([from+side,to+side,to-side,from-side])
 		enemy.draw_colored_polygon(band,Color(color,0.14))
-		enemy.draw_polyline(PackedVector2Array([from+side,to+side,to-side,from-side,from+side]),color,2.0,true)
+		var edges:=PackedVector2Array([from+side,to+side,to-side,from-side,from+side])
+		enemy.draw_polyline(edges,Color("2c1e32"),5.0,true)
+		enemy.draw_polyline(edges,color,2.0,true)
+		# Two directional chevrons read as an impending line/charge even
+		# in monochrome; their positions lie on the true attack segment.
+		var axis:Vector2=(to-from).normalized()
+		var lateral:=axis.orthogonal()
+		for t in [0.35,0.65]:
+			var tip:Vector2=from.lerp(to,t)
+			enemy.draw_polyline(PackedVector2Array([tip-axis*8-lateral*7,tip,tip-axis*8+lateral*7]),Color("fff0d9"),2.0,true)
 		enemy.draw_line(to-Vector2(7,7),to+Vector2(7,7),color,2.0,true)
 		enemy.draw_line(to-Vector2(7,-7),to+Vector2(7,-7),color,2.0,true)
 		if stage=="warning":enemy.draw_arc(from,21,-PI/2,-PI/2+TAU*(1.0-clampf(timer/duration,0,1)),32,color,3.0,true)

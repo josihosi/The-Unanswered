@@ -58,34 +58,41 @@ class MiniMap extends Control:
 	var director
 	func _draw() -> void:
 		if director==null or director.map.is_empty(): return
-		draw_rect(Rect2(Vector2.ZERO,size),Color("10182a"))
-		draw_rect(Rect2(Vector2.ONE,size-Vector2(2,2)),Ui.EDGE,false,1)
+		var map_side:=minf(size.x,size.y)
+		var map_size:=Vector2.ONE*map_side
+		var at_origin:=(size-map_size)*0.5
+		draw_set_transform(at_origin)
+		draw_rect(Rect2(Vector2.ZERO,map_size),Color("10182a"))
+		draw_rect(Rect2(Vector2.ONE,map_size-Vector2(2,2)),Ui.EDGE,false,1)
 		var d=director
 		for i in d.map.shrines.size():
-			var p: Vector2 = size*(Vector2(d.map.shrines[i])+Vector2(650,650))/1300
-			draw_rect(Rect2(p-Vector2(3,3),Vector2(6,6)),Ui.MINT if d.shrine_available(i) else Ui.DIM)
+			var p: Vector2 = map_size*(Vector2(d.map.shrines[i])+Vector2(650,650))/1300
+			var available:bool=d.shrine_available(i)
+			if available:draw_rect(Rect2(p-Vector2(3,3),Vector2(6,6)),Ui.MINT)
+			else:draw_rect(Rect2(p-Vector2(3,3),Vector2(6,6)),Ui.DIM,false,1.5)
 			if d.star_searching() and i==d.next_beacon() and i not in d.captured:
 				draw_rect(Rect2(p-Vector2(6,6),Vector2(12,12)),Ui.LAVENDER,false,1)
 		if GameManager.game_state=="interlude":
-			var p:Vector2=size*(d.altar+Vector2(650,650))/1300
+			var p:Vector2=map_size*(d.altar+Vector2(650,650))/1300
 			draw_colored_polygon(PackedVector2Array([p+Vector2.UP*5,p+Vector2(4,4),p+Vector2(-4,4)]),Ui.GOLD)
 		if d.secret_revealed and not d.secret_claimed:
-			var p:Vector2=size*(Vector2(d.map.secret)+Vector2(650,650))/1300
+			var p:Vector2=map_size*(Vector2(d.map.secret)+Vector2(650,650))/1300
 			draw_colored_polygon(PackedVector2Array([p+Vector2.UP*5,p+Vector2.RIGHT*4,p+Vector2.DOWN*5,p+Vector2.LEFT*4]),Ui.LAVENDER)
 		if d.map.id=="foundry":
-			var p:Vector2=size*(Vector2(d.map.valve)+Vector2(650,650))/1300
+			var p:Vector2=map_size*(Vector2(d.map.valve)+Vector2(650,650))/1300
 			draw_line(p-Vector2(4,0),p+Vector2(4,0),Ui.WARN,2)
 			draw_line(p-Vector2(0,4),p+Vector2(0,4),Ui.WARN,2)
 		# A hollow double diamond marks the actual live guardian, distinct
 		# from the filled violet relic, square shrines, and triangular altar.
 		var boss=d.live_guardian()
 		if is_instance_valid(boss):
-			var bp:Vector2=size*(boss.global_position-CENTER+Vector2(650,650))/1300
+			var bp:Vector2=map_size*(boss.global_position-CENTER+Vector2(650,650))/1300
 			var outline:=PackedVector2Array([bp+Vector2.UP*7,bp+Vector2.RIGHT*6,bp+Vector2.DOWN*7,bp+Vector2.LEFT*6,bp+Vector2.UP*7])
 			draw_polyline(outline,Color("ffb28e"),2,true)
 			draw_circle(bp,2,Color("ffb28e"))
-		var at: Vector2=size*(d.host.player.global_position-CENTER+Vector2(650,650))/1300
+		var at: Vector2=map_size*(d.host.player.global_position-CENTER+Vector2(650,650))/1300
 		draw_circle(at,3,Color.WHITE)
+		draw_set_transform(Vector2.ZERO)
 
 func setup(main) -> void:
 	host=main
@@ -98,14 +105,16 @@ func setup(main) -> void:
 	panel.name="CampaignStatus"
 	host.hud.add_child(panel)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	panel.offset_left=-268
+	panel.offset_left=-282
 	panel.offset_right=-12
 	panel.offset_top=115
 	Ui.surface(panel,Color(Ui.BG,0.93),10)
 	var row:=Ui.row(panel,10)
 	minimap=MiniMap.new()
 	minimap.director=self
-	minimap.custom_minimum_size=Vector2(74,74)
+	minimap.custom_minimum_size=Vector2(88,88)
+	minimap.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+	minimap.size_flags_vertical=Control.SIZE_SHRINK_BEGIN
 	row.add_child(minimap)
 	var column:=Ui.column(row,3)
 	label=Ui.label(column,"",14,Ui.GOLD,true)
@@ -304,7 +313,8 @@ func _refresh() -> void:
 	if map.is_empty(): return
 	if _large_layout!=Ui.large:
 		_large_layout=Ui.large
-		panel.offset_left=-338 if Ui.large else -268
+		panel.offset_left=-354 if Ui.large else -282
+		minimap.custom_minimum_size=Vector2(100,100) if Ui.large else Vector2(88,88)
 		label.custom_minimum_size.x=200 if Ui.large else 144
 		hint.custom_minimum_size.x=200 if Ui.large else 144
 		Ui.typeface(label,14,Ui.GOLD,true)

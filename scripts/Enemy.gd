@@ -57,6 +57,11 @@ const HIT_PARTICLE_SCENE := preload("res://scenes/HitParticle.tscn")
 func _ready() -> void:
 	generation = GameManager.wave_id
 	_orig_color = sprite.modulate if sprite else Color.WHITE
+	if GameManager.fidelity_mode and is_instance_valid(sprite):
+		# Texture scale only; Battlefield contacts and grid radii stay 16/40.
+		sprite.scale=Vector2(2.6,2.6)
+		health_bar.offset_left=-21; health_bar.offset_right=21
+		health_bar.offset_top=-32; health_bar.offset_bottom=-25
 
 func enroll() -> void:
 	if serial != 0 or not GameManager.live(generation): return
@@ -101,10 +106,10 @@ func setup_boss(p_hp: float, p_speed: float, p_damage: float, p_xp: int, p_mat: 
 	add_to_group("bosses")
 	_ability_timer = 2.5
 	if sprite:
-		sprite.scale = Vector2(3.5, 3.5)
+		sprite.scale = Vector2(3.85,3.85) if GameManager.fidelity_mode else Vector2(3.5,3.5)
 	if health_bar:
 		health_bar.offset_left = -40; health_bar.offset_right = 40
-		health_bar.offset_top  = -50; health_bar.offset_bottom = -44
+		health_bar.offset_top  = -54 if GameManager.fidelity_mode else -50; health_bar.offset_bottom = -46 if GameManager.fidelity_mode else -44
 
 # A brief change of appearance never creates a new enemy. Preserve the
 # actual sprite, HP, rewards and serial, including during an early release.
@@ -132,6 +137,7 @@ func advance(delta: float, player: Node2D) -> void:
 		_flash -= delta
 		if _flash <= 0.0:
 			sprite.modulate = _orig_color
+		if GameManager.fidelity_mode: queue_redraw()
 	if order!="" and not is_boss:
 		if realm_ai!=null:realm_ai.interrupt(self)
 		velocity = directed * speed * slow_factor
@@ -179,10 +185,21 @@ func _visual_pose(delta: float) -> void:
 
 func _draw() -> void:
 	if not GameManager.fidelity_mode: return
-	var width:=36.0 if is_boss else 15.0
+	var width:=38.0 if is_boss else 17.0
 	draw_set_transform(Vector2(0,width*0.68),0,Vector2(1,0.3))
 	draw_circle(Vector2.ZERO,width,Color("080e19a8"))
 	draw_set_transform(Vector2.ZERO)
+	# A paid contact produces four small sparks, never a fake damage area.
+	# Non-moving static marks remain in reduced motion; no hit-stop/timing edits.
+	if _flash>0.0:
+		var life:=clampf(_flash/0.14,0.0,1.0)
+		var reach:=width+5.0+(0.0 if GameManager.reduced_motion else 6.0*(1.0-life))
+		var ink:=Color("e5c17a")
+		ink.a=0.9*maxf(0.35,life)
+		for i in 4:
+			var axis:=Vector2.from_angle(PI/4.0+TAU*i/4.0)
+			draw_line(axis*reach,axis*(reach+5.0),Color("151424"),5,true)
+			draw_line(axis*reach,axis*(reach+5.0),ink,2,true)
 	if guardian_summoned:
 		draw_arc(Vector2.ZERO,width+3.0,0,TAU,24,Color("d79cf2"),2,true)
 	if realm_ai!=null:realm_ai.draw(self)
@@ -234,8 +251,15 @@ func take_hit(dmg: float, spell := false, packet := 0, source := 0, credit := "g
 		var player := get_tree().get_first_node_in_group("player")
 		if player:
 			player.heal(applied * ls)
-	sprite.modulate = Color.WHITE
-	_flash = 0.08
+	# Original fidelity sprites are untinted white; white-on-white did
+	# not show a hit. A modest highlight is paid only for applied>0.
+	if GameManager.fidelity_mode:
+		sprite.modulate=_orig_color.lerp(Color(1.40,1.30,1.14,1.0),0.70 if GameManager.reduced_motion else 0.95)
+		_flash=0.14
+		queue_redraw()
+	else:
+		sprite.modulate = Color.WHITE
+		_flash = 0.08
 	if hp == 0:
 		if is_boss and settle_boss: receipt.finish_boss = boss_ability
 		_die(receipt)
@@ -260,14 +284,15 @@ func _die(receipt: Dictionary) -> void:
 	get_tree().current_scene.get_node("GameObjects").add_child(particle)
 	(particle as Node2D).global_position = global_position
 	if particle.has_method("set_color"):
-		particle.call("set_color", _orig_color)
+		particle.call("set_color", Color("e5c17a") if GameManager.fidelity_mode else _orig_color)
 	if is_boss:
 		GameManager.request_shake.emit(10.0)
 		AudioBus.play("boss_die")
 		if not receipt.has("finish_boss"): GameManager.boss_killed.emit(boss_ability)
 	else:
 		GameManager.request_shake.emit(1.0)
-		AudioBus.play("enemy_die")
+		if GameManager.fidelity_mode: AudioBus.play_feedback("enemy_die",6)
+		else: AudioBus.play("enemy_die")
 	queue_free()
 
 func _spawn_drops() -> void:

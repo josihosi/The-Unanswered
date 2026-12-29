@@ -85,9 +85,19 @@ func consume() -> void:
 			highlights.erase(h)
 		match e.kind:
 			"cast":
+				# This is the committed _launch record, never a blocked request.
+				# Keep the existing spell-defined sound style, and bound it across
+				# prayer slots in fidelity fights; legacy/practice behavior stays.
+				var campaign:=GameManager.fidelity_mode and GameManager.game_state=="fight"
+				if campaign and e.has("origin"):
+					_cue("prayer_cast",{"pos":e.origin},12)
 				match game.spell.style.sound:
-					"chime": AudioBus.play("chime")
-					"crack": AudioBus.play("crack")
+					"chime":
+						if campaign: AudioBus.play_feedback("prayer_cast_chime",8)
+						else: AudioBus.play("chime")
+					"crack":
+						if campaign: AudioBus.play_feedback("prayer_cast_crack",8)
+						else: AudioBus.play("crack")
 			"spawn":
 				_animate(e.parent,"action",12,true)
 				if e.parent and game.exists(e.parent):
@@ -542,6 +552,17 @@ func _draw_cue(cue: Dictionary) -> void:
 		var image: Texture2D = sheets[cue.ghost-1].impact[1].texture
 		draw_texture_rect(image,Rect2(at-Vector2.ONE*size*0.5,Vector2.ONE*size),false,Color(1.45,1.38,1.24,(life-0.55)*1.7))
 	match cue.kind:
+		"prayer_cast":
+			# Four short gold brackets at the caster, not a closed circle or
+			# supposed hit radius. Motionless for reduced-motion players.
+			var r:=23.0 if reduced else 21.0+9.0*(1.0-life)
+			for i in 4:
+				var axis:=Vector2.from_angle(PI/4.0+TAU*i/4.0)
+				var across:=axis.orthogonal()
+				var tip:=at+axis*r
+				var mark:=PackedVector2Array([tip-across*5-axis*3,tip,tip+across*5-axis*3])
+				draw_polyline(mark,Color(INK,life),4,true)
+				draw_polyline(mark,Color(WARM,maxf(life,0.35)),2,true)
 		"glow":
 			var radius: float = game.world.foes.get(cue.target,{}).get("radius",12.0)+4.0
 			var strength := minf(1.0,life*5.0)
