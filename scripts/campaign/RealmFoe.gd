@@ -93,6 +93,7 @@ func advance(enemy,delta:float,player)->bool:
 	cooldown=maxf(0.0,cooldown-delta)
 	var p:Vector2=player.global_position
 	var at:Vector2=enemy.global_position
+	var final_pursuit:bool=GameManager.fidelity_mode and GameManager.campaign_clearing and GameManager.enemies.size()<=3
 	var direction:Vector2=at.direction_to(p)
 	var distance:float=at.distance_to(p)
 	lure=Vector2.INF
@@ -153,7 +154,7 @@ func advance(enemy,delta:float,player)->bool:
 				_warning(enemy,player,0.8,0,70.0)
 				return false
 			var director=_director(enemy)
-			if director!=null:
+			if director!=null and not final_pursuit:
 				var lane:Vector2=director.vent_lure(p)
 				if lane!=Vector2.INF and at.distance_to(lane)>18.0:direction=at.direction_to(lane)
 		"astral_watcher":
@@ -161,9 +162,9 @@ func advance(enemy,delta:float,player)->bool:
 				_warning(enemy,player,0.85,220.0,19.0)
 				return false
 			# Maintain a distinct casting range during recovery cooldown.
-			if distance<90.0:direction=-direction
+			if distance<90.0 and not final_pursuit:direction=-direction
 		"beacon_moth":
-			lure=_beacon(enemy,player)
+			lure=Vector2.INF if final_pursuit else _beacon(enemy,player)
 			if lure!=Vector2.INF and at.distance_to(lure)>28.0:
 				direction=at.direction_to(lure)
 	_step(enemy,delta,direction)

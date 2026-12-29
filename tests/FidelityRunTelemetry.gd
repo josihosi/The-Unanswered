@@ -472,6 +472,12 @@ func _observe_wave() -> void:
 	_step_samples.append(int(main.wave_manager.last_step_usec))
 	wave_record.max_simultaneous=maxi(wave_record.max_simultaneous,GameManager.enemies.size())
 	wave_record.overtime=main.wave_manager.overtime
+	if main.wave_manager.clearing and not wave_record.has("clear_started"):
+		var pop:Vector2i=main.wave_manager.clear_population()
+		wave_record.clear_started=wave_record.elapsed
+		wave_record.clear_foes=pop.y
+		wave_record.kills_before_clear=GameManager.campaign_ordinary_kills
+		_emit("clear_phase",{"wave":GameManager.wave,"elapsed":wave_record.elapsed,"ordinary_defeats":GameManager.campaign_ordinary_kills,"remaining_originals":pop.y})
 	if main.wave_manager.age>0 and main.wave_manager.age%600==0:
 		var guardians: Array=[]
 		for guardian in GameManager.enemies.values():
@@ -513,6 +519,7 @@ func _end_wave(state:String) -> void:
 	var stats:Dictionary=GameManager.player_stats
 	wave_record.elapsed=float(main.wave_manager.age)/60.0
 	wave_record["outcome"]=state
+	if wave_record.has("clear_started"):wave_record.clear_seconds=maxf(0.0,wave_record.elapsed-wave_record.clear_started)
 	wave_record["kills"]=int(stats.total_kills)-wave_kills
 	wave_record["hp_start"]=wave_start_hp
 	wave_record["hp_end"]=stats.hp
@@ -604,6 +611,19 @@ func _fight_move() -> void:
 	var stats:Dictionary=GameManager.player_stats
 	var p:Vector2=main.player.global_position
 	var danger:=_danger(p)
+	if main.wave_manager.clearing:
+		var foe:Vector2=main.wave_manager.clear_target_position()
+		if foe.is_finite():
+			_move((p.direction_to(foe)+danger*0.25).normalized())
+			return
+		if main.wave_manager.clear_ready_at>=0:
+			var nearest:Vector2=Vector2.INF
+			var distance:=INF
+			for drop in get_tree().get_nodes_in_group("drops"):
+				var d2:float=p.distance_squared_to(drop.global_position)
+				if d2<distance:nearest=drop.global_position;distance=d2
+			_move(p.direction_to(nearest) if nearest.is_finite() else Vector2.ZERO)
+			return
 	if daring_policy and map_id=="cloister" and GameManager.wave%5==3 and d.daring.state in ["available","active"]:
 		if _daring_move(d,p,danger):return
 	var target:Vector2=d.CENTER+Vector2(350,0).rotated(float(main.wave_manager.age)/120.0)

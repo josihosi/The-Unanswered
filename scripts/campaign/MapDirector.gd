@@ -550,6 +550,14 @@ func _draw() -> void:
 		elif _vigil_site()>=0:_world_prompt(map.shrines[_vigil_site()],Ui.action("interact_world")+" · "+Ui.lang("Vigil","Бдение"),Ui.GOLD)
 		elif map.id=="foundry" and local.distance_to(map.valve)<=INTERACT_RADIUS:_world_prompt(map.valve,Ui.action("interact_world")+" · "+Ui.lang("Quench","Охладить"),Ui.GOLD)
 		elif secret_revealed and not secret_claimed and local.distance_to(map.secret)<=INTERACT_RADIUS:_world_prompt(map.secret,Ui.action("interact_world")+" · "+Ui.lang("Relic","Реликвия"),Ui.LAVENDER)
+	if GameManager.game_state=="fight" and host.wave_manager.clearing:
+		var target:Vector2=host.wave_manager.clear_target_position()
+		var local:Vector2=host.player.global_position-CENTER
+		if target.is_finite() and host.player.global_position.distance_to(target)>150:
+			var direction:Vector2=local.direction_to(target-CENTER)
+			var tip:Vector2=local+direction*92.0
+			var side:Vector2=direction.orthogonal()
+			draw_polyline(PackedVector2Array([tip-direction*12.0+side*7.0,tip,tip-direction*12.0-side*7.0]),Ui.GOLD,2.0,true)
 	if map.id=="foundry":
 		_ring(map.valve,45,Ui.MINT if suppression>0 else Ui.WARN)
 		if can_earn_valve_credit(): _ring(map.valve,INTERACT_RADIUS,Ui.GOLD)

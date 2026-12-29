@@ -449,6 +449,8 @@ var active_tick := 0
 const CAMPAIGN_ENEMY_CAP := 55
 var guardian_reserved := false
 var guardian_overtime := false
+var campaign_ordinary_kills:=0
+var campaign_clearing:=false
 
 func campaign_enemy_cap() -> int:
 	if not fidelity_mode or wave not in [5,10,15,20]: return CAMPAIGN_ENEMY_CAP
@@ -476,6 +478,8 @@ func next_serial() -> int:
 	return _serial
 
 func _clear_wave() -> void:
+	campaign_ordinary_kills=0
+	campaign_clearing=false
 	guardian_reserved=false
 	guardian_overtime=false
 	grid.clear()

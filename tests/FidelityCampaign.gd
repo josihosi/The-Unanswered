@@ -113,7 +113,7 @@ func _run()->void:
 		OS.delay_msec(2)
 	check(GameManager.book.pending()==0 and GameManager.wave_id==generation and n>0 and not get_tree().paused,"actual 3-choice modal consumes earned credits and resumes same wave")
 	# Continue natural wave clock; later earned choices are also resolved.
-	for i in 1800:
+	for i in 5400:
 		if GameManager.game_state!="fight":break
 		if main.combat_blessing.blocks_input():
 			var until:=Time.get_ticks_msec()+60000
@@ -123,14 +123,23 @@ func _run()->void:
 					if choice!=null:choice.pressed.emit()
 				await get_tree().process_frame
 				OS.delay_msec(2)
-		if i%150==0:
+		if main.wave_manager.clearing:
+			for action in ["move_up","move_down","move_left","move_right"]:Input.action_release(action)
+			var remaining:Vector2=main.wave_manager.clear_target_position()
+			if remaining.is_finite():
+				var delta:Vector2=remaining-main.player.global_position
+				if absf(delta.x)>8:Input.action_press("move_right" if delta.x>0 else "move_left")
+				if absf(delta.y)>8:Input.action_press("move_down" if delta.y>0 else "move_up")
+		elif i%150==0:
 			Input.action_release("move_up")
 			Input.action_release("move_down")
 			Input.action_press("move_up" if (i/150)%2==0 else "move_down")
 		await ticks(1)
 	Input.action_release("move_up")
 	Input.action_release("move_down")
-	check(GameManager.game_state=="interlude","survived native wave into safe world interlude")
+	Input.action_release("move_left")
+	Input.action_release("move_right")
+	check(GameManager.game_state=="interlude","naturally survived and cleared every ordinary foe into safe world interlude")
 	if GameManager.game_state=="interlude":
 		main.player.global_position=director.CENTER+director.altar
 		await key(KEY_E)

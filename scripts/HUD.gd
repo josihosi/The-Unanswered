@@ -128,9 +128,10 @@ func _sync_compact_slots()->void:
 		_slot_ids=ids
 		_slot_large=Ui.large
 		_slot_icons.bind_spells(spells,Callable(),-1,36)
+	var mode_changed:=_legacy_row.visible or not _slot_icons.visible
 	_legacy_row.hide()
 	_slot_icons.show()
-	corner.add_theme_stylebox_override("panel",Ui.box(Color.TRANSPARENT,Color.TRANSPARENT,0,0,0))
+	if mode_changed:corner.add_theme_stylebox_override("panel",Ui.box(Color.TRANSPARENT,Color.TRANSPARENT,0,0,0))
 	corner.show()
 
 func begin_wave() -> void:
@@ -193,6 +194,16 @@ func update_hud(time_left: float) -> void:
 		return
 	if GameManager.fidelity_mode:
 		wave_label.text="%02d / 20 · %s"%[GameManager.wave,GameManager.Campaign.phase(GameManager.wave)]
+	if GameManager.fidelity_mode and waves.clearing:
+		var pop:Vector2i=waves.clear_population()
+		wave_label.text=Ui.lang("%02d · Clear","%02d · Зачистка")%GameManager.wave
+		timer_label.text=str(pop.x)
+		if waves.clear_block in ["no_kills","no_damage"]:
+			wave_label.text=Ui.lang("Not cleared · Esc","Не пройдено · Esc")
+		elif waves.clear_ready_at>=0:
+			wave_label.text=Ui.lang("Collect","Собери")
+			timer_label.text=str(ceili(float(maxi(0,waves.clear_ready_at-waves.age))/60.0))
+		elif pop.x==0 and pop.y>0:wave_label.text=Ui.lang("Controlled foes · wait","Враги удержаны")
 	if waves.overtime:
 		wave_label.text = ("%02d / 20 · Guardian"%GameManager.wave) if GameManager.fidelity_mode else Ui.lang("Defeat the boss","Победи босса")
 		timer_label.text = Ui.lang("Boss","Босс")

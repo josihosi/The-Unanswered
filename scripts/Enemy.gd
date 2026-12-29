@@ -323,6 +323,8 @@ func _die(receipt: Dictionary) -> void:
 	GameManager.arena_facts.append({"kind": "death", "enemy": serial, "pos": global_position,
 		"boss": is_boss, "credit": receipt.credit, "silhouette": silhouette,
 		"packet": receipt.packet, "time": GameManager.active_tick})
+	if GameManager.fidelity_mode and GameManager.live(generation) and not is_boss and not guardian_summoned and receipt.get("accepted",false) and receipt.get("killed",false) and float(receipt.get("applied",0.0))>0.0:
+		GameManager.campaign_ordinary_kills+=1
 	GameManager.enemies.erase(serial)
 	GameManager.player_stats["total_kills"] += 1
 	var mat_mult := 1.0 + float(GameManager.player_stats.get("materials_pct", 0.0))

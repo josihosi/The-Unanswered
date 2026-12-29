@@ -20,6 +20,13 @@ run() {
     fi
     local checks
     checks="$(grep -c '^PASS' "$log" || true)"
+    # Some native fixtures print only a complete explicit aggregate, not
+    # one line per check. Accept only the verified zero-failure summary.
+    if [ "$checks" -eq 0 ]; then
+        local aggregate
+        aggregate="$(sed -nE 's/^RESULT .*checks=([0-9]+) failures=0$/\1/p' "$log" | tail -1)"
+        if [ -n "$aggregate" ]; then checks="$aggregate"; fi
+    fi
     printf 'PASS %s · %s native checks\n' "$label" "$checks"
     grep '^RESULT' "$log" || true
     if [ "$checks" -eq 0 ]; then
@@ -36,6 +43,7 @@ run CampaignAutomaticChecks res://tests/CampaignAutomaticChecks.tscn -- --fideli
 run CombatBlessing res://tests/CombatBlessing.tscn -- --fidelity-test
 run NormalCampaignFlow res://tests/NormalCampaignFlow.tscn -- --fidelity-test
 run NormalCampaignFlowLarge res://tests/NormalCampaignFlow.tscn -- --fidelity-test --large-flow
+run HybridWaveClear res://tests/HybridWaveClear.tscn -- --fidelity-test
 run ResonanceEventGateChecks --script res://tests/ResonanceEventGateChecks.gd
 run MoonFerryNative res://tests/MoonFerryNative.tscn -- --fidelity-test
 run LastAddressNative res://tests/LastAddressNative.tscn -- --fidelity-test

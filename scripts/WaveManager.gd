@@ -66,6 +66,10 @@ var age := 0
 var timeout_tick := 0
 var overtime := false
 var _boss_completion_pending:=false
+var clearing:=false
+var clear_block:=""
+var clear_ready_at:=-1
+const CLEAR_COLLECTION_TICKS:=60
 var deadlines := []
 var _order := 0
 const Group := preload("res://scripts/spells/MultiPrayerRuntime.gd")
@@ -126,7 +130,7 @@ func _interval() -> int:
 	return ceili(maxi(30, 120 - GameManager.wave * 4) * 60 / 100.0)
 
 func _campaign_reinforcement_batch() -> int:
-	if overtime: return 0
+	if overtime or clearing:return 0
 	return Pacing.ordinary_batch(GameManager.wave,GameManager.is_hard_mode(),_boss_spawned)
 
 func _campaign_room_after_pending()->int:
@@ -147,7 +151,7 @@ func _schedule_surges()->void:
 		_schedule("surge_batch",pulse.release_tick,pulse)
 
 func active_surge_pattern()->String:
-	return _surge_pattern if GameManager.fidelity_mode and GameManager.game_state=="fight" and age<_surge_until else ""
+	return _surge_pattern if GameManager.fidelity_mode and not clearing and GameManager.game_state=="fight" and age<_surge_until else ""
 
 func surge_warning_active()->bool:
 	if not GameManager.fidelity_mode or not GameManager.live(_wave_id) or active_surge_pattern()=="":return false
@@ -156,14 +160,14 @@ func surge_warning_active()->bool:
 	return false
 
 func surge_status()->String:
-	if _surges.is_empty() or GameManager.game_state!="fight":return ""
+	if clearing or _surges.is_empty() or GameManager.game_state!="fight":return ""
 	for record in surge_releases:
 		if age>=record.release_tick and age<record.release_tick+Pacing.BIRTH_WARNING_TICKS:
 			return "Surge held · arena full" if record.queued==0 else "MEGAWAVE · %d warned arrivals!"%record.queued
 	return Pacing.pulse_status(GameManager.wave,age,GameManager.is_hard_mode())
 
 func _release_surge(pulse:Dictionary)->void:
-	if not GameManager.fidelity_mode or overtime or GameManager.wave%5!=3:return
+	if not GameManager.fidelity_mode or clearing or overtime or GameManager.wave%5!=3:return
 	var count:=0
 	if age+Pacing.BIRTH_WARNING_TICKS<timeout_tick:
 		count=mini(int(pulse.count),_campaign_room_after_pending())
@@ -174,9 +178,13 @@ func _release_surge(pulse:Dictionary)->void:
 	if count<=0:_surge_pattern=""
 
 func _can_ordinary_birth() -> bool:
-	return not GameManager.fidelity_mode or (not overtime and GameManager.campaign_spawn_room()>0)
+	return not GameManager.fidelity_mode or (not clearing and not overtime and GameManager.campaign_spawn_room()>0)
 
 func start_wave(rect: Rect2) -> void:
+	clearing=false
+	clear_block=""
+	clear_ready_at=-1
+	GameManager.campaign_clearing=false
 	assert(Engine.physics_ticks_per_second == 60)
 	_wave_id = GameManager.wave_id
 	arena_rect = rect
@@ -208,6 +216,10 @@ func start_wave(rect: Rect2) -> void:
 		_schedule("boss",ceili(timeout_tick/3.0) if GameManager.fidelity_mode else (30 if GameManager.wave == 20 else ceili(timeout_tick / 2.0)))
 
 func stop_wave() -> void:
+	clearing=false
+	clear_block=""
+	clear_ready_at=-1
+	GameManager.campaign_clearing=false
 	_boss_completion_pending=false
 	GameManager.guardian_overtime=false
 	GameManager.guardian_reserved=false
@@ -294,10 +306,71 @@ func _physics_process(delta: float) -> void:
 	_deliver()
 	last_step_usec = Time.get_ticks_usec() - started
 
+func _ordinary_survivor(enemy)->bool:
+	return is_instance_valid(enemy) and enemy.generation==_wave_id and enemy.serial!=0 and not enemy.is_boss and not enemy.guardian_summoned and not enemy.is_dying and not enemy.is_queued_for_deletion() and enemy.hp>0
+
+func clear_population()->Vector2i:
+	# Visible active adversaries (x), original surviving bodies (y).
+	# Temporary charm/hold never counts as an active foe or a defeat; wait
+	# for its real release rather than paying or deleting it as a kill.
+	var pop:=Vector2i.ZERO
+	for enemy in GameManager.enemies.values():
+		if not _ordinary_survivor(enemy):continue
+		pop.y+=1
+		if enemy.targetable():pop.x+=1
+	return pop
+
+func clear_target_position()->Vector2:
+	if not clearing:return Vector2.INF
+	var nearest:Vector2=Vector2.INF
+	var best:=INF
+	var serial:=0
+	for enemy in GameManager.enemies.values():
+		if not _ordinary_survivor(enemy) or not enemy.targetable():continue
+		var d:float=player.global_position.distance_squared_to(enemy.global_position)
+		if d<best or (is_equal_approx(d,best) and enemy.serial<serial):
+			nearest=enemy.global_position;best=d;serial=enemy.serial
+	return nearest
+
+func _begin_clear()->void:
+	clearing=true
+	GameManager.campaign_clearing=true
+	clear_block=""
+	clear_ready_at=-1
+	_surge_pattern=""
+	_surge_until=0
+	# No queued births or surge deadlines survive the non-boss timer.
+	for item in deadlines:
+		if item.kind=="birth":
+			var marker=item.data.get("indicator")
+			if is_instance_valid(marker):marker.queue_free()
+	deadlines.clear()
+
+func _finish_clear_if_ready()->void:
+	if not GameManager.live(_wave_id) or player.is_dead:return
+	var pop:=clear_population()
+	if pop.y>0:
+		clear_ready_at=-1
+		clear_block="no_damage" if not GameManager.book.has_attack() else ""
+		return
+	if GameManager.campaign_ordinary_kills<=0:
+		# An impossible or empty no-defeat trial is not victory. The existing
+		# pause/return confirmation provides an honest exit without loot.
+		clear_block="no_kills"
+		return
+	if clear_ready_at<0:clear_ready_at=age+CLEAR_COLLECTION_TICKS
+	if age<clear_ready_at:return
+	stop_wave()
+	wave_ended.emit()
+
 func _deliver() -> void:
 	# A reward earned on the last tick still belongs to this trial.
 	# Finish its modal before carrying out the due transition.
-	if GameManager.fidelity_mode and GameManager.book.pending()>0: return
+	if GameManager.fidelity_mode and GameManager.book.pending()>0:return
+	if GameManager.fidelity_mode and GameManager.wave not in BOSS_WAVES and age>=timeout_tick:
+		if not clearing:_begin_clear()
+		_finish_clear_if_ready()
+		return
 	if age >= timeout_tick:
 		if GameManager.wave not in BOSS_WAVES:
 			stop_wave()
@@ -339,6 +412,7 @@ func _deliver() -> void:
 					if item.data.get("surge",-1)>=0 and GameManager.enemies.size()>before_count:surge_birth_count+=1
 
 func _prepare_spawn(boss := false, forced_side:=-1, surge_index:=-1) -> void:
+	if GameManager.fidelity_mode and clearing:return
 	if boss and _boss_spawned: return
 	var pos := _random_offscreen_pos(forced_side)
 	var warning := SpawnIndicator.new()
