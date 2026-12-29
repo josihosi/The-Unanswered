@@ -40,6 +40,10 @@ var starter_only := false
 var peak_slots := 0
 var binding_spend := 0
 var body_spend := 0
+var _step_samples: Array[int]=[]
+var _last_hp:=0.0
+var _hp_loss:=0.0
+var _hp_gain:=0.0
 
 func _ready() -> void:
 	_run.call_deferred()
@@ -265,6 +269,10 @@ func _begin_wave() -> void:
 	slot_damage.fill(0)
 	wave_kills=int(GameManager.player_stats.total_kills)
 	wave_start_hp=float(GameManager.player_stats.hp)
+	_last_hp=wave_start_hp
+	_hp_loss=0.0
+	_hp_gain=0.0
+	_step_samples.clear()
 	wave_start_wallet=int(GameManager.player_stats.materials)
 	wave_record={"wave":GameManager.wave,"elapsed":0.0,"enemy_births":{},"max_simultaneous":0,"min_hp":wave_start_hp,"slots":n,"overtime":false,"shrine_start":main.director.captured.size(),"secret_start":main.director.secret_claimed,"choices_so_far":total_choices}
 	_emit("wave_start",{"wave":GameManager.wave,"time_budget":GameManager.get_wave_duration(),"hp":wave_start_hp,"wallet":wave_start_wallet,"slots":n})
@@ -274,6 +282,11 @@ func _observe_wave() -> void:
 	var stats:Dictionary=GameManager.player_stats
 	wave_record.elapsed=float(main.wave_manager.age)/60.0
 	wave_record.min_hp=minf(wave_record.min_hp,stats.hp)
+	var change:float=float(stats.hp)-_last_hp
+	_hp_loss+=maxf(0.0,-change)
+	_hp_gain+=maxf(0.0,change)
+	_last_hp=float(stats.hp)
+	_step_samples.append(int(main.wave_manager.last_step_usec))
 	wave_record.max_simultaneous=maxi(wave_record.max_simultaneous,GameManager.enemies.size())
 	wave_record.overtime=main.wave_manager.overtime
 	for enemy in GameManager.enemies.values():
@@ -301,6 +314,16 @@ func _end_wave(state:String) -> void:
 	wave_record["kills"]=int(stats.total_kills)-wave_kills
 	wave_record["hp_start"]=wave_start_hp
 	wave_record["hp_end"]=stats.hp
+	var tail:float=float(stats.hp)-_last_hp
+	_hp_loss+=maxf(0.0,-tail)
+	_hp_gain+=maxf(0.0,tail)
+	wave_record["hp_loss_observed"]=_hp_loss
+	wave_record["hp_gain_observed"]=_hp_gain
+	wave_record["armor"]=stats.armor
+	if not _step_samples.is_empty():
+		_step_samples.sort()
+		wave_record["combat_step_p95_us"]=_step_samples[mini(_step_samples.size()-1,floori(_step_samples.size()*0.95))]
+		wave_record["combat_step_max_us"]=_step_samples.back()
 	wave_record["max_hp"]=stats.max_hp
 	wave_record["wallet_start"]=wave_start_wallet
 	wave_record["wallet_end"]=stats.materials
