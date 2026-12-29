@@ -30,7 +30,11 @@ func _initialize() -> void:
 			"assets/sprites/player_pilgrim.png","assets/sprites/player_fateweaver.png",
 			"assets/sprites/world_altar.png","assets/sprites/world_moonwell.png",
 			"assets/sprites/world_furnace.png","assets/sprites/world_beacon.png",
-			"assets/sprites/world_valve.png","assets/sprites/world_relic.png"]:
+			"assets/sprites/world_valve.png","assets/sprites/world_relic.png",
+			"scripts/campaign/RealmFoe.gd","scripts/campaign/RealmBestiary.gd","scripts/campaign/EncounterPacing.gd",
+			"assets/sprites/enemy_moon_wisp.png","assets/sprites/enemy_veil_acolyte.png","assets/sprites/enemy_kiln_ram.png",
+			"assets/sprites/enemy_cinder_vent.png","assets/sprites/enemy_astral_watcher.png","assets/sprites/enemy_beacon_moth.png",
+			"assets/sprites/player_moonward.png","assets/sprites/player_ash_courier.png","assets/sprites/player_starbound.png"]:
 		if not entries.any(func(path):return path.begins_with("res://"+required)):
 			printerr("Missing game resource ",required)
 			bad = true
