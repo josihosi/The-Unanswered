@@ -28,6 +28,7 @@ run() {
     fi
 }
 run StarterChoices res://tests/StarterChoices.tscn -- --fidelity-test
+run RunGifts res://tests/RunGifts.tscn -- --fidelity-test
 run PrayerLoadout --script res://tests/PrayerLoadout.gd
 run PrayerCombat res://tests/PrayerCombat.tscn
 run FidelityPrayerContext res://tests/FidelityPrayerContext.tscn

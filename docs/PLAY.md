@@ -36,7 +36,11 @@ enemies, and ordinary reinforcements stop when a guardian enters overtime.
    three checked improvements, or explicitly skip that credit.
 5. After a wave, follow the gold arrow and altar distance to the new
    golden altar and press **E** again.
-   Bargain for new prayers, improve your pilgrim and continue.
+   Bargain for new prayers, improve your pilgrim and continue. The Gifts tab
+   offers three seeded choices for the next five-trial chapter. Pick at most
+   one gift per chapter; each is unique to this run. Gifts spend the same
+   offerings as prayer bindings, and some have real tradeoffs. You can skip
+   a gift and save your offerings.
 
 The authored starters are real compiled, practice-verified game content, not model responses.
 Creating other prayers from your own words requires a configured provider.
@@ -111,7 +115,7 @@ Headless fixture checks are not a substitute for graphical Windows review.
 | Arena | 1–6 | Select a bound prayer slot |
 | Arena | R | Switch A/B on the selected two-mode prayer, sharing its own cooldown |
 | Arena | Esc | Pause or resume |
-| Altar | F1, F2, F3, F4 | Prayer slots, pilgrim gifts, relics, prayer |
+| Altar | F1, F2, F3, F4 | Prayer slots, body improvements, run gifts, prayer |
 | Pray | Ctrl+Enter | Send the current message |
 | Pray | Esc | Cancel a request or replacement confirmation; when idle, go back |
 | Altar | Ctrl+N | Begin the next trial only when a damaging prayer is bound and all earned picks are settled |

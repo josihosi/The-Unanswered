@@ -295,6 +295,12 @@ var player_stats := {
 
 var body_upgrades := {}
 var owned_items: Array[Dictionary] = []
+const RunGifts:=preload("res://scripts/campaign/RunGifts.gd")
+var campaign_gifts_owned:Array[String]=[]
+var campaign_gift_chapters:Dictionary={}
+var _campaign_gift_pages:Dictionary={}
+var _last_guardian_gift_wave:=-1
+
 var player_weapons: Array[Dictionary] = []   # {def_id, tier}
 
 # ─── Описание прокачек тела (теперь все % бонусы) ────────────────────────────
@@ -413,6 +419,9 @@ func begin_fight() -> void:
 	_clear_wave()
 	guardian_reserved=fidelity_mode and wave in [5,10,15,20]
 	game_state = "fight"
+	if guardian_reserved and _last_guardian_gift_wave!=wave:
+		_last_guardian_gift_wave=wave
+		_campaign_gift_heal("guardian_heal")
 
 func live(generation: int) -> bool:
 	return game_state == "fight" and wave_id == generation
@@ -465,6 +474,10 @@ func reset() -> void:
 	wave = 1
 	body_upgrades = {}
 	owned_items = []
+	campaign_gifts_owned.clear()
+	campaign_gift_chapters.clear()
+	_campaign_gift_pages.clear()
+	_last_guardian_gift_wave=-1
 	player_weapons = []
 	player_stats = {
 		"max_hp":       100,
@@ -550,6 +563,51 @@ func apply_shop_item(item: Dictionary) -> void:
 	if stats.has("hp_heal"):
 		player_stats["hp"] = minf(float(player_stats["hp"]) + float(stats["hp_heal"]), float(player_stats["max_hp"]))
 
+# The campaign market has a run-owned chapter page, never a UI-generated
+# price or a global-RNG reroll. Definitions are canonical lookup by ID.
+func campaign_gift_chapter() -> int:
+	return RunGifts.chapter(wave)
+
+func campaign_gift_offers() -> Array:
+	if not fidelity_mode or not book.loadout_mode: return []
+	var ch:=campaign_gift_chapter()
+	if not _campaign_gift_pages.has(ch):
+		_campaign_gift_pages[ch]=RunGifts.offers(run_seed,ch,campaign_gifts_owned)
+	return _campaign_gift_pages[ch].duplicate(true)
+
+func campaign_gift_choice() -> String:
+	return campaign_gift_chapters.get(campaign_gift_chapter(),"")
+
+func campaign_gift_block_reason(id:String) -> String:
+	if not fidelity_mode or not book.loadout_mode or not visit_open or game_state!="shop": return "closed"
+	if not campaign_gift_choice().is_empty(): return "chapter_claimed"
+	if id in campaign_gifts_owned: return "owned"
+	var offer:=RunGifts.definition(id)
+	if offer.is_empty() or not campaign_gift_offers().any(func(g):return g.id==id): return "not_offered"
+	if int(player_stats.materials)<int(offer.cost): return "unaffordable"
+	if id=="pilgrim_balm" and float(player_stats.hp)>=float(player_stats.max_hp): return "full_health"
+	return ""
+
+func buy_campaign_gift(id:String,expected_run:int,expected_visit:int) -> bool:
+	# Run/visit and canonical offered ID are mandatory; no caller-supplied
+	# stats or prices. Validate before mutating, then commit exactly once.
+	if expected_run!=run_id or expected_visit!=visit_id or not campaign_gift_block_reason(id).is_empty(): return false
+	var gift:=RunGifts.definition(id)
+	var ch:=campaign_gift_chapter()
+	player_stats.materials-=int(gift.cost)
+	campaign_gifts_owned.append(id)
+	campaign_gift_chapters[ch]=id
+	_apply_stat_mods(gift.stats)
+	# A maximum-HP tradeoff cannot hurt beyond its declared capacity limit.
+	player_stats.hp=minf(float(player_stats.max_hp),float(player_stats.hp)+float(gift.get("heal",0)))
+	return true
+
+func _campaign_gift_heal(effect:String) -> void:
+	if not fidelity_mode: return
+	var extra:=0
+	for id in campaign_gifts_owned: extra+=int(RunGifts.definition(id).get(effect,0))
+	if extra>0: player_stats.hp=minf(float(player_stats.max_hp),float(player_stats.hp)+float(extra))
+
 func get_wave_duration() -> float:
 	if fidelity_mode: return Campaign.duration(selected_map,wave)
 	return minf(20.0 + float(wave) * 3.0, 60.0)
@@ -569,6 +627,7 @@ func add_xp(amount: int) -> void:
 		player_stats["xp_next"] = int(float(player_stats["xp_next"]) * 1.4)
 		player_stats["max_hp"] = int(player_stats["max_hp"]) + 5
 		player_stats["hp"] = minf(float(player_stats["hp"]) + 10.0, float(player_stats["max_hp"]))
+		_campaign_gift_heal("level_heal")
 		AudioBus.play("level_up")
 
 # ─── Weapon API ──────────────────────────────────────────────────────────────

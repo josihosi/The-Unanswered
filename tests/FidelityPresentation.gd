@@ -81,10 +81,16 @@ func market()->void:
 		var section:Control=main.shop.sections[tab]
 		var others:Array=main.shop.sections.filter(func(s):return s!=section and s.visible)
 		check(section.visible and others.is_empty(),"one focused body/relic market task "+str(tab))
-		var purchases:Array=section.find_children("Purchase","Button",true,false)
+		var purchases:Array=section.find_children("GiftPurchase_*" if tab==2 else "Purchase","Button",true,false)
 		check(not purchases.is_empty(),"actual market purchase controls "+str(tab))
 		for button in purchases:
 			check("offerings" in button.text and button.disabled,"real visible cost and unavailable buy state "+str(tab))
+			if tab==2:
+				var box:Rect2=button.get_global_rect()
+				var area:Rect2=section.get_global_rect()
+				check(box.position.x>=area.position.x-1.0 and box.end.x<=area.end.x+1.0,"gift price button fits actual scroll viewport horizontally")
+		if tab==2:
+			check(purchases.size()==3 and main.shop._gift_header.visible and "One run-only gift" in main.shop._gift_header.text,"three stable gift offers and visible one-choice chapter limit")
 		check(in_view(main.shop.continue_btn),"pinned next trial remains visible in market "+str(tab))
 	main.shop.tabs[3].pressed.emit()
 	await frames(5)

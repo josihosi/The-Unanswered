@@ -42,6 +42,7 @@ var _item_pool: Array[Dictionary] = []
 var _weapon_offers: Array[Dictionary] = []
 var _sold := {}
 var _generation := 0
+var _gift_header:Label
 
 func _ready() -> void:
 	Ui.surface($Panel,Ui.BG,22)
@@ -163,16 +164,20 @@ func open_shop() -> void:
 	else:
 		cancel_btn.text = Ui.word("cancel")+"   Esc"
 		continue_btn.text = Ui.word("next")+"   Ctrl+N"
-	var pool := GameManager.SHOP_ITEMS.duplicate()
-	if GameManager.book.loadout_mode: pool=pool.filter(func(item):return item.id in ["boots","medkit","shield","clover"])
-	pool.shuffle()
-	_item_pool.assign(pool.slice(0,4))
+	if GameManager.book.loadout_mode:
+		_prepare_gift_market()
+		_item_pool.assign(GameManager.campaign_gift_offers())
+	else:
+		var pool:=GameManager.SHOP_ITEMS.duplicate()
+		pool.shuffle()
+		_item_pool.assign(pool.slice(0,4))
 	_sold.clear()
 	if GameManager.book.loadout_mode: _weapon_offers.clear()
 	else: _weapon_offers = GameManager.roll_shop_weapons(GameManager.WEAPONS_IN_SHOP)
 	for grid in [slots_grid,shop_weapons_grid,body_grid,item_grid]:
 		grid.columns = (2 if Ui.large else 3) if grid in [slots_grid,body_grid] else (2 if Ui.large else 4)
 		for key in ["v_separation","h_separation"]: grid.add_theme_constant_override(key,10)
+	if GameManager.book.loadout_mode: item_grid.columns=2 if Ui.large else 3
 	weapon_section.get_node("WeaponVBox").add_theme_constant_override("separation",10)
 	prayer.open()
 	_refresh_market()
@@ -201,7 +206,11 @@ func _refresh_market() -> void:
 	for grid in [body_grid,item_grid,slots_grid,shop_weapons_grid]: Ui.clear(grid)
 	for upg in GameManager.BODY_UPGRADES:
 		if not GameManager.book.loadout_mode or upg.id in ["max_hp","armor","speed","dodge"]: _training(upg)
-	for item in _item_pool: _relic(item)
+	if GameManager.book.loadout_mode:
+		_refresh_gift_header()
+		for item in _item_pool: _gift(item)
+	else:
+		for item in _item_pool: _relic(item)
 	if GameManager.book.loadout_mode:
 		var b=GameManager.book
 		var prayers:Array=b.all_spells()
@@ -284,6 +293,44 @@ func _training(def: Dictionary) -> void:
 	var full: bool = level>=def.max_level
 	_buy(v,Ui.word("max" if full else "improve"),_price(def) if not full else 0,full,_transaction.bind("train",def,-1,_generation))
 
+func _prepare_gift_market() -> void:
+	if _gift_header==null:
+		# Lazily wrap the existing grid only in campaign mode. The legacy
+		# scene's ItemSection/ItemGrid path is unmodified when not in campaign.
+		var page:=Ui.column(item_section,12)
+		page.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		_gift_header=Ui.label(page,"",17,Ui.PALE,true)
+		_gift_header.name="GiftChapter"
+		item_grid.reparent(page)
+		item_grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	Ui.typeface(_gift_header,17,Ui.PALE,true)
+
+func _refresh_gift_header() -> void:
+	if not is_instance_valid(_gift_header): return
+	var chosen:=GameManager.campaign_gift_choice()
+	_gift_header.text=Ui.lang("Chapter %d · One run-only gift · Shared prayer wallet","Глава %d · Один дар на главу · Общие подношения")%(GameManager.campaign_gift_chapter()+1)
+	if not chosen.is_empty():
+		var gift:=GameManager.RunGifts.definition(chosen)
+		_gift_header.text=Ui.lang("Chapter %d · Gift chosen: %s","Глава %d · Дар выбран: %s")%[GameManager.campaign_gift_chapter()+1,Ui.lang(gift.name,gift.ru)]
+
+func _gift(def:Dictionary) -> void:
+	var v:=_card(item_grid)
+	_title(v,def.icon,Ui.lang(def.name,def.ru),Ui.PALE)
+	var note:=Ui.label(v,Ui.lang(def.desc,def.ru_desc),16,Ui.MUTED,true)
+	note.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	var reason:=GameManager.campaign_gift_block_reason(def.id)
+	var text:=Ui.lang("Take · %d offerings","Взять · %d подношений")%def.cost
+	if GameManager.campaign_gift_choice()==def.id:
+		text=Ui.lang("Chosen","Выбрано")
+	elif reason=="chapter_claimed": text=Ui.lang("Gift chosen this chapter","Дар главы уже выбран")
+	elif reason=="full_health": text=Ui.lang("Full health · %d offerings","Полное HP · %d подношений")%def.cost
+	var button:=Ui.button(v,"GiftPurchase_"+def.id,text,_transaction.bind("gift",def,-1,_generation),"normal",15)
+	button.disabled=not reason.is_empty()
+	if reason=="unaffordable":
+		button.tooltip_text=Ui.lang("Need %d more offerings","Нужно ещё %d подношений")%(def.cost-GameManager.player_stats.materials)
+	elif reason=="chapter_claimed":
+		button.tooltip_text=Ui.lang("One gift per chapter; the next chapter brings a new selection.","Один дар на главу; в следующей главе будет новый выбор.")
+
 func _relic(def: Dictionary) -> void:
 	var v := _card(item_grid)
 	_title(v,def.icon,Ui.word(def.id),Ui.PALE if GameManager.book.loadout_mode else TINT[def.rarity])
@@ -326,8 +373,11 @@ func _transaction(kind: String, def: Dictionary, slot: int, generation: int) -> 
 			if account.materials<price: return
 			account.materials -= price
 			GameManager.apply_body_upgrade(def)
+		"gift":
+			if not GameManager.book.loadout_mode or not _item_pool.has(def): return
+			if not GameManager.buy_campaign_gift(def.id,GameManager.run_id,GameManager.visit_id): return
 		"relic":
-			if not _item_pool.has(def) or _sold.has(def.id) or account.materials<def.cost: return
+			if GameManager.book.loadout_mode or not _item_pool.has(def) or _sold.has(def.id) or account.materials<def.cost: return
 			_sold[def.id] = true
 			account.materials -= def.cost
 			GameManager.apply_shop_item(def)
@@ -371,7 +421,7 @@ func _refresh_footer() -> void:
 	var index := TABS.find(_current_tab)
 	for i in TABS.size():
 		var label := Ui.word(CAPTIONS[i])
-		if GameManager.book.loadout_mode: label=["Prayers","Body","Relics","Altar"][i]
+		if GameManager.book.loadout_mode: label=["Prayers","Body","Gifts","Altar"][i]
 		if i==3 and open: label += "  +"+str(remaining)
 		tabs[i].text = label if GameManager.book.loadout_mode else label+"    F"+str(i+1)
 		tabs[i].tooltip_text="F"+str(i+1)
