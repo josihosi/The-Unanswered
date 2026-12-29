@@ -12,8 +12,9 @@ mechanical request twice. Stock did so zero times.
 
 A follow-up pass trained on 88 dialogues. Under the same constrained decoding
 protocol, its final adapter produced 11 playable spells on those 12 starts.
-See the [88-dialogue follow-up](#88-dialogue-follow-up) for the measured training
-run and the status of independent gameplay scoring.
+Independent replay scored seven full player-visible requests and five strict
+reference matches. See the [88-dialogue follow-up](#88-dialogue-follow-up)
+for the measured training run and gameplay results.
 
 ## What the counts mean
 
@@ -350,14 +351,24 @@ generation cutoffs.
 |---|---:|---:|---:|---:|---:|
 | Archived stock | 46 | 37 / 9 | 9/12 | 0/12 | 0/12 |
 | Archived 50-family adapter | 33 | 30 / 3 | 9/12 | 2/12 | 1/12 |
-| 88-dialogue adapter | 41 | 35 / 6 | 11/12 | Pending replay | Pending replay |
+| 88-dialogue adapter | 41 | 35 / 6 | 11/12 | 7/12 | 5/12 |
 
-Six follow-up receipts carried the game's native match flag. The flag is an
-intermediate diagnostic. Full-request and strict-reference scores require
-independent replay and application of the same gameplay criteria. The follow-up
-used the context-handling correction from the completed stock run. The archived
-models generated on A40 and the follow-up on H100. Reusing these development
-starts limits the conclusion to this panel.
+Independent replay decoded all 41 responses with zero cutoffs and reproduced
+all 53 native states after excluding elapsed time. Of the 12 cases, seven
+fulfilled the player-visible wording, four produced partial results, and one
+ended in a decline. The two requests fulfilled by the 50-family adapter were
+also fulfilled by the 88-dialogue adapter.
+
+Six receipts carried the game's native match flag. Independent scoring reported
+seven full requests and five strict reference matches. For example, one spell
+demonstrated the requested movement, panic, delayed field and four poison
+payments. Its first contact came before the minimum travel distance specified
+by the frozen reference, so that case earned full-request credit only.
+
+The follow-up used the context-handling correction from the completed stock
+run. The archived models generated on A40 and the follow-up on H100. This is
+a repeated development comparison, and the measured changes apply to these
+12 starts.
 
 Median time from the opening native receipt to the native receipt for an
 accepted offer was 47.73 s across the 11 successful sessions. Median reply
