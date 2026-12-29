@@ -24,7 +24,13 @@ func _initialize() -> void:
 	for required in ["scenes/Main.tscn","scenes/PrayerPanel.tscn","scripts/prayer/LunaAdapter.gd",
 			"scripts/prayer/LunaWire.gd","scripts/prayer/DesignTools.gd","scripts/spells/SpellComposer.gd",
 			"scripts/spells/SpriteLayout.gd",
-			"scripts/spells/SpellRuntime.gd","assets/sprites/player.png","assets/ui/deity.png"]:
+			"scripts/spells/SpellRuntime.gd","assets/sprites/player.png","assets/ui/deity.png",
+			"scripts/spells/MultiPrayerRuntime.gd","scripts/spells/StarterPrayer.gd",
+			"scripts/campaign/MapRules.gd","scripts/campaign/MapDirector.gd","scripts/campaign/MapFloor.gd",
+			"assets/sprites/player_pilgrim.png","assets/sprites/player_fateweaver.png",
+			"assets/sprites/world_altar.png","assets/sprites/world_moonwell.png",
+			"assets/sprites/world_furnace.png","assets/sprites/world_beacon.png",
+			"assets/sprites/world_valve.png","assets/sprites/world_relic.png"]:
 		if not entries.any(func(path):return path.begins_with("res://"+required)):
 			printerr("Missing game resource ",required)
 			bad = true

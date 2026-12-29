@@ -64,7 +64,7 @@ isolated export "$engine" --headless --path "$game" --export-release Linux "$pac
 test -x "$package/TheUnanswered.x86_64"
 test -s "$package/TheUnanswered.pck"
 cp -r "$aux/notices" "$aux/LICENSE" "$aux/docs/PLAY.md" "$package/"
-cp "$game/assets/CREDITS.md" "$package/assets/"
+cp "$game/assets/CREDITS.md" "$game/assets/FIDELITY_ART.md" "$package/assets/"
 isolated notices "$engine" --headless --path "$tmp/inspect" --script "$aux/tools/EngineLicenses.gd" -- "$package/notices/Godot.txt"
 isolated inspect "$engine" --headless --path "$tmp/inspect" --script "$aux/tools/InspectPack.gd" -- "$package/TheUnanswered.pck" "$tmp/entries.txt"
 grep '^Checked ' "$tmp/inspect.log"
