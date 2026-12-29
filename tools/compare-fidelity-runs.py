@@ -44,7 +44,8 @@ def summary(waves, result, rows):
     echo = (sum(r["enemy_births"].get("guardian_echo", 0) for r in entries)
             if any("guardian_echo" in r["enemy_births"] for r in entries) else None)
     return {
-        "completed trials": len(entries),
+        "cleared trials": sum(r.get("outcome") in ("interlude", "win") for r in entries),
+        "wave records incl. interrupted attempts": len(entries),
         "outcome": result.get("outcome", "partial"),
         "combat seconds": sum(r["elapsed"] for r in entries),
         "peak slots": max(r["slots"] for r in entries),

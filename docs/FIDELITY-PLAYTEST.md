@@ -195,3 +195,30 @@ combat timing only, not Windows graphical frame rate).
 
 Reproduce and compare synthetic native logs with
 `tools/compare-fidelity-runs.py BASELINE CANDIDATE`.
+
+
+## Starter-only Moonwell — natural first nine trials, controlled watchdog
+
+Source revision `3583975b8ac91e38a4c69c46751475674beb6435`; default Pilgrim,
+seed 18027, exactly one free authored Sunshard. No generated or additional
+authored prayers and no binding spend. Actual input, earned blessings,
+body gifts, shrine and secret. The fixture cleared trials 1–9 and stopped
+on its documented six-minute guardian-10 watchdog, not death or victory.
+No engine errors; exit 2 reports the watchdog. The legitimate prior Foundry
+completion is unchanged; no Cloister completion was awarded.
+
+- Wave 1: actual 11 defeats, first shrine, 34 offerings, zero observed HP
+  loss, 14 casts and 153.53 damage. Real first blessing after wave 2.
+- Guardian 5: defeated naturally in 93.30s (44s budget) with 76 casts,
+  814.55 damage, 18 defeats, crowd 30, no HP loss.
+- Guardian 10: actual boss HP still 485/500 at 120s after ordinary
+  reinforcements ceased; by 360.0167s boss HP 125/500, player 110.7/125,
+  crowd 19, 298 casts paying 4,101.60 damage largely to the surrounding
+  crowd. Peak crowd 55, 45 defeats in the attempt, 24.3 observed HP loss.
+  The result indicates low-slot auto-target dilution and lengthy clearing,
+  not a broken starter, no-op spell or lethality barrier.
+
+The starter is genuinely usable for an offline smoke and early game;
+the long low-slot guardian suggests a targeted improvement to guardian
+ordinary reinforcement budgets, distinct by realm, while leaving normal
+survival pressure, prayer strength/prices/targeting, and guardian HP intact.
