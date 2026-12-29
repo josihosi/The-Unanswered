@@ -222,3 +222,35 @@ The starter is genuinely usable for an offline smoke and early game;
 the long low-slot guardian suggests a targeted improvement to guardian
 ordinary reinforcement budgets, distinct by realm, while leaving normal
 survival pressure, prayer strength/prices/targeting, and guardian HP intact.
+
+## Starter-only Moonwell — narrower guardian pacing, matched follow-up
+
+Source `28da037ccb923f4a0c98465e527cd6480444ff20`, same Pilgrim, seed 18027,
+same controller and free authored Sunshard. Ordinary waves retain the 55 live
+cap; guardian windows use realm capacities (Moonwell 26, Foundry 32,
+Observatory 38) with single, spaced reinforcements after warning. All
+ordinary births stop on guardian overtime; limited no-reward echoes remain.
+No changes to prayer strength, automatic targeting, binding costs or guardian HP.
+
+- Guardian 5 cleared in 74.45s versus 93.30s before, 15 versus 30 peak
+  crowd; actual 1.10 incoming HP loss. Guardian 10 cleared naturally in
+  207.47s versus the prior watchdog at 360.0167s with 125/500 HP remaining.
+  Candidate guardian-10 crowd peak 26 versus 55; 171 casts, 2,322 paid
+  damage, 29 defeats, 18.38 observed HP loss, ending 106.62/120 HP.
+- The candidate cleared trials 1–14, then stopped at its documented
+  six-minute guardian-15 watchdog (not death or victory). Guardian HP
+  342/750, player 124.42/130, peak crowd 26 and six enemies at the stop;
+  71 defeats, 38 no-reward echo births, zero guardian-15 HP loss. The
+  genuine targeting improvement at wave 10 does not prove a starter-only
+  complete run. The controller took five checked blessings (15 options),
+  all three shrines and the hidden relic, 172 defeats, zero binding spend,
+  33.68 total observed HP loss and 153 offerings left. Total combat
+  1046.93s including watchdog, 680.17 wall seconds. No engine errors.
+- The actual save still records only Foundry completion. No debug skips,
+  model calls or fabricated Cloister/Observatory unlock. This is a
+  test of one authored spell and autonomous movement, not an instruction
+  to restrict a player to that spell or a claim of human balance.
+
+The starter is sufficient for a real first-run smoke and substantial early
+campaign, not a demonstrated offline full campaign. A full multi-prayer run
+is a better balance probe than further blanket nerfs to late guardians.
