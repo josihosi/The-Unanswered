@@ -6,6 +6,7 @@ const Evidence := preload("res://scripts/spells/SpellEvidence.gd")
 
 const SLOT_LIMIT := 6
 var loadout_mode := false
+var authored_enabled := false
 var selected_slot := 0
 var _slots := []
 var _generated := 0
@@ -14,8 +15,12 @@ var _companion_claimed: String = ""
 const COMPANION_PRICE:=24
 var _solo_cache := {}
 
-func enable_loadout() -> void:
+func enable_loadout(allow_authored:=false) -> void:
+	# Captured once, with the run's initial mode. A later UI toggle cannot
+	# convert a connected campaign into an authored practice run.
+	if loadout_mode:return
 	loadout_mode = true
+	authored_enabled=allow_authored
 
 func _save_slot() -> void:
 	if not loadout_mode or equipped==null or selected_slot>=_slots.size(): return
@@ -88,7 +93,7 @@ func restart_visit() -> bool:
 const Starters:=preload("res://scripts/spells/StarterPrayer.gd")
 
 func authored_remaining() -> Array:
-	if not loadout_mode or (_authored_claimed.is_empty() and has_attack()): return []
+	if not loadout_mode or not authored_enabled or (_authored_claimed.is_empty() and has_attack()): return []
 	return Starters.IDS.filter(func(id):return id not in _authored_claimed)
 
 func authored_price() -> int:
@@ -99,7 +104,7 @@ func authored_quote(id:String) -> Dictionary:
 	return C.freeze({"id":id,"price":authored_price(),"stamp":_stamp()})
 
 func companion_remaining() -> Array:
-	if not loadout_mode or not _companion_claimed.is_empty() or not has_attack(): return []
+	if not loadout_mode or not authored_enabled or not _companion_claimed.is_empty() or not has_attack(): return []
 	return Starters.COMPANIONS.duplicate()
 
 func companion_quote(id:String) -> Dictionary:
@@ -187,6 +192,7 @@ var _solo_hit := false
 func reset(id: int, seed_value: int) -> void:
 	close()
 	loadout_mode=false
+	authored_enabled=false
 	_slots.clear()
 	selected_slot=0
 	_generated=0

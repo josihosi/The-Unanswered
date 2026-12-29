@@ -275,10 +275,10 @@ func _refresh() -> void:
 	status.visible = status.text!="" and (not _campaign() or not settled)
 	connect_btn.text = Ui.sentence("disconnect" if details.enabled else "connect")
 	if mock: connect_btn.text = Ui.lang("Disconnect","Отключить") if details.enabled else Ui.lang("Begin chat","Начать диалог")
-	connect_btn.visible = details.configured and not settled
+	connect_btn.visible = details.configured and not settled and session.provider_access_allowed()
 	connect_btn.disabled = not connect_btn.visible or waiting()
 	Ui.decor(connect_btn,"quiet" if details.enabled else "gold",15)
-	_disclosure.visible = details.configured and not details.enabled and not mock and not settled
+	_disclosure.visible = details.configured and not details.enabled and not mock and not settled and session.provider_access_allowed()
 	_menu.visible = can_edit and (details.enabled or session.book.equipped!=null or session.selected>=0 or session.mode in ["continue","reply"])
 	if not _menu.visible: action_row.hide()
 	modes.reshape.visible = session.book.equipped!=null
@@ -316,6 +316,10 @@ func _refresh() -> void:
 		editor.set_caret_column(editor.text.length())
 	_redraw_audience()
 	_type()
+
+func _return_to_realms()->void:
+	var main=get_tree().current_scene
+	if is_instance_valid(main) and main.has_method("request_exit"):main.request_exit("realms")
 
 func _bubble(player: bool, content: String) -> void:
 	var line := MarginContainer.new()
@@ -499,8 +503,12 @@ func _campaign_audience() -> void:
 			if book.needs_replacement():
 				if available.is_empty(): Ui.label(audience,Ui.lang("Utility companion needs an open slot.","Спутнику поддержки нужна свободная ячейка."),15,Ui.MUTED,true)
 			else: _companion_choices(companions)
-		if not session.provider.capabilities().configured:
-			Ui.label(audience,Ui.lang("Authored prayers work offline. Custom prayers require a configured provider.","Готовые молитвы работают без сети. Для своих молитв нужен провайдер."),15,Ui.MUTED,true)
+		if not session.provider.capabilities().configured or not session.provider_access_allowed():
+			if GameManager.is_offline_practice():
+				Ui.label(audience,Ui.lang("Offline practice · curated prayers","Учебный режим · готовые молитвы"),15,Ui.MUTED,true)
+			elif not book.has_attack():
+				Ui.label(audience,Ui.lang("Vesper is unavailable. Connect a configured provider, or return to choose Offline Practice.","Веспер недоступен. Подключи провайдера или вернись в учебный режим."),16,Ui.MUTED,true)
+				Ui.button(audience,"ReturnToRealms",Ui.lang("Return to realms","К мирам"),_return_to_realms,"quiet",16)
 		if session.provider.enabled and _messages.is_empty():
 			Ui.label(audience,Ui.lang("What would you ask of Luna?","О чём ты попросишь Луну?"),18,Ui.PALE,true)
 		# In this state the current target name and slot row are enough;

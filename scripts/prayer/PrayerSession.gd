@@ -104,6 +104,15 @@ func _ready() -> void:
 	if provider == null: configure(Luna.new())
 	set_process(false)
 
+func provider_access_allowed() -> bool:
+	if provider==null:return false
+	if book==null or not book.loadout_mode:return true
+	# No real provider requests from authored practice. An explicitly
+	# flagged deterministic test transport remains available to native
+	# proof fixtures, never to the ordinary campaign UI.
+	if provider.capabilities().get("test_double",false):return GameManager.explicit_fidelity_test()
+	return not book.authored_enabled
+
 func configure(next: Adapter) -> void:
 	if provider != null:
 		if phase in WAIT: cancel()
@@ -111,6 +120,7 @@ func configure(next: Adapter) -> void:
 		provider.cancel({})
 		provider.queue_free()
 	provider = next
+	if not provider_access_allowed() and provider.enabled:provider.set_enabled(false)
 	if _resume.get("delivery",false):
 		# A different transport cannot issue an earlier provider's draft.
 		_new_intent()
@@ -124,6 +134,7 @@ func configure(next: Adapter) -> void:
 	changed.emit()
 
 func enable(value: bool) -> void:
+	if value and not provider_access_allowed():return
 	if provider.enabled==value: return
 	if phase in WAIT: cancel()
 	provider.set_enabled(value)
@@ -133,6 +144,7 @@ func enable(value: bool) -> void:
 func enter(authority: Book, wave: int, language: String) -> void:
 	if phase!="closed": close()
 	book = authority
+	if not provider_access_allowed() and provider.enabled:provider.set_enabled(false)
 	_run = book.run
 	_visit = book.visit
 	_next_wave = wave
@@ -412,7 +424,7 @@ func retry_delivery() -> bool:
 	return _begin("",true)
 
 func _begin(raw: String, delivery: bool) -> bool:
-	if not _current() or phase in WAIT or book.settled: return false
+	if not _current() or phase in WAIT or book.settled or not provider_access_allowed(): return false
 	var text := clean(raw)
 	if not delivery and (text=="" or text.length()>limit() or raw.length()>4096):
 		notice = "LENGTH"
@@ -621,6 +633,9 @@ func _campaign_party() -> Dictionary:
 func _next() -> void:
 	_dispatch_queued = false
 	if not _current() or phase!="composing" or not _ticket.is_empty(): return
+	if not provider_access_allowed():
+		_fail("CANCELLED")
+		return
 	if Time.get_ticks_msec()>=_turn_deadline:
 		_fail("TIMEOUT")
 		return

@@ -30,7 +30,7 @@ const SHAKE_MAX   := 14.0
 func _ready() -> void:
 	var args := OS.get_cmdline_args()
 	var user_args := OS.get_cmdline_user_args()
-	GameManager.fidelity_mode = "--fidelity-test" in user_args or ("--legacy" not in user_args and not Array(args).any(func(a):return "res://tests/" in String(a)))
+	GameManager.fidelity_mode = "--fidelity-test" in user_args or "--offline-test" in user_args or ("--legacy" not in user_args and not Array(args).any(func(a):return "res://tests/" in String(a)))
 	get_tree().auto_accept_quit=not GameManager.fidelity_mode
 	if GameManager.fidelity_mode:
 		GameManager.validate_campaign_selection()

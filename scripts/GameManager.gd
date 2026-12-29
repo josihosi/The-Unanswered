@@ -165,6 +165,8 @@ const PILGRIMS := [
 	{"id":"starbound","name":"Starbound","desc":"Riches and evasion, little vitality.","tint":Color.WHITE,"mods":{"materials_pct":0.35,"dodge":0.10,"max_hp":-30,"speed":-10.0},"requires":"observatory"}
 ]
 var fidelity_mode := false
+var selected_offline_practice:=false
+var run_offline_practice:=false
 const CAMPAIGN_REALMS := ["cloister","foundry","observatory"]
 const CAMPAIGN_PROGRESS_PATH := "user://campaign-progress-v1.cfg"
 const Chronicle:=preload("res://scripts/campaign/PilgrimChronicle.gd")
@@ -205,6 +207,17 @@ func character_unlocked(id:String) -> bool:
 	var ch:=get_character_def(id)
 	if ch.is_empty(): return false
 	return not fidelity_mode or not ch.has("requires") or ch.requires in completed_maps
+
+func explicit_fidelity_test() -> bool:
+	return "--fidelity-test" in OS.get_cmdline_user_args()
+
+func select_offline_practice(value:bool) -> bool:
+	if not fidelity_mode or game_state!="title":return false
+	selected_offline_practice=value
+	return true
+
+func is_offline_practice() -> bool:
+	return fidelity_mode and run_offline_practice
 
 func select_campaign_map(id:String) -> bool:
 	if not fidelity_mode or game_state!="title" or not map_unlocked(id): return false
@@ -456,6 +469,9 @@ func _clear_wave() -> void:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# Explicit command-line practice/test launch only. A missing provider
+	# or a disconnected credential never changes normal campaign mode.
+	selected_offline_practice="--offline-test" in OS.get_cmdline_user_args() or explicit_fidelity_test()
 	load_campaign_progress()
 
 func begin_fight() -> void:
@@ -496,6 +512,9 @@ func leave_fight(state: String) -> void:
 func close_visit() -> bool:
 	if not visit_open or game_state != "shop":
 		return false
+	# Normal connected campaign cannot progress around the UI check.
+	# Controlled offline authority fixtures may close a test visit.
+	if fidelity_mode and not run_offline_practice and (not book.has_attack() or book.pending()>0):return false
 	visit_open = false
 	book.close()
 	return true
@@ -506,7 +525,10 @@ func reset() -> void:
 		run_map=selected_map
 		run_difficulty=selected_difficulty
 		run_pilgrim=selected_character
-	else: run_difficulty="normal"
+		run_offline_practice=selected_offline_practice
+	else:
+		run_difficulty="normal"
+		run_offline_practice=false
 	_terminal_chronicle_receipt.clear()
 	last_chronicle_marks.clear()
 	last_chronicle_save_failed=false
@@ -519,7 +541,7 @@ func reset() -> void:
 	run_seed = randi()
 	visit_id = 0
 	book.reset(run_id, run_seed)
-	if fidelity_mode: book.enable_loadout()
+	if fidelity_mode: book.enable_loadout(run_offline_practice)
 	wave_id += 1
 	visit_open = false
 	enemies.clear()

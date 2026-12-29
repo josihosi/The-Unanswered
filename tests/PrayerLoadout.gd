@@ -16,13 +16,13 @@ func _initialize()->void:
 		return
 	var book:=Book.new()
 	book.reset(1,123)
-	book.enable_loadout()
+	book.enable_loadout(true)
 	book.enter(1)
 	check(book.take_starter() and book.has_attack(),"free authored starter binding")
 	check(book.binding_price()==0 and book.restart_visit(),"authored starter does not charge first generated prayer")
 	var other:=Book.new()
 	other.reset(2,123)
-	other.enable_loadout()
+	other.enable_loadout(true)
 	other.enter(1)
 	var stats:={"materials":500,"armor":0,"max_hp":100,"hp":100,"speed":120,"attack_speed_pct":0.0}
 	var balance:=Balance.new()
@@ -83,7 +83,7 @@ func _initialize()->void:
 	check(reactive.has("spell"),"reactive-only prayer compiles")
 	var utility_only:=Book.new()
 	utility_only.reset(3,123)
-	utility_only.enable_loadout()
+	utility_only.enable_loadout(true)
 	utility_only.enter(1)
 	stats.materials=1000
 	var reactive_report:=balance.evaluate(reactive.spell)

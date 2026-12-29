@@ -45,7 +45,7 @@ func _run()->void:
 		"time":"60 ticks/s. Automatic or triggered casts share a cooldown."},"legacy wire arena dictionary retained exactly")
 	var campaign:=Book.new()
 	campaign.reset(2,18027)
-	campaign.enable_loadout()
+	campaign.enable_loadout(true)
 	campaign.enter(1)
 	var empty:=await capture(campaign)
 	var state:Dictionary=empty.get("campaign_loadout",{})

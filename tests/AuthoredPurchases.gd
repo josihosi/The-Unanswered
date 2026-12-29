@@ -82,7 +82,7 @@ func _run()->void:
 	# still use their own price, exact proof and explicit replacement.
 	var arena:=Book.new()
 	arena.reset(90,123)
-	arena.enable_loadout()
+	arena.enable_loadout(true)
 	arena.enter(1)
 	check(arena.take_starter(),"fresh local book allows first free starter")
 	var stats:={"materials":9999}
@@ -100,7 +100,7 @@ func _run()->void:
 	check(arena.bind_slot(replace.id,9,true,stats,true) and arena.all_spells().size()==6,"confirmed ordinary replacement works")
 	check(arena.restart_visit() and "sunshard" not in arena.authored_remaining(),"replaced authored prayer remains claimed for this run")
 	arena.reset(91,124)
-	arena.enable_loadout()
+	arena.enable_loadout(true)
 	arena.enter(1)
 	check(arena.authored_price()==0 and arena.authored_remaining().size()==3 and arena.take_starter(),"fresh run restores all choices")
 	arena.reset(92,125)

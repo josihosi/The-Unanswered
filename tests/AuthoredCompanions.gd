@@ -91,7 +91,7 @@ func _run()->void:
 		await get_tree().process_frame
 	var fresh:=Book.new()
 	fresh.reset(1,123)
-	fresh.enable_loadout()
+	fresh.enable_loadout(true)
 	fresh.enter(1)
 	var stats:Dictionary={"materials":9999}
 	var spell=Starter.compile("sunshard").spell
@@ -102,7 +102,7 @@ func _run()->void:
 		fresh.restart_visit()
 	check(fresh.all_spells().size()==6 and fresh.companion_quote("rain_bead").is_empty(),"full arsenal blocks utility appends")
 	fresh.reset(2,124)
-	fresh.enable_loadout()
+	fresh.enable_loadout(true)
 	fresh.enter(1)
 	var receipt:=fresh.issue(spell,1,proof)
 	check(fresh.bind_slot(receipt.id,1,false,stats) and fresh.restart_visit() and fresh.companion_remaining().size()==2,"fresh run and generated attack unlock utility choices")
