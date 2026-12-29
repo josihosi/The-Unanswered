@@ -48,6 +48,10 @@ var starter_only := false
 var starter_id := "sunshard"
 var gift_style := "none"
 var prioritize_gift:=false
+var daring_policy:=false
+var daring_last_state:="available"
+var daring_start_hp:=0.0
+var daring_start_wallet:=0
 var through_trial := 20
 var offline_additions:=false
 var companion_id:=""
@@ -131,6 +135,7 @@ func _run() -> void:
 	starter_id=_arg("starter",starter_id)
 	gift_style=_arg("gifts",gift_style)
 	prioritize_gift="--prioritize-gift" in OS.get_cmdline_user_args()
+	daring_policy="--daring-vigil" in OS.get_cmdline_user_args()
 	offline_additions="--offline-additions" in OS.get_cmdline_user_args()
 	companion_id=_arg("companion",companion_id)
 	companion_first="--companion-first" in OS.get_cmdline_user_args()
@@ -186,7 +191,7 @@ func _run() -> void:
 	if GameManager.run_difficulty!=difficulty:
 		await _finish("fixture_error_difficulty_not_committed",1)
 		return
-	_emit("begin",{"native_seed":GameManager.run_seed,"layout":main.director.map.get("layout_id","canonical"),"provider":"disabled offline","starter_only":starter_only,"starter":starter_id,"gift_policy":gift_style,"prioritize_gift":prioritize_gift,"offline_additions":offline_additions,"companion":companion_id,"companion_first":companion_first,"attack_limit":attack_limit,"through_trial":through_trial,"max_hp":GameManager.player_stats.max_hp})
+	_emit("begin",{"native_seed":GameManager.run_seed,"layout":main.director.map.get("layout_id","canonical"),"provider":"disabled offline","starter_only":starter_only,"starter":starter_id,"gift_policy":gift_style,"prioritize_gift":prioritize_gift,"daring_policy":daring_policy,"offline_additions":offline_additions,"companion":companion_id,"companion_first":companion_first,"attack_limit":attack_limit,"through_trial":through_trial,"max_hp":GameManager.player_stats.max_hp})
 	while true:
 		await get_tree().physics_frame
 		controller_ticks+=1
@@ -458,6 +463,10 @@ func _observe_wave() -> void:
 	if d.secret_claimed and not last_secret:
 		_emit("secret_claimed",{"wave":GameManager.wave,"hp":stats.hp,"wallet":stats.materials})
 		last_secret=true
+	if d.daring.state!=daring_last_state:
+		daring_last_state=d.daring.state
+		if daring_last_state in ["completed","failed"]:
+			_emit("daring_result",{"wave":GameManager.wave,"state":daring_last_state,"reason":d.daring.reason,"sweeps_safe":d.daring.sweeps_safe,"ticks":d.daring.elapsed(GameManager.active_tick),"hp_start":daring_start_hp,"hp_now":stats.hp,"wallet_start":daring_start_wallet,"wallet_now":stats.materials,"earned":GameManager.campaign_vigil_completed})
 	var magic=main.wave_manager.magic
 	if magic!=null:
 		if magic.resonance!=null:resonance_sample=magic.resonance.stats.duplicate()
@@ -501,6 +510,8 @@ func _end_wave(state:String) -> void:
 	wave_record["slot_blocked_sampled_before_stop"]=slot_blocked.duplicate()
 	wave_record["resonance_sampled_before_stop"]=resonance_sample.duplicate()
 	wave_record["run_discoveries"]=GameManager.resonance_counts.duplicate()
+	wave_record["daring_state"]=main.director.daring.state
+	wave_record["daring_earned"]=GameManager.campaign_vigil_completed
 	wave_record["owned_gifts"]=GameManager.campaign_gifts_owned.duplicate()
 	wave_record["shrines_end"]=main.director.captured.size()
 	wave_record["secret_end"]=main.director.secret_claimed
@@ -563,6 +574,8 @@ func _fight_move() -> void:
 	var stats:Dictionary=GameManager.player_stats
 	var p:Vector2=main.player.global_position
 	var danger:=_danger(p)
+	if daring_policy and map_id=="cloister" and GameManager.wave%5==3 and d.daring.state in ["available","active"]:
+		if _daring_move(d,p,danger):return
 	var target:Vector2=d.CENTER+Vector2(350,0).rotated(float(main.wave_manager.age)/120.0)
 	var goal: String="patrol"
 	if d.secret_revealed and not d.secret_claimed:
@@ -624,10 +637,42 @@ func _fight_move() -> void:
 	var avoid_weight:=2.8 if stats.hp<stats.max_hp*0.5 else 1.8
 	_move(to_target+danger.limit_length(1.5)*avoid_weight+edge)
 
+func _daring_move(d,p:Vector2,danger:Vector2)->bool:
+	# A deliberately visible optional route, not a planted success. The
+	# controller approaches a real moonwell and uses actual E dispatch only
+	# during a genuine scheduled surge warning. Combat/foes remain untouched.
+	if d.daring.state=="available":
+		var nearest:=-1
+		var gap:=INF
+		for i in d.map.shrines.size():
+			if not d.shrine_available(i) and i not in d.captured:continue
+			var distance:float=p.distance_to(d.CENTER+d.map.shrines[i])
+			if distance<gap:gap=distance;nearest=i
+		if nearest<0:return false
+		if d._vigil_site()>=0 and d.interact() and d.daring.state=="active":
+			daring_start_hp=GameManager.player_stats.hp
+			daring_start_wallet=GameManager.player_stats.materials
+			_emit("daring_armed",{"wave":GameManager.wave,"age":main.wave_manager.age,"shrine":d.daring.shrine_index,"hp":daring_start_hp,"wallet":daring_start_wallet,"source":"actual world interaction and real warning"})
+		else:
+			var site:Vector2=d.CENTER+d.map.shrines[nearest]
+			var direction:Vector2=p.direction_to(site) if gap>18 else Vector2.ZERO
+			_move(direction+danger.limit_length(1.0)*0.45)
+			return true
+	if d.daring.state=="active":
+		var side:int=d.daring.safe_side(GameManager.active_tick)
+		var site:Vector2=d.daring.site
+		var target:Vector2=site+Vector2(float(side)*36.0,0)
+		var correction:Vector2=p.direction_to(target) if p.distance_to(target)>10.0 else Vector2.ZERO
+		# Prioritize staying in the opt-in circle, so incoming foes can make
+		# the choice costly; still move away from real adjacent threats.
+		_move(correction+danger.limit_length(0.7)*0.50)
+		return true
+	return false
+
 func _finish(outcome:String, code:int) -> void:
 	_stop_movement()
 	var stats:Dictionary=GameManager.player_stats
-	_emit("result",{"outcome":outcome,"wave_reached":GameManager.wave,"kills":stats.get("total_kills",0),"hp":stats.get("hp",0),"currency":stats.get("materials",0),"peak_slots":peak_slots,"binding_spend":binding_spend,"authored_spend":authored_spend,"companion_spend":companion_spend,"companion":companion_id,"run_discoveries":GameManager.resonance_counts.duplicate(),"body_spend":body_spend,"starter_only":starter_only,"starter":starter_id,"gift_policy":gift_style,"prioritize_gift":prioritize_gift,"gift_spend":gift_spend,"owned_gifts":GameManager.campaign_gifts_owned.duplicate(),"max_hp":stats.get("max_hp",0),"blessings_picked":total_choices,"choice_options_seen":total_options,"altar_count":altar_count,"valve_count":valve_count,"shrines":last_capture,"secret_claimed":last_secret,"wall_seconds":float(Time.get_ticks_msec()-started)/1000.0})
+	_emit("result",{"outcome":outcome,"wave_reached":GameManager.wave,"kills":stats.get("total_kills",0),"hp":stats.get("hp",0),"currency":stats.get("materials",0),"peak_slots":peak_slots,"binding_spend":binding_spend,"authored_spend":authored_spend,"companion_spend":companion_spend,"companion":companion_id,"run_discoveries":GameManager.resonance_counts.duplicate(),"daring_earned":GameManager.campaign_vigil_completed,"daring_state":main.director.daring.state if is_instance_valid(main) and is_instance_valid(main.director) else "none","body_spend":body_spend,"starter_only":starter_only,"starter":starter_id,"gift_policy":gift_style,"prioritize_gift":prioritize_gift,"gift_spend":gift_spend,"owned_gifts":GameManager.campaign_gifts_owned.duplicate(),"max_hp":stats.get("max_hp",0),"blessings_picked":total_choices,"choice_options_seen":total_options,"altar_count":altar_count,"valve_count":valve_count,"shrines":last_capture,"secret_claimed":last_secret,"wall_seconds":float(Time.get_ticks_msec()-started)/1000.0})
 	if is_instance_valid(main):
 		main.queue_free()
 		await get_tree().process_frame

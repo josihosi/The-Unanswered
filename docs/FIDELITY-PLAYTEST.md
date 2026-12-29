@@ -465,3 +465,42 @@ two shrines, revealed and claimed a real relic, and ended checkpoint6 at
 trial6 moved original drops, physically collected through native claim;
 combined measured transport was 2506.88px. No injected trigger, model request,
 extra damage event or extra drop birth. Actual human fun remains unmeasured.
+
+## Seeded route and optional Daring Vigil
+
+Revision `856a07eb1e45fb9edecf0835a808246584771de3`. Nine authored layouts
+passed 796 native geometry/seed checks (minimum anchor separation187.42px,
+Foundry shrine full clearance100px) and 242 controlled native map-integration
+checks through real altar input, ordinary shrine rewards and the actual realm
+secret conditions. This establishes reachable/distinct geometry and matching
+world/minimap authority, not a rendered or human playtest.
+
+The optional Cloister challenge passed 39 pure and 46 native boundary/physical
+checks: no opt-in leaves the regular well untouched, actual native warning,
+movement and two sweeps, exact 360 ticks, ordinary damage on unsafe overlap,
+no reward on leave/stale/transition, +6 XP once with no extra wallet, and a
+real completed mark survives ordinary damage-driven terminal loss/reload
+without a clear or Hard unlock. Both 100% and 150% HUD hint layouts passed.
+
+Matched natural control vs optional route: Cloister variant1, Warden, seed
+18027 (native seed2782374333) with the same two authored slots and purchases.
+First two trials had the same kills, HP, offerings and paid effects. Both
+naturally completed the actual trial3 megawave with eight warned arrivals.
+The optional controller used actual E-equivalent world interaction at tick306
+and real moving input, stayed inside the existing well with both sweeps safe,
+and completed exactly360 ticks with no frozen foes or injected rewards.
+
+| Outcome at completed trial3 | Normal route | Optional route |
+| --- | ---: | ---: |
+| Defeats through trial3 | 29 | 28 |
+| Offerings | 50 | 47 |
+| Remaining XP into level3 | 11 | 14 |
+| Final HP / maximum HP | 138/140 | 140/140 |
+| Optional objective earned | no | yes |
+
+The chosen route trades one defeat and three offerings for a real optional
+objective and three net XP in this matched scripted trajectory. It did not
+increase damage taken in this sample; this is not evidence that the route is
+universally dangerous or that the challenge is well balanced for a human.
+Native failed controls verify real harm and forgone bonus when unsafe or
+leaving; human play and harder-route evidence remain next checks.
