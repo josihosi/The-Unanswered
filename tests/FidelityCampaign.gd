@@ -91,6 +91,10 @@ func _run()->void:
 	var saved_mats:int=GameManager.player_stats["materials"]
 	await key(KEY_E)
 	check(GameManager.player_stats["materials"]==saved_mats,"secret single payout")
+	# Earn a real level credit through the production XP API, so the next
+	# altar must expose the actual three-choice blessing flow automatically.
+	GameManager.add_xp(GameManager.player_stats["xp_next"])
+	check(GameManager.book.pending()>0,"level-up grants actual upgrade credit")
 	# Let the existing native wave clock resolve naturally, keeping the player moving.
 	for i in 1800:
 		if GameManager.game_state!="fight":break
@@ -106,6 +110,21 @@ func _run()->void:
 		main.player.global_position=director.CENTER+director.altar
 		await key(KEY_E)
 		check(GameManager.game_state=="shop","next altar opens only by spatial interact")
+		for i in 2000:
+			if main.shop.prayer.session.phase=="choosing": break
+			await get_tree().process_frame
+			OS.delay_msec(2)
+		check(main.shop.prayer.session.phase=="choosing","earned blessing opens automatically")
+		var n:int=GameManager.book.pending()
+		var buttons:Array=[]
+		for i in 3:
+			var option=main.shop.find_child("Choose"+str(i),true,false)
+			if option!=null: buttons.append(option)
+		check(buttons.size()==3 and GameManager.book.choices.size()==3,"native UI shows three distinct checked blessing options")
+		if buttons.size()==3:
+			buttons[0].pressed.emit()
+			await get_tree().process_frame
+			check(GameManager.book.pending()==n-1,"one actual UI blessing consumes one credit")
 	# Isolated manager fixture: completion persists and locks are real.
 	GameManager.selected_map="cloister"
 	GameManager.complete_map()

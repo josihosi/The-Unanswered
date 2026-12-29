@@ -18,6 +18,7 @@ var condition: Label
 var cooldown: Label
 var meter: ProgressBar
 var reserve: Label
+var _last_prayer_slot := -1
 
 func _ready() -> void:
 	ribbon = PanelContainer.new()
@@ -95,6 +96,7 @@ func localize() -> void:
 	Ui.typeface(cooldown,15,Ui.MINT)
 
 func begin_wave() -> void:
+	_last_prayer_slot=-1
 	var equipped = GameManager.book.equipped
 	emblem.visible = equipped!=null
 	cooldown.visible = equipped!=null
@@ -152,9 +154,16 @@ func update_hud(time_left: float) -> void:
 			var left:int=maxi(0,r.ready_at-r.tick)
 			labels.append("%s%d: %s"%[["","▶"][int(i==magic.selected)],i+1,Ui.word("ready") if left==0 else Ui.seconds(left)])
 		condition.text="  ".join(labels)
-		magic=magic.runtimes[magic.selected]
-		emblem.texture=Art.atlas(magic.spell.art[0]).idle[0].texture
-		meter.max_value=magic.spell.cooldown
+		var selected: int=magic.selected
+		magic=magic.runtimes[selected]
+		if _last_prayer_slot!=selected:
+			_last_prayer_slot=selected
+			emblem.texture=Art.atlas(magic.spell.art[0]).idle[0].texture
+			meter.max_value=magic.spell.cooldown
+			emblem.show()
+			meter.show()
+			cooldown.show()
+			corner.show()
 	if magic.stopped:
 		condition.text = Ui.word("fault")
 		cooldown.hide()
