@@ -82,9 +82,9 @@ func restart_visit() -> bool:
 	_offers.clear()
 	return true
 
-func take_starter() -> bool:
+func take_starter(id:="sunshard") -> bool:
 	if not loadout_mode or not open or settled or has_attack() or needs_replacement(): return false
-	var result:=preload("res://scripts/spells/StarterPrayer.gd").compile()
+	var result:=preload("res://scripts/spells/StarterPrayer.gd").admitted(id)
 	if not result.has("spell"): return false
 	_save_slot()
 	selected_slot=_slots.size()

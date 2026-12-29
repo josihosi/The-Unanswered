@@ -439,10 +439,15 @@ func _campaign_audience() -> void:
 		wallet.name="PrayerPrice"
 		if session.can_select_loadout(): _slot_target(spells,false)
 		if not book.has_attack():
-			var starter:=Ui.button(audience,"AuthoredSunshard",Ui.lang("Bind Sunshard · free authored starter","Связать Солнечный осколок · бесплатно"),session.authored_starter,"gold",17)
+			# Every listed prayer is a hand-authored, native proven attack.
+			# The choice is explicit; none replaces a user prayer.
+			Ui.label(audience,Ui.lang("Choose a free authored starter","Выбери бесплатную готовую молитву"),16,Ui.GOLD,true)
+			var starter:=Ui.button(audience,"AuthoredSunshard",Ui.lang("Sunshard · Automatic ranged shot","Солнечный осколок · Автоматический выстрел"),session.authored_starter.bind("sunshard"),"gold",16)
 			_focus_fallback=starter
+			Ui.button(audience,"AuthoredMoonring",Ui.lang("Moonring · Automatic close-area burst","Лунное кольцо · Автоматическая волна"),session.authored_starter.bind("moonring"),"normal",16)
+			Ui.button(audience,"AuthoredThornWisp",Ui.lang("Thorn Wisp · %s: pursuing familiar","Терновый дух · %s: преследующий спутник")%Ui.action("cast_spell"),session.authored_starter.bind("thorn_wisp"),"normal",16)
 			if not session.provider.capabilities().configured:
-				Ui.label(audience,Ui.lang("Sunshard works offline. Custom prayers require a configured provider.","Солнечный осколок работает без сети. Для своих молитв нужен провайдер."),15,Ui.MUTED,true)
+				Ui.label(audience,Ui.lang("All three work offline. Custom prayers require a configured provider.","Все три работают без сети. Для своих молитв нужен провайдер."),15,Ui.MUTED,true)
 		elif not session.provider.capabilities().configured:
 			Ui.label(audience,Ui.lang("Custom prayers require a configured provider.","Для своих молитв нужен провайдер."),15,Ui.MUTED,true)
 		if session.provider.enabled and _messages.is_empty():

@@ -21,9 +21,11 @@ enemies, and ordinary reinforcements stop when a guardian enters overtime.
    **Choose pilgrim**. Choose **Pilgrim** (or Warden for extra health), then
    select **Begin vigil**.
 2. Walk to the marked golden altar and press **E** nearby. You begin without
-   ordinary weapons. Bind **Sunshard**, the free, clearly labeled authored
-   starter, to play without an API key. Alternatively a configured provider
-   can create your first generated prayer. The game requires at least one
+   ordinary weapons. Choose one free, clearly labeled authored starter:
+   **Sunshard** (automatic ranged projectile), **Moonring** (automatic close-area
+   burst) or **Thorn Wisp** (manually invoked pursuing familiar). Alternatively a
+   configured provider can create your first generated prayer, still free.
+   The game requires at least one
    independently damaging prayer before entering a trial.
 3. Continue the vigil. Automatic prayers cast when their conditions are met;
    select slots with **1–6** and press **Q** for a manual invocation. The HUD keeps all six cooldowns visible alongside the selected prayer’s actual trigger. Move,
@@ -36,7 +38,7 @@ enemies, and ordinary reinforcements stop when a guardian enters overtime.
    golden altar and press **E** again.
    Bargain for new prayers, improve your pilgrim and continue.
 
-The authored starter is real compiled game content, not a model response.
+The authored starters are real compiled, practice-verified game content, not model responses.
 Creating other prayers from your own words requires a configured provider.
 Six slots run independently. The first generated prayer is free; later
 bindings cost 24, 42, 60 and progressively more crystals. When the slots are
@@ -302,12 +304,12 @@ the change and press **Send**. Use **Earlier** and **Latest** to compare.
 Choose **Accept spell** to equip one. Use **Options** to begin a new prayer,
 reshape an equipped spell or go offline. Replacing a spell needs a second
 confirmation and removes its spell-specific upgrades.
-A run has six independently executing prayer slots. A new run starts empty; bind the free authored Sunshard or create a prayer at the first altar. Watch the trigger and cooldown
+A run has six independently executing prayer slots. A new run starts empty; choose a free authored starter or create a prayer at the first altar. Watch the trigger and cooldown
 in the arena. Some casts are automatic or require taking a hit.
 
 ## Connection and privacy
 
-Offline play includes all three realms subject to normal unlocks, twenty waves, purchases, the free authored Sunshard and checked free upgrades. A bound prayer
+Offline play includes all three realms subject to normal unlocks, twenty waves, purchases, three alternative free authored starters and checked free upgrades. A bound prayer
 keeps working for the rest of the run if the connection drops. Making a new one or
 reshaping it needs OpenAI GPT-6 Luna. The game contains no key, model weights,
 recorded answers or offline text generator.

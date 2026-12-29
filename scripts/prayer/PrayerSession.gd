@@ -1466,8 +1466,8 @@ func another_prayer() -> bool:
 	enter(authority,wave,lang)
 	return true
 
-func authored_starter() -> bool:
-	if not _current() or phase in WAIT or not book.take_starter(): return false
+func authored_starter(id:="sunshard") -> bool:
+	if not _current() or phase in WAIT or not book.take_starter(id): return false
 	_upgrades()
 	return true
 

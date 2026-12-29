@@ -148,6 +148,14 @@ func _altar() -> void:
 	_usable(main.shop.continue_btn,viewport,"pinned continue")
 	_check(main.shop.continue_btn.disabled,"continue requires first attack")
 	_usable(starter,_rect(prayer),"starter fits horizontal prayer panel",false)
+	for name in ["AuthoredMoonring","AuthoredThornWisp"]:
+		var alternative:Button=prayer.find_child(name,true,false)
+		_usable(alternative,_rect(prayer),"distinct authored starter fits prayer panel "+name,false)
+		if is_instance_valid(alternative):
+			alternative.grab_focus()
+			await _frames(6)
+			_check(get_viewport().gui_get_focus_owner()==alternative and _contains(_rect(alternative),_rect(prayer)),"distinct authored starter scrolls into actual keyboard focus "+name)
+			if name=="AuthoredThornWisp":_check(Ui.action("cast_spell") in alternative.text,"manual starter uses actual mapped key")
 	if is_instance_valid(starter):
 		starter.grab_focus()
 		await _frames(6)
