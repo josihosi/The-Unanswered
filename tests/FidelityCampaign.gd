@@ -27,11 +27,24 @@ func _ready()->void:
 func _run()->void:
 	GameManager.completed_maps=[]
 	main=load("res://scenes/Main.tscn").instantiate()
-	add_child(main)
+	get_tree().root.add_child(main)
+	get_tree().current_scene=main
 	await get_tree().process_frame
 	check(GameManager.fidelity_mode,"normal campaign mode")
 	check(main.title_screen.visible,"title is shown")
 	check(GameManager.map_unlocked("cloister") and GameManager.map_unlocked("foundry") and not GameManager.map_unlocked("observatory"),"two open arenas and locked observatory")
+	var easy:Button=main.title_screen.find_child("MapCard_cloister",true,false)
+	var hard:Button=main.title_screen.find_child("MapCard_foundry",true,false)
+	var locked:Button=main.title_screen.find_child("MapCard_observatory",true,false)
+	var role:Button=main.title_screen.find_child("CharCard_warden",true,false)
+	check(easy!=null and hard!=null and locked!=null and locked.disabled,"native menu exposes two active maps and locked third")
+	if easy!=null and hard!=null:
+		hard.pressed.emit()
+		check(GameManager.selected_map=="foundry","map card selects unique arena")
+		easy.pressed.emit()
+	if role!=null:
+		role.pressed.emit()
+		check(GameManager.selected_character=="warden","native custom pilgrim menu role selection")
 	main.title_screen.get_node("Panel/VBox/StartBtn").pressed.emit()
 	await ticks(3)
 	check(GameManager.game_state=="interlude" and GameManager.wave==0,"start enters peaceful first altar")
@@ -43,7 +56,7 @@ func _run()->void:
 	await key(KEY_E)
 	check(GameManager.game_state=="interlude","E outside altar does not summon shop")
 	Input.action_press("move_up")
-	await ticks(45)
+	await ticks(51)
 	Input.action_release("move_up")
 	check(main.player.global_position.distance_to(initial)>100,"actual player moves toward altar")
 	await key(KEY_E)
@@ -128,5 +141,9 @@ func _run()->void:
 	check(first!=director.beacon,"observatory active beacon rotates")
 	finish()
 func finish()->void:
+	if is_instance_valid(main):
+		main.queue_free()
+		await get_tree().process_frame
+		await get_tree().process_frame
 	print("RESULT campaign checks=",checks," failures=",failures)
 	get_tree().quit(0 if failures==0 else 1)

@@ -124,6 +124,14 @@ func update_hud(time_left: float) -> void:
 	mats_label.text = Ui.word("wallet") % int(s.materials)
 	wave_label.text = Ui.word("wave") % GameManager.wave
 	timer_label.text = "%02d:%02d" % [floori(ceili(time_left)/60.0),ceili(time_left)%60]
+	if GameManager.fidelity_mode and GameManager.game_state=="interlude":
+		wave_label.text="Before the vigil" if GameManager.wave==0 else "Trial %02d cleared"%GameManager.wave
+		timer_label.text="ALTAR"
+		reserve.hide()
+		corner.hide()
+		return
+	if GameManager.fidelity_mode:
+		wave_label.text="%02d / 20 · %s"%[GameManager.wave,GameManager.Campaign.phase(GameManager.wave)]
 	if waves.overtime:
 		wave_label.text = Ui.lang("Defeat the boss","Победи босса")
 		timer_label.text = Ui.lang("Boss","Босс")
@@ -145,6 +153,8 @@ func update_hud(time_left: float) -> void:
 			labels.append("%s%d: %s"%[["","▶"][int(i==magic.selected)],i+1,Ui.word("ready") if left==0 else Ui.seconds(left)])
 		condition.text="  ".join(labels)
 		magic=magic.runtimes[magic.selected]
+		emblem.texture=Art.atlas(magic.spell.art[0]).idle[0].texture
+		meter.max_value=magic.spell.cooldown
 	if magic.stopped:
 		condition.text = Ui.word("fault")
 		cooldown.hide()

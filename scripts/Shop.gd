@@ -58,7 +58,7 @@ func _ready() -> void:
 	_build_portrait()
 	sections = [weapon_section,body_section,item_section,prayer]
 	for s in sections:
-		s.follow_focus = true
+		s.follow_focus = s!=prayer
 		s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		s.hide()
 	var row := $Panel/VBox/Footer
@@ -155,7 +155,8 @@ func open_shop() -> void:
 	pool.shuffle()
 	_item_pool.assign(pool.slice(0,4))
 	_sold.clear()
-	_weapon_offers = [] if GameManager.book.loadout_mode else GameManager.roll_shop_weapons(GameManager.WEAPONS_IN_SHOP)
+	if GameManager.book.loadout_mode: _weapon_offers.clear()
+	else: _weapon_offers = GameManager.roll_shop_weapons(GameManager.WEAPONS_IN_SHOP)
 	for grid in [slots_grid,shop_weapons_grid,body_grid,item_grid]:
 		grid.columns = (2 if Ui.large else 3) if grid in [slots_grid,body_grid] else (2 if Ui.large else 4)
 		for key in ["v_separation","h_separation"]: grid.add_theme_constant_override(key,10)
@@ -164,6 +165,14 @@ func open_shop() -> void:
 	_refresh_market()
 	for section in sections: section.scroll_vertical = 0
 	_switch_tab("pray" if GameManager.book.loadout_mode or GameManager.wave==1 else "weapon")
+	if GameManager.book.loadout_mode and GameManager.book.pending()>0 and GameManager.book.has_attack():
+		# Earned level rewards are the first decision of an altar visit,
+		# not hidden behind the legacy keep-and-upgrade action.
+		_open_earned_picks.call_deferred(_generation)
+
+func _open_earned_picks(generation: int) -> void:
+	if generation==_generation and visible and GameManager.visit_open and GameManager.book.pending()>0 and not GameManager.book.settled:
+		prayer.session.keep()
 
 func close_shop() -> void:
 	_generation += 1
@@ -321,7 +330,7 @@ func _refresh_footer() -> void:
 	var index := TABS.find(_current_tab)
 	for i in TABS.size():
 		var label := Ui.word(CAPTIONS[i])
-		if GameManager.book.loadout_mode and i==0: label="Prayer slots"
+		if GameManager.book.loadout_mode: label=["Prayer slots","Pilgrim gifts","Relics","Pray"][i]
 		if i==3 and open: label += "  +"+str(remaining)
 		tabs[i].text = label+"    F"+str(i+1)
 		Ui.decor(tabs[i],"selected" if index==i else "normal")
@@ -338,7 +347,7 @@ func _refresh_footer() -> void:
 	else:
 		hint.text = Ui.lang("Level up to earn your next upgrade.","Новый уровень даст выбор улучшения.")
 
-	if GameManager.player_weapons.is_empty():
+	if GameManager.player_weapons.is_empty() and not GameManager.book.loadout_mode:
 		var boss: bool = GameManager.wave+1 in prayer.session.Waves.BOSS_WAVES
 		var loadout := ""
 		if boss:
@@ -354,6 +363,9 @@ func _refresh_footer() -> void:
 
 	if GameManager.book.loadout_mode:
 		continue_btn.disabled=active or not GameManager.book.has_attack() or remaining>0
+		continue_btn.text="Begin trial" if GameManager.wave==0 else "Continue vigil"
+		continue_btn.tooltip_text="Bind an attacking prayer and resolve every earned blessing."
+		prayer.pass_btn.text="Choose blessings" if remaining>0 else "Keep current prayers"
 		hint.text="Bind a damaging prayer first." if not GameManager.book.has_attack() else ("Choose or explicitly skip every earned level pick." if remaining>0 else "Ready for the next trial.")
 
 func _switch_tab(tab: String) -> void:
