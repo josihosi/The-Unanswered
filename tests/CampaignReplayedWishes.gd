@@ -135,11 +135,21 @@ func _run()->void:
 		check(result.venom>0 and result.shock>0 and result.visual>0 and result.pure_visual==0,"actual mixed carrier shows supplemental venom without suppressing storm")
 	for side in [-1,1]:
 		await _live_familiar(spec,offer.report,side)
+	# Opposing eligible enemies: the hero's nearest is not the displaced
+	# familiar's nearest. Use generic legal following-parent graph, not a
+	# particular player's wished spell or a fabricated hit receipt.
+	var opposed:=W.idea(W.part("living_helper","follow_behind_hero"),[W.after("three_along_path",W.part("shot","straight_at_enemy",["poison"]))],{"start":"automatic"})
+	var opposing_candidate:=_candidate(opposed,"a following familiar that emits poison",paint)
+	check(opposing_candidate.ok,"opposed-nearest familiar graph independently compiles")
+	if opposing_candidate.ok:
+		var opposing_proof:=Balance.new().evaluate(opposing_candidate.review)
+		check(opposing_proof.samples==12 and opposing_proof.id==opposing_candidate.review.data.mechanics,"opposed-nearest proof is actual compiled graph")
+		await _live_familiar(opposing_candidate.review,opposing_proof,-1,true)
 	_done()
 
 # Use actual MultiPrayerBridge, enrolled Enemy scene, paid take_hit and
 # coordinator tick authority; fixed stationary arena fixture, not user data.
-func _live_familiar(spell,proof:Dictionary,side:int)->void:
+func _live_familiar(spell,proof:Dictionary,side:int,opposed:bool=false)->void:
 	GameManager.fidelity_mode=true
 	GameManager.selected_offline_practice=false
 	GameManager.reset()
@@ -156,8 +166,14 @@ func _live_familiar(spell,proof:Dictionary,side:int)->void:
 	player.point_at_world(player.global_position+Vector2(-side*120,0))
 	var enemy=preload("res://scenes/Enemy.tscn").instantiate()
 	objects.add_child(enemy)
-	enemy.global_position=player.global_position+Vector2(side*200,-50)
+	enemy.global_position=player.global_position+(Vector2(-140,0) if opposed else Vector2(side*200,-50))
 	enemy.setup(1000,0,0,1,1);enemy.enroll()
+	var rival
+	if opposed:
+		rival=preload("res://scenes/Enemy.tscn").instantiate()
+		objects.add_child(rival)
+		rival.global_position=player.global_position+Vector2(65,0)
+		rival.setup(1000,0,0,1,1);rival.enroll()
 	var book=GameManager.book
 	book.enter(1)
 	var receipt:Dictionary=book.issue(spell,1,proof)
@@ -170,12 +186,15 @@ func _live_familiar(spell,proof:Dictionary,side:int)->void:
 	var from_parent:=0
 	var toward:=0
 	var paid:=0
+	var rival_paid:=0
+	var opposed_picks:=0
 	for tick in 200:
 		GameManager.active_tick+=1
 		var before:Vector2=player.global_position
 		group.before_movement();group.move_player()
 		GameManager.grid.clear()
 		GameManager.grid.insert(enemy.serial,enemy.global_position,enemy.global_position,16)
+		if opposed:GameManager.grid.insert(rival.serial,rival.global_position,rival.global_position,16)
 		var contacts:Array=[]
 		group.stage(before,contacts);contacts.sort_custom(Grid.order)
 		for item in contacts:group.resolve(item)
@@ -185,11 +204,19 @@ func _live_familiar(spell,proof:Dictionary,side:int)->void:
 				emitted+=1
 				if rt.bodies.has(event.parent) and rt.bodies[event.parent].type==1 and rt.bodies[event.parent].pos.distance_to(event.pos)<12 and event.pos.distance_to(player.global_position)>20:from_parent+=1
 				if event.dir.dot(event.pos.direction_to(enemy.global_position))>0.97:toward+=1
-			if event.kind=="payment" and event.periodic and rt.d.payloads[event.payload-1].element=="venom" and event.amount>0:paid+=1
+				if opposed and enemy.targetable() and rival.targetable() and player.global_position.distance_to(rival.global_position)<player.global_position.distance_to(enemy.global_position) and event.pos.distance_to(enemy.global_position)<event.pos.distance_to(rival.global_position):
+					opposed_picks+=1
+			if event.kind=="payment" and event.periodic and rt.d.payloads[event.payload-1].element=="venom" and event.amount>0:
+				if event.target==enemy.serial:paid+=1
+				elif opposed and event.target==rival.serial:rival_paid+=1
 		GameManager.arena_facts.clear()
 	check(emitted>=3 and emitted==from_parent and emitted==toward and player.global_position==Vector2(640,390),"actual bridge stationary hero and moving familiar launches correctly side %d"%side)
 	check(paid>0 and enemy.hp<1000 and rt.fault=="" and GameManager.player_weapons.is_empty(),"actual Enemy HP loss from poison child, no ordinary weapon side %d"%side)
 	print("LIVE side=",side," births=",emitted," parent=",from_parent," nearest=",toward," poison=",paid," hp=",enemy.hp)
+	if opposed:
+		check(opposed_picks==emitted and emitted>=3,"both actual eligible enemies prove opposed hero-nearest and familiar-nearest positions on every launch")
+		check(paid>0 and rival_paid==0 and enemy.hp<1000 and rival.hp==1000,"actual paid target handle and HP loss belong to familiar-nearest only")
+		print("OPPOSED births=",emitted," contrasting=",opposed_picks," familiar_target=",enemy.serial," hero_target=",rival.serial," familiar_hp=",enemy.hp," hero_nearest_hp=",rival.hp," paid=",paid," rival_paid=",rival_paid)
 	group.stop();objects.queue_free();await get_tree().process_frame
 
 func _replay(spell,side:int,show_venom:bool)->Dictionary:
