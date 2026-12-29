@@ -157,8 +157,12 @@ func open_shop() -> void:
 	Ui.typeface(hint,14,Ui.MUTED,true)
 	Ui.decor(cancel_btn)
 	Ui.decor(continue_btn,"gold",18)
-	cancel_btn.text = Ui.word("cancel")+"   Esc"
-	continue_btn.text = Ui.word("next")+"   Ctrl+N"
+	if GameManager.book.loadout_mode:
+		cancel_btn.text="Market"
+		continue_btn.text="Begin trial" if GameManager.wave==0 else "Next trial"
+	else:
+		cancel_btn.text = Ui.word("cancel")+"   Esc"
+		continue_btn.text = Ui.word("next")+"   Ctrl+N"
 	var pool := GameManager.SHOP_ITEMS.duplicate()
 	if GameManager.book.loadout_mode: pool=pool.filter(func(item):return item.id in ["boots","medkit","shield","clover"])
 	pool.shuffle()
@@ -347,12 +351,23 @@ func _refresh_footer() -> void:
 	var remaining := GameManager.book.pending()
 	var open := remaining>0
 	prayer.pass_btn.visible = praying and not GameManager.book.settled and not active
-	cancel_btn.text = Ui.lang("Back to shop","В магазин") if praying and not active else Ui.word("cancel")+"   Esc"
+	# Assign the final captions once, before restyling. Transient longer
+	# legacy captions otherwise retain a stale rendered Button width in HBox.
+	if GameManager.book.loadout_mode:
+		cancel_btn.text="Market" if praying and not active else Ui.word("cancel")+"   Esc"
+		continue_btn.text="Begin trial" if GameManager.wave==0 else "Next trial"
+		cancel_btn.custom_minimum_size.x=Ui.font(112)
+		continue_btn.custom_minimum_size.x=Ui.font(112)
+	else:
+		cancel_btn.text = Ui.lang("Back to shop","В магазин") if praying and not active else Ui.word("cancel")+"   Esc"
+		continue_btn.text = Ui.word("next")+("" if praying else "   Ctrl+N")
 	cancel_btn.tooltip_text = "Esc"
-	continue_btn.text = Ui.word("next")+("" if praying else "   Ctrl+N")
 	continue_btn.tooltip_text = "Ctrl+N"
 	Ui.decor(cancel_btn,"quiet" if praying else "normal",15 if praying else 16)
 	Ui.decor(continue_btn,"quiet" if praying and open else "gold",15 if praying else 18)
+	if GameManager.book.loadout_mode:
+		cancel_btn.reset_size()
+		continue_btn.reset_size()
 	var index := TABS.find(_current_tab)
 	for i in TABS.size():
 		var label := Ui.word(CAPTIONS[i])
@@ -390,12 +405,12 @@ func _refresh_footer() -> void:
 
 	if GameManager.book.loadout_mode:
 		continue_btn.disabled=active or not GameManager.book.has_attack() or remaining>0
-		continue_btn.text="Begin trial" if GameManager.wave==0 else "Next trial"
 		continue_btn.tooltip_text=GameManager.Campaign.phase(GameManager.wave+1)+" · Ctrl+N"
 		if continue_btn.disabled:continue_btn.tooltip_text+="\nBind an attacking prayer and resolve every earned blessing."
-		prayer.pass_btn.text="Choose blessings" if remaining>0 else "Keep prayers"
-		if praying and not active:cancel_btn.text="Market"
-		hint.text="Bind a damaging prayer first." if not GameManager.book.has_attack() else ("Choose or skip each blessing." if remaining>0 else "")
+		# Prayer already displays the actual Choose one/Skip controls.
+		# Keep the footer a spacer there, rather than duplicate wrapped copy
+		# beside Market when the modal is constrained at 1280x720.
+		hint.text="Bind a damaging prayer first." if not GameManager.book.has_attack() else ("Choose or skip each blessing." if remaining>0 and not praying else "")
 
 func _switch_tab(tab: String) -> void:
 	if trial!=null or not visible or not GameManager.visit_open or tab not in TABS: return

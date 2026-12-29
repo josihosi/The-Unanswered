@@ -207,6 +207,14 @@ func _blessing() -> void:
 	_check(prayer.session.phase=="choosing","native proof worker exposes choices")
 	_check(GameManager.book.choices.size()==3,"authority issues three real choices")
 	if prayer.session.phase!="choosing" or GameManager.book.choices.size()!=3: return
+	_check(main.shop.hint.text.is_empty(),"choice heading and skip control make duplicate prayer footer hint unnecessary")
+	await _frames(4)
+	var footer:Control=main.shop.continue_btn.get_parent()
+	var previous_end:=_rect(footer).position.x
+	for c in footer.get_children():
+		if c is Control and c.visible:
+			_check(_rect(c).position.x>=previous_end-EPS and _horizontal(_rect(c),_rect(footer)),"visible footer item is inside its row without overlap: "+str(c.name),{"rect":str(_rect(c)),"row":str(_rect(footer))})
+			previous_end=_rect(c).end.x
 	var conversation:ScrollContainer=prayer.find_child("Conversation",true,false)
 	if not is_instance_valid(conversation):
 		_check(false,"choice conversation scroll exists")

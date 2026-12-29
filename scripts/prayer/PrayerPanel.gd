@@ -305,7 +305,9 @@ func _refresh() -> void:
 	editor.visible = _composer.visible
 	send_btn.visible = _composer.visible
 	pass_btn.disabled = not can_edit
-	if session.book.pending()>0:
+	if _campaign():
+		pass_btn.text="Choose blessings" if session.book.pending()>0 else "Keep prayers"
+	elif session.book.pending()>0:
 		pass_btn.text = Ui.sentence("pass" if session.book.equipped==null else "keep")+" ×"+str(session.book.pending())
 	else:
 		pass_btn.text = Ui.lang("Pass","Пропустить") if session.book.equipped==null else Ui.lang("Keep spell","Оставить своё")
