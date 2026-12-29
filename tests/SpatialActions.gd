@@ -6,6 +6,7 @@ const Runtime := preload("res://scripts/spells/SpellRuntime.gd")
 const W := preload("res://scripts/spells/Battlefield.gd")
 const Proof := preload("res://scripts/spells/ActionProof.gd")
 const Watch := preload("res://scripts/spells/ActionWitness.gd")
+const Lines := preload("res://scripts/prayer/DeityLines.gd")
 
 func _loops(t) -> void:
 	for path in ["figure_eight","ellipse","orbit_hero"]:
@@ -321,6 +322,12 @@ func _destination(t) -> void:
 		for k in 10: rt.step()
 		var result := Proof.assess(fixture.plan.actions,rt.monitor.result())
 		t.check(marker.pos==expected and result.unverified.is_empty(),"later motion and cursor changes cannot drag a ground placement "+str(result))
+		var brief:=Lines.brief(fixture.review.data)
+		var detail:=str(Lines.timeline(fixture.review.data))
+		if aim=="nearest":
+			t.check("nearest foe" in brief and "nearest foe" in detail and "where you aimed" not in brief and "sampled aim point" not in detail,"verified nearest snapshot is accurately described in both offer and detail")
+		else:
+			t.check("where you aimed" in brief and "sampled aim point" in detail and "nearest foe" not in brief,"verified cursor placement preserves existing aim wording")
 		rt.stop()
 		var bad: Dictionary = fixture.draft.duplicate(true)
 		bad.rules[0].actions[0].frame = "owner"

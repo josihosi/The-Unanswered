@@ -226,7 +226,29 @@ static func _modes(s: Dictionary) -> String:
 static func _axis_site(b: Dictionary) -> String:
 	return say("halfway to the nearest enemy","на полпути к ближайшему врагу") if b.axis_site=="between_hero_and_nearest" else say("just past the nearest enemy if space allows","сразу за ближайшим врагом, если есть место")
 
-static func _distinctive(b: Dictionary) -> String:
+# Fixed placement samples a target or the cursor only once, then remains
+# at the resulting world coordinate. Describe the creating rule, not a
+# guess from the visual form. Mixed creators get a neutral description.
+static func _site_target(d: Dictionary, id: int) -> String:
+	var b:Dictionary=d.bodies[id-1]
+	if b.get("recipient", "")=="same_foe":return "same_foe"
+	var headings:=PackedStringArray()
+	for r in d.rules:
+		for a in r.actions:
+			if a.kind=="create" and a.body==id and not headings.has(a.heading): headings.append(a.heading)
+	return headings[0] if headings.size()==1 else "mixed"
+
+static func _fixed_site(d:Dictionary,id:int,detailed:bool) -> String:
+	match _site_target(d,id):
+		"aim":return say("fixed at the sampled aim point","остаётся в исходной точке прицела") if detailed else say("It stays where you aimed.","Оно остаётся в точке прицеливания.")
+		"nearest":return say("fixed at the sampled placement toward the nearest foe","неподвижно в точке, выбранной у ближайшего врага") if detailed else say("It stays at the position chosen toward the nearest foe.","Оно остаётся в точке, выбранной у ближайшего врага.")
+		"strongest":return say("fixed at the sampled placement toward the strongest foe","неподвижно в точке, выбранной у сильнейшего врага") if detailed else say("It stays at the position chosen toward the strongest foe.","Оно остаётся в точке, выбранной у сильнейшего врага.")
+		"largest":return say("fixed at the sampled placement toward the largest foe","неподвижно в точке, выбранной у самого крупного врага") if detailed else say("It stays at the position chosen toward the largest foe.","Оно остаётся в точке, выбранной у самого крупного врага.")
+		"smallest":return say("fixed at the sampled placement toward the smallest foe","неподвижно в точке, выбранной у самого маленького врага") if detailed else say("It stays at the position chosen toward the smallest foe.","Оно остаётся в точке, выбранной у самого маленького врага.")
+		"same_foe":return say("fixed at the sampled placement toward the triggering foe","неподвижно в точке, выбранной у исходной цели") if detailed else say("It stays at the position chosen toward the triggering foe.","Оно остаётся в точке, выбранной у исходной цели.")
+	return say("fixed at its sampled placement point","неподвижно в выбранной точке") if detailed else say("It stays at its selected placement point.","Оно остаётся в выбранной точке.")
+
+static func _distinctive(b: Dictionary,d:Dictionary,id:int) -> String:
 	if b.has("axis_site"):
 		var result := say(" Placed "," Появляется ")+_axis_site(b)+"."
 		if b.get("layout")=="span": result += say(" Foes can cross it."," Враги могут её пересечь.")
@@ -248,7 +270,7 @@ static func _distinctive(b: Dictionary) -> String:
 		return say(" Widens as you run."," Расширяется на ходу.") if b.orbit_shift=="out" else say(" Tightens as you run."," Сужается на ходу.")
 	if b.has("at_center"): return say(" It stays in the arena center."," Оно остаётся в центре арены.")
 	if b.has("fear_center"): return say(" Foes flee this object."," Враги убегают от этого предмета.")
-	if b.has("at_site"): return say(" It stays where you aimed."," Оно остаётся в точке прицеливания.")
+	if b.has("at_site"): return " "+_fixed_site(d,id,false)
 	if b.has("flight"): return say(" Contact starts on landing."," Касания после приземления.")
 	if b.has("recoverable"): return say(" Walk back to pick it up."," Вернись и подбери.")
 	match b.get("ramp",{}).get("on",""):
@@ -295,7 +317,7 @@ static func brief(s: Dictionary) -> String:
 				break
 	elif s.copy_id=="" and s.get("choice",{}).is_empty():
 		var crossing: bool = s.effective.rules.any(func(r):return r.event=="cross" and r.source>0 and r.source<=s.effective.bodies.size() and s.effective.bodies[r.source-1].kind=="link" and r.actions.any(func(a):return a.kind=="apply"))
-		if guards.is_empty() and not crossing: description += _distinctive(s.effective.bodies[0])
+		if guards.is_empty() and not crossing: description += _distinctive(s.effective.bodies[0],s.effective,1)
 		if crossing:
 			description += say(" Foes must cross the thread."," Враги должны пересечь нить.")
 			if s.effective.bodies[0].has("axis_site"): description += say(" It forms "," Она возникает ")+_axis_site(s.effective.bodies[0])+"."
@@ -1103,7 +1125,7 @@ static func _body(d: Dictionary, id: int) -> String:
 	if b.kind=="actor" and b.get("utility",{}).get("kind") in ["mend","sanctuary"]: parts.append(say("healing reach 84 px","радиус лечения 84 пкс"))
 	if b.has("at_center"): parts.append(say("fixed at the middle of the arena","в центре арены"))
 	if b.has("fear_center"): parts.append(say("fear follows this source, then its last position","враги бегут от источника или места его исчезновения"))
-	if b.has("at_site"): parts.append(say("fixed at the sampled aim point","остаётся в исходной точке прицела"))
+	if b.has("at_site"): parts.append(_fixed_site(d,id,true))
 	if b.has("pair_center"): parts.append(say("only the chosen pair","только выбранная пара"))
 	if b.has("utility"): parts.append(_utility(b.utility))
 	if b.has("fetch"): parts.append(say("must approach within 14 px to collect","подбирает с расстояния 14 пкс"))
