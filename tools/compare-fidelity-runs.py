@@ -18,7 +18,7 @@ def load(path):
     starts = [r for r in rows if r["event"] == "begin"]
     if len(starts) != 1:
         raise ValueError(f"{path.name}: expected exactly one run begin")
-    key = tuple(starts[0].get(k) for k in ("map", "role", "seed"))
+    key = tuple(starts[0].get(k) for k in ("map", "role", "seed")) + (starts[0].get("difficulty", "normal"),)
     waves = {}
     for row in rows:
         if row["event"] != "wave_end":
@@ -77,7 +77,7 @@ def main():
     print()
     print(f"Baseline: {bkey}; candidate: {ckey}.")
     if bkey != ckey:
-        print("Different map, role or seed: these are descriptive, not matched routes.")
+        print("Different map, role, seed or difficulty: these are descriptive, not matched routes.")
     print("Both are scripted trajectories, not human playtests or win-rate estimates.")
     print("An echo count of — means that earlier telemetry did not tag echoes separately.")
     print()

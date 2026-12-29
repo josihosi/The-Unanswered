@@ -7,6 +7,7 @@ signal wave_ended
 const Grid := preload("res://scripts/spells/SpatialIndex.gd")
 const ENEMY_SCENE := preload("res://scenes/Enemy.tscn")
 const Bestiary:=preload("res://scripts/campaign/RealmBestiary.gd")
+const Pacing:=preload("res://scripts/campaign/EncounterPacing.gd")
 const REALM_TEXTURES:={
 	"moon_wisp":preload("res://assets/sprites/enemy_moon_wisp.png"),
 	"veil_acolyte":preload("res://assets/sprites/enemy_veil_acolyte.png"),
@@ -74,6 +75,12 @@ var spell_view
 var last_step_usec := 0
 var campaign_rng := RandomNumberGenerator.new()
 var _realm_opening_pick:=false
+var _surges:Array=[]
+var surge_warnings:=0
+var surge_releases:=[]
+var surge_birth_count:=0
+var _surge_pattern:=""
+var _surge_until:=0
 
 func _ready() -> void:
 	GameManager.boss_killed.connect(_on_boss_killed)
@@ -110,18 +117,52 @@ func _schedule(kind: String, delay: int, data := {}) -> void:
 
 func _interval() -> int:
 	if GameManager.fidelity_mode:
-		var factor:=1.0
-		if GameManager.wave in BOSS_WAVES: factor=2.2 if _boss_spawned else 1.15
+		var factor:=Pacing.ordinary_interval_factor(GameManager.wave,GameManager.is_hard_mode(),_boss_spawned)
 		return ceili(GameManager.get_spawn_interval()*60.0*factor)
 	# The inherited cadence is 1.20 - 0.04 seconds per wave, minimum 0.30.
 	return ceili(maxi(30, 120 - GameManager.wave * 4) * 60 / 100.0)
 
 func _campaign_reinforcement_batch() -> int:
 	if overtime: return 0
-	var batch:=1+floori(GameManager.wave/7.0)
-	if GameManager.wave%5==3: batch+=1
-	if GameManager.wave in BOSS_WAVES: return 1 if _boss_spawned else mini(batch,2)
-	return batch
+	return Pacing.ordinary_batch(GameManager.wave,GameManager.is_hard_mode(),_boss_spawned)
+
+func _campaign_room_after_pending()->int:
+	var pending:int=deadlines.filter(func(d):return d.kind=="birth" and not d.data.boss).size()
+	return maxi(0,GameManager.campaign_spawn_room()-pending)
+
+func _schedule_surges()->void:
+	_surges=Pacing.burst_schedule(GameManager.wave,GameManager.is_hard_mode()) if GameManager.fidelity_mode else []
+	surge_warnings=0
+	surge_releases.clear()
+	surge_birth_count=0
+	_surge_pattern=""
+	_surge_until=0
+	for i in _surges.size():
+		var pulse:Dictionary=_surges[i].duplicate()
+		pulse.index=i
+		_schedule("surge_warning",pulse.warning_tick,pulse)
+		_schedule("surge_batch",pulse.release_tick,pulse)
+
+func active_surge_pattern()->String:
+	return _surge_pattern if GameManager.fidelity_mode and GameManager.game_state=="fight" and age<_surge_until else ""
+
+func surge_status()->String:
+	if _surges.is_empty() or GameManager.game_state!="fight":return ""
+	for record in surge_releases:
+		if age>=record.release_tick and age<record.release_tick+Pacing.BIRTH_WARNING_TICKS:
+			return "Surge held · arena full" if record.queued==0 else "MEGAWAVE · %d warned arrivals!"%record.queued
+	return Pacing.pulse_status(GameManager.wave,age,GameManager.is_hard_mode())
+
+func _release_surge(pulse:Dictionary)->void:
+	if not GameManager.fidelity_mode or overtime or GameManager.wave%5!=3:return
+	var count:=0
+	if age+Pacing.BIRTH_WARNING_TICKS<timeout_tick:
+		count=mini(int(pulse.count),_campaign_room_after_pending())
+		for i in count:
+			var side:=0 if pulse.pattern=="west" else (1 if pulse.pattern=="east" else i%2)
+			_prepare_spawn(false,side,pulse.index)
+	surge_releases.append({"index":pulse.index,"release_tick":pulse.release_tick,"pattern":pulse.pattern,"requested":pulse.count,"queued":count})
+	if count<=0:_surge_pattern=""
 
 func _can_ordinary_birth() -> bool:
 	return not GameManager.fidelity_mode or (not overtime and GameManager.campaign_spawn_room()>0)
@@ -153,6 +194,7 @@ func start_wave(rect: Rect2) -> void:
 	deadlines.clear()
 	timeout_tick = int(GameManager.get_wave_duration() * 60)
 	_schedule("spawn", _interval())
+	_schedule_surges()
 	if GameManager.wave in BOSS_WAVES:
 		_schedule("boss",ceili(timeout_tick/3.0) if GameManager.fidelity_mode else (30 if GameManager.wave == 20 else ceili(timeout_tick / 2.0)))
 
@@ -160,6 +202,8 @@ func stop_wave() -> void:
 	GameManager.guardian_overtime=false
 	GameManager.guardian_reserved=false
 	_wave_id = -1
+	_surge_pattern=""
+	_surge_until=0
 	player.defense = null
 	player.set_loan(false)
 	deadlines.clear()
@@ -251,22 +295,31 @@ func _deliver() -> void:
 					for i in 1 + floori(GameManager.wave / 6.0): _prepare_spawn()
 					_schedule("spawn", _interval())
 				elif not overtime and age+51<timeout_tick:
-					var pending: int=deadlines.filter(func(d):return d.kind=="birth" and not d.data.boss).size()
 					var batch := _campaign_reinforcement_batch()
-					for i in mini(batch,maxi(0,GameManager.campaign_spawn_room()-pending)):
+					for i in mini(batch,_campaign_room_after_pending()):
 						_prepare_spawn()
 					_schedule("spawn",_interval())
+			"surge_warning":
+				if GameManager.fidelity_mode and not overtime:
+					surge_warnings+=1
+					_surge_pattern=item.data.pattern
+					_surge_until=item.data.release_tick+Pacing.BIRTH_WARNING_TICKS
+			"surge_batch": _release_surge(item.data)
 			"boss": _prepare_spawn(true)
 			"birth":
 				item.data.indicator.queue_free()
 				if item.data.boss: _spawn_boss(item.data.pos, item.data.type)
-				elif _can_ordinary_birth(): _do_spawn(item.data.pos, item.data.type)
+				elif _can_ordinary_birth():
+					var before_count:int=GameManager.enemies.size()
+					_do_spawn(item.data.pos,item.data.type)
+					if item.data.get("surge",-1)>=0 and GameManager.enemies.size()>before_count:surge_birth_count+=1
 
-func _prepare_spawn(boss := false) -> void:
+func _prepare_spawn(boss := false, forced_side:=-1, surge_index:=-1) -> void:
 	if boss and _boss_spawned: return
-	var pos := _random_offscreen_pos()
+	var pos := _random_offscreen_pos(forced_side)
 	var warning := SpawnIndicator.new()
 	warning.born = age
+	warning.surge=surge_index>=0
 	warning.clock = self
 	warning.z_index = 4
 	get_parent().get_node("GameObjects").add_child(warning)
@@ -286,7 +339,7 @@ func _prepare_spawn(boss := false) -> void:
 			t=_campaign_pick()
 		else:
 			t = ENEMY_TYPES[randi() % (4 if GameManager.wave >= 5 else 3)]
-	_schedule("birth", 90 if boss else 51, {"boss": boss, "indicator": warning, "pos": pos, "type": t})
+	_schedule("birth", 90 if boss else 51, {"boss": boss, "indicator": warning, "pos": pos, "type": t,"surge":surge_index})
 
 func _realm_count(id:String)->int:
 	var count:=0
@@ -374,7 +427,7 @@ func _on_boss_killed(_ability: String) -> void:
 		stop_wave()
 		wave_ended.emit()
 
-func _random_offscreen_pos() -> Vector2:
+func _random_offscreen_pos(forced_side:=-1) -> Vector2:
 	var player_pos := Vector2(640, 390)
 	var players := get_tree().get_nodes_in_group("player")
 	if players.size() > 0:
@@ -385,7 +438,7 @@ func _random_offscreen_pos() -> Vector2:
 		var best:=Vector2.ZERO
 		var distance:= -1.0
 		for i in 12:
-			var side:=campaign_rng.randi_range(0,3)
+			var side:=forced_side if forced_side>=0 else campaign_rng.randi_range(0,3)
 			var p:=Vector2(campaign_rng.randf_range(ARENA_MIN.x+40,ARENA_MAX.x-40),campaign_rng.randf_range(ARENA_MIN.y+40,ARENA_MAX.y-40))
 			match side:
 				0:p.x=ARENA_MIN.x+40
@@ -421,6 +474,7 @@ func _random_offscreen_pos() -> Vector2:
 
 class SpawnIndicator extends Node2D:
 	var radius := 22.0
+	var surge:=false
 	var born := 0
 	var clock: Node
 
@@ -436,6 +490,10 @@ class SpawnIndicator extends Node2D:
 		var r := 6.0 if GameManager.reduced_motion else 4.0+progress*4.0
 		for side in [-1,1]:
 			draw_line(Vector2(-r,r*side),Vector2(r,-r*side),Color("fff2c9"),2.5)
+		if surge:
+			# Nested diamond distinguishes a warned surge birth without color.
+			var d:=radius+6.0
+			draw_polyline(PackedVector2Array([Vector2.UP*d,Vector2.RIGHT*d,Vector2.DOWN*d,Vector2.LEFT*d,Vector2.UP*d]),Color("fff2c9"),2.0,true)
 
 	func _process(_delta: float) -> void:
 		queue_redraw()

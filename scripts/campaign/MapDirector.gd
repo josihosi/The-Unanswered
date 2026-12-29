@@ -1,5 +1,6 @@
 extends Node2D
 const Rules := preload("res://scripts/campaign/MapRules.gd")
+const Pacing:=preload("res://scripts/campaign/EncounterPacing.gd")
 const Ui := preload("res://scripts/ui/Ui.gd")
 const FLOOR := preload("res://scripts/campaign/MapFloor.gd")
 const CENTER := Vector2(640,390)
@@ -39,6 +40,8 @@ var valve_ready_at := 0.0
 var valve_chapters := []
 var panel: PanelContainer
 var label: Label
+var chapter_label:Label
+var encounter_label:Label
 var hint: Label
 var valve_label: Label
 var guardian_label: Label
@@ -102,6 +105,8 @@ func setup(main) -> void:
 	var column:=Ui.column(row,3)
 	label=Ui.label(column,"",14,Ui.GOLD,true)
 	label.custom_minimum_size.x=144
+	chapter_label=Ui.label(column,"",12,Ui.GOLD,true)
+	encounter_label=Ui.label(column,"",12,Ui.MUTED,true)
 	hint=Ui.label(column,"",12,Ui.PALE,true)
 	hint.custom_minimum_size.x=144
 	valve_label=Ui.label(column,"",12,Ui.GOLD,true)
@@ -284,11 +289,20 @@ func _refresh() -> void:
 		label.custom_minimum_size.x=200 if Ui.large else 144
 		hint.custom_minimum_size.x=200 if Ui.large else 144
 		Ui.typeface(label,14,Ui.GOLD,true)
+		Ui.typeface(chapter_label,12,Ui.GOLD,true)
+		Ui.typeface(encounter_label,12,Ui.MUTED,true)
 		Ui.typeface(hint,12,Ui.PALE,true)
 		Ui.typeface(valve_label,12,Ui.GOLD,true)
 		Ui.typeface(guardian_label,12,Color("ffb28e"),true)
 		Ui.typeface(star_label,12,Ui.LAVENDER,true)
 	label.text=map.name+"  ·  "+str(captured.size())+"/3"
+	var next_wave:=clampi(GameManager.wave+int(GameManager.game_state=="interlude"),1,20)
+	var hard:=GameManager.is_hard_mode()
+	chapter_label.text=("Next · " if GameManager.game_state=="interlude" else "")+"Chapter %d/4 · %s
+%s · %d/5 · %s"%[Pacing.chapter(next_wave)+1,Pacing.chapter_name(next_wave),Pacing.phase_name(next_wave),posmod(next_wave-1,5)+1,"Hard" if hard else "Normal"]
+	var surge:String=host.wave_manager.surge_status() if GameManager.game_state=="fight" else ""
+	encounter_label.text=surge if surge!="" else Pacing.phase_hint(next_wave,hard)
+	encounter_label.add_theme_color_override("font_color",Ui.WARN if host.wave_manager.active_surge_pattern()!="" else Ui.MUTED)
 	valve_label.visible=map.id=="foundry" and not secret_claimed
 	if valve_label.visible:
 		valve_label.text="Seal %d/2 · quench during warning/heat in two chapters"%mini(valve_chapters.size(),2) if not secret_revealed else "Seal revealed · violet diamond"
@@ -364,6 +378,17 @@ func _draw() -> void:
 			var tip:=p+direction*86
 			draw_line(p+direction*58,tip-direction*8,Ui.GOLD,4,true)
 			draw_colored_polygon(PackedVector2Array([tip,tip-direction*15+side*9,tip-direction*15-side*9]),Ui.GOLD)
+	if GameManager.game_state=="fight":
+		var pattern:String=host.wave_manager.active_surge_pattern()
+		if pattern!="":
+			# Player-local double chevrons point toward the warned flank(s),
+			# including a genuinely two-direction Hard pincer.
+			var at:Vector2=host.player.global_position-CENTER
+			var sides:Array=[-1,1] if pattern=="pincer" else ([-1] if pattern=="west" else [1])
+			for side in sides:
+				for distance in [76.0,95.0]:
+					var tip:=at+Vector2(float(side)*distance,0)
+					draw_polyline(PackedVector2Array([tip+Vector2(-float(side)*10,-10),tip,tip+Vector2(-float(side)*10,10)]),Ui.WARN,3.0,true)
 	if map.id=="foundry":
 		_ring(map.valve,45,Ui.MINT if suppression>0 else Ui.WARN)
 		if can_earn_valve_credit(): _ring(map.valve,INTERACT_RADIUS,Ui.GOLD)

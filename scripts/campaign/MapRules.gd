@@ -5,13 +5,14 @@ const MAPS := [
 	{"id":"foundry","name":"Cinder Foundry","difficulty":"II · Trial","desc":"Quench warned furnaces in two chapters to uncover the seal.","palette":["271c23","4d3031","b3704e","ffd080"],"shrines":[Vector2(-415,70),Vector2(380,-275),Vector2(330,330)],"secret":Vector2(490,410),"valve":Vector2(-235,-385),"altars":[Vector2(0,-155),Vector2(-360,265),Vector2(385,-340)],"scale":1.17},
 	{"id":"observatory","name":"Eclipse Observatory","difficulty":"III · Ascendant","desc":"The active star moves. Trace the sky and reveal its missing vertex.","palette":["10152c","28314c","8383bd","d7e6ff"],"shrines":[Vector2(-380,-235),Vector2(355,-200),Vector2(30,405)],"secret":Vector2(415,390),"altars":[Vector2(0,-150),Vector2(333,300),Vector2(-340,-220)],"scale":1.32}
 ]
-const PHASES := ["Opening","Pursuit","Surge","Onslaught","Guardian"]
+const Pacing:=preload("res://scripts/campaign/EncounterPacing.gd")
+const PHASES:=Pacing.PHASES
 static func get_map(id: String) -> Dictionary:
 	for map in MAPS:
 		if map.id == id: return map
 	return MAPS[0]
 static func phase(wave: int) -> String:
-	return PHASES[posmod(wave-1,5)]
+	return Pacing.phase_name(wave)
 static func duration(id: String, wave: int) -> float:
 	var chapter := floori(float(maxi(0,wave-1))/5.0)
 	return float([23,28,34,38,44][posmod(wave-1,5)]) + chapter*3.0 + (get_map(id).scale-1.0)*12.0

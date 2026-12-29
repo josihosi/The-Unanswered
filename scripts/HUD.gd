@@ -135,7 +135,7 @@ func update_hud(time_left: float) -> void:
 	if GameManager.fidelity_mode:
 		wave_label.text="%02d / 20 · %s"%[GameManager.wave,GameManager.Campaign.phase(GameManager.wave)]
 	if waves.overtime:
-		wave_label.text = Ui.lang("Defeat the boss","Победи босса")
+		wave_label.text = ("%02d / 20 · Guardian"%GameManager.wave) if GameManager.fidelity_mode else Ui.lang("Defeat the boss","Победи босса")
 		timer_label.text = Ui.lang("Boss","Босс")
 	reserve.visible = waves.player.loan_available
 	if reserve.visible:

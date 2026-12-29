@@ -143,6 +143,8 @@ func open_shop() -> void:
 	_generation += 1
 	show()
 	wave_label.text = "Before first trial" if GameManager.book.loadout_mode and GameManager.wave==0 else Ui.word("cleared") % GameManager.wave
+	if GameManager.book.loadout_mode:
+		wave_label.text="Next · Chapter %d · %s"%[GameManager.Campaign.Pacing.chapter(GameManager.wave+1)+1,GameManager.Campaign.phase(GameManager.wave+1)]
 	Ui.typeface(wave_label,23,Ui.GOLD)
 	Ui.typeface(mats_label,17,Ui.MINT)
 	Ui.typeface(hint,14,Ui.MUTED,true)

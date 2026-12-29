@@ -309,6 +309,8 @@ func _redraw_audience() -> void:
 	audience.alignment = BoxContainer.ALIGNMENT_BEGIN
 	if session.book.loadout_mode:
 		var b=session.book
+		var next_wave:=clampi(GameManager.wave+1,1,20)
+		Ui.label(audience,"Next · Chapter %d/4 · %s"%[GameManager.Campaign.Pacing.chapter(next_wave)+1,GameManager.Campaign.phase(next_wave)],15,FAINT,true)
 		var text:=Ui.lang("Prayer slots %d/6 · next prayer %d offerings","Молитвы %d/6 · цена %d подношений") % [b.all_spells().size(),b.binding_price()]
 		Ui.label(audience,text,16,AMBER,true)
 		var targeting:bool=b.settled and session.phase in ["upgrading","choosing"] and b.pending()>0

@@ -13,8 +13,13 @@ the inherited benchmark-facing loop. No generated model responses are shipped.
   for three seconds exposes the player to the crowd. Map clues reward detours.
   Earned blessings surface first at the altar; choose one of three checked
   options, then bargain for new prayers if desired.
-- **Twenty encounters, four guardians.** Shorter openings and deliberate
-  variations in crowd composition. Ordinary waves stop on their timer,
+- **Four chapters, twenty encounters, four guardians.** Each chapter has
+  Opening, Pursuit, MEGAWAVE, Onslaught and Guardian. Real scheduled surges
+  replace some ordinary cadence, flank warnings precede native birth markers,
+  the chapter ladder and next encounter are always visible, and altar
+  interludes are deliberate breathers. Hard vigils add an extra surge/pincer
+  and earlier/more local specialists rather than blanket HP inflation.
+  Ordinary waves stop on their timer,
   guardian waves on defeating their guardian. No endless fresh enemy
   spawns after guardian overtime. Guardian trials use smaller realm-specific
   live budgets (26/32/38 including the guardian and its echoes, rather than

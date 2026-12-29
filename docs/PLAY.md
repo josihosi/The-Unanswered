@@ -2,8 +2,15 @@
 
 Choose the realm where you will keep your vigil. Moonwell Cloister is the easier
 opening, Cinder Foundry is a harder trial, and finishing both unlocks Eclipse
-Observatory. Survive twenty encounters; the guardians of waves 5, 10, 15 and
-20 must fall. Defeat a guardian even if its timer runs out. Its warning opens
+Observatory. Survive four chapters of five trials (twenty encounters): Initiation,
+Trials, Ordeal, and Ascendance. Each chapter follows Opening → Pursuit →
+MEGAWAVE → Onslaught → Guardian. Megawaves have two actual warned flank
+bursts on Normal and three on Hard, with a split-direction pincer. Their
+three-second directional warning is followed by the normal red birth
+indicator; an arena already at its live limit holds a burst. Hard also
+introduces local specialists earlier and more often and intensifies pursuit
+and onslaught cadence, without removing attack warnings or increasing the
+55 ordinary enemy ceiling. Guardians of waves 5, 10, 15 and 20 must fall. Defeat a guardian even if its timer runs out. Its warning opens
 a thinner reinforcement phase; follow the hollow double diamond on the map
 to keep the guardian within prayer range. Red warning rings mark incoming
 enemies, and ordinary reinforcements stop when a guardian enters overtime.

@@ -14,11 +14,13 @@ var main
 var started := 0
 var map_id := "cloister"
 var role_id := "warden"
+var difficulty := "normal"
 var run_seed := 18027
 var authored := []
 var next_authored := 0
 var wave_record := {}
 var seen := {}
+var _realm_activity:={}
 var previous_choices := 0
 var total_choices := 0
 var total_options := 0
@@ -49,7 +51,7 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _emit(event:String, data:Dictionary) -> void:
-	print("FIDELITY_RUN ",JSON.stringify({"event":event,"map":map_id,"role":role_id,"seed":run_seed}.merged(data,true)))
+	print("FIDELITY_RUN ",JSON.stringify({"event":event,"map":map_id,"role":role_id,"seed":run_seed,"difficulty":difficulty}.merged(data,true)))
 
 func _arg(name:String, fallback:String) -> String:
 	for a in OS.get_cmdline_user_args():
@@ -103,6 +105,7 @@ func _run() -> void:
 	started=Time.get_ticks_msec()
 	map_id=_arg("map",map_id)
 	role_id=_arg("role",role_id)
+	difficulty=_arg("difficulty",difficulty)
 	run_seed=int(_arg("seed",str(run_seed)))
 	starter_only="--starter-only" in OS.get_cmdline_user_args()
 	seed(run_seed)
@@ -118,7 +121,7 @@ func _run() -> void:
 		return
 	var map_button=main.title_screen.find_child("MapCard_"+map_id,true,false)
 	var role_button=main.title_screen.find_child("CharCard_"+role_id,true,false)
-	if map_button==null or role_button==null or map_button.disabled:
+	if map_button==null or role_button==null or map_button.disabled or role_button.disabled:
 		await _finish("fixture_error_invalid_map_or_role",1)
 		return
 	# Replace the adapter before any prayer, with an inert disabled adapter.
@@ -126,8 +129,22 @@ func _run() -> void:
 	if not starter_only: _fixture_prayers()
 	map_button.pressed.emit()
 	role_button.pressed.emit()
+	if GameManager.selected_map!=map_id or GameManager.selected_character!=role_id:
+		await _finish("fixture_error_title_selection",1)
+		return
+	var mode_button:Button=main.title_screen.find_child("HardMode" if difficulty=="hard" else "NormalMode",true,false)
+	if difficulty not in ["normal","hard"] or not is_instance_valid(mode_button) or mode_button.disabled:
+		await _finish("fixture_error_difficulty_locked",1)
+		return
+	mode_button.pressed.emit()
+	if GameManager.selected_difficulty!=difficulty:
+		await _finish("fixture_error_difficulty_selection",1)
+		return
 	seed(run_seed)
 	main.title_screen.get_node("Panel/VBox/StartBtn").pressed.emit()
+	if GameManager.run_difficulty!=difficulty:
+		await _finish("fixture_error_difficulty_not_committed",1)
+		return
 	_emit("begin",{"native_seed":GameManager.run_seed,"provider":"disabled offline","starter_only":starter_only,"max_hp":GameManager.player_stats.max_hp})
 	while true:
 		await get_tree().physics_frame
@@ -263,6 +280,7 @@ func _begin_wave() -> void:
 	var n:int=GameManager.book.all_spells().size()
 	peak_slots=maxi(peak_slots,n)
 	seen.clear()
+	_realm_activity.clear()
 	slot_casts.resize(n)
 	slot_damage.resize(n)
 	slot_casts.fill(0)
@@ -275,7 +293,7 @@ func _begin_wave() -> void:
 	_step_samples.clear()
 	wave_start_wallet=int(GameManager.player_stats.materials)
 	wave_record={"wave":GameManager.wave,"elapsed":0.0,"enemy_births":{},"max_simultaneous":0,"min_hp":wave_start_hp,"slots":n,"overtime":false,"shrine_start":main.director.captured.size(),"secret_start":main.director.secret_claimed,"choices_so_far":total_choices}
-	_emit("wave_start",{"wave":GameManager.wave,"time_budget":GameManager.get_wave_duration(),"hp":wave_start_hp,"wallet":wave_start_wallet,"slots":n})
+	_emit("wave_start",{"wave":GameManager.wave,"time_budget":GameManager.get_wave_duration(),"hp":wave_start_hp,"wallet":wave_start_wallet,"slots":n,"phase":GameManager.Campaign.phase(GameManager.wave),"chapter":GameManager.Campaign.Pacing.chapter(GameManager.wave)+1})
 
 func _observe_wave() -> void:
 	var d=main.director
@@ -296,7 +314,11 @@ func _observe_wave() -> void:
 				guardians.append({"hp":guardian.hp,"max_hp":guardian.max_hp,"ability":guardian.boss_ability})
 		_emit("wave_heartbeat",{"wave":GameManager.wave,"elapsed":wave_record.elapsed,"hp":stats.hp,"armor":stats.armor,"crowd":GameManager.enemies.size(),"guardians":guardians,"overtime":main.wave_manager.overtime})
 	for enemy in GameManager.enemies.values():
-		if not is_instance_valid(enemy) or seen.has(enemy.serial): continue
+		if not is_instance_valid(enemy):continue
+		if enemy.realm_ai!=null:
+			var ai=enemy.realm_ai
+			_realm_activity[enemy.serial]={"kind":enemy.realm_kind,"windups":ai.windups,"attempts":ai.attempts,"hits":ai.hits,"interruptions":ai.interruptions}
+		if seen.has(enemy.serial): continue
 		seen[enemy.serial]=true
 		var kind:String=("boss_"+enemy.boss_ability) if enemy.is_boss else ("guardian_echo" if enemy.guardian_summoned else (enemy.realm_kind if enemy.realm_kind!="" else enemy.silhouette))
 		wave_record.enemy_births[kind]=int(wave_record.enemy_births.get(kind,0))+1
@@ -341,6 +363,15 @@ func _end_wave(state:String) -> void:
 	wave_record["shrines_end"]=main.director.captured.size()
 	wave_record["secret_end"]=main.director.secret_claimed
 	wave_record["valve_chapters"]=main.director.valve_chapters.duplicate()
+	wave_record["surge_warnings"]=main.wave_manager.surge_warnings
+	wave_record["surge_releases"]=main.wave_manager.surge_releases.duplicate(true)
+	wave_record["surge_births"]=main.wave_manager.surge_birth_count
+	var activity:={}
+	for observed in _realm_activity.values():
+		var totals:Dictionary=activity.get(observed.kind,{"windups":0,"attempts":0,"hits":0,"interruptions":0})
+		for k in totals:totals[k]+=observed[k]
+		activity[observed.kind]=totals
+	wave_record["realm_ability_samples"]=activity
 	_emit("wave_end",wave_record)
 	wave_record={}
 
