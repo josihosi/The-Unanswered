@@ -43,6 +43,7 @@ run CampaignAutomaticChecks res://tests/CampaignAutomaticChecks.tscn -- --fideli
 run CampaignReplayedWishes res://tests/CampaignReplayedWishes.tscn -- --fidelity-test
 run CombatBlessing res://tests/CombatBlessing.tscn -- --fidelity-test
 run CombatBlessingNormal res://tests/CombatBlessing.tscn -- --fidelity-test --normal-blessing
+run CampaignDraftMilestones res://tests/CampaignDraftMilestones.tscn -- --fidelity-test
 run NormalCampaignFlow res://tests/NormalCampaignFlow.tscn -- --fidelity-test
 run NormalCampaignFlowLarge res://tests/NormalCampaignFlow.tscn -- --fidelity-test --large-flow
 run HybridWaveClear res://tests/HybridWaveClear.tscn -- --fidelity-test

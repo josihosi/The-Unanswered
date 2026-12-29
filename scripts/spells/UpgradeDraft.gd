@@ -11,6 +11,12 @@ const Balance := preload("res://scripts/spells/SpellBalancer.gd")
 const Trace := preload("res://scripts/spells/UpgradeTrace.gd")
 const GENERAL := ["attack_speed_pct","speed","max_hp"]
 const CLOCK := {"id":0,"field":"cadence"}
+# Existing funded structural edits only. Each is still compiled, matched
+# against its old spell, independently proven, and revalidated on choice.
+const CAMPAIGN_TRANSFORMS:=["outer","sweep","legs","targets","pulse","contacts","relay","trips","burn_ticks","intercept","wall_legs","burst","acquire"]
+static func campaign_milestone(context:Dictionary)->bool:
+	var level:int=context.get("level",0)
+	return context.get("campaign_witness",false) and (level==2 or level>=4 and (level-4)%3==0)
 
 static func _shuffle(items: Array, rng: RandomNumberGenerator) -> void:
 	for i in range(items.size()-1,0,-1):
@@ -138,6 +144,8 @@ static func _pool(context: Dictionary, rng: RandomNumberGenerator) -> Array:
 	var recent: Array = context.get("recent",[])
 	var pool := []
 	var relay := false
+	var campaign:bool=context.get("campaign_witness",false)
+	var milestone:=campaign_milestone(context)
 	for lane in _options(s,rng):
 		for c in lane:
 			if _unused_radius(s,c) or _blocked_clock(s,c): continue
@@ -160,6 +168,13 @@ static func _pool(context: Dictionary, rng: RandomNumberGenerator) -> Array:
 			if recent.size()>1 and c in recent[1]: score -= 120
 			if recent.size()>0 and c in recent[0]: score -= 500
 			if c==context.get("favorite",{}): score += 1200
+			if campaign:
+				# A repeated +1 tick improvement should not crowd out a
+				# genuinely new funded delivery at a visible milestone.
+				if c.field in CAMPAIGN_TRANSFORMS:
+					score+=2400 if milestone else 90
+					if milestone and c.field in ["outer","sweep","legs"]:score+=200
+				elif c.field=="cadence" and not Balance._only_automatic_healing(s):score-=1800 if milestone else 140
 			pool.append({"change":c,"role":Edits.binding(s,c),"score":score})
 	# For an active signal network give its three independent clocks
 	# (launch, propagation and payment) particular visibility early on.
@@ -235,13 +250,16 @@ static func generate(context: Dictionary, balance: Balance, issue := true) -> Di
 		C.DRAW_DOMAIN,C.DRAFT_DOMAIN,spell.data.draw_key if spell else ""])
 	rng.seed = salt.left(15).hex_to_int()
 	var choices := []
+	var campaign:bool=context.get("campaign_witness",false)
+	var milestone:=campaign_milestone(context)
+	var spell_cards:int=1 if milestone else (2 if campaign else 3)
 	if spell!=null:
 		if balance.token.requested(): return {"code":"CANCELLED"}
 		var base := balance.evaluate(spell)
 		if not base.ok: return {"code":"CANCELLED"} if balance.token.requested() or not issue else ordinary(context)
 		var pool := _pool(context,rng)
 		var alternate := {}
-		while pool and choices.size()<3:
+		while pool and choices.size()<spell_cards:
 			var card := _test(context,balance,_take(pool,choices))
 			if balance.token.requested(): return {"code":"CANCELLED"}
 			if card.is_empty(): continue
@@ -250,13 +268,19 @@ static func generate(context: Dictionary, balance: Balance, issue := true) -> Di
 			if card.weaker and card.change!=context.get("favorite",{}):
 				alternate = card
 			else: choices.append(card)
-		if choices.size()<3 and alternate: choices.append(alternate)
+		if choices.size()<spell_cards and alternate: choices.append(alternate)
 		choices.sort_custom(func(a,b):return _order(a)<_order(b))
 	# Background checks populate the same proof cache without issuing
 	# a hand, creating IDs or consuming a shared random stream.
 	if not issue: return {}
 	var available := ["armor","speed","max_hp"] if context.get("loadout",false) else GENERAL.duplicate()
-	_shuffle(available,rng)
+	if milestone:
+		# Mobility plus one meaningful defensive axis; rotate defense
+		# deterministically rather than overloading the hand with spells.
+		var defense:=["armor","max_hp"]
+		_shuffle(defense,rng)
+		available=["speed",defense[0],defense[1]]
+	else:_shuffle(available,rng)
 	return _complete(context,choices,available)
 
 static func ordinary(context: Dictionary) -> Dictionary:

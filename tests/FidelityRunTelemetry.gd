@@ -45,6 +45,8 @@ var shop_ticks := 0
 var controller_ticks := 0
 var result := ""
 var starter_only := false
+var normal_proof_fixture:=false
+const SPIKE_FIELDS:=["outer","sweep","legs","targets","pulse","contacts","relay","trips","burn_ticks","intercept","wall_legs","burst","acquire"]
 var starter_id := "sunshard"
 var gift_style := "none"
 var prioritize_gift:=false
@@ -131,7 +133,8 @@ func _run() -> void:
 	role_id=_arg("role",role_id)
 	difficulty=_arg("difficulty",difficulty)
 	run_seed=int(_arg("seed",str(run_seed)))
-	starter_only="--starter-only" in OS.get_cmdline_user_args()
+	normal_proof_fixture="--normal-proof-fixture" in OS.get_cmdline_user_args()
+	starter_only="--starter-only" in OS.get_cmdline_user_args() or normal_proof_fixture
 	starter_id=_arg("starter",starter_id)
 	gift_style=_arg("gifts",gift_style)
 	prioritize_gift="--prioritize-gift" in OS.get_cmdline_user_args()
@@ -155,7 +158,7 @@ func _run() -> void:
 	if not GameManager.map_unlocked(map_id):
 		await _finish("fixture_error_map_locked",1)
 		return
-	if main.front.campaign_page=="home":main.title_screen.find_child("OfflinePractice",true,false).pressed.emit()
+	if main.front.campaign_page=="home":main.title_screen.find_child("BeginCampaign" if normal_proof_fixture else "OfflinePractice",true,false).pressed.emit()
 	var map_button=main.title_screen.find_child("MapCard_"+map_id,true,false)
 	var role_button=main.title_screen.find_child("CharCard_"+role_id,true,false)
 	if map_button==null or role_button==null or map_button.disabled or role_button.disabled:
@@ -192,7 +195,7 @@ func _run() -> void:
 	if GameManager.run_difficulty!=difficulty:
 		await _finish("fixture_error_difficulty_not_committed",1)
 		return
-	_emit("begin",{"native_seed":GameManager.run_seed,"layout":main.director.map.get("layout_id","canonical"),"provider":"disabled offline","starter_only":starter_only,"starter":starter_id,"gift_policy":gift_style,"prioritize_gift":prioritize_gift,"daring_policy":daring_policy,"offline_additions":offline_additions,"companion":companion_id,"companion_first":companion_first,"attack_limit":attack_limit,"through_trial":through_trial,"max_hp":GameManager.player_stats.max_hp})
+	_emit("begin",{"native_seed":GameManager.run_seed,"layout":main.director.map.get("layout_id","canonical"),"provider":"disabled, actual normal authority with fixture proof" if normal_proof_fixture else "disabled offline","starter_only":starter_only,"starter":starter_id,"gift_policy":gift_style,"prioritize_gift":prioritize_gift,"daring_policy":daring_policy,"offline_additions":offline_additions,"companion":companion_id,"companion_first":companion_first,"attack_limit":attack_limit,"through_trial":through_trial,"max_hp":GameManager.player_stats.max_hp})
 	while true:
 		await get_tree().physics_frame
 		controller_ticks+=1
@@ -245,11 +248,11 @@ func _run() -> void:
 				return
 
 func _walk_altar() -> void:
-	var target:Vector2=main.director.CENTER+main.director.altar
+	var target:Vector2=main.director.CENTER+(main.director.next_gate() if normal_proof_fixture and GameManager.book.has_attack() else main.director.altar)
 	var p:Vector2=main.player.global_position
 	if p.distance_to(target)<62:
 		_stop_movement()
-		if main.director.interact():
+		if main.director.interact() and GameManager.game_state=="shop":
 			altar_count+=1
 			_emit("altar_arrival",{"after_wave":GameManager.wave,"wallet":GameManager.player_stats.materials,"walk_ticks":interlude_ticks})
 	else: _move(p.direction_to(target))
@@ -265,6 +268,7 @@ func _combat_choice()->void:
 		if field=="max_hp" and GameManager.player_stats.hp<GameManager.player_stats.max_hp*0.55:weight=10
 		elif field=="armor":weight=7
 		elif field in ["damage","amount","cooldown","attack_speed_pct","speed"]:weight=6
+		if normal_proof_fixture and field in SPIKE_FIELDS:weight=12
 		if weight>score:
 			best=i
 			score=weight
@@ -272,16 +276,26 @@ func _combat_choice()->void:
 	if not is_instance_valid(button) or button.disabled:return
 	var before:int=book.pending()
 	var card:Dictionary=book.choices[best]
+	var offered:Array=book.choices.map(func(c):return {"field":c.change.field,"id":c.change.id,"before":c.get("before",0),"after":c.get("after",0),"delta":c.get("delta",0)})
+	var earned_tick:int=main.wave_manager.age
 	button.pressed.emit()
 	if book.pending()==before-1:
 		total_choices+=1
 		total_options+=3
-		_emit("blessing",{"during_wave":GameManager.wave,"choice_index":best,"options":3,"change":card.change,"remaining":book.pending()})
+		_emit("blessing",{"during_wave":GameManager.wave,"earned_tick":earned_tick,"level":GameManager.player_stats.level,"choice_index":best,"options":3,"cards":offered,"change":card.change,"remaining":book.pending()})
 
 func _shop() -> void:
 	var session=main.shop.prayer.session
 	var book=GameManager.book
 	if not book.has_attack():
+		if normal_proof_fixture:
+			var verified:=Starter.admitted(starter_id)
+			if not verified.has("spell"):return
+			var offer:Dictionary=book.issue(verified.spell,1,verified.report)
+			if not offer.is_empty() and book.bind_slot(offer.id,1,false,GameManager.player_stats):
+				_emit("starter",{"wave":GameManager.wave,"slots":book.all_spells().size(),"starter":starter_id,"source":"controlled normal fixture, actual compiler and twelve-layout receipt, no provider"})
+				session._upgrades()
+			return
 		var buttons:={"sunshard":"AuthoredSunshard","moonring":"AuthoredMoonring","thorn_wisp":"AuthoredThornWisp"}
 		var starter=main.shop.find_child(buttons[starter_id],true,false)
 		if is_instance_valid(starter) and not starter.disabled:
@@ -318,6 +332,9 @@ func _shop() -> void:
 		session.keep()
 		return
 	if book.pending()>0: return
+	if normal_proof_fixture:
+		if not main.shop.continue_btn.disabled:main.shop.continue_btn.pressed.emit()
+		return
 	if offline_additions and _offline_purchase():return
 	if next_authored<authored.size() and not book.needs_replacement() and GameManager.player_stats.materials>=book.binding_price():
 		if book.settled and not session.another_prayer(): return

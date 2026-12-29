@@ -570,3 +570,57 @@ purchase authority, hidden physical effects, progress migration, all nine
 layouts, optional vigil, old campaign/ecology/encounter mechanics, both UI
 font sizes and feedback). No failure, script error or leak warning was
 observed. These remain native/headless checks, not graphical Windows QA.
+
+## Earned choice pacing trial
+
+Hypothesis: a standard connected opening should give a meaningful earned
+choice before the initial crowd becomes overwhelming, and a legal existing
+delivery transformation should be visible when its actual native proof
+supports it. At standard connected levels 2, 4, 7 and every third level
+thereafter, the existing draft prefers a funded structural edit (e.g. wider
+ring/sweep, new paid leg/target/pulse), or an honestly proved ordinary spell
+improvement if none is admissible, plus mobility and a defensive choice.
+Other connected hands retain two available proved prayer edits and a
+run-stat alternative. These are selection rules, not changes to the
+compiler, proof, budget, source graph, provider or tool schema. Authored
+practice and historical legacy drafting remain unchanged. Tiny cadence
+is deprioritized, not removed from legal fallback. Standard connected XP
+thresholds 20, 34, 50, 81, 113 then the original recurrence rejoin the
+historical threshold by level four. Hard, authored practice and legacy
+XP thresholds remain 30, 42, 58, 81, 113. A shrine's 18 XP alone is still
+insufficient.
+
+Controlled reproducible route: `tests/FidelityRunTelemetry.tscn -- --fidelity-test --normal-proof-fixture --map=cloister --role=<role> --seed=<seed> --starter=<fixture> --through=5`.
+Real game movement, actual paid enemy contacts and clears, a single
+native proof-admitted fixture prayer (not a generated provider response),
+no market shopping, no planted XP, no damage/stat injection, no time skip.
+Two role/seed/spell combinations and a second seed were deliberately
+conservative single-prayer routes; they are not human difficulty estimates.
+
+| Matched scripted route | Old first reward | New first reward | Old result | New result |
+|---|---:|---:|---|---|
+| Pilgrim, Moonring, 18027 | none | 649 ticks / 10.82 s | died trial 1, 26.42 s, 5 kills | died trial 1, 27.02 s, 5 kills |
+| Warden, Moonring, 18027 | none | 660 ticks / 11.00 s | died trial 1, 28.68 s, 5 kills | died trial 1, 32.58 s, 8 kills |
+| Warden, Sunshard, 18028 | 820 ticks / 13.67 s | 297 ticks / 4.95 s | cleared trial 1 in 35.03 s, HP45/135; died trial 2, 29 total kills | cleared trial 1 in 36.25 s, HP22/140; died trial 2, 24 total kills |
+
+The old Moonring routes each earned 28 of 30 XP and had no first hand.
+The new received a real proved damage7→8 or movement/armor fallback; the
+controller chose armor. The new Sunshard first hand contained actual proved
+projectile radius5→13, movement or max HP. The controller chose movement,
+then armor in its second legitimately earned hand during trial 1. Old
+Sunshard selected damage both times; its second hand was during trial 2.
+Consequently the comparisons include different chosen builds: this measures
+earlier agency and the actual observed outcome of one scripted policy,
+not an isolated survival effect or a guaranteed win. None of these
+single-prayer routes reached the first guardian, so guardian survival
+effects are explicitly unmeasured.
+
+Separate controlled native fixture `CampaignDraftMilestones` passed 25/25:
+a deliberately affordable auto annulus actual native proof offers outer
+96→128 first, next to mobility and defense. In matched actual automatic
+runtime casts the near target takes 2 HP both before and after; the farther
+target changes from 0 to 2 HP paid. The original source and topology
+remain identical, quote stays within budget, and actual chosen upgrade
+spends exactly one earned credit with duplicate denial. The trial verifies
+actual standard/Hard/practice/legacy threshold separation, not generated
+provider or human play. Human evaluation of game feel is next.

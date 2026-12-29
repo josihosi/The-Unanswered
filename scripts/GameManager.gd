@@ -601,6 +601,11 @@ func reset() -> void:
 		"total_kills":  0,
 		"total_damage": 0.0,
 	}
+	# The standard connected campaign front-loads its first earned
+	# decision. An actual shrine alone remains insufficient; normal XP
+	# from at least one defeat is still needed. Practice, Hard and legacy
+	# preserve their historical thresholds.
+	if fidelity_mode and not run_offline_practice and run_difficulty=="normal":player_stats.xp_next=20
 	# Применяем трейты выбранного персонажа
 	var ch := get_selected_character()
 	_apply_stat_mods(ch.get("mods", {}))
@@ -731,6 +736,12 @@ func get_spawn_interval() -> float:
 	if fidelity_mode: return Campaign.spawn_interval(selected_map,wave)
 	return maxf(0.3, 1.2 - float(wave) * 0.04)
 
+func next_xp_threshold(level:int,previous:int)->int:
+	if fidelity_mode and not run_offline_practice and run_difficulty=="normal":
+		# Rejoin the original integer thresholds from level four onward.
+		if level in [2,3,4]:return {2:34,3:50,4:81}[level]
+	return int(float(previous)*1.4)
+
 func add_xp(amount: int) -> void:
 	if game_state!="fight" or amount<=0: return
 	player_stats["xp"] += amount
@@ -739,7 +750,7 @@ func add_xp(amount: int) -> void:
 		player_stats["level"] += 1
 		if book.earn_level(player_stats["level"]) and book.pending()==1 and book.equipped!=null and (fidelity_mode or wave<TOTAL_WAVES):
 			upgrade_earned.emit(book)
-		player_stats["xp_next"] = int(float(player_stats["xp_next"]) * 1.4)
+		player_stats["xp_next"] = next_xp_threshold(player_stats["level"],player_stats["xp_next"])
 		player_stats["max_hp"] = int(player_stats["max_hp"]) + 5
 		player_stats["hp"] = minf(float(player_stats["hp"]) + 10.0, float(player_stats["max_hp"]))
 		_campaign_gift_heal("level_heal")

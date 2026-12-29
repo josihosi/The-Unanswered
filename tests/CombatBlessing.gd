@@ -69,7 +69,7 @@ func _run()->void:
 	# The controlled enemy reward is exactly two official XP thresholds.
 	# Native setup registers enemy, actual lethal take_hit pays once.
 	var enemy_def:Dictionary=waves.ENEMY_TYPES[0].duplicate(true)
-	enemy_def.xp=int(GameManager.player_stats.xp_next)+int(GameManager.player_stats.xp_next*1.4)
+	enemy_def.xp=int(GameManager.player_stats.xp_next)+GameManager.next_xp_threshold(2,int(GameManager.player_stats.xp_next))
 	waves._do_spawn(main.player.global_position+Vector2(350,0),enemy_def)
 	var target=GameManager.enemies.values().back()
 	var before_kills:int=GameManager.player_stats.total_kills
