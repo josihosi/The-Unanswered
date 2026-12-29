@@ -82,6 +82,7 @@ run ExitVigilDialog res://tests/ExitVigilDialog.tscn -- --fidelity-test
 run ExitVigilNative res://tests/ExitVigilNative.tscn -- --fidelity-test
 run FidelityPresentation res://tests/FidelityPresentation.tscn -- --fidelity-test
 run FidelityVisualFeedback res://tests/FidelityVisualFeedback.tscn -- --fidelity-test
+run FidelitySoundChecks res://tests/FidelitySoundChecks.tscn -- --fidelity-test
 run PracticeWaiting res://tests/PracticeWaiting.tscn -- --fidelity-test
 run PrayerHUD res://tests/PrayerHUD.tscn -- --fidelity-test
 echo "PASS all fidelity fixtures"

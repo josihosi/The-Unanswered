@@ -112,7 +112,7 @@ func feedback()->void:
 		await physics(1)
 	await physics(2)
 	check(float(GameManager.player_stats.total_damage)>0 and main.director._first_hit_wave==1,"actual independent prayer damage triggers first-hit tutorial")
-	check(AudioBus._feedback_ticks.has("enemy_hit"),"actual paid spell hit produced throttled feedback event")
+	check(AudioBus._feedback_ticks.keys().any(func(id):return String(id).begins_with("impact_")) and AudioBus._fixture_events.any(func(e):return String(e.id).begins_with("impact_")),"actual paid spell hit produced payload-specific throttled feedback event")
 	check("Prayer hit" in main.director.hint.text,"single live context message confirms first paid hit")
 	# Native claim path pays only once and emits feedback only for the real
 	# collected material; two same-tick pickups share a throttled cue.

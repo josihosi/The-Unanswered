@@ -310,7 +310,7 @@ func tick(delta: float) -> void:
 			active_shrine=-1
 			dwell=0.0
 			_notice("Shrine consecrated · +%d offerings · +%d XP"%[offerings,xp_reward])
-			AudioBus.play("level_up")
+			AudioBus.play_campaign("shrine_awake")
 			if map.id=="cloister" and captured.size()>=2: secret_revealed=true
 			if map.id=="observatory" and captured.size()>=3: secret_revealed=true
 	_refresh()
@@ -334,7 +334,7 @@ func advance_vigil()->void:
 	if event.kind=="completed":
 		if GameManager.record_daring_vigil(GameManager.run_id,GameManager.wave_id):
 			_notice(Ui.lang("Daring vigil kept · +6 XP","Бдение выдержано · +6 опыта"))
-			AudioBus.play_feedback("prayer_cast_chime",20)
+			AudioBus.play_feedback("shrine_awake",20)
 	elif event.kind=="failed":
 		_notice(Ui.lang("Daring vigil ended · bonus unclaimed","Бдение окончено · без награды"))
 		if event.damage>0:host.player.take_damage(event.damage)
@@ -381,7 +381,7 @@ func interact() -> bool:
 		GameManager.player_stats["materials"]+=35
 		host.player.heal(20)
 		_notice("Hidden relic discovered · +35 offerings, +20 health")
-		AudioBus.play("level_up")
+		AudioBus.play_campaign("shrine_awake")
 		_refresh()
 		return true
 	return false

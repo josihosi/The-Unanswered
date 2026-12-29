@@ -75,6 +75,7 @@ func _run()->void:
 	var before_kills:int=GameManager.player_stats.total_kills
 	check(target.take_hit(target.hp+10,true,123,1,"spell").killed,"actual native enemy dies")
 	check(book.pending()==2 and GameManager.player_stats.level==3,"two serial XP credits earned by actual kill")
+	check(AudioBus._fixture_events.filter(func(e):return e.id=="level_rise").size()==2,"actual level thresholds request reward cues; voice allocator bounds overlap")
 	check(GameManager.player_stats.total_kills==before_kills+1,"exactly one kill payment")
 	await frames(4)
 	check(main.combat_blessing.visible and get_tree().paused,"earned reward immediately pauses live combat")

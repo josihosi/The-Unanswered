@@ -41,13 +41,18 @@ func at(tick:int)->void:
 	director.tick(0.0)
 func pending()->Array:
 	return waves.deadlines.filter(func(d):return d.kind=="birth" and d.data.get("surge",-1)>=0)
+func cues(id:String)->int:
+	return AudioBus._fixture_events.filter(func(e):return e.id==id).size()
 func pulse(p:Dictionary,hard:bool)->void:
+	var before_audio:=cues("surge_warning")
 	var before_warnings:int=waves.surge_warnings
 	var before_enemies:int=GameManager.enemies.size()
 	var before_births:int=waves.surge_birth_count
 	at(p.warning_tick-1)
 	check(waves.surge_warnings==before_warnings and pending().is_empty(),"not one early surge warning or birth")
+	check(cues("surge_warning")==before_audio,"no audio before native warning")
 	at(p.warning_tick)
+	check(cues("surge_warning")==before_audio+1,"native warning requests distinct danger cue exactly once")
 	check(waves.surge_warnings==before_warnings+1 and waves.active_surge_pattern()==p.pattern and GameManager.enemies.size()==before_enemies,"actual warning registered with fixed flank, no instantaneous spawn")
 	check("MEGAWAVE" in director.encounter_label.text and ("Hard" if hard else "Normal") in director.chapter_label.text,"actual in-world chapter/difficulty/mega warning visible")
 	at(p.release_tick-1)
@@ -76,6 +81,7 @@ func _run()->void:
 	await get_tree().process_frame
 	waves=main.wave_manager
 	director=main.director
+	AudioBus.fixture_reset()
 	setup(3)
 	check(waves.deadlines.filter(func(d):return d.kind=="surge_warning").size()==2 and waves.deadlines.filter(func(d):return d.kind=="surge_batch").size()==2,"Normal actual wave schedules two real megawave pulses")
 	check("Chapter 1/4" in director.chapter_label.text,"first actual chapter labeled")
@@ -99,6 +105,12 @@ func _run()->void:
 	check(GameManager.enemies.size()==55 and waves.surge_birth_count==0,"ordinary reserved birth reaches exact native 55 cap, no surge overflow")
 	setup(5,true)
 	check(waves.deadlines.filter(func(d):return d.kind.begins_with("surge")).is_empty() and waves.deadlines.any(func(d):return d.kind=="boss"),"hard guardian stays actual boss and reserve cadence, not megawave")
+	var boss_tick:int=waves.deadlines.filter(func(d):return d.kind=="boss")[0].due
+	var boss_audio:=cues("guardian_arrive")
+	at(boss_tick-1)
+	check(cues("guardian_arrive")==boss_audio,"guardian cue is not premature")
+	at(boss_tick)
+	check(cues("guardian_arrive")==boss_audio+1,"actual guardian warning requests distinct cue")
 	waves.overtime=true
 	waves._release_surge({"count":50,"pattern":"pincer","index":0,"release_tick":60})
 	check(pending().is_empty() and waves.surge_releases.is_empty(),"no new surge births in guardian overtime")

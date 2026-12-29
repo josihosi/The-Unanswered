@@ -42,6 +42,8 @@ func send(delayed:bool)->int:
 	prayer.editor.text="A tiny dart that chills creatures"
 	prayer._type();prayer.send()
 	return before
+func cue(id:String)->int:
+	return AudioBus._fixture_events.filter(func(e):return e.id==id).size()
 func blank_stage()->bool:
 	var facts:Dictionary=session.cinematic_facts()
 	return facts.stage=="unknown" and facts.carrier=="" and facts.motion=="" and facts.effect=="" and session.cinematic_art().is_empty()
@@ -71,15 +73,18 @@ func _run()->void:
 	await frames()
 	prayer.connect_btn.pressed.emit();await frames()
 	if large:GameManager.reduced_motion=true
+	AudioBus.fixture_reset()
 	var base:=send(true)
 	check(await wait_requests(base+1),"real first request is held by scripted transport")
 	ritual=prayer._cinematic
+	check(cue("ritual_open")==1 and AudioBus._ritual_active and AudioBus._ritual_target==0.35,"actual pending request begins one quiet indeterminate audio bed")
 	check(blank_stage() and ritual.ingredients.stage=="unknown" and ritual.actual_texture==null,"empty ritual does not predict gameplay before a response")
 	check(geometry(),"full forge labels and Cancel fit current screen")
 	adapter.replay()
 	check(await wait_requests(base+2),"accepted priced plan requests real illustration")
 	check(session.phase=="composing" and current_categories("proposed") and ritual.ingredients.stage=="proposed" and ritual.actual_texture==null,"known symbolic proposal shows actual priced shape, motion, effects, no invented art")
 	check(geometry(),"lit proposal labels and actual cancel remain visible")
+	check(cue("ritual_proposal")==1 and AudioBus._ritual_target==0.46,"actual accepted proposal advances audio once")
 	if not large:
 		ritual._process(0.25)
 		var pulse:float=ritual._forge_age
@@ -89,6 +94,7 @@ func _run()->void:
 	else:check(not ritual.is_processing() and ritual._forge_age==1.0,"reduced motion presents known proposal immediately")
 	main.shop.cancel_btn.pressed.emit();await frames()
 	check(blank_stage() and ritual.ingredients.stage=="unknown" and not ritual.visible,"actual cancel retires previously known proposed facts")
+	check(cue("ritual_cancel")==1 and cue("ritual_proposal")==1 and not AudioBus._ritual_active,"cancel retires bed and no redraw duplicates proposal")
 	adapter.replay();await frames()
 	check(blank_stage() and not ritual.visible and adapter.requests==base+2,"stale cancelled illustration cannot relight any sigil")
 
@@ -100,6 +106,7 @@ func _run()->void:
 	check(await wait_requests(base+2) and current_categories("proposed"),"actual proposal exists before failure")
 	adapter.replay();await frames()
 	check(session.phase=="failed" and blank_stage() and ritual.ingredients.stage=="unknown" and not ritual.visible and prayer.editor.editable,"real accepted-proposal failure retires facts and allows retry")
+	check(cue("ritual_cancel")==2 and not AudioBus._ritual_active,"actual provider failure retires bed without release")
 	var witness:Dictionary={"proposed":0,"checking":0,"tested":0,"offered":0,"wrong":0}
 	var observed:Callable=func():
 		var facts:Dictionary=session.cinematic_facts()
@@ -135,6 +142,7 @@ func _run()->void:
 	check(witness.proposed>0 and witness.checking>0 and witness.tested>0 and witness.offered>0 and witness.wrong==0,"all genuine semantic transitions match native events and real compiled art")
 	check(current_categories("offered") and ritual.ritual_phase=="offered" and inside(prayer.audience.find_child("Bind",true,false)) and inside(prayer.audience.find_child("TrySpell",true,false)),"accepted offer sprite and both immediate real actions visible")
 	if large:check(ritual._reveal==1.0 and ritual._forge_age==1.0 and not ritual.is_processing(),"fast reduced-motion final offer is static and immediate")
+	check(cue("ritual_open")==3 and cue("ritual_proposal")==3 and cue("ritual_check")==1 and cue("ritual_tested")==1 and cue("ritual_release")==1 and not AudioBus._ritual_active,"actual stages requested one distinct sonic cue per turn and tested offer")
 	var offer_id:String=session.current_offer().id
 	var old_texture:Texture2D=ritual.actual_texture
 	var refinements:=adapter.requests
@@ -146,6 +154,7 @@ func _run()->void:
 	check(session.showing_offer() and session.current_offer().id==offer_id and ritual.reveal_token==offer_id and ritual.actual_texture==old_texture and ritual._reveal==1.0,"cancel restores genuine old offer without replaying reveal")
 	adapter.replay();await frames()
 	check(session.current_offer().id==offer_id and adapter.requests==refinements+1,"stale revision cannot replace restored offer")
+	check(cue("ritual_open")==4 and cue("ritual_cancel")==3 and cue("ritual_release")==1 and not AudioBus._ritual_active,"restored old offer never repeats release after cancellation or stale reply")
 	var bind:Button=prayer.audience.find_child("Bind",true,false)
 	check(inside(bind) and not bind.disabled,"real bind remains immediate after review")
 	bind.pressed.emit();await frames()
@@ -154,5 +163,6 @@ func _run()->void:
 func _finish()->void:
 	if is_instance_valid(main):main.queue_free()
 	await get_tree().process_frame
+	check(AudioBus._room=="title" and AudioBus._realm=="" and not AudioBus._ritual_active,"actual scene destruction retires ambience and ritual")
 	print("RESULT prayer ritual journey checks=",checks," failures=",failures)
 	get_tree().quit(1 if failures else 0)

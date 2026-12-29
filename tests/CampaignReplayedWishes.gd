@@ -81,6 +81,7 @@ func _run()->void:
 		var observation:=_replay(spec,side,true)
 		check(observation.births>=3 and observation.nearest==observation.births and observation.parent==observation.births and observation.away==observation.births and observation.right<observation.births,"stationary hero, moving parent emits actual child toward enemy from its own position side %d"%side)
 		check(observation.venom>0 and observation.shock==0 and observation.hp_loss>0 and observation.fault=="","actual venom periodic HP payments, no electric payoff side %d"%side)
+		check("impact_venom" in observation.audio and not "impact_storm" in observation.audio,"actual venom payments request distinct poison impact, never electrical")
 		check(observation.visual>0 and observation.parent_marks==0,"mechanical venom cue only on real poison carrier side %d"%side)
 		print("REPLAY side=",side," ",observation)
 		var room:=Trial.new()
@@ -115,6 +116,7 @@ func _run()->void:
 		for side in [-1,1]:
 			var result:=_replay(device.review,side,false)
 			check(result.first_ticks==[15,30,45,60,75] and result.nearest==result.births and result.parent==result.births and result.hp_loss>0,"five separate timed actual births from emitter side %d"%side)
+			check("impact_storm" in result.audio and not "impact_venom" in result.audio,"actual storm payments request distinct electrical impact, never poison")
 			check(result.shock>0 and result.visual==0,"real storm effect does not receive venom cue")
 		print("VOLLEY real first shape=",device.review.data.art[0].parts[0].shape," proof=",proof.damage)
 		check(device.review.data.art[0].parts[0].shape=="rectangle","actual compiled non-arrow first contour")
@@ -132,6 +134,7 @@ func _run()->void:
 		var elements:=View.contact_elements(combined.spell.data.effective,2)
 		check("venom" in elements and "storm" in elements and elements.size()>1,"mixed physical payload preserves both actual element identities")
 		var result:=_replay(combined.spell,-1,false)
+		check("impact_storm" in result.audio and "impact_venom" in result.audio,"actual mixed packet retains both sound families")
 		check(result.venom>0 and result.shock>0 and result.visual>0 and result.pure_visual==0,"actual mixed carrier shows supplemental venom without suppressing storm")
 	for side in [-1,1]:
 		await _live_familiar(spec,offer.report,side)
@@ -220,6 +223,7 @@ func _live_familiar(spell,proof:Dictionary,side:int,opposed:bool=false)->void:
 	group.stop();objects.queue_free();await get_tree().process_frame
 
 func _replay(spell,side:int,show_venom:bool)->Dictionary:
+	AudioBus.fixture_reset()
 	var world:=World.new()
 	world.add(1,world.caster+Vector2(side*200,-50),1000.0)
 	var rt:=Runtime.new(spell,world)
@@ -247,6 +251,7 @@ func _replay(spell,side:int,show_venom:bool)->Dictionary:
 			if body.type==1 and frame.get("venom",false):result.parent_marks+=1
 		result.hp_loss=1000.0-world.foes[1].hp
 		result.fault=rt.fault
+	result.audio=AudioBus._fixture_events.map(func(e):return e.id)
 	view.hide()
 	view.queue_free()
 	return result

@@ -54,7 +54,7 @@ func _ready() -> void:
 		Ui.large=player_settings.values.large_text
 		Ui.language=player_settings.values.language
 		GameManager.reduced_motion=player_settings.values.reduced_motion
-		AudioServer.set_bus_mute(0,Ui.muted)
+		AudioBus.set_muted(Ui.muted)
 		apply_display_mode()
 		$Arena.hide()
 		# The opaque legacy fallback belongs below the campaign floor (-3)
@@ -95,6 +95,9 @@ func _ready() -> void:
 		shop.exit_blocker=exit_dialog
 	_show_title()
 
+func _exit_tree()->void:
+	if is_instance_valid(AudioBus) and GameManager.fidelity_mode:AudioBus.room("title")
+
 func apply_display_mode()->void:
 	if not GameManager.fidelity_mode or player_settings==null or DisplayServer.get_name()=="headless":return
 	# The ordinary desktop fullscreen mode is borderless, not exclusive.
@@ -132,6 +135,7 @@ func _toggle_pause() -> void:
 		return
 	get_tree().paused = not get_tree().paused
 	pause_screen.visible = get_tree().paused
+	if GameManager.fidelity_mode:AudioBus.room("pause" if get_tree().paused else GameManager.game_state)
 	if get_tree().paused:
 		_refresh_loan()
 		if director!=null:
@@ -171,6 +175,7 @@ func _confirm_exit(kind:String)->void:
 		player.camera.offset=Vector2.ZERO
 	get_tree().paused=false
 	if kind=="quit":
+		AudioBus.room("title")
 		get_tree().quit()
 		return
 	GameManager.game_state="title"
@@ -229,6 +234,9 @@ func start_game() -> void:
 		player.camera.reset_smoothing()
 		_character_sprite()
 		director.start_run()
+		AudioBus.realm_ambience(GameManager.run_map)
+		AudioBus.room("interlude")
+		AudioBus.play_campaign("menu_confirm")
 		title_screen.hide(); gameover_screen.hide(); win_screen.hide(); shop.hide(); pause_screen.hide(); hud.show()
 	else: _start_wave()
 
@@ -236,17 +244,23 @@ func open_altar() -> bool:
 	if not GameManager.campaign_prayer_available() or not GameManager.open_altar_visit():return false
 	hud.hide()
 	shop.open_shop("combined" if GameManager.is_offline_practice() else "prayer")
+	AudioBus.room("prayer")
+	AudioBus.play_campaign("altar_open")
 	return true
 
 func open_market()->bool:
 	if GameManager.is_offline_practice() or not GameManager.campaign_market_available() or not GameManager.open_altar_visit():return false
 	hud.hide()
 	shop.open_shop("market")
+	AudioBus.room("market")
+	AudioBus.play_campaign("market_open")
 	return true
 
 func return_from_altar()->bool:
 	if shop.prayer.can_cancel() or not GameManager.return_from_altar():return false
 	shop.close_shop()
+	AudioBus.room("interlude")
+	AudioBus.play_campaign("menu_cancel")
 	hud.show()
 	if director!=null:director.interlude()
 	get_viewport().gui_release_focus()
@@ -268,6 +282,9 @@ func _character_sprite() -> void:
 
 func _start_wave() -> void:
 	GameManager.begin_fight()
+	if GameManager.fidelity_mode:
+		AudioBus.room("fight")
+		AudioBus.play_campaign("trial_begin")
 	get_viewport().gui_release_focus()
 	if director==null: player.global_position = ARENA_RECT.get_center()
 	player._sync_stats()
@@ -287,6 +304,7 @@ func _leave_fight(state: String) -> bool:
 	# and retire nodes after physics rather than mutating a live iteration.
 	if director!=null:director.cancel_vigil("death" if state=="gameover" else "transition")
 	GameManager.leave_fight(state)
+	if GameManager.fidelity_mode:AudioBus.room("interlude" if state=="interlude" else "result" if state in ["gameover","win"] else "title")
 	if state not in ["shop","interlude"]: shop.prayer.session.close()
 	wave_manager.stop_wave()
 	for node in $GameObjects.get_children():
@@ -346,6 +364,7 @@ func _on_player_died() -> void:
 	gameover_screen.get_node("Panel/VBox/RestartBtn").grab_focus()
 
 func _show_title() -> void:
+	if GameManager.fidelity_mode:AudioBus.room("title")
 	if director!=null:
 		director.hide()
 		get_window().content_scale_aspect=Window.CONTENT_SCALE_ASPECT_EXPAND

@@ -182,6 +182,7 @@ func _clear_editor() -> void:
 		editor.clear_undo_history()
 
 func close() -> void:
+	if _normal_campaign():AudioBus.ritual_end(false)
 	_park_cinematic(true)
 	_revealed_offers.clear()
 	_clear_editor()
@@ -258,6 +259,7 @@ func cancel() -> void:
 		session.cancel()
 	elif confirm_id!="":
 		confirm_id = ""
+		if _normal_campaign():AudioBus.play_campaign("menu_cancel")
 		_refresh()
 		prompt_changed.emit()
 		focus_place("offer")
@@ -294,6 +296,10 @@ func _refresh() -> void:
 			"failed":
 				if session.notice=="REFUSED": _messages.clear()
 		_phase = session.phase
+	if _normal_campaign():
+		var facts:Dictionary=session.cinematic_facts()
+		var token:String=session.current_offer().get("id","") if session.showing_offer() else ""
+		AudioBus.ritual_state(session.book.run,session.book.visit,session.turn,session.phase,facts.stage,token,session.notice=="CANCELLED")
 	status.text = Ui.word("scripted") if mock else ("" if details.configured else Ui.lang("Offline","Без сети"))
 	if details.enabled and not settled:
 		var meter := Ui.lang("%d calls left","Осталось %d выз.")%session.calls_left()

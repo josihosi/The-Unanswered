@@ -406,6 +406,7 @@ func _deliver() -> void:
 					surge_warnings+=1
 					_surge_pattern=item.data.pattern
 					_surge_until=item.data.release_tick+Pacing.BIRTH_WARNING_TICKS
+					AudioBus.play_campaign("surge_warning")
 			"surge_batch": _release_surge(item.data)
 			"boss": _prepare_spawn(true)
 			"birth":
@@ -435,6 +436,7 @@ func _prepare_spawn(boss := false, forced_side:=-1, surge_index:=-1) -> void:
 		if GameManager.fidelity_mode:
 			for item in deadlines:
 				if item.kind=="spawn": item.due=maxi(item.due,age+_interval())
+			AudioBus.play_campaign("guardian_arrive")
 		warning.radius = 60.0
 		t = _find_boss_def(GameManager.wave)
 	else:

@@ -748,7 +748,7 @@ func _large() -> void:
 
 func _mute() -> void:
 	Ui.muted = not Ui.muted
-	AudioServer.set_bus_mute(0,Ui.muted)
+	AudioBus.set_muted(Ui.muted)
 	_persist_settings()
 	focus_id = "Volume"
 	show_options()

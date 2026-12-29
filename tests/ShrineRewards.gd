@@ -33,12 +33,14 @@ func _run()->void:
 	check(GameManager.game_state=="fight","native first trial in progress")
 	main.wave_manager.set_physics_process(false)
 	main.set_physics_process(false)
+	AudioBus.fixture_reset()
 	var d=main.director
 	var wallet:int=GameManager.player_stats.materials
 	var xp:int=GameManager.player_stats.xp
 	var origin:Vector2=d.CENTER+d.map.shrines[0]
 	main.player.global_position=origin
 	step_director(d,120)
+	check(AudioBus._fixture_events.filter(func(e):return e.id=="shrine_awake").is_empty(),"partial shrine produces no consecration cue")
 	check(d.captured.is_empty() and GameManager.player_stats.materials==wallet and GameManager.player_stats.xp==xp,"two-second partial vigil pays nothing")
 	main.player.global_position=d.CENTER
 	step_director(d,1)
@@ -47,7 +49,9 @@ func _run()->void:
 	check(d.captured.is_empty() and GameManager.player_stats.xp==xp,"leaving resets incomplete actual vigil")
 	step_director(d,65)
 	check(d.captured==[0] and GameManager.player_stats.materials==wallet+12 and GameManager.player_stats.xp==xp+18,"complete first shrine pays exactly twelve offerings and eighteen actual XP")
+	check(AudioBus._fixture_events.filter(func(e):return e.id=="shrine_awake").size()==1,"actual completed shrine requests one consecration cue")
 	step_director(d,240)
+	check(AudioBus._fixture_events.filter(func(e):return e.id=="shrine_awake").size()==1,"completed shrine cannot repeat audio cue")
 	check(d.captured==[0] and GameManager.player_stats.materials==wallet+12 and GameManager.player_stats.xp==xp+18,"same completed shrine cannot pay again")
 	main.player.global_position=d.CENTER+d.map.shrines[1]
 	step_director(d,240)

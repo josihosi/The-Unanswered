@@ -164,6 +164,7 @@ func _choose(id:String,epoch:int)->void:
 		var verified:=Compiler.compile(book.equipped.data.source,true,book.copy_source,book.equipped.data.upgrades+[choice.change])
 		if not verified.has("spell") or not main.wave_manager.magic.can_adopt_blessing(slot,verified.spell):return
 	if not book.choose(id,GameManager.player_stats):return
+	AudioBus.play_campaign("menu_confirm")
 	if previous!=book.identity() and main.wave_manager.magic!=null:
 		var adopted:bool=main.wave_manager.magic.adopt_blessing(slot,book.equipped)
 		if not adopted:push_error("Verified combat blessing could not be adopted into its active slot")

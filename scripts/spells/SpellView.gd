@@ -8,6 +8,7 @@ const INK := Color("171b35")
 const FRIEND := Color("83f8e9")
 const WARM := Color("ffcf75")
 const VENOM := Color("a6dd68")
+const SoundMix:=preload("res://scripts/campaign/FidelitySoundMix.gd")
 const ALLIES := {"fast":preload("res://assets/sprites/enemy_fast.png"),
 	"tank":preload("res://assets/sprites/enemy_tank.png"),
 	"elite":preload("res://assets/sprites/enemy_elite.png"),
@@ -31,6 +32,8 @@ var _contact := {}
 var _trajectory := {}
 var _range := {}
 var _body_elements:Dictionary={}
+var _sound_tick:=-10000
+var _cast_sound:="neutral"
 
 # Presentation derives from the compiled payload, not a guessed wish,
 # illustrator palette or a nearby actor's effect. A mixed carrier retains
@@ -49,6 +52,8 @@ static func contact_elements(source:Dictionary,body:int)->Array:
 func setup(runtime: Runtime, quiet := false) -> void:
 	game = runtime
 	game.show_ranges = true
+	_cast_sound=SoundMix.cast_family(game.d)
+	_sound_tick=-10000
 	_body_elements.clear()
 	if GameManager.fidelity_mode and not GameManager.is_offline_practice():
 		for i in game.d.bodies.size():
@@ -69,6 +74,10 @@ func setup(runtime: Runtime, quiet := false) -> void:
 		sheets.append(Art.atlas(art))
 		if art.parts.any(func(p):return p.pose=="unfold"): unfolding_art[sheets.size()] = true
 
+func _campaign_sound(id:String,spacing:int)->void:
+	if GameManager.game_state=="fight":AudioBus.play_feedback(id,spacing)
+	else:AudioBus.play_campaign(id) # Disposable Try spell has its own clock.
+
 func consume() -> void:
 	if contact_layer!=null:
 		if not close_frames.is_empty(): contact_layer.queue_redraw()
@@ -82,6 +91,8 @@ func consume() -> void:
 		queue_redraw()
 		return
 	var start := Time.get_ticks_usec()
+	var audible:=GameManager.fidelity_mode and _sound_tick!=game.tick
+	_sound_tick=game.tick
 	cues = cues.filter(_still_visible)
 	for h in poses.keys():
 		if not game.bodies.has(h): poses.erase(h)
@@ -105,21 +116,23 @@ func consume() -> void:
 			highlights.erase(h)
 		match e.kind:
 			"cast":
-				# This is the committed _launch record, never a blocked request.
-				# Keep the existing spell-defined sound style, and bound it across
-				# prayer slots in fidelity fights; legacy/practice behavior stays.
-				var campaign:=GameManager.fidelity_mode and GameManager.game_state=="fight"
-				if campaign and e.has("origin"):
-					_cue("prayer_cast",{"pos":e.origin},12)
-				match game.spell.style.sound:
-					"chime":
-						if campaign: AudioBus.play_feedback("prayer_cast_chime",8)
-						else: AudioBus.play("chime")
-					"crack":
-						if campaign: AudioBus.play_feedback("prayer_cast_crack",8)
-						else: AudioBus.play("crack")
+				# Only committed launches are audible. The generated family's
+				# actual graph chooses a contrasting texture, respecting its
+				# explicit quiet cast option. Legacy sound styles remain.
+				if GameManager.fidelity_mode:
+					if GameManager.game_state=="fight" and e.has("origin"):_cue("prayer_cast",{"pos":e.origin},12)
+					if audible and game.spell.style.sound!="none":_campaign_sound("cast_"+_cast_sound,8)
+				else:
+					match game.spell.style.sound:
+						"chime":AudioBus.play("chime")
+						"crack":AudioBus.play("crack")
+			"payment":
+				if audible and e.get("amount",0)>0 and e.get("payload",0)>0:
+					var family:=SoundMix.impact_family(game.d.payloads[e.payload-1],e.get("periodic",false))
+					_campaign_sound("impact_"+family,10 if e.get("periodic",false) else 5)
 			"spawn":
 				_animate(e.parent,"action",12,true)
+				if audible and e.parent and game.spell.style.sound!="none":_campaign_sound("emitter_wisp",10)
 				if e.parent and game.exists(e.parent):
 					var connection := {"parent":e.parent}
 					if game.d.bodies[e.type-1].kind=="shot":
@@ -153,11 +166,13 @@ func consume() -> void:
 			"recovery":
 				if e.amount > 0:
 					_cue("heal",e,32,{"amount":e.amount,"healer":e.get("id",0),"patient":e.get("helper",0)})
+					if audible:_campaign_sound("impact_guard",12)
 			"alarm","surrounded":
 				_animate(h,"action",18)
 				_cue("warning",e,28,{"bearing":e.pos.direction_to(e.at),"count":e.count})
 			"pull","push": _cue(e.kind,e,10,{"from":e.origin})
 			"absorb","blocked":
+				if audible and (e.kind=="blocked" or e.get("amount",0)>0):_campaign_sound("impact_guard",10)
 				if e.has("helper"):
 					_animate(h,"action",14)
 					_cue("beam",e,10,{"from":e.actor_at})
@@ -167,7 +182,9 @@ func consume() -> void:
 			"wound": _animate(h,"impact",10)
 			"destroyed":
 				if not accents.has(h) or e.kind!=accents[h].when: _cue("rays",e,15)
-			"ally_hit": _cue("flash",e,9)
+			"ally_hit":
+				_cue("flash",e,9)
+				if audible and e.get("amount",0)>0:_campaign_sound("impact_neutral",8)
 			"acquire":
 				if not reduced: _cue("beam",{"pos":e.at},7,{"from":e.pos})
 				_cue("rim",{"pos":e.at},12)
