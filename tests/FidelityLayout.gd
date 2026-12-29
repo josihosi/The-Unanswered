@@ -141,6 +141,73 @@ func _altar() -> void:
 		_check(GameManager.book.has_attack() and not main.shop.continue_btn.disabled,"native starter enables continue")
 		_usable(main.shop.continue_btn,viewport,"continue still visible after binding")
 
+func _blessing() -> void:
+	var viewport:=get_viewport().get_visible_rect()
+	var prayer=main.shop.prayer
+	if main.shop.continue_btn.disabled or not GameManager.book.has_attack():
+		_check(false,"blessing fixture requires bound starter")
+		return
+	main.shop.continue_btn.pressed.emit()
+	await _frames(3)
+	_check(GameManager.game_state=="fight","first trial started for blessing layout")
+	if GameManager.game_state!="fight": return
+	# Controlled integration fixture: earn exactly one XP threshold through
+	# production authority, then invoke normal wave-finish handler and position
+	# by the next altar. This tests UI, not a naturally completed fight.
+	GameManager.add_xp(GameManager.player_stats.xp_next)
+	_check(GameManager.book.pending()==1,"native XP grants one pending credit")
+	main._on_wave_ended()
+	await _frames(4)
+	_check(GameManager.game_state=="interlude","native wave-end handler reaches world interlude")
+	if GameManager.game_state!="interlude": return
+	main.player.global_position=main.director.CENTER+main.director.altar
+	await _key(KEY_E)
+	await _frames(4)
+	_check(GameManager.game_state=="shop","next spatial altar reached for blessing")
+	if GameManager.game_state!="shop": return
+	_check(main.shop.continue_btn.disabled,"continue disabled while earned pick pending")
+	for i in 2000:
+		if prayer.session.phase=="choosing": break
+		await get_tree().process_frame
+		OS.delay_msec(2)
+	_check(prayer.session.phase=="choosing","native proof worker exposes choices")
+	_check(GameManager.book.choices.size()==3,"authority issues three real choices")
+	if prayer.session.phase!="choosing" or GameManager.book.choices.size()!=3: return
+	var conversation:ScrollContainer=prayer.find_child("Conversation",true,false)
+	if not is_instance_valid(conversation):
+		_check(false,"choice conversation scroll exists")
+		return
+	var buttons:Array[Button]=[]
+	for i in 3:
+		var b:Button=prayer.find_child("Choose"+str(i),true,false)
+		_usable(b,_rect(conversation),"choice button fits conversation width "+str(i),false)
+		if not is_instance_valid(b): continue
+		buttons.append(b)
+		_check(not b.disabled and b.focus_mode!=Control.FOCUS_NONE,"choice focusable "+str(i))
+		var row:Control=b.get_parent()
+		_check(_horizontal(_rect(row),_rect(conversation)),"choice row not horizontally clipped "+str(i),{"row":str(_rect(row)),"conversation":str(_rect(conversation))})
+		for child in row.get_children():
+			if child is VBoxContainer:
+				for label in child.get_children():
+					if label is Label:
+						_check(not label.text.is_empty() and _horizontal(_rect(label),_rect(row)) and _horizontal(_rect(label),_rect(conversation)),"choice description/delta width "+str(i),{"rect":str(_rect(label)),"text":label.text})
+		b.grab_focus()
+		await _frames(8)
+		_check(get_viewport().gui_get_focus_owner()==b,"choice receives keyboard focus "+str(i))
+		_check(_contains(_rect(b),_rect(conversation)) and _contains(_rect(b),_rect(prayer)),"focused choice visible after native scroll "+str(i),{"rect":str(_rect(b)),"conversation":str(_rect(conversation))})
+		_usable(main.shop.continue_btn,viewport,"continue pinned during choice "+str(i))
+		_check(main.shop.continue_btn.disabled,"continue remains disabled before choosing "+str(i))
+	if buttons.size()!=3:
+		_check(false,"all three choice buttons exist")
+		return
+	var before:int=GameManager.book.pending()
+	var upgrades:int=GameManager.book.upgrades.size()
+	buttons[2].pressed.emit()
+	await _frames(8)
+	_check(GameManager.book.pending()==before-1 and GameManager.book.upgrades.size()==upgrades+1,"one native choice spends exactly one credit")
+	_check(prayer.session.phase=="settled" and not main.shop.continue_btn.disabled,"continue enabled after single choice")
+	_usable(main.shop.continue_btn,viewport,"continue remains visible after choosing")
+
 func _dispose() -> void:
 	if is_instance_valid(main):
 		main.queue_free()
@@ -155,6 +222,7 @@ func _run() -> void:
 	_check(get_viewport().get_visible_rect().size==Vector2(1280,720),"1280x720 logical viewport",{"viewport":str(get_viewport().get_visible_rect())})
 	await _title()
 	await _altar()
+	await _blessing()
 	await _dispose()
 	await _boot(false)
 	mode="150% toggle"
@@ -172,6 +240,7 @@ func _run() -> void:
 	mode="150%"
 	await _title()
 	await _altar()
+	await _blessing()
 	await _dispose()
 	Ui.large=false
 	print("RESULT fidelity layout checks=",checks," failures=",failures)
