@@ -9,6 +9,7 @@ var loadout_mode := false
 var selected_slot := 0
 var _slots := []
 var _generated := 0
+var _authored_claimed: Array[String] = []
 var _solo_cache := {}
 
 func enable_loadout() -> void:
@@ -82,20 +83,45 @@ func restart_visit() -> bool:
 	_offers.clear()
 	return true
 
-func take_starter(id:="sunshard") -> bool:
-	if not loadout_mode or not open or settled or has_attack() or needs_replacement(): return false
-	var result:=preload("res://scripts/spells/StarterPrayer.gd").admitted(id)
+const Starters:=preload("res://scripts/spells/StarterPrayer.gd")
+
+func authored_remaining() -> Array:
+	if not loadout_mode or (_authored_claimed.is_empty() and has_attack()): return []
+	return Starters.IDS.filter(func(id):return id not in _authored_claimed)
+
+func authored_price() -> int:
+	return [0,24,42][mini(_authored_claimed.size(),2)]
+
+func authored_quote(id:String) -> Dictionary:
+	if not loadout_mode or not open or settled or needs_replacement() or id not in authored_remaining(): return {}
+	return C.freeze({"id":id,"price":authored_price(),"stamp":_stamp()})
+
+func take_starter(id:="sunshard",stats:Dictionary={},quoted:Dictionary={}) -> bool:
+	var quote:=authored_quote(id)
+	if quote.is_empty(): return false
+	var price:int=quote.price
+	# Free direct fixture callers are backwards-compatible; paid bindings
+	# need the actual displayed, stamped quote and current run wallet.
+	if (price>0 or not quoted.is_empty()) and quote!=quoted: return false
+	if price>0 and (not stats.has("materials") or stats.materials<price): return false
+	var result:=Starters.admitted(id)
 	if not result.has("spell"): return false
+	var proof:Dictionary=result.get("report",{})
+	if proof.is_empty(): proof=preload("res://scripts/spells/SpellBalancer.gd").new().evaluate(result.spell)
+	if proof.get("samples",0)!=12 or not Evidence.payoff(proof) or proof.get("damage",0)<=0: return false
+	# Reuse ordinary native offer and recompile authority, but charge the
+	# disclosed authored price and append only. The generated count is
+	# deliberately independent; full slots never silently replace a prayer.
+	var receipt:=issue(result.spell,-1,proof)
+	if receipt.is_empty(): return false
 	_save_slot()
+	if not bind(receipt.id,-1,true): return false
 	selected_slot=_slots.size()
-	equipped=result.spell
-	copy_source={}
-	design={}
-	_clear_binding()
 	_slots.append({})
 	_save_slot()
-	revision+=1
-	return keep()
+	_authored_claimed.append(id)
+	if price>0: stats.materials-=price
+	return true
 
 var equipped: Compiler.Compiled
 var design := {} # Compact typed choices only. No conversation or tool transcript.
@@ -133,6 +159,7 @@ func reset(id: int, seed_value: int) -> void:
 	_slots.clear()
 	selected_slot=0
 	_generated=0
+	_authored_claimed.clear()
 	_solo_cache.clear()
 	_solo_id = ""
 	_solo_hit = false

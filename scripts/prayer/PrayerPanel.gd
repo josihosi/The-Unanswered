@@ -416,6 +416,30 @@ func _offer_wallet_text() -> String:
 	if shortfall>0: text+=Ui.lang(" · Need %d more"," · Нужно ещё %d")%shortfall
 	return text
 
+const AUTHORED_NAMES:={"sunshard":"AuthoredSunshard","moonring":"AuthoredMoonring","thorn_wisp":"AuthoredThornWisp"}
+
+func _authored_choices(available:Array) -> void:
+	var book=session.book
+	var price:int=book.authored_price()
+	Ui.label(audience,Ui.lang("Choose a free authored starter","Выбери бесплатную готовую молитву") if price==0 else Ui.lang("Add an authored prayer · %d offerings","Добавить готовую молитву · %d подношений")%price,16,Ui.GOLD,true)
+	var names:={"sunshard":Ui.lang("Sunshard · Automatic ranged shot","Солнечный осколок · Автоматический выстрел"),
+		"moonring":Ui.lang("Moonring · Automatic close-area burst","Лунное кольцо · Автоматическая волна"),
+		"thorn_wisp":Ui.lang("Thorn Wisp · %s: pursuing familiar","Терновый дух · %s: преследующий спутник")%Ui.action("cast_spell")}
+	for id in available:
+		var quote:Dictionary=book.authored_quote(id)
+		if quote.is_empty(): continue
+		var text:String=names[id]
+		if price>0: text+=Ui.lang(" · %d offerings"," · %d подношений")%price
+		var btn:=Ui.button(audience,AUTHORED_NAMES[id],text,_purchase_authored.bind(id,quote),"gold" if _focus_fallback==null else "normal",16)
+		btn.disabled=GameManager.player_stats.materials<price
+		btn.tooltip_text=Ui.lang("Hand-authored · no provider request · adds one slot","Готовая молитва · без запроса к провайдеру · добавляет ячейку")
+		if _focus_fallback==null and not btn.disabled: _focus_fallback=btn
+
+func _purchase_authored(id:String,quote:Dictionary) -> void:
+	if session.authored_starter(id,quote):
+		committed.emit()
+		AudioBus.play("combine")
+
 func _campaign_audience() -> void:
 	var book=session.book
 	var spells:Array=book.all_spells()
@@ -424,9 +448,13 @@ func _campaign_audience() -> void:
 		if phase in ["upgrading","choosing"] and book.pending()>0: _slot_target(spells,true)
 		_upgrade_view()
 		if phase=="settled":
-			if session.provider.capabilities().configured or not book.has_attack():
-				Ui.label(audience,_offer_wallet_text(),15,Ui.MUTED,true).name="OfferWallet"
-				var again:=Ui.button(audience,"AnotherPrayer",Ui.lang("Pray again · %d offerings","Молиться снова · %d подношений")%book.binding_price(),session.another_prayer,"quiet",16)
+			if book.needs_replacement() and not book.authored_remaining().is_empty():
+				Ui.label(audience,Ui.lang("All six slots occupied. Authored additions need an open slot.","Все шесть ячеек заняты. Для готовой молитвы нужна свободная ячейка."),15,Ui.MUTED,true)
+			if session.provider.capabilities().configured or (not book.needs_replacement() and not book.authored_remaining().is_empty()):
+				var label:=Ui.lang("More prayers","Другие молитвы")
+				if not session.provider.capabilities().configured:
+					label=Ui.lang("More authored prayers · %d offerings","Готовые молитвы · %d подношений")%book.authored_price()
+				var again:=Ui.button(audience,"AnotherPrayer",label,session.another_prayer,"quiet",16)
 				again.size_flags_horizontal=SIZE_SHRINK_BEGIN
 				if _focus_fallback==null: _focus_fallback=again
 		return
@@ -438,18 +466,13 @@ func _campaign_audience() -> void:
 		var wallet:=Ui.label(audience,_wallet_summary(),15,Ui.GOLD,true)
 		wallet.name="PrayerPrice"
 		if session.can_select_loadout(): _slot_target(spells,false)
-		if not book.has_attack():
-			# Every listed prayer is a hand-authored, native proven attack.
-			# The choice is explicit; none replaces a user prayer.
-			Ui.label(audience,Ui.lang("Choose a free authored starter","Выбери бесплатную готовую молитву"),16,Ui.GOLD,true)
-			var starter:=Ui.button(audience,"AuthoredSunshard",Ui.lang("Sunshard · Automatic ranged shot","Солнечный осколок · Автоматический выстрел"),session.authored_starter.bind("sunshard"),"gold",16)
-			_focus_fallback=starter
-			Ui.button(audience,"AuthoredMoonring",Ui.lang("Moonring · Automatic close-area burst","Лунное кольцо · Автоматическая волна"),session.authored_starter.bind("moonring"),"normal",16)
-			Ui.button(audience,"AuthoredThornWisp",Ui.lang("Thorn Wisp · %s: pursuing familiar","Терновый дух · %s: преследующий спутник")%Ui.action("cast_spell"),session.authored_starter.bind("thorn_wisp"),"normal",16)
-			if not session.provider.capabilities().configured:
-				Ui.label(audience,Ui.lang("All three work offline. Custom prayers require a configured provider.","Все три работают без сети. Для своих молитв нужен провайдер."),15,Ui.MUTED,true)
-		elif not session.provider.capabilities().configured:
-			Ui.label(audience,Ui.lang("Custom prayers require a configured provider.","Для своих молитв нужен провайдер."),15,Ui.MUTED,true)
+		var available:Array=book.authored_remaining()
+		if session.mode=="new" and not available.is_empty():
+			if book.needs_replacement():
+				Ui.label(audience,Ui.lang("All six slots occupied. Authored prayers cannot replace a binding; custom replacement remains available.","Все шесть ячеек заняты. Готовые молитвы не заменяют связанные; замена своей молитвой доступна."),15,Ui.MUTED,true)
+			else: _authored_choices(available)
+		if not session.provider.capabilities().configured:
+			Ui.label(audience,Ui.lang("Authored prayers work offline. Custom prayers require a configured provider.","Готовые молитвы работают без сети. Для своих молитв нужен провайдер."),15,Ui.MUTED,true)
 		if session.provider.enabled and _messages.is_empty():
 			Ui.label(audience,Ui.lang("What would you ask of Luna?","О чём ты попросишь Луну?"),18,Ui.PALE,true)
 		# In this state the current target name and slot row are enough;
@@ -769,6 +792,10 @@ func refresh_numbers() -> void:
 	if offer_wallet!=null:
 		offer_wallet.text=_offer_wallet_text()
 		offer_wallet.add_theme_color_override("font_color",Ui.WARN if unaffordable else Ui.MUTED)
+	for id in AUTHORED_NAMES:
+		var authored:=audience.find_child(AUTHORED_NAMES[id],true,false) as Button
+		if authored!=null:
+			authored.disabled=session.book.authored_quote(id).is_empty() or GameManager.player_stats.materials<session.book.authored_price()
 	if session.showing_offer():
 		var accept:=audience.find_child("Bind" if confirm_id=="" else "Replace",true,false) as Button
 		if accept!=null: accept.disabled=unaffordable or not session.can_commit_offer()

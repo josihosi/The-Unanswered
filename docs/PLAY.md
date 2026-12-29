@@ -44,7 +44,11 @@ enemies, and ordinary reinforcements stop when a guardian enters overtime.
    a gift and save your offerings.
 
 The authored starters are real compiled, practice-verified game content, not model responses.
-Creating other prayers from your own words requires a configured provider.
+After choosing an authored starter, the two remaining authored attacks can be
+added once each for 24 and 42 offerings, through the same proof and binding
+checks. They need a free slot; they never replace a generated prayer. The
+first custom-generated prayer still costs zero offerings. Creating prayers
+from your own words requires a configured provider.
 Six slots run independently. The first generated prayer is free; later
 bindings cost 24, 42, 60 and progressively more crystals. When the slots are
 full, a new prayer needs explicit replacement confirmation. You cannot
@@ -315,8 +319,9 @@ in the arena. Some casts are automatic or require taking a hit.
 ## Connection and privacy
 
 Offline play includes all three realms subject to normal unlocks, twenty waves, purchases, three alternative free authored starters and checked free upgrades. A bound prayer
-keeps working for the rest of the run if the connection drops. Making a new one or
-reshaping it needs OpenAI GPT-6 Luna. The game contains no key, model weights,
+keeps working for the rest of the run if the connection drops. The remaining
+curated authored attacks can still be purchased once each if you chose a starter.
+Creating or reshaping a custom prayer needs OpenAI GPT-6 Luna. The game contains no key, model weights,
 recorded answers or offline text generator.
 
 To opt in, have your trusted environment provide an authorized OpenAI API credential
