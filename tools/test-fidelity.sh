@@ -53,6 +53,8 @@ run DaringVigilNative res://tests/DaringVigilNative.tscn -- --fidelity-test
 run EncounterPacing res://tests/EncounterPacing.tscn -- --fidelity-test
 run EncounterDirector res://tests/EncounterDirector.tscn -- --fidelity-test
 run FidelityLayout res://tests/FidelityLayout.tscn -- --fidelity-test
+run ExitVigilDialog res://tests/ExitVigilDialog.tscn -- --fidelity-test
+run ExitVigilNative res://tests/ExitVigilNative.tscn -- --fidelity-test
 run FidelityPresentation res://tests/FidelityPresentation.tscn -- --fidelity-test
 run FidelityVisualFeedback res://tests/FidelityVisualFeedback.tscn -- --fidelity-test
 run PracticeWaiting res://tests/PracticeWaiting.tscn -- --fidelity-test

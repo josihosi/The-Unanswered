@@ -484,7 +484,10 @@ func _focus(place: String) -> void:
 	if place=="next": Ui.focus(continue_btn)
 	else: prayer.focus_place(place)
 
+var exit_blocker:CanvasLayer
+
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(exit_blocker) and exit_blocker.is_open():return
 	if not visible or not GameManager.visit_open or not event is InputEventKey or not event.pressed: return
 	if trial==null and _current_tab=="pray" and prayer.read_key(event):
 		get_viewport().set_input_as_handled()

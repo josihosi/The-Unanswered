@@ -198,7 +198,8 @@ func _campaign_refresh() -> void:
 	main_title.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	var lang_button:=Ui.button(header,"Language","EN  /  RU",_language,"normal",14)
 	var settings:=Ui.button(header,"Settings",Ui.word("settings")+"  F2",show_options,"normal",14)
-	for b in [lang_button,settings]: b.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	var quit:=Ui.button(header,"Quit",Ui.lang("Quit","Выйти"),host.request_exit.bind("quit"),"quiet",14)
+	for b in [lang_button,settings,quit]: b.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	map_cards.columns=2 if Ui.large else 3
 	cards.columns=2 if Ui.large else 4
 	for grid in [map_cards,cards]:
@@ -501,6 +502,20 @@ func _overlays() -> void:
 			v.get_node("Hint").text = "Esc    "+Ui.word("resume")
 			b.tooltip_text="Esc"
 			Ui.typeface(v.get_node("Hint"),16,Ui.MUTED)
+			if game.fidelity_mode:
+				var exits:=v.get_node_or_null("PauseExits") as HBoxContainer
+				if exits==null:
+					exits=Ui.row(v,12)
+					exits.name="PauseExits"
+					exits.alignment=BoxContainer.ALIGNMENT_CENTER
+					Ui.button(exits,"ReturnRealms","",host.request_exit.bind("realms"),"quiet",16)
+					Ui.button(exits,"ExitGame","",host.request_exit.bind("quit"),"quiet",16)
+				var home:Button=exits.get_node("ReturnRealms")
+				var quit:Button=exits.get_node("ExitGame")
+				home.text=Ui.lang("Return to realms","Вернуться к мирам")
+				quit.text=Ui.lang("Exit game","Выйти из игры")
+				Ui.decor(home,"quiet",16)
+				Ui.decor(quit,"quiet",16)
 			continue
 		if game.fidelity_mode:
 			var journal:=v.get_node_or_null("ChronicleMarks") as Label

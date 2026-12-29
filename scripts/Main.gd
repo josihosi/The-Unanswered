@@ -4,6 +4,8 @@ const Ui := preload("res://scripts/ui/Ui.gd")
 var front := preload("res://scripts/ui/FrontDoor.gd").new()
 var reserve_button: Button
 var director
+var exit_dialog:CanvasLayer
+const ExitDialog:=preload("res://scripts/ui/ExitVigilDialog.gd")
 const Director := preload("res://scripts/campaign/MapDirector.gd")
 
 @onready var player: CharacterBody2D       = $GameObjects/Player
@@ -27,6 +29,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_args()
 	var user_args := OS.get_cmdline_user_args()
 	GameManager.fidelity_mode = "--fidelity-test" in user_args or ("--legacy" not in user_args and not Array(args).any(func(a):return "res://tests/" in String(a)))
+	get_tree().auto_accept_quit=not GameManager.fidelity_mode
 	if GameManager.fidelity_mode:
 		GameManager.validate_campaign_selection()
 		if not InputMap.has_action("interact_world"):
@@ -65,6 +68,10 @@ func _ready() -> void:
 	set_process_unhandled_input(true)
 	GameManager.game_state = "title"
 	front.setup(self,GameManager)
+	if GameManager.fidelity_mode:
+		exit_dialog=ExitDialog.new()
+		add_child(exit_dialog)
+		shop.exit_blocker=exit_dialog
 	_show_title()
 
 func _process(delta: float) -> void:
@@ -80,15 +87,17 @@ func _physics_process(delta: float) -> void:
 	director.tick(delta)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if is_instance_valid(exit_dialog) and exit_dialog.is_open():return
 	if director!=null and event.is_action_pressed("interact_world") and director.interact():
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("ui_cancel") and GameManager.game_state == "fight":
+	if event.is_action_pressed("ui_cancel") and (GameManager.game_state=="fight" or (GameManager.fidelity_mode and GameManager.game_state=="interlude")):
 		_toggle_pause()
 		get_viewport().set_input_as_handled()
 
 func _toggle_pause() -> void:
-	if GameManager.game_state != "fight":
+	if is_instance_valid(exit_dialog) and exit_dialog.is_open():return
+	if GameManager.game_state!="fight" and not (GameManager.fidelity_mode and GameManager.game_state=="interlude"):
 		return
 	get_tree().paused = not get_tree().paused
 	pause_screen.visible = get_tree().paused
@@ -97,9 +106,44 @@ func _toggle_pause() -> void:
 		if director!=null:
 			var note:Label=pause_screen.find_child("CampaignSummary",true,false)
 			if note!=null:
-				note.text="%s · %s · %d/20 · %s\n%s"%[director.map.name,"Hard" if GameManager.is_hard_mode() else "Normal",GameManager.wave,GameManager.Campaign.phase(GameManager.wave),director.hint.text]
+				note.text="%s · %s · %d/20 · %s\n%s"%[director.map.name,"Hard" if GameManager.is_hard_mode() else "Normal",GameManager.wave,"Interlude" if GameManager.game_state=="interlude" else GameManager.Campaign.phase(GameManager.wave),director.hint.text]
 		pause_screen.get_node("Panel/VBox/ResumeBtn").grab_focus()
 	else: get_viewport().gui_release_focus()
+
+func request_exit(kind:String)->bool:
+	if not GameManager.fidelity_mode or kind not in ["realms","quit"] or not is_instance_valid(exit_dialog) or exit_dialog.is_open():return false
+	if GameManager.game_state not in ["fight","interlude","shop"]:
+		if kind=="quit":
+			get_tree().quit()
+			return true
+		return false
+	return exit_dialog.request(kind,_confirm_exit,shop.visible and shop.prayer.waiting())
+
+func _notification(what:int)->void:
+	if what==NOTIFICATION_WM_CLOSE_REQUEST and GameManager.fidelity_mode and is_instance_valid(exit_dialog):request_exit("quit")
+
+func _confirm_exit(kind:String)->void:
+	if kind not in ["realms","quit"]:return
+	if GameManager.game_state in ["fight","interlude","shop"]:
+		# Retire prayer request/visit tickets before invalidating campaign
+		# generation. Abandonment is deliberately not a kill or victory.
+		if GameManager.visit_open:GameManager.close_visit()
+		shop.close_shop()
+		if director!=null:director.cancel_vigil("abandoned")
+		GameManager.leave_fight("title")
+		wave_manager.stop_wave()
+		GameManager.book.reset(GameManager.run_id,GameManager.run_seed)
+		for node in $GameObjects.get_children():
+			if node!=player:node.queue_free()
+		_shake_amount=0.0
+		player.camera.offset=Vector2.ZERO
+	get_tree().paused=false
+	if kind=="quit":
+		get_tree().quit()
+		return
+	GameManager.game_state="title"
+	front.refresh()
+	_show_title()
 
 func _refresh_loan() -> void:
 	reserve_button.visible = player.loan_available and not GameManager.fidelity_mode
@@ -265,5 +309,6 @@ func selection_sound() -> void:
 	AudioBus.play("buy")
 
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(exit_dialog) and exit_dialog.is_open():return
 	if GameManager.game_state=="title" and front.input(event):
 		get_viewport().set_input_as_handled()
