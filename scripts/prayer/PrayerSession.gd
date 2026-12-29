@@ -554,6 +554,21 @@ func _history() -> Array:
 			history.append(copy)
 	return history
 
+# Campaign context is host-owned, not a way to expand any spell's native
+# grammar. Other equipped spells are independent; their internal handles
+# remain private to those spells. Legacy/evaluator requests stay exact.
+func _campaign_party() -> Dictionary:
+	var equipped_slots:=book.all_spells()
+	var summaries:=[]
+	for i in equipped_slots.size():
+		var spell:Compiler.Compiled=equipped_slots[i]
+		summaries.append({"slot":i+1,"trigger":spell.data.trigger,"cooldown_ticks":spell.data.cooldown,
+			"independent_attack":Book.attacking(spell)})
+	return {"party":"One hero, no ordinary weapons. Each equipped prayer is an independent spell, not one shared cooldown. Design only one spell; its helpers and handles belong to that spell.",
+		"slot_capacity":Book.SLOT_LIMIT,"equipped_slots":summaries,"selected_slot":book.selected_slot+1 if not equipped_slots.is_empty() else 0,
+		"operation":mode,"binding":"New prayers fill an open slot; replacing a full slot or reshaping a selected slot requires player confirmation.",
+		"weapon_hit":"Only actual positive enemy HP loss from another non-weapon_hit prayer may activate this trigger; self-hits and reaction chains do not trigger it."}
+
 func _next() -> void:
 	_dispatch_queued = false
 	if not _current() or phase!="composing" or not _ticket.is_empty(): return
@@ -624,6 +639,12 @@ func _next() -> void:
 		request.context.arena = {"wave":_context.next_wave,"boss":_context.boss,
 			"party":"One hero, ordinary weapons, one spell slot. Bring other helpers in this same spell.",
 			"time":"60 ticks/s. Automatic or triggered casts share a cooldown."}
+	if book.loadout_mode:
+		var campaign:=_campaign_party()
+		request.context.campaign_loadout = campaign
+		if request.context.has("arena"):
+			request.context.arena.party = campaign.party
+			request.context.arena.time = "60 ticks/s. Each prayer has its own cooldown; its automatic or triggered casts share only that prayer's cooldown."
 	if _plan.get("direct",false) or "compose_action" in _legal or "retune_action" in _legal or "amend_action" in _legal:
 		request.parts = 1+_plan.actions.then.size()
 		request.profiles = _plan.profiles.duplicate()
