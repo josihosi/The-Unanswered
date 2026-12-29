@@ -31,6 +31,13 @@ choose one of three earned blessings, and bind further prayers using
 collected offerings. Replacing a full slot requires confirmation. **Esc**
 pauses; you may remap keys and enlarge text under **F2**.
 
+## Contributor skills
+
+For repeatable design and engineering work, use the repository-local
+[design principles](.agents/skills/design-principles/SKILL.md),
+[project goals](.agents/skills/project-goals/SKILL.md), and
+[empirical research](.agents/skills/empirical-research/SKILL.md) skills.
+
 ## How it works
 
 * `scripts/WaveManager.gd` advances the fight at 60 Hz. The player, enemies,
