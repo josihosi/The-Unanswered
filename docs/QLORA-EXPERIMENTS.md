@@ -5,12 +5,15 @@ two changes separately and together. We trained a low-rank adapter on 50 verifie
 spell families. We also restricted generation to tool calls allowed by the game's
 current menu.
 
-**The biggest change was getting through the conversation.** Neither model
-produced an offer with ordinary greedy decoding. With constrained decoding, each
-produced 9 playable spells from the same 12 development wishes. The tuned model
-fulfilled the visible mechanical request twice. The stock model did so zero times.
-The panel is small and was reused during development. These results do not
-establish a general advantage for fine-tuning.
+Neither stock nor the 50-family adapter produced an offer with ordinary greedy
+decoding. With constrained decoding, both produced 9 playable spells on the
+same 12 development wishes. The 50-family adapter fulfilled the visible
+mechanical request twice. Stock did so zero times.
+
+A follow-up pass trained on 88 dialogues. Under the same constrained decoding
+protocol, its final adapter produced 11 playable spells on those 12 starts.
+See the [88-dialogue follow-up](#88-dialogue-follow-up) for the measured training
+run and the status of independent gameplay scoring.
 
 ## What the counts mean
 
@@ -22,9 +25,9 @@ because the required target, trigger or effect is unavailable.
 | Model and decoder | Replies | Strict calls | Game accepted / rejected | First calls accepted | Playable | Full request | Strict reference |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Stock, greedy | 12 | 0 | 0 / 0 | 0/12 | 0/12 | 0/12 | 0/12 |
-| Tuned, greedy | 14 | 2 | 2 / 0 | 2/12 | 0/12 | 0/12 | 0/12 |
+| 50-family adapter, greedy | 14 | 2 | 2 / 0 | 2/12 | 0/12 | 0/12 | 0/12 |
 | Stock, constrained | 46 | 46 | 37 / 9 | 9/12 | 9/12 | 0/12 | 0/12 |
-| Tuned, constrained | 33 | 33 | 30 / 3 | 9/12 | 9/12 | 2/12 | 1/12 |
+| 50-family adapter, constrained | 33 | 33 | 30 / 3 | 9/12 | 9/12 | 2/12 | 1/12 |
 
 - **Strict call** means one canonical function call with arguments valid for
   that turn. Only parsed calls reached the game. Accepted calls include
@@ -137,7 +140,9 @@ The model card lists Apache-2.0. Check applicable terms for your own use.
 | `tokenizer.json` | `ab26b2add729e6f645bd869f228f14190a06615538f3be6f7786f33d13d78ad2` |
 | `chat_template.jinja` | `0a2c8073c878ab1da004bee933a998606537bbb62016310352c7285c3f01c5b5` |
 
-We used one NVIDIA A40 (48 GB), Python 3.12 and CUDA 12.8 with these packages.
+We used one NVIDIA A40 (48 GB) for the original pass and one NVIDIA H100 HBM3
+(80 GB) for the follow-up. Both ran on Linux x86-64, Python 3.12 and CUDA 12.8
+with these packages.
 
 ```text
 torch==2.10.0
@@ -263,7 +268,111 @@ complete sessions. A correct first decision does not guarantee a usable offer.
    or removing an eligible target. Score visible requirements separately from
    stricter reference details. Keep the denominator at all starts.
 
-## Time, cost and the next experiment
+## 88-dialogue follow-up
+
+The follow-up started fresh from the original base. It retained the exact
+original masks and added 38 reviewed three-decision dialogues. Some additions
+share mechanics lineages, so the unit here is the dialogue. Related examples
+stayed grouped during split checks. The fit used the same seed, quantization,
+LoRA targets, optimizer and token-normalized objective described above.
+
+| Training measure | 50-family pass | 88-dialogue pass |
+|---|---:|---:|
+| Supervised weave / illustrate / offer actions | 50 / 3 / 50 | 88 / 41 / 88 |
+| Supervised actions | 103 | 217 |
+| Target tokens | 8,544 | 27,718 |
+| Input positions including repeated context | 452,838 | 1,030,206 |
+| Longest supervised sequence | 6,726 | 6,872 |
+| Optimizer updates | 26 | 55 |
+| Optimizer time | 318.74 s | 222.17 s |
+| Peak allocated / reserved CUDA memory during updates | 9.47 / 9.97 GiB | 9.62 / 12.64 GiB |
+| GPU | A40 48 GB | H100 HBM3 80 GB |
+
+The 55 updates comprised 54 batches of four decisions and a final batch of
+one. We saved at steps 1, 28 and 55, verified the transferred files and
+reloaded step 55 with identical adapter tensors. Token-weighted training
+cross-entropy across all updates was 0.278. The sum of optimizer intervals was
+222.17 s. The trainer took 309.84 s including model load, checkpoint transfer
+and five paired greedy probes. Training loss measures fit to the supervised
+suffixes.
+
+The new corpus changed both the amount and composition of supervision. Across
+updates, illustration's average share of the token-loss coefficients rose
+from 5.55% to 38.79%. The other shares in the 88-dialogue pass were 44.77% for
+weave and 16.44% for offer. Package pins were held fixed across runs, while
+the GPU changed. These measurements do not isolate the effect of corpus size
+or establish an A40-to-H100 performance comparison.
+
+### Repeating the setup
+
+Use the [offline planning CLI](qlora-experiments/reference/QLORA.md) with token
+rows from your own licensed and verified transcripts, in stable session and
+turn order. This example assumes an x86-64 Linux host with Python 3.12 and a
+CUDA-capable GPU with native BF16 support.
+
+```bash
+python3.12 -m venv .venv
+. .venv/bin/activate
+python -m pip install 'torch==2.10.0+cu128' \
+  --index-url https://download.pytorch.org/whl/cu128
+python -m pip install 'transformers==5.27.1' 'tokenizers==0.23.3' \
+  'accelerate==1.16.0' 'peft==0.22.0' 'bitsandbytes==0.49.2' \
+  'safetensors==0.8.0' 'jsonschema==4.26.0' 'Jinja2==3.1.6'
+python docs/qlora-experiments/reference/test_plan.py
+python docs/qlora-experiments/reference/qlora_plan.py \
+  /path/to/own-decisions.jsonl > /path/to/own-plan.json
+```
+
+For the actual run, we verified the local model snapshot against the hashes
+above, installed from platform-specific wheel locks and disabled Hub kernels.
+The H100 check required a single visible device with native BF16 support and
+more than 72 GiB visible memory. Before fitting, record the snapshot,
+transitive dependencies, corpus and plan digests. Run the GPU algorithm above
+with the printed batch order and weights. This repository provides the
+offline planner and training pseudocode. Exact reproduction of our numerical
+results also requires the private corpus and harness.
+
+### Repeated development panel
+
+On five separate fixed greedy development decisions, the 88-dialogue adapter
+produced 5/5 valid calls and 1/5 exact call matches. The paired stock model
+scored 0/5 on both. These probes assess individual calls.
+
+We then ran the final adapter with the existing constrained decoder and strict
+parser on the same 12 starts used in the archived constrained runs. The native
+game supplied every reply and rejection. The follow-up produced 41 valid calls,
+35 accepted and six rejected. All 12 initial weave calls were accepted. Eleven
+cases made an offer, bound the spell and reached wave two. The other case
+encountered six rejections and declined. There were no parser failures or
+generation cutoffs.
+
+| Constrained model | Replies | Accepted / rejected | Playable | Full request | Strict reference |
+|---|---:|---:|---:|---:|---:|
+| Archived stock | 46 | 37 / 9 | 9/12 | 0/12 | 0/12 |
+| Archived 50-family adapter | 33 | 30 / 3 | 9/12 | 2/12 | 1/12 |
+| 88-dialogue adapter | 41 | 35 / 6 | 11/12 | Pending replay | Pending replay |
+
+Six follow-up receipts carried the game's native match flag. The flag is an
+intermediate diagnostic. Full-request and strict-reference scores require
+independent replay and application of the same gameplay criteria. The follow-up
+used the context-handling correction from the completed stock run. The archived
+models generated on A40 and the follow-up on H100. Reusing these development
+starts limits the conclusion to this panel.
+
+Median time from the opening native receipt to the native receipt for an
+accepted offer was 47.73 s across the 11 successful sessions. Median reply
+latency was 8.54 s across all 41 replies. Both timings include harness and
+transport overhead. Earlier timings used different boundaries, so a speed
+comparison would require matched measurements.
+
+The successful training allocation ran for roughly 16 minutes and the
+follow-up evaluation allocation for roughly 21 minutes, including setup.
+Recorded prepaid balance decreases were $1.1084 for training and $1.3537 for
+evaluation. Both pods were deleted, the provider returned 404 for each, and
+inventory checks showed zero active pods. Itemized billing was still pending
+when we recorded the debits.
+
+## Original run cost and the next experiment
 
 The 26 updates took **318.74 seconds** in total. Peak PyTorch memory during
 updates was **9.47 GiB allocated** and **9.97 GiB reserved**. The measured A40

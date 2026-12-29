@@ -290,7 +290,7 @@ alternate player inputs and rendering a short clip.
 
 ## Model training experiments
 
-See [QLoRA experiments](docs/QLORA-EXPERIMENTS.md) for the mechanics-first dataset design, training parameters, four-way decoding comparison, measured results, and independent replication protocol. The exact experimental artifacts are not included.
+See [QLoRA experiments](docs/QLORA-EXPERIMENTS.md) for the mechanics-first dataset design, training parameters, four-way decoding comparison, the 88-dialogue follow-up, and independent replication protocol. The exact experimental artifacts are not included.
 
 ## Credits
 
