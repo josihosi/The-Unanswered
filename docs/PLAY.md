@@ -47,8 +47,12 @@ The authored starters are real compiled, practice-verified game content, not mod
 After choosing an authored starter, the two remaining authored attacks can be
 added once each for 24 and 42 offerings, through the same proof and binding
 checks. They need a free slot; they never replace a generated prayer. The
-first custom-generated prayer still costs zero offerings. Creating prayers
-from your own words requires a configured provider.
+first custom-generated prayer still costs zero offerings. After binding an
+attacking prayer, you may also buy one authored utility companion for 24
+offerings: **Rain Bead** slows enemies, or **Knell** pushes nearby enemies.
+Neither deals damage. The choice is once per run and uses a normal prayer
+slot; it does not change the price of generated or other authored attacks.
+Creating prayers from your own words requires a configured provider.
 Six slots run independently. The first generated prayer is free; later
 bindings cost 24, 42, 60 and progressively more crystals. When the slots are
 full, a new prayer needs explicit replacement confirmation. You cannot

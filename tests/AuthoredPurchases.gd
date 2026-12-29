@@ -64,7 +64,20 @@ func _run()->void:
 	third.pressed.emit()
 	await get_tree().process_frame
 	check(book.all_spells().size()==3 and GameManager.player_stats.materials==0 and book.binding_price()==0 and book.authored_remaining().is_empty(),"third unique purchase charges 42; all three, no extra custom cost")
-	check(prayer.find_child("AnotherPrayer",true,false)==null,"no meaningless offline acquisition button after all three claimed")
+	check(prayer.find_child("AnotherPrayer",true,false)!=null and book.companion_remaining().size()==2,"only the optional utility companion remains after all three attacks claimed")
+	var utility_more:Button=prayer.find_child("AnotherPrayer",true,false)
+	if is_instance_valid(utility_more):
+		GameManager.player_stats.materials=24
+		utility_more.pressed.emit()
+		await get_tree().process_frame
+		var rain:Button=prayer.find_child("AuthoredRainBead",true,false)
+		var knell:Button=prayer.find_child("AuthoredKnell",true,false)
+		check(is_instance_valid(rain) and is_instance_valid(knell) and not rain.disabled and "24" in rain.text,"real UI offers both utility alternatives for 24")
+		if is_instance_valid(rain):
+			rain.pressed.emit()
+			await get_tree().process_frame
+			check(book.all_spells().size()==4 and GameManager.player_stats.materials==0 and book.companion_remaining().is_empty(),"real button claims one utility for exactly 24")
+			check(prayer.find_child("AnotherPrayer",true,false)==null and book.binding_price()==0,"no additional offline claim and first custom still free")
 	# Independent controlled full-slot test: ordinary generated bindings
 	# still use their own price, exact proof and explicit replacement.
 	var arena:=Book.new()

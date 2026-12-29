@@ -10,6 +10,8 @@ var selected_slot := 0
 var _slots := []
 var _generated := 0
 var _authored_claimed: Array[String] = []
+var _companion_claimed: String = ""
+const COMPANION_PRICE:=24
 var _solo_cache := {}
 
 func enable_loadout() -> void:
@@ -96,6 +98,35 @@ func authored_quote(id:String) -> Dictionary:
 	if not loadout_mode or not open or settled or needs_replacement() or id not in authored_remaining(): return {}
 	return C.freeze({"id":id,"price":authored_price(),"stamp":_stamp()})
 
+func companion_remaining() -> Array:
+	if not loadout_mode or not _companion_claimed.is_empty() or not has_attack(): return []
+	return Starters.COMPANIONS.duplicate()
+
+func companion_quote(id:String) -> Dictionary:
+	if not loadout_mode or not open or settled or needs_replacement() or id not in companion_remaining(): return {}
+	return C.freeze({"id":id,"price":COMPANION_PRICE,"stamp":_stamp(),"companion":true})
+
+func take_companion(id:String,stats:Dictionary,quoted:Dictionary) -> bool:
+	var quote:=companion_quote(id)
+	if quote.is_empty() or quote!=quoted or not stats.has("materials") or stats.materials<COMPANION_PRICE: return false
+	var result:=Starters.admitted(id)
+	if not result.has("spell"): return false
+	var proof:Dictionary=result.get("report",{})
+	var feature:="slow" if id=="rain_bead" else "displacement"
+	if proof.get("samples",0)!=12 or not Evidence.payoff(proof) or proof.get("damage",0)!=0 or result.spell.data.bounds.damage!=0 or proof.get(feature,0)<=0: return false
+	# Same proof-backed append authority as the authored attacks, but no
+	# generated or authored attack counter changes and no replacement.
+	var receipt:=issue(result.spell,-2,proof)
+	if receipt.is_empty(): return false
+	_save_slot()
+	if not bind(receipt.id,-2,true): return false
+	selected_slot=_slots.size()
+	_slots.append({})
+	_save_slot()
+	_companion_claimed=id
+	stats.materials-=COMPANION_PRICE
+	return true
+
 func take_starter(id:="sunshard",stats:Dictionary={},quoted:Dictionary={}) -> bool:
 	var quote:=authored_quote(id)
 	if quote.is_empty(): return false
@@ -160,6 +191,7 @@ func reset(id: int, seed_value: int) -> void:
 	selected_slot=0
 	_generated=0
 	_authored_claimed.clear()
+	_companion_claimed=""
 	_solo_cache.clear()
 	_solo_id = ""
 	_solo_hit = false

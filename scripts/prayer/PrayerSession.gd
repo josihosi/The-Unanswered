@@ -1471,6 +1471,11 @@ func authored_starter(id:="sunshard",quoted:Dictionary={}) -> bool:
 	_upgrades()
 	return true
 
+func authored_companion(id:String,quoted:Dictionary) -> bool:
+	if not _current() or phase!="ready" or mode!="new" or not book.take_companion(id,GameManager.player_stats,quoted): return false
+	_upgrades()
+	return true
+
 func bind(confirm: bool) -> bool:
 	if not _current() or not showing_offer() or book.settled: return false
 	var offer := current_offer()

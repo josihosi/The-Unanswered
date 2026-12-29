@@ -440,6 +440,27 @@ func _purchase_authored(id:String,quote:Dictionary) -> void:
 		committed.emit()
 		AudioBus.play("combine")
 
+const COMPANION_NAMES:={"rain_bead":"AuthoredRainBead","knell":"AuthoredKnell"}
+
+func _companion_choices(available:Array) -> void:
+	var book=session.book
+	Ui.label(audience,Ui.lang("One utility companion · %d offerings","Один спутник поддержки · %d подношений")%book.COMPANION_PRICE,16,Ui.GOLD,true)
+	var names:={"rain_bead":Ui.lang("Rain Bead · Slows 30% for 0.8s","Капля дождя · Замедляет на 30% на 0,8 с"),
+		"knell":Ui.lang("Knell · Repels nearby foes (30px)","Погребальный звон · Отталкивает врагов (30 пкс)")}
+	for id in available:
+		var quote:Dictionary=book.companion_quote(id)
+		if quote.is_empty(): continue
+		var text:String=names[id]+Ui.lang(" · %d offerings"," · %d подношений")%book.COMPANION_PRICE
+		var btn:=Ui.button(audience,COMPANION_NAMES[id],text,_purchase_companion.bind(id,quote),"normal",16)
+		btn.disabled=GameManager.player_stats.materials<book.COMPANION_PRICE
+		btn.tooltip_text=Ui.lang("Hand-authored · no damage · adds one slot","Готовая молитва · без урона · добавляет ячейку")
+		if _focus_fallback==null and not btn.disabled: _focus_fallback=btn
+
+func _purchase_companion(id:String,quote:Dictionary) -> void:
+	if session.authored_companion(id,quote):
+		committed.emit()
+		AudioBus.play("combine")
+
 func _campaign_audience() -> void:
 	var book=session.book
 	var spells:Array=book.all_spells()
@@ -448,12 +469,14 @@ func _campaign_audience() -> void:
 		if phase in ["upgrading","choosing"] and book.pending()>0: _slot_target(spells,true)
 		_upgrade_view()
 		if phase=="settled":
-			if book.needs_replacement() and not book.authored_remaining().is_empty():
+			var other_offline:bool=not book.authored_remaining().is_empty() or not book.companion_remaining().is_empty()
+			if book.needs_replacement() and other_offline:
 				Ui.label(audience,Ui.lang("All six slots occupied. Authored additions need an open slot.","Все шесть ячеек заняты. Для готовой молитвы нужна свободная ячейка."),15,Ui.MUTED,true)
-			if session.provider.capabilities().configured or (not book.needs_replacement() and not book.authored_remaining().is_empty()):
+			if session.provider.capabilities().configured or (not book.needs_replacement() and other_offline):
 				var label:=Ui.lang("More prayers","Другие молитвы")
 				if not session.provider.capabilities().configured:
-					label=Ui.lang("More authored prayers · %d offerings","Готовые молитвы · %d подношений")%book.authored_price()
+					if book.authored_remaining().is_empty(): label=Ui.lang("Utility companion · %d offerings","Спутник поддержки · %d подношений")%book.COMPANION_PRICE
+					elif book.companion_remaining().is_empty(): label=Ui.lang("More authored prayers · %d offerings","Готовые молитвы · %d подношений")%book.authored_price()
 				var again:=Ui.button(audience,"AnotherPrayer",label,session.another_prayer,"quiet",16)
 				again.size_flags_horizontal=SIZE_SHRINK_BEGIN
 				if _focus_fallback==null: _focus_fallback=again
@@ -471,6 +494,11 @@ func _campaign_audience() -> void:
 			if book.needs_replacement():
 				Ui.label(audience,Ui.lang("All six slots occupied. Authored prayers cannot replace a binding; custom replacement remains available.","Все шесть ячеек заняты. Готовые молитвы не заменяют связанные; замена своей молитвой доступна."),15,Ui.MUTED,true)
 			else: _authored_choices(available)
+		var companions:Array=book.companion_remaining()
+		if session.mode=="new" and not companions.is_empty():
+			if book.needs_replacement():
+				if available.is_empty(): Ui.label(audience,Ui.lang("Utility companion needs an open slot.","Спутнику поддержки нужна свободная ячейка."),15,Ui.MUTED,true)
+			else: _companion_choices(companions)
 		if not session.provider.capabilities().configured:
 			Ui.label(audience,Ui.lang("Authored prayers work offline. Custom prayers require a configured provider.","Готовые молитвы работают без сети. Для своих молитв нужен провайдер."),15,Ui.MUTED,true)
 		if session.provider.enabled and _messages.is_empty():
@@ -796,6 +824,10 @@ func refresh_numbers() -> void:
 		var authored:=audience.find_child(AUTHORED_NAMES[id],true,false) as Button
 		if authored!=null:
 			authored.disabled=session.book.authored_quote(id).is_empty() or GameManager.player_stats.materials<session.book.authored_price()
+	for id in COMPANION_NAMES:
+		var companion:=audience.find_child(COMPANION_NAMES[id],true,false) as Button
+		if companion!=null:
+			companion.disabled=session.book.companion_quote(id).is_empty() or GameManager.player_stats.materials<session.book.COMPANION_PRICE
 	if session.showing_offer():
 		var accept:=audience.find_child("Bind" if confirm_id=="" else "Replace",true,false) as Button
 		if accept!=null: accept.disabled=unaffordable or not session.can_commit_offer()

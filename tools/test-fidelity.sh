@@ -29,6 +29,7 @@ run() {
 }
 run StarterChoices res://tests/StarterChoices.tscn -- --fidelity-test
 run AuthoredPurchases res://tests/AuthoredPurchases.tscn -- --fidelity-test
+run AuthoredCompanions res://tests/AuthoredCompanions.tscn -- --fidelity-test
 run ShrineRewards res://tests/ShrineRewards.tscn -- --fidelity-test
 run RunGifts res://tests/RunGifts.tscn -- --fidelity-test
 run PrayerLoadout --script res://tests/PrayerLoadout.gd
