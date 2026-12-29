@@ -39,6 +39,9 @@ func _ready() -> void:
 		r.physical_keycode=KEY_R
 		InputMap.action_add_event("switch_spell",r)
 		$Arena.hide()
+		# The opaque legacy fallback belongs below the campaign floor (-3)
+		# and in-world altar/shrines (-1), never over their draw commands.
+		$ArenaBg.z_index=-4
 		director=Director.new()
 		add_child(director)
 		director.setup(self)

@@ -47,6 +47,10 @@ func boot(large:bool)->void:
 	main.front.start.pressed.emit()
 	await frames(4)
 func enter_altar()->void:
+	var fallback:ColorRect=main.get_node("ArenaBg")
+	var floor:Node2D=main.director.floor_view
+	var floor_layer:int=floor.z_index+(main.director.z_index if floor.z_as_relative else 0)
+	check(main.director.is_visible_in_tree() and floor.is_visible_in_tree() and fallback.z_index<floor_layer and floor_layer<main.director.z_index,"opaque fallback lies below actual floor, altar, shrines and actors")
 	check(main.director._tutorial and "follow gold arrow" in main.director.hint.text,"first campaign offers actual movement cue")
 	Input.action_press("move_up")
 	await physics(51)
