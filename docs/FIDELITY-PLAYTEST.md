@@ -300,3 +300,22 @@ Choices (123), Weaving (567), BossRoute (131) and two harness checks passed
 independent slots and no ordinary weapons; legacy envelope unchanged.
 All tests are native headless/scripted, not human or Windows graphical
 playtesting, and not a live generated-prayer quality assessment.
+
+## First legitimately unlocked Observatory — third complete realm baseline
+
+Source `4d09e2113cc82b94687a6c05956d37db794ed0c2` (runtime identical to
+`2a135acc`, new note only). Warden, seed 18027, real same persistent profile
+began `["foundry", "cloister"]`, title's Observatory no longer locked,
+and reached natural win after all twenty trials. Save afterward records
+`["foundry", "cloister", "observatory"]`. No seeded completion, extra
+provider calls, or debug wave skips. Five independent authored prayers,
+480 defeats, 162.328/175 HP, 633 offerings, 126 binding spend, 622 body spend,
+9 checked blessings (27 options), 20 spatial altar visits. Three rotating
+beacons consecrated in trials 1, 6, 11 (0, 2, 1 respectively); missing star
+secret actually reached and claimed during trial 11. Observed HP loss 49.34,
+combat 984.10s, wall 897.898s. Guardian15 183.5s, peak38 enemies, 83 defeats,
+23 no-reward echoes, 1.10 incoming damage; final guardian56.783s (no overtime),
+12.672 incoming HP loss. No engine errors. First complete ordinary-mode
+trajectory across all three realms, before the next requested expansion
+of local enemy ecology, chapters, earned character unlocks and Hard mode.
+These are native scripted measurements, not human or graphical playtest.
