@@ -1,29 +1,35 @@
-# The Unanswered
+# The Unanswered — prayerbound campaign
 
-A single-player arena game in Godot. Choose one of eight wanderers. Survive twenty
-waves with up to six weapons and a single spell that you can renegotiate between
-fights. The arena, purchases, upgrades, familiars and spell effects run locally.
-New natural-language prayers use the opt-in GPT-6 Luna adapter.
+A single-player Godot roguelite. Choose one of eight pilgrims, survive twenty
+trials in each realm, and bind prayer-made weapons into six independently
+working slots. Moonwell Cloister and Cinder Foundry are available from the
+start; consecrate both to unlock Eclipse Observatory. Actual world altars,
+three-second shrine vigils and discoverable relics shape the route.
 
-This is a playable prototype. The offline checks drive real combat with explicitly
-scripted tool inputs. Passing those checks does not establish that a live provider
-can design the same spells. There is no bundled key, model or automatic download.
+This feature branch is a playable work in progress. The offline checks drive
+real native combat with explicitly authored/scripted inputs. Passing those
+checks does not establish that a live provider can design the same spells.
+There is no bundled key, model or automatic download. The original benchmark
+loop remains available with `-- --legacy`; the public main/training snapshot
+is not changed by this branch.
 
 ## Play
 
-Open `project.godot` in Godot Standard and press **F5**. For a packaged Linux build,
-extract the archive and launch `TheUnanswered.x86_64` beside its PCK. See
-[the player guide](docs/PLAY.md) for controls, prayer, privacy and API setup.
+Open `project.godot` in Godot Standard and press **F5**. For packages,
+keep the executable and its matching PCK together. Use the
+[player guide](docs/PLAY.md) for the beginner path, prayer, controls and
+privacy. The [campaign design notes](docs/FIDELITY.md) describe map
+activities, and [native playtest evidence](docs/FIDELITY-PLAYTEST.md) records
+the measured controller outcomes.
 
-Use WASD or the arrows to move. Weapons fire automatically. After the first wave,
-press **F4** in the shop. Each level earns a choice you can spend offline. With authorized API
-access, **Enable Luna** lets you send a prayer. Ask what should appear, how it
-should move, and what should trigger its effect. Read the offer, counter it if
-needed, choose **Accept spell** and spend any earned picks. Press **Ctrl+N**
-to continue. A clarification keeps the accepted parts of the draft. Suggested
-answers stay editable until the player presses **Send**.
-Invoke a manual cast with **Q**. Use **E** to switch modes on two-mode spells.
-Pause with **Esc**.
+Move with WASD or arrows. Walk to the marked altar and press **E**.
+Bind the free authored **Sunshard** to start without an API key, or enable
+Luna to generate a prayer from your own words. Automatic conditions cast
+themselves, **Q** invokes a manual prayer, **1–6** selects a bound slot,
+and **R** switches its mode. Between trials return to the new altar,
+choose one of three earned blessings, and bind further prayers using
+collected offerings. Replacing a full slot requires confirmation. **Esc**
+pauses; you may remap keys and enlarge text under **F2**.
 
 ## How it works
 
@@ -57,8 +63,10 @@ Pause with **Esc**.
   They cannot steal abilities dynamically during a fight. A flash or gesture
   can be tied to an actual paid effect, including a particular one of two
   effects. A blocked effect cannot trigger that signal.
-* The game distinguishes losing player health from a normal weapon dealing
-  damage. Spell hits cannot trigger another normal weapon cast. Orbit
+* The original legacy combat distinguishes losing player health from a normal
+  weapon dealing damage. In the campaign, a positively attributed independent
+  prayer hit can trigger a different reactive prayer; reactive cascades do not
+  recursively retrigger themselves. Orbit
   measurements use the moving center and signed angular travel. A follow-up
   on the same enemy requires its identity to survive the first effect.
   Hero-relative and object-relative forces use distinct origins.
