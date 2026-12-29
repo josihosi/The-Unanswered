@@ -76,11 +76,15 @@ func assert_buttons(items:Array,parent_rect:Rect2,what:String)->void:
 				check(not r.intersects(items[j].get_global_rect()),what+" nonoverlap "+str(a.name)+"/"+str(items[j].name))
 
 func title_buttons()->void:
-	var header:HBoxContainer=main.front.header
-	var quit:Button=header.get_node_or_null("Quit")
-	var settings:Button=header.get_node_or_null("Settings")
-	var lang:Button=header.get_node_or_null("Language")
-	assert_buttons([lang,settings,quit],header.get_global_rect(),"title")
+	if main.front.campaign_page!="home":
+		var back:Button=main.title_screen.find_child("BackToHome",true,false)
+		check(is_instance_valid(back) and back.is_visible_in_tree() and not back.disabled,"realm Back leads to main menu")
+		return
+	var home:Control=main.front.home_page
+	var quit:Button=home.find_child("QuitGame",true,false)
+	var settings:Button=home.find_child("OpenOptions",true,false)
+	var begin_button:Button=home.find_child("OfflinePractice",true,false)
+	assert_buttons([begin_button,settings,quit],home.get_global_rect(),"title")
 	if is_instance_valid(quit):
 		check(not quit.disabled and quit.focus_mode!=Control.FOCUS_NONE,"title Quit is actual enabled secondary control")
 
@@ -113,6 +117,8 @@ func boot(large:bool)->void:
 	title_buttons()
 
 func begin()->bool:
+	if main.front.campaign_page=="home":
+		if not await click(main.title_screen.find_child("OfflinePractice",true,false)):return false
 	if not check(main.title_screen.visible and main.front.campaign_page=="realm","actual title realm page"):return false
 	if not await click(main.title_screen.find_child("MapCard_cloister",true,false)):return false
 	if not await click(main.front.choose_pilgrim):return false

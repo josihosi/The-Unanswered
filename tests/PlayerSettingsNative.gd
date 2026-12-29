@@ -59,7 +59,7 @@ func click(name:String)->bool:
 	return true
 
 func open_options()->bool:
-	var b:=main.title_screen.find_child("Settings",true,false) as Button
+	var b:=main.title_screen.find_child("OpenOptions",true,false) as Button
 	if not is_instance_valid(b) or not b.is_visible_in_tree():return false
 	b.pressed.emit()
 	await frames(3)
@@ -162,6 +162,7 @@ func _run()->void:
 	check(await boot() and Ui.muted and AudioServer.is_bus_mute(0),"campaign file unaffected by controlled legacy setting")
 	# Actual movement through reloaded InputMap in normal peaceful world,
 	# not an injected velocity; no combat or generated provider needed.
+	main.title_screen.find_child("OfflinePractice",true,false).pressed.emit()
 	main.front._show_pilgrim_page()
 	main.start_game()
 	await ticks(3)

@@ -34,6 +34,7 @@ func _run()->void:
 	check(GameManager.fidelity_mode,"normal campaign mode")
 	check(main.title_screen.visible,"title is shown")
 	check(GameManager.map_unlocked("cloister") and GameManager.map_unlocked("foundry") and not GameManager.map_unlocked("observatory"),"two open arenas and locked observatory")
+	if main.front.campaign_page=="home":main.title_screen.find_child("OfflinePractice",true,false).pressed.emit()
 	var easy:Button=main.title_screen.find_child("MapCard_cloister",true,false)
 	var hard:Button=main.title_screen.find_child("MapCard_foundry",true,false)
 	var locked:Button=main.title_screen.find_child("MapCard_observatory",true,false)

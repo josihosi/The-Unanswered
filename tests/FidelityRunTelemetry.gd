@@ -155,6 +155,7 @@ func _run() -> void:
 	if not GameManager.map_unlocked(map_id):
 		await _finish("fixture_error_map_locked",1)
 		return
+	if main.front.campaign_page=="home":main.title_screen.find_child("OfflinePractice",true,false).pressed.emit()
 	var map_button=main.title_screen.find_child("MapCard_"+map_id,true,false)
 	var role_button=main.title_screen.find_child("CharCard_"+role_id,true,false)
 	if map_button==null or role_button==null or map_button.disabled or role_button.disabled:

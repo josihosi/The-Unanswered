@@ -106,6 +106,7 @@ func _run()->void:
 		finish()
 		return
 	main.shop.prayer.session.configure(Adapter.new())
+	if main.front.campaign_page=="home":main.title_screen.find_child("OfflinePractice",true,false).pressed.emit()
 	main.title_screen.find_child("MapCard_cloister",true,false).pressed.emit()
 	main.front.choose_pilgrim.pressed.emit()
 	await frames()

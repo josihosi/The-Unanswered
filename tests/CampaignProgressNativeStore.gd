@@ -138,6 +138,7 @@ func _run()->void:
 		await finish()
 		return
 	main.shop.prayer.session.configure(Adapter.new())
+	if main.front.campaign_page=="home":main.title_screen.find_child("OfflinePractice",true,false).pressed.emit()
 	check(not main.title_screen.find_child("HardMode",true,false).disabled,"legacy Cloister Hard visibly remains unlocked")
 	check(main.title_screen.find_child("MapCard_observatory",true,false).disabled,"legacy Observatory stays locked")
 	check(GameManager.character_unlocked("moonward") and not GameManager.character_unlocked("ash_courier"),"legacy role unlocks unchanged")

@@ -57,6 +57,9 @@ func _boot(large:bool) -> void:
 	get_tree().root.add_child(main)
 	get_tree().current_scene=main
 	await _frames(8)
+	Ui.large=large
+	Ui.language="en"
+	main.front.refresh()
 	main.shop.prayer.session.configure(Adapter.new())
 	await _frames(4)
 
@@ -65,6 +68,9 @@ func _title() -> void:
 	var front=main.front
 	var scroll:ScrollContainer=front.scroll
 	_check(main.title_screen.visible and GameManager.fidelity_mode,"campaign title visible")
+	_check(front.campaign_page=="home","actual home first")
+	main.title_screen.find_child("OfflinePractice",true,false).pressed.emit()
+	await _frames(8)
 	_usable(front.panel,viewport,"title panel")
 	_check(front.campaign_page=="realm" and front.realm_page.visible and not front.pilgrim_page.visible,"focused realm page first")
 	_check(not front.start.visible and not front.back_to_realms.visible,"Start and Back hidden on realm page")

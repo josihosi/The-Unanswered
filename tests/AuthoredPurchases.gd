@@ -15,6 +15,7 @@ func _run()->void:
 	get_tree().current_scene=main
 	await get_tree().process_frame
 	main.shop.prayer.session.configure(preload("res://scripts/prayer/ModelAdapter.gd").new())
+	if main.front.campaign_page=="home":main.title_screen.find_child("OfflinePractice",true,false).pressed.emit()
 	main.front.choose_pilgrim.pressed.emit()
 	await get_tree().process_frame
 	main.front.start.pressed.emit()

@@ -47,6 +47,7 @@ func fresh(realm:="cloister")->bool:
 	GameManager.selected_character="pilgrim"
 	main.front.refresh()
 	main._show_title()
+	if main.front.campaign_page=="home":main.title_screen.find_child("OfflinePractice",true,false).pressed.emit()
 	main.front.choose_pilgrim.pressed.emit()
 	main.front.start.pressed.emit()
 	await tick(2)

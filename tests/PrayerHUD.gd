@@ -26,6 +26,7 @@ func _run()->void:
 	get_tree().root.add_child(main)
 	get_tree().current_scene=main
 	await frames()
+	if main.front.campaign_page=="home":main.title_screen.find_child("OfflinePractice",true,false).pressed.emit()
 	main.front.choose_pilgrim.pressed.emit()
 	await frames()
 	main.front.start.pressed.emit()

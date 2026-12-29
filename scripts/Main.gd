@@ -165,6 +165,7 @@ func _confirm_exit(kind:String)->void:
 	GameManager.game_state="title"
 	front.refresh()
 	_show_title()
+	front._show_realm_page()
 
 func _refresh_loan() -> void:
 	reserve_button.visible = player.loan_available and not GameManager.fidelity_mode
@@ -197,6 +198,7 @@ func _restart() -> void:
 		GameManager.game_state="title"
 		front.refresh()
 		_show_title()
+		front._show_realm_page()
 	else: start_game()
 
 func start_game() -> void:
@@ -204,6 +206,9 @@ func start_game() -> void:
 		return
 	if GameManager.fidelity_mode and front.campaign_page!="pilgrim":return
 	get_tree().paused = false
+	if GameManager.fidelity_mode:
+		front.title_visibility(false)
+		get_window().content_scale_aspect=Window.CONTENT_SCALE_ASPECT_KEEP
 	GameManager.reset()
 	if director!=null:
 		GameManager.wave=0
@@ -306,8 +311,11 @@ func _on_player_died() -> void:
 	gameover_screen.get_node("Panel/VBox/RestartBtn").grab_focus()
 
 func _show_title() -> void:
-	if director!=null: director.hide()
+	if director!=null:
+		director.hide()
+		get_window().content_scale_aspect=Window.CONTENT_SCALE_ASPECT_EXPAND
 	hud.hide(); shop.hide(); gameover_screen.hide(); win_screen.hide(); pause_screen.hide(); title_screen.show()
+	front.title_visibility(true)
 
 func _show_win() -> void:
 	var slots:int=GameManager.book.all_spells().size() if director!=null else 0

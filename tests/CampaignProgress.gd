@@ -25,6 +25,7 @@ func _run()->void:
 	get_tree().current_scene=main
 	await get_tree().process_frame
 	check(GameManager.hard_unlocked("cloister") and not GameManager.hard_unlocked("foundry"),"hard only unlocked by matching normal clear")
+	if main.front.campaign_page=="home":main.title_screen.find_child("OfflinePractice",true,false).pressed.emit()
 	var mode:Button=main.title_screen.find_child("HardMode",true,false)
 	var foundry:Button=main.title_screen.find_child("MapCard_foundry",true,false)
 	var moonward:Button=main.title_screen.find_child("CharCard_moonward",true,false)

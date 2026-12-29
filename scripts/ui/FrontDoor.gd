@@ -1,6 +1,7 @@
 extends RefCounted
 const Ui := preload("res://scripts/ui/Ui.gd")
 const Sigil := preload("res://scripts/ui/Eclipse.gd")
+const TitleComposition:=preload("res://scripts/ui/TitleComposition.gd")
 const PORTRAIT := preload("res://assets/sprites/player.png")
 const KEYS := ["move_up","move_left","move_down","move_right","cast_spell","switch_spell"]
 var game
@@ -26,7 +27,14 @@ var progress_notice:Label
 var difficulty_heading:Label
 var realm_page:VBoxContainer
 var pilgrim_page:VBoxContainer
-var campaign_page:="realm"
+var campaign_page:="home"
+var home_page:Control
+var home_actions:VBoxContainer
+var title_art:Control
+var chronicle_page:VBoxContainer
+var back_to_home:Button
+var back_from_chronicle:Button
+var home_return_focus:="BeginCampaign"
 var choose_pilgrim:Button
 var back_to_realms:Button
 
@@ -97,7 +105,9 @@ func setup(main, manager) -> void:
 	main.title_screen.add_child(options)
 	options.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	options.hide()
-	if game.fidelity_mode: _campaign_layout(col)
+	if game.fidelity_mode:
+		_home_layout()
+		_campaign_layout(col)
 	refresh()
 
 func refresh() -> void:
@@ -144,6 +154,42 @@ func refresh() -> void:
 	if panel.visible: Ui.focus(start)
 
 # Campaign selection remains separate from the benchmark's legacy front door.
+func _home_layout()->void:
+	home_page=Control.new()
+	home_page.name="HomePage"
+	host.title_screen.add_child(home_page)
+	home_page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	host.title_screen.move_child(home_page,0)
+	title_art=TitleComposition.new()
+	home_page.add_child(title_art)
+	title_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	home_actions=Ui.column(home_page,9)
+	home_actions.anchor_left=0.075
+	home_actions.anchor_right=0.43
+	home_actions.anchor_top=0.065
+	home_actions.anchor_bottom=0.935
+	home_actions.alignment=BoxContainer.ALIGNMENT_CENTER
+
+func _home_refresh()->void:
+	Ui.clear(home_actions)
+	var name_label:=Ui.label(home_actions,"THE\nUNANSWERED",48 if not Ui.large else 34,Ui.PALE)
+	name_label.name="TitleWordmark"
+	name_label.add_theme_constant_override("outline_size",3)
+	name_label.add_theme_color_override("font_outline_color",Ui.VOID)
+	var space:=Control.new();space.custom_minimum_size.y=17;home_actions.add_child(space)
+	var begin:=Ui.button(home_actions,"BeginCampaign",Ui.lang("Begin","Начать"),_begin_campaign.bind(false),"gold",21)
+	var journal:=Ui.button(home_actions,"OpenChronicle",Ui.lang("Chronicle","Летопись"),_show_chronicle_page,"normal",18)
+	var settings:=Ui.button(home_actions,"OpenOptions",Ui.lang("Options","Настройки"),show_options,"normal",18)
+	var quit:=Ui.button(home_actions,"QuitGame",Ui.lang("Quit","Выйти"),host.request_exit.bind("quit"),"quiet",18)
+	for b in [begin,journal,settings,quit]:b.custom_minimum_size.y=Ui.font(42)
+	var practice:=Ui.button(home_actions,"OfflinePractice",Ui.lang("Offline practice","Учебный режим"),_begin_campaign.bind(true),"quiet",14)
+	practice.tooltip_text=Ui.lang("Curated prayers only. No provider requests.","Готовые молитвы без запросов к провайдеру.")
+	title_art.set_reduced_motion(game.reduced_motion)
+
+func _begin_campaign(practice:bool)->void:
+	if not game.select_offline_practice(practice):return
+	_show_realm_page()
+
 func _campaign_layout(col: VBoxContainer) -> void:
 	col.alignment = BoxContainer.ALIGNMENT_BEGIN
 	col.get_node("CharLabel").hide()
@@ -156,10 +202,12 @@ func _campaign_layout(col: VBoxContainer) -> void:
 	realm_page=Ui.column(body,14)
 	realm_page.name="RealmPage"
 	realm_page.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	realm_page.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	map_heading=Ui.label(realm_page,"",19,Ui.PALE)
 	map_cards=GridContainer.new()
 	map_cards.name="RealmCards"
 	map_cards.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	map_cards.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	realm_page.add_child(map_cards)
 	chronicle_discoveries=Ui.label(realm_page,"",13,Ui.MUTED,true)
 	chronicle_discoveries.name="ChronicleDiscoveries"
@@ -178,6 +226,10 @@ func _campaign_layout(col: VBoxContainer) -> void:
 	role_heading=Ui.label(pilgrim_page,"",19,Ui.PALE)
 	pilgrim_page.add_child(cards)
 	cards.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	chronicle_page=Ui.column(body,14)
+	chronicle_page.name="ChroniclePage"
+	chronicle_page.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	chronicle_page.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	run_summary=Ui.label(col,"",15,Ui.MUTED,true)
 	run_summary.name="RunSummary"
 	run_summary.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -187,23 +239,23 @@ func _campaign_layout(col: VBoxContainer) -> void:
 	back_to_realms=Ui.button(col,"BackToRealms","",_show_realm_page,"normal",16)
 	back_to_realms.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
 	col.move_child(back_to_realms,start.get_index()+1)
+	back_to_home=Ui.button(col,"BackToHome","",_show_home_page,"quiet",16)
+	back_to_home.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+	back_from_chronicle=Ui.button(col,"BackFromChronicle","",_show_home_page,"gold",16)
+	back_from_chronicle.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
 
 func _campaign_refresh() -> void:
-	# A run result returns to realm selection; language/settings refresh keeps
-	# the current page because the title CanvasLayer is still visible.
-	if not host.title_screen.visible: campaign_page="realm"
+	_home_refresh()
 	Ui.surface(panel,Ui.BG,24)
 	Ui.clear(header)
 	var signet:=Sigil.new()
 	signet.custom_minimum_size=Vector2(60,56)
 	header.add_child(signet)
-	var main_title:=Ui.label(header,"The Unanswered",33 if not Ui.large else 29,Ui.GOLD)
+	var main_title:=Ui.label(header,"The Unanswered",24,Ui.GOLD)
 	main_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	main_title.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-	var lang_button:=Ui.button(header,"Language","EN  /  RU",_language,"normal",14)
-	var settings:=Ui.button(header,"Settings",Ui.word("settings")+"  F2",show_options,"normal",14)
-	var quit:=Ui.button(header,"Quit",Ui.lang("Quit","Выйти"),host.request_exit.bind("quit"),"quiet",14)
-	for b in [lang_button,settings,quit]: b.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	var settings:=Ui.button(header,"Settings",Ui.word("settings"),show_options,"quiet",14)
+	settings.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	map_cards.columns=2 if Ui.large else 3
 	cards.columns=2 if Ui.large else 4
 	for grid in [map_cards,cards]:
@@ -219,7 +271,8 @@ func _campaign_refresh() -> void:
 	for id in game.chronicle.discoveries:observed.append(_phenomenon_name(id))
 	Ui.typeface(chronicle_discoveries,13,Ui.LAVENDER,true)
 	chronicle_discoveries.text=Ui.lang("Discovered · ","Открыто · ")+" · ".join(observed)
-	chronicle_discoveries.visible=not observed.is_empty()
+	chronicle_discoveries.hide()
+	_rebuild_chronicle(observed)
 	Ui.typeface(progress_notice,13,Ui.WARN,true)
 	progress_notice.text="\n".join(PackedStringArray([game.campaign_progress_warning,_settings_warning()].filter(func(line):return not line.is_empty())))
 	progress_notice.visible=not progress_notice.text.is_empty()
@@ -231,6 +284,8 @@ func _campaign_refresh() -> void:
 	Ui.typeface(run_summary,15,Ui.MUTED,true)
 	choose_pilgrim.text=Ui.lang("Choose pilgrim","Выбрать паломника")
 	back_to_realms.text=Ui.lang("Back to realms","К мирам")
+	back_to_home.text=Ui.lang("Back","Назад")
+	back_from_chronicle.text=Ui.lang("Back","Назад")
 	Ui.decor(choose_pilgrim,"gold",19)
 	Ui.decor(back_to_realms,"normal",16)
 	Ui.decor(start,"gold",19)
@@ -238,26 +293,61 @@ func _campaign_refresh() -> void:
 	_mark_campaign_choices()
 	_overlays()
 	host.hud.localize()
-	if panel.visible: _focus_campaign_page()
+	if host.title_screen.visible and not options.visible: _focus_campaign_page()
+
+func _rebuild_chronicle(observed:PackedStringArray)->void:
+	Ui.clear(chronicle_page)
+	Ui.label(chronicle_page,Ui.lang("Chronicle","Летопись"),25,Ui.PALE)
+	for realm in game.Campaign.MAPS:
+		var entry:=PanelContainer.new();chronicle_page.add_child(entry);Ui.surface(entry,Ui.TILE,14)
+		var row:=Ui.row(entry,15)
+		var glyph:=RealmGlyph.new();glyph.realm=realm;glyph.custom_minimum_size=Vector2(70,65);row.add_child(glyph)
+		var details:=Ui.column(row,3);details.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		Ui.label(details,_realm_name(realm),18,Ui.PALE)
+		var record:=_realm_chronicle(realm.id)
+		Ui.label(details,record if not record.is_empty() else Ui.lang("Not yet recorded","Ещё не записано"),15,Ui.MUTED,true)
+	if not observed.is_empty():Ui.label(chronicle_page," · ".join(observed),16,Ui.LAVENDER,true)
 
 func _apply_campaign_page() -> void:
 	var choosing_realm:=campaign_page=="realm"
+	var choosing_pilgrim:=campaign_page=="pilgrim"
+	var reading:=campaign_page=="chronicle"
+	home_page.visible=campaign_page=="home" and not options.visible
+	panel.visible=campaign_page!="home" and not options.visible
+	title_art.set_animation_active(home_page.visible and host.title_screen.visible)
 	realm_page.visible=choosing_realm
-	pilgrim_page.visible=not choosing_realm
+	pilgrim_page.visible=choosing_pilgrim
+	chronicle_page.visible=reading
 	choose_pilgrim.visible=choosing_realm
-	start.visible=not choosing_realm
-	back_to_realms.visible=not choosing_realm
+	start.visible=choosing_pilgrim
+	back_to_realms.visible=choosing_pilgrim
+	back_to_home.visible=choosing_realm
+	back_from_chronicle.visible=reading
+	run_summary.visible=choosing_realm or choosing_pilgrim
 	scroll.scroll_vertical=0
 
 func _focus_campaign_page() -> void:
+	if campaign_page=="home":Ui.focus(home_actions.get_node(home_return_focus));return
+	if campaign_page=="chronicle":Ui.focus(back_from_chronicle);return
 	var grid:GridContainer=map_cards if campaign_page=="realm" else cards
 	var id:String=("MapCard_"+game.selected_map) if campaign_page=="realm" else ("CharCard_"+game.selected_character)
 	var target:=grid.get_node_or_null(id) as Button
-	if target!=null and not target.disabled: Ui.focus(target)
-	else: Ui.focus(choose_pilgrim if campaign_page=="realm" else start)
+	if target!=null and not target.disabled:Ui.focus(target)
+	else:Ui.focus(choose_pilgrim if campaign_page=="realm" else start)
+
+func _show_home_page()->void:
+	home_return_focus="OpenChronicle" if campaign_page=="chronicle" else "BeginCampaign"
+	campaign_page="home"
+	_apply_campaign_page()
+	_focus_campaign_page()
+
+func _show_chronicle_page()->void:
+	campaign_page="chronicle"
+	_apply_campaign_page()
+	_focus_campaign_page()
 
 func _show_pilgrim_page() -> void:
-	if not game.map_unlocked(game.selected_map): return
+	if campaign_page!="realm" or not game.map_unlocked(game.selected_map):return
 	campaign_page="pilgrim"
 	_apply_campaign_page()
 	_mark_campaign_choices()
@@ -268,6 +358,11 @@ func _show_realm_page() -> void:
 	_apply_campaign_page()
 	_mark_campaign_choices()
 	_focus_campaign_page()
+
+func title_visibility(showing:bool)->void:
+	if not game.fidelity_mode or title_art==null:return
+	title_art.set_animation_active(showing and campaign_page=="home" and not options.visible)
+	if showing and not options.visible:_focus_campaign_page()
 
 func _realm_name(realm: Dictionary) -> String:
 	var ru := {"cloister":"Лунная обитель","foundry":"Пепельная кузница","observatory":"Обсерватория затмения"}
@@ -298,15 +393,16 @@ func _realm_card(realm: Dictionary) -> void:
 	var cleared: bool = realm.id in game.completed_maps
 	var hard_cleared:bool=realm.id in game.hard_completed_maps
 	var b := Ui.button(map_cards,"MapCard_"+realm.id,"",_choose_realm.bind(realm.id))
-	b.custom_minimum_size = Vector2(300 if not Ui.large else 420,170 if not Ui.large else 190)
+	b.custom_minimum_size = Vector2(300 if not Ui.large else 410,330 if not Ui.large else 222)
+	b.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.disabled = locked
 	var inside := _card_content(b,5)
-	var row := Ui.row(inside,11)
+	var row := Ui.column(inside,8)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var image := RealmGlyph.new()
 	image.realm=realm
-	image.custom_minimum_size = Vector2(100,82) if not Ui.large else Vector2(116,90)
+	image.custom_minimum_size = Vector2(0,164) if not Ui.large else Vector2(0,100)
 	row.add_child(image)
 	var text := Ui.column(row,1)
 	text.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -426,6 +522,7 @@ func _mark_campaign_choices() -> void:
 	difficulty_hint.text=Ui.lang("Clear this realm on Normal to unlock Hard.","Пройди этот мир на обычном, чтобы открыть сложный.")
 	var mode_name:=Ui.lang("Hard","Сложный") if hard else Ui.lang("Normal","Обычный")
 	run_summary.text=_realm_name(realm)+" · "+mode_name
+	if game.selected_offline_practice:run_summary.text+=" · "+Ui.lang("Offline practice","Учебный режим")
 	if campaign_page=="pilgrim": run_summary.text+=" · "+_pilgrim_name(role)
 	start.text=Ui.lang("Begin vigil","Начать бдение")
 
@@ -581,13 +678,16 @@ func _language() -> void:
 	_persist_settings()
 	refresh()
 	if options.visible: show_options()
-	else: Ui.focus(header.get_node("Language"))
+	else:
+		if game.fidelity_mode:_focus_campaign_page()
+		else:Ui.focus(header.get_node("Language"))
 
 func _key_ids() -> Array:
 	return KEYS+ ["interact_world"] if game.fidelity_mode else KEYS
 
 func show_options() -> void:
 	panel.hide()
+	if game.fidelity_mode:home_page.hide();title_art.set_animation_active(false)
 	Ui.clear(options)
 	options.show()
 	Ui.surface(options,Ui.BG,24)
@@ -667,6 +767,7 @@ func hide_options() -> void:
 	changing = ""
 	options.hide()
 	panel.show()
+	if game.fidelity_mode and campaign_page=="home":home_return_focus="OpenOptions"
 	refresh()
 
 func input(event: InputEvent) -> bool:
@@ -675,9 +776,9 @@ func input(event: InputEvent) -> bool:
 		show_options()
 		return true
 	if not options.visible:
-		if game.fidelity_mode and campaign_page=="pilgrim" and event.keycode==KEY_ESCAPE:
-			_show_realm_page()
-			return true
+		if game.fidelity_mode and event.keycode==KEY_ESCAPE:
+			if campaign_page=="pilgrim":_show_realm_page();return true
+			if campaign_page in ["realm","chronicle"]:_show_home_page();return true
 		return false
 	if changing!="":
 		if event.keycode!=KEY_ESCAPE:

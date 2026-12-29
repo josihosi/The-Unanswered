@@ -25,6 +25,7 @@ func _ready()->void:_run.call_deferred()
 func open_native(practice:bool)->bool:
 	GameManager.game_state="title"
 	if not GameManager.select_offline_practice(practice):return false
+	if main.front.campaign_page=="home":main.title_screen.find_child("OfflinePractice" if practice else "BeginCampaign",true,false).pressed.emit()
 	if main.front.campaign_page!="pilgrim":main.front.choose_pilgrim.pressed.emit()
 	main.start_game()
 	await get_tree().process_frame

@@ -82,6 +82,7 @@ func _font(large:bool)->void:
 	await frames()
 
 func _begin(realm:String,hard:=false)->bool:
+	if main.front.campaign_page=="home":main.title_screen.find_child("OfflinePractice",true,false).pressed.emit()
 	var map_button:Button=main.title_screen.find_child("MapCard_"+realm,true,false)
 	if not is_instance_valid(map_button) or map_button.disabled:return false
 	map_button.pressed.emit()
@@ -135,6 +136,8 @@ func _run()->void:
 		await finish()
 		return
 	main.shop.prayer.session.configure(Adapter.new())
+	if main.front.campaign_page=="home":main.title_screen.find_child("OfflinePractice",true,false).pressed.emit()
+	await frames()
 	_title_card("cloister",true)
 	_title_card("foundry",false)
 	_title_card("observatory",false)
