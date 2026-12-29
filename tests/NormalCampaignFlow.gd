@@ -135,6 +135,7 @@ func _run()->void:
 	main.shop.continue_btn.pressed.emit();await frames()
 	check(GameManager.game_state=="interlude" and not GameManager.visit_open and adapter.requests==requests,"Leave market returns arena with no provider call")
 	check(not GameManager.campaign_prayer_available() and not GameManager.campaign_market_available(),"actual changed wallet removes unavailable world shops")
+	check(main.director.interlude_markers().map(func(marker):return marker.id)==["next"],"actual optional map and world marker share only affordable next trial")
 	# First prayer may not consume free binding with an attackless utility.
 	var empty:=Book.new();empty.reset(991,18027);empty.enable_loadout(false);empty.enter(1)
 	var support:=Starter.compile("rain_bead")

@@ -62,7 +62,10 @@ func boot(id:String,run_seed:int)->void:
 	check(GameManager.run_map==id and director.map==resolved,"actual start_run resolves exact map/seed")
 	layouts_seen[director.map.layout_id]=true
 	check(director.floor_view.map==director.map and director.floor_view.is_visible_in_tree(),"visible actual floor uses resolved layout")
-	check(director.minimap.director==director and director.minimap.is_visible_in_tree(),"live minimap reads the exact same director")
+	check(not director.panel.visible,"objective map is optional by default")
+	director.toggle_minimap();await frames(3)
+	check(director.minimap.director==director and director.minimap.is_visible_in_tree() and not director._map_details.visible,"actual toggled compact map reads exact same director without dashboard")
+	director.toggle_minimap()
 	check(director.altar==Rules.get_map(id).altars[0] and director.altar==resolved.altars[0],"unchanged initial altar anchor")
 	var snapshot:Dictionary=director.map.duplicate(true)
 	# Simulate a later selection changing, which must not reroll the run.

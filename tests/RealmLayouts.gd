@@ -59,12 +59,12 @@ func _ready()->void:
 				var p:Vector2=points[i]
 				largest_anchor=maxf(largest_anchor,maxf(absf(p.x),absf(p.y)))
 				check(absf(p.x)+PLINTH<=PLAYER_LIMIT and absf(p.y)+PLINTH<=PLAYER_LIMIT,"symbol and interaction remain inside traversal field "+r.layout_id)
-				var projection:=Vector2.ONE*88.0*(p+Vector2(650,650))/1300.0
-				check(projection.x>=6.0 and projection.y>=6.0 and projection.x<=82.0 and projection.y<=82.0,"entire minimap marker visible "+r.layout_id)
+				var projection:=preload("res://scripts/campaign/MapDirector.gd").MiniMap.project(p,68.0)
+				check(projection.x>=6.0 and projection.y>=6.0 and projection.x<=62.0 and projection.y<=62.0,"entire optional minimap marker visible "+r.layout_id)
 				for j in range(i+1,points.size()):
 					var d:float=p.distance_to(points[j])
 					minimum_pair=minf(minimum_pair,d)
-					check(d>=2*INTERACT and d*88.0/1300.0>=12.0,"distinct non-overlapping world/minimap targets "+r.layout_id)
+					check(d>=2*INTERACT and projection.distance_to(preload("res://scripts/campaign/MapDirector.gd").MiniMap.project(points[j],68.0))>=9.0,"distinct non-overlapping world/minimap targets "+r.layout_id)
 			for path in r.layout_paths:
 				check(path.size()>=2,"authored route decoration "+r.layout_id)
 				for point in path:

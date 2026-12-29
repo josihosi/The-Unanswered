@@ -8,9 +8,12 @@ func _run()->void:
 	for quiet in [false,true]:
 		GameManager.reduced_motion=quiet
 		await boot(quiet)
-		check(is_instance_valid(main.director.minimap),"native minimap exists")
+		check(is_instance_valid(main.director.minimap) and not main.director.panel.visible,"native minimap exists but defaults hidden")
+		main.director.toggle_minimap();await frames()
 		var geometry:Vector2=main.director.minimap.size
-		check(is_equal_approx(geometry.x,geometry.y) and geometry.x>=88.0,"native map HUD stays square "+str(geometry))
+		check(is_equal_approx(geometry.x,geometry.y) and geometry.x>=68.0 and geometry.x<=100.0 and not main.director._map_details.visible,"native optional small map stays square "+str(geometry))
+		main.director.toggle_minimap()
+		GameManager.reduced_motion=quiet
 		await enter_altar()
 		if GameManager.game_state=="fight":
 			var magic=main.wave_manager.magic

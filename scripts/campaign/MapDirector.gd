@@ -61,6 +61,8 @@ var _first_pick_until:=0.0
 
 class MiniMap extends Control:
 	var director
+	static func project(local:Vector2,map_side:float,margin:=6.0)->Vector2:
+		return (Vector2.ONE*map_side*(local+Vector2(650,650))/1300.0).clamp(Vector2.ONE*margin,Vector2.ONE*(map_side-margin))
 	func _draw() -> void:
 		if director==null or director.map.is_empty(): return
 		var map_side:=minf(size.x,size.y)
@@ -71,31 +73,35 @@ class MiniMap extends Control:
 		draw_rect(Rect2(Vector2.ONE,map_size-Vector2(2,2)),Ui.EDGE,false,1)
 		var d=director
 		for i in d.map.shrines.size():
-			var p: Vector2 = map_size*(Vector2(d.map.shrines[i])+Vector2(650,650))/1300
+			var p:Vector2=project(d.map.shrines[i],map_side)
 			var available:bool=d.shrine_available(i)
 			if available:draw_rect(Rect2(p-Vector2(3,3),Vector2(6,6)),Ui.MINT)
 			else:draw_rect(Rect2(p-Vector2(3,3),Vector2(6,6)),Ui.DIM,false,1.5)
 			if d.star_searching() and i==d.next_beacon() and i not in d.captured:
 				draw_rect(Rect2(p-Vector2(6,6),Vector2(12,12)),Ui.LAVENDER,false,1)
 		if GameManager.game_state=="interlude":
-			var p:Vector2=map_size*(d.altar+Vector2(650,650))/1300
-			draw_colored_polygon(PackedVector2Array([p+Vector2.UP*5,p+Vector2(4,4),p+Vector2(-4,4)]),Ui.GOLD)
+			for marker in d.interlude_markers():
+				var p:Vector2=project(marker.pos,map_side)
+				match String(marker.id):
+					"altar":draw_colored_polygon(PackedVector2Array([p+Vector2.UP*5,p+Vector2(4,4),p+Vector2(-4,4)]),Ui.GOLD)
+					"next":draw_polyline(PackedVector2Array([p+Vector2(-4,3),p+Vector2(0,-4),p+Vector2(4,3)]),Ui.MINT,2,true)
+					"market":draw_colored_polygon(PackedVector2Array([p+Vector2.UP*4,p+Vector2.RIGHT*3,p+Vector2.DOWN*4,p+Vector2.LEFT*3]),Ui.GOLD)
 		if d.secret_revealed and not d.secret_claimed:
-			var p:Vector2=map_size*(Vector2(d.map.secret)+Vector2(650,650))/1300
+			var p:Vector2=project(d.map.secret,map_side)
 			draw_colored_polygon(PackedVector2Array([p+Vector2.UP*5,p+Vector2.RIGHT*4,p+Vector2.DOWN*5,p+Vector2.LEFT*4]),Ui.LAVENDER)
 		if d.map.id=="foundry":
-			var p:Vector2=map_size*(Vector2(d.map.valve)+Vector2(650,650))/1300
+			var p:Vector2=project(d.map.valve,map_side)
 			draw_line(p-Vector2(4,0),p+Vector2(4,0),Ui.WARN,2)
 			draw_line(p-Vector2(0,4),p+Vector2(0,4),Ui.WARN,2)
 		# A hollow double diamond marks the actual live guardian, distinct
 		# from the filled violet relic, square shrines, and triangular altar.
 		var boss=d.live_guardian()
 		if is_instance_valid(boss):
-			var bp:Vector2=map_size*(boss.global_position-CENTER+Vector2(650,650))/1300
+			var bp:Vector2=project(boss.global_position-CENTER,map_side,8.0)
 			var outline:=PackedVector2Array([bp+Vector2.UP*7,bp+Vector2.RIGHT*6,bp+Vector2.DOWN*7,bp+Vector2.LEFT*6,bp+Vector2.UP*7])
 			draw_polyline(outline,Color("ffb28e"),2,true)
 			draw_circle(bp,2,Color("ffb28e"))
-		var at: Vector2=map_size*(d.host.player.global_position-CENTER+Vector2(650,650))/1300
+		var at:Vector2=project(d.host.player.global_position-CENTER,map_side,3.0)
 		draw_circle(at,3,Color.WHITE)
 		draw_set_transform(Vector2.ZERO)
 
@@ -176,6 +182,16 @@ func next_gate()->Vector2:
 
 func market_gate()->Vector2:
 	return (altar+Vector2(220 if altar.x<0 else -220,0)).clamp(Vector2(-520,-520),Vector2(520,520))
+
+func interlude_markers()->Array:
+	# One availability rule for actual world rendering and the optional map.
+	if GameManager.game_state!="interlude":return []
+	var result:Array=[]
+	if GameManager.campaign_prayer_available():result.append({"id":"altar","pos":altar})
+	if not GameManager.is_offline_practice() and GameManager.book.has_attack():
+		result.append({"id":"next","pos":next_gate()})
+		if GameManager.campaign_market_available():result.append({"id":"market","pos":market_gate()})
+	return result
 
 func interlude() -> void:
 	if map.is_empty(): return
@@ -480,11 +496,22 @@ func _marker(key: String,p: Vector2,side: float=48.0) -> void:
 		var extent:=Vector2.ONE*side
 		draw_texture_rect(texture,Rect2(p-extent*0.5,extent),false)
 
+func vigil_prompt()->String:
+	if map.is_empty() or map.id!="cloister" or GameManager.game_state!="fight":return ""
+	if daring.state=="active":
+		var side:=daring.safe_side(GameManager.active_tick)
+		if side>0:return Ui.lang("East safe · %.1fs","Восток · %.1f с")%(float(daring.sweep_remaining(GameManager.active_tick))/60.0)
+		if side<0:return Ui.lang("West safe · %.1fs","Запад · %.1f с")%(float(daring.sweep_remaining(GameManager.active_tick))/60.0)
+		return Ui.lang("Stay inside · %.1fs","Оставайся · %.1f с")%(float(daring.remaining(GameManager.active_tick))/60.0)
+	return Ui.action("interact_world")+" · "+Ui.lang("Daring vigil","Бдение") if _vigil_site()>=0 else ""
+
 func _draw_vigil()->void:
 	if map.id!="cloister" or GameManager.game_state!="fight":return
 	if daring.state!="active":
 		var candidate:=_vigil_site()
-		if candidate>=0:draw_arc(map.shrines[candidate],SHRINE_RADIUS+12,0,TAU,64,Ui.GOLD,3,true)
+		if candidate>=0:
+			draw_arc(map.shrines[candidate],SHRINE_RADIUS+12,0,TAU,64,Ui.GOLD,3,true)
+			_world_prompt(map.shrines[candidate],vigil_prompt(),Ui.GOLD)
 		return
 	var site:=daring.site-CENTER
 	var side:int=daring.safe_side(GameManager.active_tick)
@@ -501,6 +528,7 @@ func _draw_vigil()->void:
 		var tip:=site+Vector2(float(side)*44.0,0)
 		draw_polyline(PackedVector2Array([tip+Vector2(-float(side)*13,-9),tip,tip+Vector2(-float(side)*13,9)]),Ui.MINT,3,true)
 	draw_arc(site,radius+8,-PI/2,-PI/2+TAU*float(daring.elapsed(GameManager.active_tick))/Daring.DURATION,64,Ui.GOLD,3,true)
+	_world_prompt(site,vigil_prompt(),Ui.MINT if side!=0 else Ui.GOLD)
 
 func _draw() -> void:
 	if map.is_empty(): return
@@ -518,25 +546,23 @@ func _draw() -> void:
 	_draw_vigil()
 	if GameManager.game_state=="interlude":
 		var p:Vector2=host.player.global_position-CENTER
-		var prayer_open:=GameManager.campaign_prayer_available()
-		if prayer_open:
-			_ring(altar,INTERACT_RADIUS,c)
-			_marker("altar",altar)
-			if p.distance_to(altar)<=150:
-				_world_prompt(altar,Ui.action("interact_world")+" · "+Ui.lang("Pray","Молитва"),Ui.GOLD)
-		if not GameManager.is_offline_practice() and GameManager.book.has_attack():
-			var gate:=next_gate()
-			_ring(gate,INTERACT_RADIUS,Ui.MINT)
-			var arrow:=PackedVector2Array([gate+Vector2(-16,9),gate+Vector2(0,-11),gate+Vector2(16,9)])
-			draw_polyline(arrow,Ui.MINT,5,true)
-			if p.distance_to(gate)<=150:_world_prompt(gate,Ui.action("interact_world")+" · "+Ui.lang("Next trial","Испытание"),Ui.MINT)
-			_way_arrow(p,gate,Ui.MINT)
-			if GameManager.campaign_market_available():
-				var market:=market_gate()
-				_ring(market,INTERACT_RADIUS,Ui.LAVENDER)
-				draw_colored_polygon(PackedVector2Array([market+Vector2(0,-20),market+Vector2(13,-6),market+Vector2(0,20),market+Vector2(-13,-6)]),Ui.GOLD)
-				if p.distance_to(market)<=150:_world_prompt(market,Ui.action("interact_world")+" · "+Ui.lang("Market","Обмен"),Ui.LAVENDER)
-		elif prayer_open:_way_arrow(p,altar,Ui.GOLD)
+		for marker in interlude_markers():
+			var at:Vector2=marker.pos
+			match String(marker.id):
+				"altar":
+					_ring(at,INTERACT_RADIUS,c)
+					_marker("altar",at)
+					if p.distance_to(at)<=150:_world_prompt(at,Ui.action("interact_world")+" · "+Ui.lang("Pray","Молитва"),Ui.GOLD)
+					if GameManager.is_offline_practice() or not GameManager.book.has_attack():_way_arrow(p,at,Ui.GOLD)
+				"next":
+					_ring(at,INTERACT_RADIUS,Ui.MINT)
+					draw_polyline(PackedVector2Array([at+Vector2(-16,9),at+Vector2(0,-11),at+Vector2(16,9)]),Ui.MINT,5,true)
+					if p.distance_to(at)<=150:_world_prompt(at,Ui.action("interact_world")+" · "+Ui.lang("Next trial","Испытание"),Ui.MINT)
+					_way_arrow(p,at,Ui.MINT)
+				"market":
+					_ring(at,INTERACT_RADIUS,Ui.LAVENDER)
+					draw_colored_polygon(PackedVector2Array([at+Vector2(0,-20),at+Vector2(13,-6),at+Vector2(0,20),at+Vector2(-13,-6)]),Ui.GOLD)
+					if p.distance_to(at)<=150:_world_prompt(at,Ui.action("interact_world")+" · "+Ui.lang("Market","Обмен"),Ui.LAVENDER)
 	if GameManager.game_state=="fight":
 		var pattern:String=host.wave_manager.active_surge_pattern()
 		if pattern!="":
@@ -550,8 +576,7 @@ func _draw() -> void:
 					draw_polyline(PackedVector2Array([tip+Vector2(-float(side)*10,-10),tip,tip+Vector2(-float(side)*10,10)]),Ui.WARN,3.0,true)
 	if GameManager.game_state=="fight":
 		var local:Vector2=host.player.global_position-CENTER
-		if active_shrine>=0:_world_prompt(map.shrines[active_shrine],str(int(dwell/3.0*100))+"%",Ui.MINT)
-		elif _vigil_site()>=0:_world_prompt(map.shrines[_vigil_site()],Ui.action("interact_world")+" · "+Ui.lang("Vigil","Бдение"),Ui.GOLD)
+		if active_shrine>=0 and daring.state!="active":_world_prompt(map.shrines[active_shrine],str(int(dwell/3.0*100))+"%",Ui.MINT)
 		elif map.id=="foundry" and local.distance_to(map.valve)<=INTERACT_RADIUS:_world_prompt(map.valve,Ui.action("interact_world")+" · "+Ui.lang("Quench","Охладить"),Ui.GOLD)
 		elif secret_revealed and not secret_claimed and local.distance_to(map.secret)<=INTERACT_RADIUS:_world_prompt(map.secret,Ui.action("interact_world")+" · "+Ui.lang("Relic","Реликвия"),Ui.LAVENDER)
 	if GameManager.game_state=="fight" and host.wave_manager.clearing:

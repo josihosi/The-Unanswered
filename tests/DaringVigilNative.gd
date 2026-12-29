@@ -89,11 +89,9 @@ func move_horizontal(action:String,count:int)->void:
 func check_hint(large:bool,part:String)->void:
 	Ui.large=large
 	await tick(2)
-	var hint:Label=director.hint
-	var panel:Control=director.panel
-	var rect:=hint.get_global_rect()
-	var box:=panel.get_global_rect()
-	check(hint.is_visible_in_tree() and part.to_lower() in hint.text.to_lower() and box.grow(2).encloses(rect),"actual hint contains "+part+" and fits panel at "+("150%" if large else "100%"))
+	var cue:String=director.vigil_prompt()
+	var width:float=ThemeDB.fallback_font.get_string_size(cue,HORIZONTAL_ALIGNMENT_LEFT,-1,Ui.font(15)).x
+	check(not director.panel.visible and not director.hint.is_visible_in_tree() and part.to_lower() in cue.to_lower() and width<220.0,"actual local Daring cue contains "+part+" and fits site without floating dashboard at "+("150%" if large else "100%"))
 
 func baseline()->void:
 	check(await fresh(),"controlled Cloister starts real native wave three")
