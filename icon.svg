@@ -1,1 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><rect width="128" height="128" rx="24" fill="#1a1a2e"/><text x="64" y="88" font-size="72" text-anchor="middle">🥔</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <title>The Unanswered — eclipse sigil</title>
+  <rect x="3" y="3" width="122" height="122" rx="22" fill="#121525" stroke="#514761" stroke-width="4"/>
+  <circle cx="64" cy="64" r="44" fill="#241d36" stroke="#b48b58" stroke-width="2"/>
+  <circle cx="64" cy="64" r="39" fill="none" stroke="#625474" stroke-width="1" stroke-dasharray="2 7"/>
+  <path d="M56 31a34 34 0 1 0 41 46A31 31 0 0 1 56 31Z" fill="#f3ce89"/>
+  <circle cx="76" cy="49" r="21" fill="#17182d"/>
+  <path d="m76 31 4 14 14 4-14 4-4 14-4-14-14-4 14-4Z" fill="#bba5ef"/>
+  <path d="m94 22 2 6 6 2-6 2-2 6-2-6-6-2 6-2Z" fill="#f3ce89"/>
+  <path d="m36 93-4 9 4 9 4-9Z" fill="#85cbbb"/>
+  <path d="M16 64h7m82 0h7M64 16v7m0 82v7" stroke="#e4b56d" stroke-width="2" stroke-linecap="round"/>
+</svg>
