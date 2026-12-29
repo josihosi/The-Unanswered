@@ -1,0 +1,255 @@
+{
+  "format": "PCM16 mono",
+  "sample_rate": 22050,
+  "original": true,
+  "license": "CC0-1.0",
+  "numpy": "2.3.5",
+  "files": {
+    "cast_neutral": {
+      "duration_s": 0.19002,
+      "peak": 0.229987,
+      "rms": 0.059697,
+      "sha256": "2350cdf40a6bc414619dc7e55e48df236e94e381d39eeabe84f04775ffbbed0b",
+      "frames": 4190
+    },
+    "cast_venom": {
+      "duration_s": 0.28,
+      "peak": 0.220008,
+      "rms": 0.067577,
+      "sha256": "64674c4558d2bfb13f97a8e7531940d59694266c870a76d213560a24b2d4be00",
+      "frames": 6174
+    },
+    "cast_storm": {
+      "duration_s": 0.18,
+      "peak": 0.239998,
+      "rms": 0.06934,
+      "sha256": "33c201d1d8e04940bc73f2838f03595d03493793407fab8e1320970c9d235ffe",
+      "frames": 3969
+    },
+    "cast_ember": {
+      "duration_s": 0.26,
+      "peak": 0.229987,
+      "rms": 0.071884,
+      "sha256": "d0a2b189e1ee004e308bd753437b9cca529d848597888b25db7f3b4f415e010d",
+      "frames": 5733
+    },
+    "cast_guard": {
+      "duration_s": 0.3,
+      "peak": 0.220008,
+      "rms": 0.062714,
+      "sha256": "452ec1f310f311801530cd4071ad89cf71e8da31ce2ce34cefc55f21e755710c",
+      "frames": 6615
+    },
+    "emitter_wisp": {
+      "duration_s": 0.28998,
+      "peak": 0.149998,
+      "rms": 0.030525,
+      "sha256": "893364219741e3911bac7b22d52684e7becb6d2793b4e6c9d35451a208de6eb3",
+      "frames": 6394
+    },
+    "impact_neutral": {
+      "duration_s": 0.09501,
+      "peak": 0.179998,
+      "rms": 0.045131,
+      "sha256": "f1959a7fce251e58c941199acd3c5241f3c784f89461129e48d1382f6123e96a",
+      "frames": 2095
+    },
+    "impact_venom": {
+      "duration_s": 0.17002,
+      "peak": 0.169988,
+      "rms": 0.050096,
+      "sha256": "af76f22836efba9eb1cbfe479737c00a0af2b0c74a220c2e55817a4411497b8c",
+      "frames": 3749
+    },
+    "impact_storm": {
+      "duration_s": 0.11002,
+      "peak": 0.190008,
+      "rms": 0.057305,
+      "sha256": "6612b686579c2dd9ceaa390c32ea97c96bcc4537096cc5e8eae5587bfea8f5de",
+      "frames": 2426
+    },
+    "impact_ember": {
+      "duration_s": 0.14,
+      "peak": 0.179998,
+      "rms": 0.055838,
+      "sha256": "91d90f3ec090c29772f0eba9523cf303637992d4467eaf2a011e1896a6fb7efc",
+      "frames": 3087
+    },
+    "impact_guard": {
+      "duration_s": 0.16,
+      "peak": 0.169988,
+      "rms": 0.051561,
+      "sha256": "09d813a2100a8058b57381c200e36e2ee43fa045d6904e08a2bdd80b2492d938",
+      "frames": 3528
+    },
+    "enemy_fall": {
+      "duration_s": 0.27002,
+      "peak": 0.199988,
+      "rms": 0.059351,
+      "sha256": "d08ce9ab7b8959ee875c0d897c1793c8666bb5ff505c9494adce5a5761e1ad78",
+      "frames": 5954
+    },
+    "player_hurt": {
+      "duration_s": 0.28,
+      "peak": 0.280007,
+      "rms": 0.087332,
+      "sha256": "8ae36e1582dc3d27b869b74ad29136f5d593ce584abfc7c337e2d5e663e5234b",
+      "frames": 6174
+    },
+    "crystal_pickup": {
+      "duration_s": 0.16,
+      "peak": 0.199988,
+      "rms": 0.043772,
+      "sha256": "6475c1ef438374430f3e2de2be544cd395a2b8ce3344ca338350b550ff777cdf",
+      "frames": 3528
+    },
+    "level_rise": {
+      "duration_s": 0.64998,
+      "peak": 0.289987,
+      "rms": 0.07954,
+      "sha256": "773e631f6d97e9fb4cd13048e0900e7f5cd8c610d62bdd8147ac67b096df4788",
+      "frames": 14332
+    },
+    "shrine_awake": {
+      "duration_s": 0.78,
+      "peak": 0.289987,
+      "rms": 0.072623,
+      "sha256": "13a6ed1f48349d2a1273d191b5894962ddb08600a96373a14f50e28cba9ede93",
+      "frames": 17199
+    },
+    "altar_open": {
+      "duration_s": 0.64,
+      "peak": 0.239998,
+      "rms": 0.076334,
+      "sha256": "76ef69306b7371f6dd5f2ae2292669672f26f3442108132c35c0ef22688d2585",
+      "frames": 14112
+    },
+    "market_open": {
+      "duration_s": 0.39002,
+      "peak": 0.209998,
+      "rms": 0.062868,
+      "sha256": "34c64909de6a053088e22ef20fa53136c009bc99e0bc89748fbcd6710554cc3b",
+      "frames": 8600
+    },
+    "trial_begin": {
+      "duration_s": 0.75002,
+      "peak": 0.299997,
+      "rms": 0.087614,
+      "sha256": "b07c1aa65ba6bcb87c5eb3412b581d3701fe66305b6a5143add63e19c196a52d",
+      "frames": 16538
+    },
+    "surge_warning": {
+      "duration_s": 0.46,
+      "peak": 0.259987,
+      "rms": 0.070936,
+      "sha256": "6a60c27bb21d44685b096b42f2888c846ff3b0e3b946548bd3bc6930f64a4a0f",
+      "frames": 10143
+    },
+    "guardian_arrive": {
+      "duration_s": 1.08,
+      "peak": 0.359996,
+      "rms": 0.114543,
+      "sha256": "be3b98248b53aa7d264e8844c30bee8ebfe47dcc6e149725c3cccf245dd68b47",
+      "frames": 23814
+    },
+    "guardian_fall": {
+      "duration_s": 1.16,
+      "peak": 0.379986,
+      "rms": 0.126269,
+      "sha256": "226469f0a41ad6968463dc93f802fff9712344e511913d5e4ac3134a6edd2180",
+      "frames": 25578
+    },
+    "ritual_open": {
+      "duration_s": 0.82,
+      "peak": 0.220008,
+      "rms": 0.055333,
+      "sha256": "a2b54ad5c5017c2eb1a3d58115eadeaf5cf7e0a8e0f184ef5bdaecba68882cbb",
+      "frames": 18081
+    },
+    "ritual_proposal": {
+      "duration_s": 0.54,
+      "peak": 0.229987,
+      "rms": 0.056336,
+      "sha256": "c58ea4d38f94ff40d7afb970a6621271a5e62506bc21ec077d106f6063d3a3bc",
+      "frames": 11907
+    },
+    "ritual_check": {
+      "duration_s": 0.43002,
+      "peak": 0.220008,
+      "rms": 0.058797,
+      "sha256": "2c934e0287be8c7b7e05e1f98bcd9522aa14edf2a3f0ae225071088e3e14a063",
+      "frames": 9482
+    },
+    "ritual_tested": {
+      "duration_s": 0.67002,
+      "peak": 0.250008,
+      "rms": 0.058042,
+      "sha256": "5a5a14f6b74275d6e4bcb8005a24891ba693b2a29e5adb7808671203b478ba14",
+      "frames": 14774
+    },
+    "ritual_release": {
+      "duration_s": 1.04,
+      "peak": 0.319987,
+      "rms": 0.084509,
+      "sha256": "99f2c3e3534492a75475f2934a9a179d6fe57e0481861c4378495c3fb1b6651a",
+      "frames": 22932
+    },
+    "ritual_cancel": {
+      "duration_s": 0.32998,
+      "peak": 0.179998,
+      "rms": 0.049479,
+      "sha256": "00ba7eb6f27b23f01d415d4b66224d771cc81f7e376615253deea7199e2b0455",
+      "frames": 7276
+    },
+    "menu_confirm": {
+      "duration_s": 0.11002,
+      "peak": 0.149998,
+      "rms": 0.033375,
+      "sha256": "171f3dc004ca8e4299347caab5b2b63040bc9e41d99c614605439fab6638b2a9",
+      "frames": 2426
+    },
+    "menu_cancel": {
+      "duration_s": 0.12,
+      "peak": 0.139988,
+      "rms": 0.037006,
+      "sha256": "b2fed332b37092815cfc2d27556dde8bb242413fd375e37523fca96b938057de",
+      "frames": 2646
+    },
+    "amb_cloister": {
+      "duration_s": 12.0,
+      "peak": 0.054994,
+      "rms": 0.020622,
+      "sha256": "b51e4eff9f82e58cb289039d03c94406a483d56e476707e0d4938f207f173122",
+      "frames": 264600,
+      "wrap_sample_delta": 0.003449,
+      "max_internal_sample_delta": 0.016175
+    },
+    "amb_foundry": {
+      "duration_s": 12.0,
+      "peak": 0.065004,
+      "rms": 0.023618,
+      "sha256": "3bdaa3870ff531fa8e8ec42b134fef0e802872bc955d37834353aba215754e76",
+      "frames": 264600,
+      "wrap_sample_delta": 0.006714,
+      "max_internal_sample_delta": 0.012818
+    },
+    "amb_observatory": {
+      "duration_s": 12.0,
+      "peak": 0.049989,
+      "rms": 0.016297,
+      "sha256": "f7d529a3ce68ed641a029b311dece221ae8fae0116ba17f192b39c05d40a92c3",
+      "frames": 264600,
+      "wrap_sample_delta": 0.000855,
+      "max_internal_sample_delta": 0.025605
+    },
+    "ritual_bed": {
+      "duration_s": 4.5,
+      "peak": 0.041993,
+      "rms": 0.014994,
+      "sha256": "4a3449938e34b7bcbe1c10cd07feea5cb1f7e5d59c86a5b47e837e3393654007",
+      "frames": 99225,
+      "wrap_sample_delta": 0.00351,
+      "max_internal_sample_delta": 0.019471
+    }
+  }
+}
