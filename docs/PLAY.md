@@ -51,7 +51,8 @@ For a Linux release, extract the whole archive and keep
 `TheUnanswered.pck` beside `TheUnanswered.x86_64`. Open the executable or
 run `./TheUnanswered.x86_64` from the directory. If necessary use
 `chmod +x TheUnanswered.x86_64`. The game uses OpenGL Compatibility.
-A Windows build, when separately exported and verified, runs from its
+This feature project stores progress and logs in its own **The Unanswered -
+Fidelity Playtest** user-data directory. A Windows build, when separately exported and verified, runs from its
 own extracted folder with its corresponding pack. Do not mix files from
 different revisions.
 

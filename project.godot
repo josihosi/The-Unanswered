@@ -11,7 +11,9 @@ config_version=5
 [application]
 
 config/name="The Unanswered"
-config/description="Pray between waves. Bind a spell and survive twenty trials."
+config/description="Choose your vigil. Bind prayer-made weapons and consecrate three realms."
+config/use_custom_user_dir=true
+config/custom_user_dir_name="The Unanswered - Fidelity Playtest"
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
 config/icon="res://icon.svg"

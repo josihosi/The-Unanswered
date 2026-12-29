@@ -28,7 +28,9 @@ the inherited benchmark-facing loop. No generated model responses are shipped.
 All maps stay within the native 1300×1300 rectangular arena, so generated
 spell-wall/collision semantics do not change. Painted architectural lines
 are not fake collision obstacles. New terrain effects use real combat health.
-Progress is stored locally in `user://campaign-progress-v1.cfg`.
+Progress is stored locally in `user://campaign-progress-v1.cfg`. The feature
+project uses a distinct custom user-data directory, **The Unanswered - Fidelity
+Playtest**, so the original release never shares its progress or logs.
 
 ## Controls
 - WASD (or remap): movement
