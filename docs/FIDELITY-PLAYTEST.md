@@ -67,3 +67,69 @@ slots are measured before teardown (five), not the post-reset zero.
 
 The complete synthetic JSONL trace is preserved privately; no player
 prayers, credentials, or live-provider responses are included here.
+
+## Baseline — Cinder Foundry, Warden, seed 18027
+
+Source revision `df847097ab3c52a1ec551defa3fefedb0db121e5`; same native
+60 Hz controller, offline authored prayer candidates and default purchasing
+policy; new telemetry includes observed HP swings and native combat-step
+cost. Natural win, exit 0; no engine errors. Actual independent campaign
+save contains Foundry completion. 508 defeats, 196/255 HP, 710 offerings, peak 5 prayers, 9 three-choice blessings, 3/3 shrines and secret. 126 offerings spent on bindings and 741 on body gifts. Combat 941.05s; wall 734.171s.
+
+| Trial | Time (s) | Births | Defeated | Peak crowd | Observed HP loss | HP end | Offerings start → end | Slots |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| 1 | 25.03 | 21 | 9 | 12 | 0 | 135 | 0 → 78 | 2 |
+| 2 | 30.03 | 26 | 20 | 7 | 0 | 140 | 12 → 76 | 4 |
+| 3 | 36.03 | 66 | 25 | 41 | 15 | 130 | 16 → 117 | 5 |
+| 4 | 40.03 | 38 | 23 | 15 | 0 | 140 | 92 → 202 | 5 |
+| 5 | 26.75 | 27 | 12 | 16 | 2 | 148 | 169 → 230 | 5 |
+| 6 | 28.03 | 28 | 15 | 13 | 2 | 146 | 189 → 272 | 5 |
+| 7 | 33.03 | 70 | 24 | 47 | 2 | 144 | 222 → 281 | 5 |
+| 8 | 39.03 | 83 | 28 | 55 | 5 | 149 | 223 → 290 | 5 |
+| 9 | 43.03 | 73 | 19 | 55 | 1 | 148 | 224 → 266 | 5 |
+| 10 | 86.83 | 81 | 39 | 55 | 22 | 136 | 191 → 362 | 5 |
+| 11 | 31.03 | 67 | 12 | 55 | 2 | 134 | 279 → 328 | 5 |
+| 12 | 36.03 | 79 | 25 | 55 | 3 | 131 | 237 → 284 | 5 |
+| 13 | 42.03 | 79 | 24 | 55 | 1 | 150 | 264 → 308 | 5 |
+| 14 | 46.03 | 74 | 20 | 55 | 1 | 149 | 208 → 272 | 5 |
+| 15 | 168.08 | 149 | 109 | 60 | 14 | 145 | 272 → 551 | 5 |
+| 16 | 34.03 | 69 | 14 | 55 | 0 | 165 | 525 → 548 | 5 |
+| 17 | 39.03 | 87 | 33 | 55 | 2 | 193 | 515 → 559 | 5 |
+| 18 | 45.03 | 71 | 16 | 55 | 5 | 188 | 559 → 592 | 5 |
+| 19 | 49.03 | 75 | 21 | 55 | 3 | 185 | 592 → 638 | 5 |
+| 20 | 62.85 | 73 | 20 | 56 | 9 | 196 | 598 → 710 | 5 |
+
+### Replicated and map-specific findings
+
+- Foundry's first wave is mechanically distinct: 13 tanks versus
+  Moonwell's one, peak crowd 12 versus five, fewer defeats (9 vs 13).
+  Yet the valve and secret were claimed immediately before the furnace
+  had time to threaten the controller. That early +35 reward gave
+  78 offerings versus Moonwell's 38 and enabled four bound slots before
+  wave 2 versus three. A harder realm deserves an earned detour, not
+  an unexplained free power spike.
+- Foundry wave 3 caused 15 observed HP loss, while Moonwell's Warden
+  took none. The hazard/difficulty distinction exists. By guardian 15
+  the Warden had armor 23; flat mitigation made extended combat
+  almost harmless.
+- Guardian 15 repeated the target-dilution/economy issue: 168.08s versus
+  52.04s budget, crowd 60 despite ordinary cap 55, 109 defeats, offerings
+  272→551, 14 observed HP loss and 10 gain. Actual guardian health
+  stayed exactly 877.5 through 40s and had fallen only 27 by 50s.
+  This corroborates the Moonwell result rather than relying on one route.
+- The final guardian also exceeded the ordinary cap (56), and was
+  defeated in 62.85s vs 55.04s budget with nine observed HP loss.
+  These are natural terminal outcomes, not forced victories.
+- Combat step p95 during guardian 15 was 9.536ms, measured inside
+  the headless WaveManager step (not full rendering/frame rate).
+  The map can be harder without flooding the runtime indefinitely.
+
+### Next narrow balance candidate
+
+Keep generated prayer strength, pricing and the compiler unchanged.
+Respect a strict total active-enemy budget including guardians, reduce
+summon crowd dilution during overtime, stop summoned echoes yielding
+farmable XP/crystals, preserve early armor protection but require a
+fraction of each damaging hit before wards, and stage the Foundry seal
+behind visibly timed valve quenches across different chapters. Compare
+the matched native route and a starter-only profile after these changes.
