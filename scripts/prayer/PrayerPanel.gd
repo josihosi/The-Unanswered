@@ -307,6 +307,19 @@ func _redraw_audience() -> void:
 	_focus_fallback = null
 	Ui.clear(audience)
 	audience.alignment = BoxContainer.ALIGNMENT_BEGIN
+	if session.book.loadout_mode:
+		var b=session.book
+		var text:="Prayer slots %d/6 · next prayer %d crystals" % [b.all_spells().size(),b.binding_price()]
+		Ui.label(audience,text,16,AMBER,true)
+		if not b.settled and not waiting() and not session.showing_offer():
+			var slots:=Ui.row(audience,5)
+			for i in b.all_spells().size():
+				var btn:=Ui.button(slots,"Slot"+str(i+1),str(i+1),session.select_loadout.bind(i),"selected" if i==b.selected_slot else "quiet",16)
+				btn.tooltip_text="Select prayer slot for level upgrades or explicit replacement"
+			if not b.has_attack():
+				Ui.button(audience,"AuthoredSunshard","Bind Sunshard · free authored starter",session.authored_starter,"gold",17)
+		if b.settled and session.phase=="settled":
+			Ui.button(audience,"AnotherPrayer","Pray again",session.another_prayer,"gold",17)
 	if session.book.settled:
 		_upgrade_view()
 	else:
@@ -436,7 +449,7 @@ func _card(s: Dictionary, proposal: bool) -> void:
 	if proposal:
 		var warning := Lines.caution(session.current_offer().report)
 		if warning!="": Ui.label(column,warning,16,Ui.WARN,true)
-	if proposal and session.book.equipped!=null:
+	if proposal and session.book.equipped!=null and (not session.book.loadout_mode or session.book.needs_replacement() or session.mode=="reshape"):
 		Ui.label(column,Lines.replacement(session.book.equipped.data),16,Ui.WARN,true)
 		if confirm_id!="":
 			Ui.label(column,Lines.differences(s,session.book.equipped),15,INK,true)
@@ -452,7 +465,12 @@ func _card(s: Dictionary, proposal: bool) -> void:
 	actions.add_child(gap)
 	if proposal:
 		var o := session.current_offer()
-		if confirm_id=="":
+		if session.book.loadout_mode and confirm_id=="":
+			var price:int=session.book.binding_price()
+			var action:="Replace slot %d" % (session.book.selected_slot+1) if session.book.needs_replacement() or session.mode=="reshape" else "Bind new prayer"
+			_focus_fallback=Ui.button(actions,"Bind",action+" · %d crystals"%price,_bind.bind(o.id),"gold",17)
+			_focus_fallback.disabled=GameManager.player_stats.materials<price
+		elif confirm_id=="":
 			_focus_fallback = Ui.button(actions,"Bind",Ui.lang("Accept spell","Принять"),_bind.bind(o.id),"gold",17)
 		else:
 			_focus_fallback = Ui.button(actions,"Replace",Ui.sentence("replace"),_bind.bind(o.id),"gold",16)
@@ -469,7 +487,7 @@ func _select(index: int) -> void:
 
 func _bind(id: String) -> void:
 	if not session.showing_offer() or session.book.settled or session.current_offer().get("id","")!=id: return
-	if session.book.equipped!=null and confirm_id!=id:
+	if session.book.equipped!=null and (not session.book.loadout_mode or session.book.needs_replacement() or session.mode=="reshape") and confirm_id!=id:
 		confirm_id = id
 		_refresh()
 		prompt_changed.emit()

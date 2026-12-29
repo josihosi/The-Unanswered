@@ -142,7 +142,7 @@ func open_shop() -> void:
 	if not GameManager.visit_open or prayer.session.phase!="closed": return
 	_generation += 1
 	show()
-	wave_label.text = Ui.word("cleared") % GameManager.wave
+	wave_label.text = "Before first trial" if GameManager.book.loadout_mode and GameManager.wave==0 else Ui.word("cleared") % GameManager.wave
 	Ui.typeface(wave_label,23,Ui.GOLD)
 	Ui.typeface(mats_label,17,Ui.MINT)
 	Ui.typeface(hint,14,Ui.MUTED,true)
@@ -151,10 +151,11 @@ func open_shop() -> void:
 	cancel_btn.text = Ui.word("cancel")+"   Esc"
 	continue_btn.text = Ui.word("next")+"   Ctrl+N"
 	var pool := GameManager.SHOP_ITEMS.duplicate()
+	if GameManager.book.loadout_mode: pool=pool.filter(func(item):return item.id in ["boots","medkit","shield","clover"])
 	pool.shuffle()
 	_item_pool.assign(pool.slice(0,4))
 	_sold.clear()
-	_weapon_offers = GameManager.roll_shop_weapons(GameManager.WEAPONS_IN_SHOP)
+	_weapon_offers = [] if GameManager.book.loadout_mode else GameManager.roll_shop_weapons(GameManager.WEAPONS_IN_SHOP)
 	for grid in [slots_grid,shop_weapons_grid,body_grid,item_grid]:
 		grid.columns = (2 if Ui.large else 3) if grid in [slots_grid,body_grid] else (2 if Ui.large else 4)
 		for key in ["v_separation","h_separation"]: grid.add_theme_constant_override(key,10)
@@ -162,7 +163,7 @@ func open_shop() -> void:
 	prayer.open()
 	_refresh_market()
 	for section in sections: section.scroll_vertical = 0
-	_switch_tab("pray" if GameManager.wave==1 else "weapon")
+	_switch_tab("pray" if GameManager.book.loadout_mode or GameManager.wave==1 else "weapon")
 
 func close_shop() -> void:
 	_generation += 1
@@ -176,8 +177,23 @@ func close_shop() -> void:
 func _refresh_market() -> void:
 	mats_label.text = Ui.word("wallet") % int(GameManager.player_stats.materials)
 	for grid in [body_grid,item_grid,slots_grid,shop_weapons_grid]: Ui.clear(grid)
-	for upg in GameManager.BODY_UPGRADES: _training(upg)
+	for upg in GameManager.BODY_UPGRADES:
+		if not GameManager.book.loadout_mode or upg.id in ["max_hp","armor","speed","dodge"]: _training(upg)
 	for item in _item_pool: _relic(item)
+	if GameManager.book.loadout_mode:
+		var b=GameManager.book
+		var prayers:Array=b.all_spells()
+		slots_label.text="Prayer slots %d / 6"%prayers.size()
+		slots_grid.get_parent().get_node("ShopWeaponsLabel").text="Pray at Luna's altar"
+		for i in 6:
+			var card:=_card(slots_grid)
+			Ui.label(card,"Prayer %d"% (i+1),18,Ui.GOLD)
+			if i<prayers.size():
+				Ui.label(card,Ui.trigger(prayers[i].data.trigger),16,Ui.MUTED)
+				Ui.button(card,"SelectPrayer","Select",_select_prayer.bind(i),"quiet",16)
+			else: Ui.label(card,"Empty",15,Ui.DIM)
+		Ui.button(_card(shop_weapons_grid),"Altar","Open altar · %d crystals"%b.binding_price(),_switch_tab.bind("pray"),"gold",16)
+		return
 	slots_label.text = Ui.word("slots") % [GameManager.player_weapons.size(),GameManager.MAX_WEAPON_SLOTS]
 	var heading: Label = slots_grid.get_parent().get_node("ShopWeaponsLabel")
 	heading.text = Ui.word("offers")
@@ -192,6 +208,9 @@ func _refresh_market() -> void:
 			v.alignment = BoxContainer.ALIGNMENT_CENTER
 			v.custom_minimum_size.y = 70
 	for offer in _weapon_offers: _weapon(shop_weapons_grid,offer,-1)
+
+func _select_prayer(index:int) -> void:
+	if prayer.session.select_loadout(index): _switch_tab("pray")
 
 func _card(grid: GridContainer) -> VBoxContainer:
 	var panel := PanelContainer.new()
@@ -251,6 +270,7 @@ func _price(def: Dictionary) -> int:
 func _transaction(kind: String, def: Dictionary, slot: int, generation: int) -> void:
 	if generation!=_generation or not visible or not GameManager.visit_open: return
 	var account := GameManager.player_stats
+	if GameManager.book.loadout_mode and kind in ["buy","sell","combine"]: return
 	match kind:
 		"buy":
 			if not _weapon_offers.has(def) or account.materials<def.cost: return
@@ -301,6 +321,7 @@ func _refresh_footer() -> void:
 	var index := TABS.find(_current_tab)
 	for i in TABS.size():
 		var label := Ui.word(CAPTIONS[i])
+		if GameManager.book.loadout_mode and i==0: label="Prayer slots"
 		if i==3 and open: label += "  +"+str(remaining)
 		tabs[i].text = label+"    F"+str(i+1)
 		Ui.decor(tabs[i],"selected" if index==i else "normal")
@@ -330,6 +351,10 @@ func _refresh_footer() -> void:
 		else: loadout = Ui.lang("No weapons equipped.","Нет оружия.")
 		hint.text = loadout if praying else loadout+" "+hint.text
 		continue_btn.tooltip_text += "\n"+loadout
+
+	if GameManager.book.loadout_mode:
+		continue_btn.disabled=active or not GameManager.book.has_attack() or remaining>0
+		hint.text="Bind a damaging prayer first." if not GameManager.book.has_attack() else ("Choose or explicitly skip every earned level pick." if remaining>0 else "Ready for the next trial.")
 
 func _switch_tab(tab: String) -> void:
 	if trial!=null or not visible or not GameManager.visit_open or tab not in TABS: return
@@ -380,4 +405,5 @@ func _on_tab_item() -> void:
 
 func _on_continue_pressed() -> void:
 	if trial!=null or not visible or not GameManager.visit_open: return
+	if GameManager.book.loadout_mode and (not GameManager.book.has_attack() or GameManager.book.pending()>0 or prayer.can_cancel()): return
 	continue_pressed.emit()

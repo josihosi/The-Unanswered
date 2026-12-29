@@ -4,6 +4,95 @@ const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
 const C := preload("res://scripts/spells/SpellContract.gd")
 const Evidence := preload("res://scripts/spells/SpellEvidence.gd")
 
+const SLOT_LIMIT := 6
+var loadout_mode := false
+var selected_slot := 0
+var _slots := []
+var _generated := 0
+var _solo_cache := {}
+
+func enable_loadout() -> void:
+	loadout_mode = true
+
+func _save_slot() -> void:
+	if not loadout_mode or equipped==null or selected_slot>=_slots.size(): return
+	_slots[selected_slot] = {"spell":equipped,"design":design,"copy":copy_source,"excluded":exclusions,"recent":_recent,"favorite":_favorite,"last":last_pick}
+
+func all_spells() -> Array:
+	if not loadout_mode: return [] if equipped==null else [equipped]
+	_save_slot()
+	return _slots.map(func(slot): return slot.spell)
+
+func select_slot(index: int) -> bool:
+	if not loadout_mode or not open or settled or index<0 or index>=_slots.size(): return false
+	_save_slot()
+	selected_slot=index
+	var slot: Dictionary=_slots[index]
+	equipped=slot.spell
+	design=slot.design
+	copy_source=slot.copy
+	exclusions=slot.excluded
+	_recent=slot.recent
+	_favorite=slot.favorite
+	last_pick=slot.last
+	revision+=1
+	_offers.clear()
+	return true
+
+func binding_price() -> int:
+	return 0 if _generated==0 else 24+18*(_generated-1)
+
+func needs_replacement() -> bool:
+	return loadout_mode and _slots.size()>=SLOT_LIMIT
+
+static func attacking(spell) -> bool:
+	return spell!=null and spell.data.bounds.damage>0 and spell.data.trigger!="weapon_hit"
+
+func has_attack() -> bool:
+	return all_spells().any(attacking)
+
+func bind_slot(id:String, edit:int, confirmed:bool, stats:Dictionary, reshape:=false) -> bool:
+	if not loadout_mode or not _offers.has(id): return false
+	var price:=binding_price()
+	if stats.materials<price: return false
+	var replace:=reshape and equipped!=null or needs_replacement()
+	if replace and not confirmed: return false
+	var next = _offers[id].spell
+	var others:=all_spells()
+	if replace: others.remove_at(selected_slot)
+	if (replace or others.size()>=SLOT_LIMIT-1) and not attacking(next) and not others.any(attacking): return false
+	if not bind(id,edit,true): return false
+	if not replace:
+		selected_slot=_slots.size()
+		_slots.append({})
+	_save_slot()
+	stats.materials-=price
+	_generated+=1
+	return true
+
+func restart_visit() -> bool:
+	if not loadout_mode or not open or not settled or pending()>0: return false
+	settled=false
+	chosen=""
+	revision+=1
+	_offers.clear()
+	return true
+
+func take_starter() -> bool:
+	if not loadout_mode or not open or settled or has_attack() or needs_replacement(): return false
+	var result:=preload("res://scripts/spells/StarterPrayer.gd").compile()
+	if not result.has("spell"): return false
+	_save_slot()
+	selected_slot=_slots.size()
+	equipped=result.spell
+	copy_source={}
+	design={}
+	_clear_binding()
+	_slots.append({})
+	_save_slot()
+	revision+=1
+	return keep()
+
 var equipped: Compiler.Compiled
 var design := {} # Compact typed choices only. No conversation or tool transcript.
 var history := {}
@@ -36,6 +125,11 @@ var _solo_hit := false
 
 func reset(id: int, seed_value: int) -> void:
 	close()
+	loadout_mode=false
+	_slots.clear()
+	selected_slot=0
+	_generated=0
+	_solo_cache.clear()
 	_solo_id = ""
 	_solo_hit = false
 	run = id
@@ -125,9 +219,9 @@ func _test_boss_hit() -> bool:
 	return proven
 
 func witness(launch: Dictionary, compiled: Compiler.Compiled) -> void:
-	if launch.is_empty() or equipped == null or open or compiled != equipped: return
-	var id := C.fingerprint([run, visit, revision, launch.cast, launch.tick, launch.aim, equipped.data.id])
-	history = C.freeze({"id": id, "aim": launch.aim, "spell": equipped})
+	if launch.is_empty() or compiled == null or open or (not loadout_mode and compiled != equipped): return
+	var id := C.fingerprint([run, visit, revision, launch.cast, launch.tick, launch.aim, compiled.data.id])
+	history = C.freeze({"id": id, "aim": launch.aim, "spell": compiled})
 
 func _stamp() -> Array:
 	return [run, visit, revision, identity(), history.get("id", ""), C.VERSION, C.RULES, next_level()]
@@ -186,7 +280,7 @@ func prepare_context() -> Dictionary:
 func _context(at_visit: int, stamp: Array) -> Dictionary:
 	return {"stamp":stamp,"binding":[run,revision],"level":next_level(),"seed_value":run_seed,"visit":at_visit,"spell":equipped,
 		"prior":copy_source,"upgrades":upgrades.duplicate(true),"excluded":exclusions,
-		"recent":_recent.duplicate(true),"favorite":_favorite.duplicate()}
+		"recent":_recent.duplicate(true),"favorite":_favorite.duplicate(),"loadout":loadout_mode}
 
 func accept_choices(result: Dictionary) -> bool:
 	if not open or not settled or chosen!="" or pending()<=0 or not choices.is_empty() or result.get("stamp",[])!=_stamp(): return false
@@ -211,6 +305,7 @@ func choose(id: String, stats: Dictionary) -> bool:
 					stats.hp = minf(stats.max_hp,stats.hp+2)
 				"speed": stats.speed += 2.0
 				"attack_speed_pct": stats.attack_speed_pct += 0.02
+				"armor": stats.armor += 2
 				_: return false
 		else:
 			if equipped==null: return false
@@ -224,6 +319,7 @@ func choose(id: String, stats: Dictionary) -> bool:
 			equipped = check.spell
 			revision += 1
 		last_pick = card
+		_save_slot()
 		upgrades.append(change.duplicate())
 		_finish_pick(id)
 		return true

@@ -134,6 +134,17 @@ func update_hud(time_left: float) -> void:
 	if magic==null:
 		corner.visible = GameManager.wave==1 and (waves.age<330 or time_left<4.0)
 		return
+	if GameManager.book.loadout_mode:
+		var labels:=PackedStringArray()
+		for i in 6:
+			if i>=magic.runtimes.size():
+				labels.append("%d: —"%(i+1))
+				continue
+			var r=magic.runtimes[i]
+			var left:int=maxi(0,r.ready_at-r.tick)
+			labels.append("%s%d: %s"%[["","▶"][int(i==magic.selected)],i+1,Ui.word("ready") if left==0 else Ui.seconds(left)])
+		condition.text="  ".join(labels)
+		magic=magic.runtimes[magic.selected]
 	if magic.stopped:
 		condition.text = Ui.word("fault")
 		cooldown.hide()

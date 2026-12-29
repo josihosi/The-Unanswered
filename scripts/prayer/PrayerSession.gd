@@ -1361,11 +1361,32 @@ func cancel() -> void:
 	changed.emit()
 	focus_requested.emit("editor")
 
+func select_loadout(index:int) -> bool:
+	if not _current() or phase in WAIT or showing_offer() or not book.select_slot(index): return false
+	changed.emit()
+	return true
+
+func another_prayer() -> bool:
+	if not _current() or phase!="settled" or not book.restart_visit(): return false
+	var authority:=book
+	var wave:=_next_wave
+	var lang:=_language
+	enter(authority,wave,lang)
+	return true
+
+func authored_starter() -> bool:
+	if not _current() or phase in WAIT or not book.take_starter(): return false
+	_upgrades()
+	return true
+
 func bind(confirm: bool) -> bool:
 	if not _current() or not showing_offer() or book.settled: return false
 	var offer := current_offer()
-	if not book.bind(offer.id,offer.edit,confirm): return false
+	if book.loadout_mode:
+		if not book.bind_slot(offer.id,offer.edit,confirm,GameManager.player_stats,mode=="reshape"): return false
+	elif not book.bind(offer.id,offer.edit,confirm): return false
 	book.design = C.freeze(_offer_plans[selected].duplicate(true))
+	book._save_slot()
 	_upgrades()
 	return true
 

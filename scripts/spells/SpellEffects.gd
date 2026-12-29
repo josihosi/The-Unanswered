@@ -16,6 +16,7 @@ static func stacks(engine, root: int, source: int, target: int, channel: int) ->
 	return engine.statuses.get(_key(engine, root, source, target, channel), {}).get("value", 0)
 
 static func _can_control(engine, id: int, duration: int) -> bool:
+	if engine.world.has_method("may_claim_control") and not engine.world.may_claim_control(id,duration): return false
 	if engine.world.foes[id].boss or engine.holds.has(id) or engine.immunity.get(id, -1) > engine.tick+1:
 		return false
 	var denied: Array = engine.intervals.get(id, [])
@@ -308,6 +309,7 @@ static func _apply_status(engine, root: Dictionary, e: Dictionary, target: int, 
 			if root.hard or not engine.exists(e.source) or not engine.world.hold(id, true, e.pos): return 0
 			root.hard = id
 			engine.bodies[e.source].carried = target
+		if engine.world.has_method("claim_control"): engine.world.claim_control(id)
 		engine.holds[id] = {"kind": kind, "id": e.source, "root": root.id, "target": id,
 			"start": engine.tick, "end": engine.tick+effect.duration+1, "pos": e.pos}
 		if kind=="fear":
@@ -429,6 +431,7 @@ static func conceal(engine, root: Dictionary, b: Dictionary) -> void:
 		var id: int = -h
 		var state := {"kind":u.kind,"id":b.id,"root":root.id,"target":id,"last":site,
 			"start":engine.tick,"end":engine.tick+u.ticks+1,"pos":b.pos}
+		if w.has_method("claim_control"): w.claim_control(id)
 		engine.holds[id] = state
 		w.direct(id,u.kind,(site-w.foes[id].pos).normalized())
 		if not decoy: w.hide_owner(true)
@@ -503,6 +506,7 @@ static func release(engine, id: int, normal: bool) -> void:
 			if engine.monitor: engine.monitor.note(state.id,"release")
 		if normal and live and ok:
 			engine.publish(engine.event(engine.bodies[state.id], "release", -id, state.pos))
+	if engine.world.has_method("release_control"): engine.world.release_control(id,engine.tick+C.IMMUNITY_TICKS)
 	engine.record("release", {"id": state.id, "target": id, "normal": normal, "pos": state.pos})
 
 # Temporary allegiance retains the same health, serial and reward path.

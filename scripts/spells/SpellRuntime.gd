@@ -278,6 +278,12 @@ func weapon_hit(receipt: Dictionary) -> void:
 	_weapon_target = -receipt.serial
 	record("weapon_hit",{"target":_weapon_target,"amount":receipt.applied,"source":receipt.source})
 
+func prayer_hit(receipt:Dictionary) -> void:
+	if stopped or spell.trigger!="weapon_hit" or _weapon_target: return
+	if receipt.get("credit")!="spell" or not receipt.get("accepted",false) or receipt.get("applied",0)<=0 or receipt.get("serial",0)<=0: return
+	_weapon_target=-receipt.serial
+	record("weapon_hit",{"target":_weapon_target,"amount":receipt.applied,"source":receipt.source})
+
 func absorb(amount: float) -> float:
 	return Utility.absorb(self,amount) if spell.bounds.get("barrier",0)>0 else amount
 

@@ -247,12 +247,12 @@ static func generate(context: Dictionary, balance: Balance, issue := true) -> Di
 	# Background checks populate the same proof cache without issuing
 	# a hand, creating IDs or consuming a shared random stream.
 	if not issue: return {}
-	var available := GENERAL.duplicate()
+	var available := ["armor","speed","max_hp"] if context.get("loadout",false) else GENERAL.duplicate()
 	_shuffle(available,rng)
 	return _complete(context,choices,available)
 
 static func ordinary(context: Dictionary) -> Dictionary:
-	return {} if context.is_empty() else _complete(context,[],GENERAL)
+	return {} if context.is_empty() else _complete(context,[],["armor","speed","max_hp"] if context.get("loadout",false) else GENERAL)
 
 static func _complete(context: Dictionary, choices: Array, available: Array) -> Dictionary:
 	for field in available:

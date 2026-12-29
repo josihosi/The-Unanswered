@@ -57,6 +57,7 @@ var timeout_tick := 0
 var overtime := false
 var deadlines := []
 var _order := 0
+const Group := preload("res://scripts/spells/MultiPrayerRuntime.gd")
 const Runtime := preload("res://scripts/spells/SpellRuntime.gd")
 const Bridge := preload("res://scripts/spells/ArenaBridge.gd")
 const View := preload("res://scripts/spells/SpellView.gd")
@@ -73,6 +74,9 @@ func _hurt() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if magic==null or not GameManager.live(_wave_id) or get_tree().paused: return
+	if GameManager.book.loadout_mode and event is InputEventKey and event.pressed and not event.echo and event.keycode>=KEY_1 and event.keycode<=KEY_6:
+		if magic.select_slot(event.keycode-KEY_1): get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("switch_spell") and magic.switch_mode():
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("cast_spell"):
@@ -103,9 +107,12 @@ func start_wave(rect: Rect2) -> void:
 	_wave_id = GameManager.wave_id
 	arena_rect = rect
 	overtime = false
-	var unarmed := GameManager.wave in BOSS_WAVES and GameManager.player_weapons.is_empty()
+	var unarmed := not GameManager.book.loadout_mode and GameManager.wave in BOSS_WAVES and GameManager.player_weapons.is_empty()
 	player.set_loan(unarmed,unarmed and not GameManager.book.can_hurt_boss_alone())
-	if GameManager.book.equipped != null:
+	if GameManager.book.loadout_mode and not GameManager.book.all_spells().is_empty():
+		magic = Group.new(GameManager.book.all_spells(),player,_wave_id)
+		player.defense=magic
+	elif GameManager.book.equipped != null:
 		magic = Runtime.new(GameManager.book.equipped, Bridge.new(player, _wave_id))
 		player.defense = magic
 		spell_view = View.new()
@@ -162,10 +169,13 @@ func _physics_process(delta: float) -> void:
 	for shot in guns: shot.stage(delta, contacts)
 	if magic != null:
 		magic.stage(before, contacts)
-		if magic.last_launch.get("tick", -2) == magic.tick:
+		if not GameManager.book.loadout_mode and magic.last_launch.get("tick", -2) == magic.tick:
 			GameManager.book.witness(magic.last_launch, GameManager.book.equipped)
 	for shot in hostile: shot.stage(delta, before, player.global_position, contacts, magic)
-	contacts.sort_custom(Grid.order)
+	contacts.sort_custom(func(a,b):
+		if Grid.order(a,b): return true
+		if Grid.order(b,a): return false
+		return a.get("prayer_slot",-1)<b.get("prayer_slot",-1))
 	for item in contacts:
 		if not GameManager.live(_wave_id): return
 		match item.kind:

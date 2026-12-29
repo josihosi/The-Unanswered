@@ -65,7 +65,7 @@ func _sync_stats() -> void:
 		weapon_cooldowns.append(0.0)
 
 func advance(delta: float) -> void:
-	if GameManager.game_state != "fight" or is_dead:
+	if GameManager.game_state not in ["fight","interlude"] or is_dead:
 		velocity = Vector2.ZERO
 		return
 	# Защита: если количество слотов изменилось вне _sync_stats (например, продажа в магазине → возврат в бой)
@@ -90,6 +90,7 @@ func _clamp_to_arena() -> void:
 	global_position.y = clampf(global_position.y, ARENA_MIN.y + HALF.y, ARENA_MAX.y - HALF.y)
 
 func _handle_shooting(delta: float) -> void:
+	if GameManager.book.loadout_mode: return
 	if GameManager.player_weapons.is_empty():
 		if loan_available and loan_active:
 			_loan_wait -= delta
