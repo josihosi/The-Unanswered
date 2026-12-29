@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Fast native campaign regression in separate disposable profiles. No provider
+# credentials or real player saves are forwarded. Import the project first.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+engine="$(command -v godot)"
+tmp="$(mktemp -d)"
+trap 'rm -rf -- "$tmp"' EXIT
+run() {
+    local label="$1"; shift
+    local profile="$tmp/$label" log="$tmp/$label.log"
+    mkdir -p "$profile"/{home,config,data,cache}
+    if ! timeout 180 env -i PATH="$PATH" HOME="$profile/home" LANG=C.UTF-8 TZ=UTC \
+        XDG_CONFIG_HOME="$profile/config" XDG_DATA_HOME="$profile/data" XDG_CACHE_HOME="$profile/cache" \
+        "$engine" --headless --path . --fixed-fps 60 "$@" > "$log" 2>&1 || \
+        grep -Eq '^(SCRIPT ERROR|ERROR|FAIL|WARNING:.*leaked)' "$log"; then
+        cat "$log" >&2
+        echo "FAIL $label" >&2
+        return 1
+    fi
+    local checks
+    checks="$(grep -c '^PASS' "$log" || true)"
+    printf 'PASS %s · %s native checks\n' "$label" "$checks"
+    grep '^RESULT' "$log" || true
+    if [ "$checks" -eq 0 ]; then
+        echo "No checks recorded for $label" >&2
+        return 1
+    fi
+}
+run PrayerLoadout --script res://tests/PrayerLoadout.gd
+run PrayerCombat res://tests/PrayerCombat.tscn
+run FidelityBalance res://tests/FidelityBalance.tscn
+run FidelityCampaign res://tests/FidelityCampaign.tscn -- --fidelity-test
+run FidelityLayout res://tests/FidelityLayout.tscn -- --fidelity-test
+echo "PASS all fidelity fixtures"

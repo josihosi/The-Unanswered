@@ -60,7 +60,10 @@ silhouettes and real survivability, movement or materials tradeoffs.
 
 ## Verification
 Use a fresh isolated XDG config/data/cache directory in CI; never write fixture
-progress into a real player's saves. Run headless Godot native fixtures:
+progress into a real player's saves. After importing the project,
+`tools/test-fidelity.sh` runs the five focused native fixtures serially
+in separate disposable profiles with no forwarded provider credentials.
+Equivalent individual headless commands (run each with an isolated profile):
 
 ```sh
 godot --headless --path . --script res://tests/PrayerLoadout.gd
