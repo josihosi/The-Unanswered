@@ -92,6 +92,7 @@ func _hurt() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if magic==null or not GameManager.live(_wave_id) or get_tree().paused: return
+	if GameManager.book.loadout_mode and not GameManager.book.authored_enabled: return
 	if GameManager.book.loadout_mode and event is InputEventKey and event.pressed and not event.echo and event.keycode>=KEY_1 and event.keycode<=KEY_6:
 		if magic.select_slot(event.keycode-KEY_1): get_viewport().set_input_as_handled()
 		return

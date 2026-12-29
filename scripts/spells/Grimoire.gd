@@ -2,6 +2,7 @@ extends RefCounted
 ## Run-local authority. An editor, a model or a preview cannot install a cast.
 const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
 const C := preload("res://scripts/spells/SpellContract.gd")
+const Automatic := preload("res://scripts/prayer/CampaignAutomatic.gd")
 const Evidence := preload("res://scripts/spells/SpellEvidence.gd")
 
 const SLOT_LIMIT := 6
@@ -296,6 +297,7 @@ func _stamp() -> Array:
 	return [run, visit, revision, identity(), history.get("id", ""), C.VERSION, C.RULES, next_level()]
 
 func issue(spell: Compiler.Compiled, edit: int, report: Dictionary) -> Dictionary:
+	if loadout_mode and not authored_enabled and not Automatic.allowed_spell(spell): return {}
 	if not open or settled or report.get("id") != spell.data.mechanics: return {}
 	if report.get("samples",0)!=12 or not Evidence.payoff(report): return {}
 	if not _respects_exclusions(spell,report): return {}
@@ -314,6 +316,7 @@ static func _respects_exclusions(spell: Compiler.Compiled, report: Dictionary) -
 func bind(id: String, edit: int, replace: bool) -> bool:
 	if not open or settled or not _offers.has(id) or (equipped != null and not replace): return false
 	var offer: Dictionary = _offers[id]
+	if loadout_mode and not authored_enabled and not Automatic.allowed_spell(offer.spell): return false
 	if offer.stamp != _stamp() or offer.edit != edit: return false
 	var check := Compiler.compile(offer.spell.data.source, true, history)
 	if not check.has("spell") or check.spell.data.id != offer.spell.data.id or check.bounds != offer.quote: return false

@@ -57,6 +57,20 @@ func refresh() -> void:
 		f.max_hp = enemy.max_hp
 		f.held = enemy.held
 		f.silhouette = enemy.silhouette
+	if GameManager.book.loadout_mode and not GameManager.book.authored_enabled:
+		# Normal campaign automatic deliveries use actual enemy targeting,
+		# not an unobserved pointer. Match native proof nearest selection.
+		var nearest:=0
+		var best:=480.0*480.0
+		for id in foes:
+			if not targetable(id):continue
+			var d:float=caster.distance_squared_to(foes[id].pos)
+			if d<best or (is_equal_approx(d,best) and (nearest==0 or id<nearest)):
+				best=d
+				nearest=id
+		focus=foes[nearest].pos if nearest!=0 else caster+heading*120.0
+		aim=caster.direction_to(focus)
+		if aim.is_zero_approx():aim=heading
 
 func targetable(id: int) -> bool:
 	if not valid() or not super.targetable(id): return false

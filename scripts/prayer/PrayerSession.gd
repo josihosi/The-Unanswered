@@ -23,6 +23,12 @@ const Compiler := preload("res://scripts/spells/SpellCompiler.gd")
 const Worker := preload("res://scripts/spells/BalanceWorker.gd")
 const Book := preload("res://scripts/spells/Grimoire.gd")
 const Upgrades := preload("res://scripts/spells/UpgradeDraft.gd")
+const Automatic := preload("res://scripts/prayer/CampaignAutomatic.gd")
+var _campaign_omissions:Array=[]
+
+func _automatic_campaign()->bool:
+	return book!=null and book.loadout_mode and not book.authored_enabled
+
 const Design := preload("res://scripts/prayer/DesignTools.gd")
 const Evidence := preload("res://scripts/spells/SpellEvidence.gd")
 const TURN_MSEC := 240000
@@ -201,6 +207,7 @@ func _exit_tree() -> void:
 	_worker.shutdown()
 
 func _new_intent(plan := {}) -> void:
+	_campaign_omissions=plan.get("campaign_omissions",[]).duplicate()
 	_reading = {}
 	_source = ""
 	_read_before_design = false
@@ -647,7 +654,9 @@ func _history() -> Array:
 		if item.feedback.ok or i==_transcript.size()-1 or (_reading.is_empty() and item.name!="weave"):
 			var copy: Dictionary = item.duplicate(true)
 			if (copy.name in Weave.NAMES or copy.name=="accept_adjustment" and copy.feedback.has("actors")) and copy.feedback.ok:
+				var conversion:Array=copy.feedback.get("campaign_substitution",[])
 				copy.feedback = Weave.compact(copy.name,copy.feedback)
+				if not conversion.is_empty(): copy.feedback.campaign_substitution=conversion
 			history.append(copy)
 	return history
 
@@ -747,6 +756,7 @@ func _next() -> void:
 	if book.loadout_mode:
 		var campaign:=_campaign_party()
 		request.context.campaign_loadout = campaign
+		if _automatic_campaign(): request.context.campaign_loadout.activation_policy = Automatic.HINT
 		if request.context.has("arena"):
 			request.context.arena.party = campaign.party
 			request.context.arena.time = "60 ticks/s. Each prayer has its own cooldown; its automatic or triggered casts share only that prayer's cooldown."
@@ -785,6 +795,15 @@ func _complete(ticket: Dictionary, reply: Dictionary) -> void:
 		_fail("BAD_RESPONSE")
 		return
 	_used[reply.id] = true
+	if _automatic_campaign():
+		var normalized:=Automatic.normalize(reply.args)
+		if normalized.has("code"):
+			_feedback(reply,{"ok":false,"feedback":normalized.merged({"ok":false})})
+			return
+		reply=reply.duplicate(true)
+		if not normalized.omissions.is_empty():reply.campaign_original=reply.args.duplicate(true)
+		reply.args=normalized.args
+		reply.campaign_normalized=normalized.omissions
 	if reply.name=="read_wish":
 		var reading := Reading.accept(reply.args,_source)
 		if reading.has("code"):
@@ -907,6 +926,8 @@ func _complete(ticket: Dictionary, reply: Dictionary) -> void:
 		var previous := _start_draft.duplicate(true)
 		if previous == result.draft:
 			result = {"ok":false,"feedback":{"ok":false,"code":"UNCHANGED"}}
+	if _automatic_campaign() and result.ok and (not Automatic.allowed_source(result.get("draft",{})) or (result.has("spell") and not Automatic.allowed_spell(result.spell)) or (result.has("review") and not Automatic.allowed_spell(result.review))):
+		result={"ok":false,"feedback":{"ok":false,"code":"CAMPAIGN_AUTOMATIC","hint":Automatic.HINT}}
 	if result.ok and (result.has("spell") or result.has("review")):
 		phase = "checking"
 		_balance_only = result.has("review")
@@ -931,7 +952,16 @@ func _restore_checked() -> void:
 	_retained = {}
 
 func _feedback(reply: Dictionary, result: Dictionary) -> void:
+	# A priced fallback can also be returned directly, without the common
+	# trial dispatch. It may never silently restore a manual cast.
+	if _automatic_campaign() and result.ok and not Automatic.allowed_source(result.get("draft",{})):
+		result={"ok":false,"feedback":{"ok":false,"code":"CAMPAIGN_AUTOMATIC","hint":Automatic.HINT}}
+	if _automatic_campaign() and result.ok:
+		for item in reply.get("campaign_normalized",[]):
+			if item not in _campaign_omissions: _campaign_omissions.append(item)
 	var feedback: Dictionary = result.feedback.duplicate(true)
+	if _automatic_campaign() and result.ok and not reply.get("campaign_normalized",[]).is_empty():
+		feedback.campaign_substitution=reply.campaign_normalized
 	if not result.ok and not _retained.is_empty() and reply.name in ["compose_action","illustrate"]:
 		# A failed amendment cannot delete a previously priced, tested
 		# alternative. Restore its original handles and reference chain.
@@ -1080,7 +1110,7 @@ func _feedback(reply: Dictionary, result: Dictionary) -> void:
 		var b: Dictionary = feedback.bounds
 		feedback.bounds = {"power":b.power,"remaining":b.remaining,"budget":b.budget,"last":b.last,
 			"peak":b.live,"arrivals":b.arrivals,"damage":b.damage,"applications":b.applications,"top":b.costs.slice(0,3)}
-	_transcript.append({"id":reply.id,"name":reply.name,"args":reply.args,"feedback":feedback})
+	_transcript.append({"id":reply.id,"name":reply.name,"args":reply.get("campaign_original",reply.args),"feedback":feedback})
 	phase = "composing"
 	_dispatch_queued = true
 	changed.emit()
@@ -1365,11 +1395,14 @@ func _balanced(proof: Dictionary) -> void:
 	for lock in gaps:
 		if lock.rule not in caveats: caveats.append(lock.rule)
 	if not checked.unmatched.is_empty(): caveats.append("effect")
+	if _automatic_campaign():
+		for item in _campaign_omissions+call.get("campaign_normalized",[]):
+			if item not in caveats: caveats.append(item)
 	if not caveats.is_empty():
 		var style: Dictionary = edit.draft.style.duplicate(true)
 		style.fit = "approximate"
 		for key in caveats:
-			var category := Evidence.category(key)
+			var category:String = key if _automatic_campaign() and key in ["timing","target"] else Evidence.category(key)
 			if category not in style.omissions: style.omissions.append(category)
 		if style!=edit.draft.style:
 			var partial := Compiler.edit(edit.draft,"present",style,book.history)
@@ -1391,6 +1424,7 @@ func _balanced(proof: Dictionary) -> void:
 	_remember_binding()
 	_offer_origins.append(initial)
 	var saved := _plan.duplicate(true)
+	if _automatic_campaign(): saved.campaign_omissions=_campaign_omissions.duplicate()
 	if checked.has("excluded"): saved.avoid = checked.excluded.duplicate()
 	if not _reading.is_empty(): saved.reading = _reading.facts.duplicate(true)
 	if call.name=="offer":
