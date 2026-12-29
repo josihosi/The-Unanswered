@@ -150,7 +150,50 @@ const CHARACTER_DEFS := [
 	},
 ]
 
+const Campaign := preload("res://scripts/campaign/MapRules.gd")
+const PILGRIMS := [
+	{"id":"pilgrim","name":"Pilgrim","desc":"A steadfast seeker.","tint":Color.WHITE,"mods":{}},
+	{"id":"warden","name":"Warden","desc":"A shield of faith.","tint":Color.WHITE,"mods":{"max_hp":30,"armor":3,"speed":-20.0}},
+	{"id":"emberbound","name":"Emberbound","desc":"Fury in fragile flesh.","tint":Color.WHITE,"mods":{"speed":25.0,"max_hp":-10}},
+	{"id":"seer","name":"Seer","desc":"Elusive and perceptive.","tint":Color.WHITE,"mods":{"dodge":0.07,"max_hp":-8}},
+	{"id":"penitent","name":"Penitent","desc":"The burden is heavy.","tint":Color.WHITE,"mods":{"armor":5,"max_hp":-18}},
+	{"id":"nomad","name":"Nomad","desc":"Outrun the darkness.","tint":Color.WHITE,"mods":{"speed":45.0,"max_hp":-22}},
+	{"id":"thorn","name":"Thorn","desc":"Survive by sacrifice.","tint":Color.WHITE,"mods":{"max_hp":20,"dodge":0.04,"speed":-10.0}},
+	{"id":"fateweaver","name":"Fateweaver","desc":"Collect the threads of chance.","tint":Color.WHITE,"mods":{"materials_pct":0.40,"max_hp":-15}}
+]
+var fidelity_mode := false
+var selected_map := "cloister"
+var completed_maps: Array = []
+var last_unlock := ""
 var selected_character: String = "balanced"
+
+func character_roster() -> Array:
+	return PILGRIMS if fidelity_mode else CHARACTER_DEFS
+
+func map_unlocked(id: String) -> bool:
+	return Campaign.unlocked(id, completed_maps)
+
+func load_campaign_progress() -> void:
+	var cfg := ConfigFile.new()
+	completed_maps = []
+	if cfg.load("user://campaign-progress-v1.cfg")==OK:
+		for id in cfg.get_value("campaign","completed",[]):
+			if id in ["cloister","foundry","observatory"] and id not in completed_maps:
+				completed_maps.append(id)
+
+func complete_map() -> void:
+	last_unlock = ""
+	var was_locked := not map_unlocked("observatory")
+	if selected_map not in completed_maps: completed_maps.append(selected_map)
+	if was_locked and map_unlocked("observatory"): last_unlock = "Eclipse Observatory unlocked!"
+	var cfg := ConfigFile.new()
+	cfg.set_value("campaign","completed",completed_maps)
+	cfg.save("user://campaign-progress-v1.cfg")
+
+func open_altar_visit() -> bool:
+	if not fidelity_mode or game_state!="interlude" or visit_open: return false
+	leave_fight("shop")
+	return true
 
 # Базовые статы персонажа
 var player_stats := {
@@ -266,6 +309,7 @@ func _clear_wave() -> void:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	load_campaign_progress()
 
 func begin_fight() -> void:
 	wave_id += 1
@@ -308,6 +352,7 @@ func reset() -> void:
 	run_seed = randi()
 	visit_id = 0
 	book.reset(run_id, run_seed)
+	if fidelity_mode: book.enable_loadout()
 	wave_id += 1
 	visit_open = false
 	enemies.clear()
@@ -342,11 +387,11 @@ func reset() -> void:
 	var ch := get_selected_character()
 	_apply_stat_mods(ch.get("mods", {}))
 	player_stats["hp"] = float(player_stats["max_hp"])
-	add_weapon(String(ch.get("start_weapon", "pistol")), 1)
+	if not fidelity_mode: add_weapon(String(ch.get("start_weapon", "pistol")), 1)
 
 # ─── Персонажи: API ──────────────────────────────────────────────────────────
 func get_character_def(char_id: String) -> Dictionary:
-	for c in CHARACTER_DEFS:
+	for c in character_roster():
 		if c["id"] == char_id:
 			return c
 	return {}
@@ -354,7 +399,7 @@ func get_character_def(char_id: String) -> Dictionary:
 func get_selected_character() -> Dictionary:
 	var ch := get_character_def(selected_character)
 	if ch.is_empty():
-		return CHARACTER_DEFS[0]
+		return character_roster()[0]
 	return ch
 
 func get_body_upgrade_level(stat_id: String) -> int:
@@ -400,9 +445,11 @@ func apply_shop_item(item: Dictionary) -> void:
 		player_stats["hp"] = minf(float(player_stats["hp"]) + float(stats["hp_heal"]), float(player_stats["max_hp"]))
 
 func get_wave_duration() -> float:
+	if fidelity_mode: return Campaign.duration(selected_map,wave)
 	return minf(20.0 + float(wave) * 3.0, 60.0)
 
 func get_spawn_interval() -> float:
+	if fidelity_mode: return Campaign.spawn_interval(selected_map,wave)
 	return maxf(0.3, 1.2 - float(wave) * 0.04)
 
 func add_xp(amount: int) -> void:
@@ -427,6 +474,7 @@ func get_weapon_def(def_id: String) -> Dictionary:
 	return {}
 
 func add_weapon(def_id: String, tier: int = 1) -> bool:
+	if fidelity_mode: return false
 	if player_weapons.size() >= MAX_WEAPON_SLOTS:
 		return false
 	if get_weapon_def(def_id).is_empty():
@@ -528,6 +576,7 @@ func get_weapon_effective_stats(weapon: Dictionary, bonus := 0.0) -> Dictionary:
 	}
 
 func roll_shop_weapons(count: int) -> Array[Dictionary]:
+	if fidelity_mode: return []
 	# Тиры взвешены по волне: на ранних — почти всегда I, на поздних — больше II/III
 	var offers: Array[Dictionary] = []
 	for i in range(count):
