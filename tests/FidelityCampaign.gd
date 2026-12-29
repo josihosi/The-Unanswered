@@ -1,0 +1,132 @@
+extends Node
+## Native campaign integration fixture. Uses isolated user:// when run by CI.
+var main
+var checks:=0
+var failures:=0
+func check(ok:bool,what:String)->void:
+	checks+=1
+	if ok: print("PASS ",what)
+	else:
+		failures+=1
+		printerr("FAIL ",what)
+func ticks(n:int)->void:
+	for i in n: await get_tree().physics_frame
+func key(code: int)->void:
+	var e:=InputEventKey.new()
+	e.physical_keycode=code
+	e.keycode=code
+	e.pressed=true
+	Input.parse_input_event(e)
+	await get_tree().process_frame
+	e=e.duplicate()
+	e.pressed=false
+	Input.parse_input_event(e)
+	await get_tree().process_frame
+func _ready()->void:
+	_run.call_deferred()
+func _run()->void:
+	GameManager.completed_maps=[]
+	main=load("res://scenes/Main.tscn").instantiate()
+	add_child(main)
+	await get_tree().process_frame
+	check(GameManager.fidelity_mode,"normal campaign mode")
+	check(main.title_screen.visible,"title is shown")
+	check(GameManager.map_unlocked("cloister") and GameManager.map_unlocked("foundry") and not GameManager.map_unlocked("observatory"),"two open arenas and locked observatory")
+	main.title_screen.get_node("Panel/VBox/StartBtn").pressed.emit()
+	await ticks(3)
+	check(GameManager.game_state=="interlude" and GameManager.wave==0,"start enters peaceful first altar")
+	check(GameManager.player_weapons.is_empty(),"no legacy ordinary gun")
+	if main.director==null:
+		finish()
+		return
+	var initial:Vector2=main.player.global_position
+	await key(KEY_E)
+	check(GameManager.game_state=="interlude","E outside altar does not summon shop")
+	Input.action_press("move_up")
+	await ticks(45)
+	Input.action_release("move_up")
+	check(main.player.global_position.distance_to(initial)>100,"actual player moves toward altar")
+	await key(KEY_E)
+	check(GameManager.game_state=="shop" and main.shop.visible,"E opens local prayer shop")
+	var starter:Button=main.shop.find_child("AuthoredSunshard",true,false)
+	check(is_instance_valid(starter),"native prayer UI offers labelled authored starter")
+	if not is_instance_valid(starter):
+		finish()
+		return
+	starter.pressed.emit()
+	await get_tree().process_frame
+	check(GameManager.book.has_attack() and GameManager.book.all_spells().size()==1,"free authored attack bound through UI")
+	var next:Button=main.shop.continue_btn
+	check(not next.disabled,"continue enabled with independent attack")
+	next.pressed.emit()
+	await ticks(4)
+	check(GameManager.wave==1 and GameManager.game_state=="fight","first actual wave begins")
+	var director=main.director
+	main.player.global_position=director.CENTER+director.map.shrines[0]
+	await ticks(192)
+	check(0 in director.captured,"three second shrine vigil pays in live wave")
+	check(GameManager.player_stats["materials"]>=12,"shrine materials credited")
+	# Fixture advances only world position to exercise the actual reward path.
+	director.captured_chapters.clear()
+	main.player.global_position=director.CENTER+director.map.shrines[1]
+	await ticks(192)
+	check(director.secret_revealed,"second shrine reveals Mossbound Reliquary")
+	main.player.global_position=director.CENTER+director.map.secret
+	var mats:int=GameManager.player_stats["materials"]
+	await key(KEY_E)
+	check(director.secret_claimed and GameManager.player_stats["materials"]>=mats+35,"E claims actual secret payout")
+	var saved_mats:int=GameManager.player_stats["materials"]
+	await key(KEY_E)
+	check(GameManager.player_stats["materials"]==saved_mats,"secret single payout")
+	# Let the existing native wave clock resolve naturally, keeping the player moving.
+	for i in 1800:
+		if GameManager.game_state!="fight":break
+		if i%150==0:
+			Input.action_release("move_up")
+			Input.action_release("move_down")
+			Input.action_press("move_up" if (i/150)%2==0 else "move_down")
+		await ticks(1)
+	Input.action_release("move_up")
+	Input.action_release("move_down")
+	check(GameManager.game_state=="interlude","survived native wave into safe world interlude")
+	if GameManager.game_state=="interlude":
+		main.player.global_position=director.CENTER+director.altar
+		await key(KEY_E)
+		check(GameManager.game_state=="shop","next altar opens only by spatial interact")
+	# Isolated manager fixture: completion persists and locks are real.
+	GameManager.selected_map="cloister"
+	GameManager.complete_map()
+	check(not GameManager.map_unlocked("observatory"),"one consecration does not unlock observatory")
+	GameManager.selected_map="foundry"
+	GameManager.complete_map()
+	check(GameManager.map_unlocked("observatory") and not GameManager.last_unlock.is_empty(),"both consecrations unlock observatory")
+	GameManager.completed_maps=[]
+	GameManager.load_campaign_progress()
+	check(GameManager.map_unlocked("observatory"),"unlock survives save/reload")
+	# Local map mechanics tested with production director/actor, no simulated full wins.
+	GameManager.game_state="fight"
+	GameManager.wave=1
+	GameManager.selected_map="foundry"
+	director.start_run()
+	director.begin_wave()
+	main.player.is_dead=false
+	GameManager.player_stats["hp"]=100
+	main.player.global_position=director.CENTER+Vector2(235,0)
+	director.clock=6.7
+	director.tick(0.02)
+	check(GameManager.player_stats["hp"]<100,"furnace lane inflicts actual player damage")
+	main.player.global_position=director.CENTER+director.map.valve
+	check(director.interact() and director.suppression>0 and director.secret_revealed,"valve cools lanes and reveals Cinder Seal")
+	main.player.global_position=director.CENTER+director.map.secret
+	check(director.interact() and director.secret_claimed,"Cinder Seal claimed")
+	GameManager.selected_map="observatory"
+	director.start_run()
+	director.begin_wave()
+	var first:int=director.beacon
+	director.clock=11.2
+	director.tick(0.02)
+	check(first!=director.beacon,"observatory active beacon rotates")
+	finish()
+func finish()->void:
+	print("RESULT campaign checks=",checks," failures=",failures)
+	get_tree().quit(0 if failures==0 else 1)

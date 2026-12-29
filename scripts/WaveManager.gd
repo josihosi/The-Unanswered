@@ -64,6 +64,8 @@ const View := preload("res://scripts/spells/SpellView.gd")
 var magic
 var spell_view
 var last_step_usec := 0
+var campaign_rng := RandomNumberGenerator.new()
+const MAX_CAMPAIGN_ENEMIES := 55
 
 func _ready() -> void:
 	GameManager.boss_killed.connect(_on_boss_killed)
@@ -99,6 +101,7 @@ func _schedule(kind: String, delay: int, data := {}) -> void:
 		"run": GameManager.run_id, "generation": _wave_id, "data": data})
 
 func _interval() -> int:
+	if GameManager.fidelity_mode: return ceili(GameManager.get_spawn_interval()*60.0)
 	# The inherited cadence is 1.20 - 0.04 seconds per wave, minimum 0.30.
 	return ceili(maxi(30, 120 - GameManager.wave * 4) * 60 / 100.0)
 
@@ -106,6 +109,7 @@ func start_wave(rect: Rect2) -> void:
 	assert(Engine.physics_ticks_per_second == 60)
 	_wave_id = GameManager.wave_id
 	arena_rect = rect
+	campaign_rng.seed=GameManager.run_seed+GameManager.wave*190081
 	overtime = false
 	var unarmed := not GameManager.book.loadout_mode and GameManager.wave in BOSS_WAVES and GameManager.player_weapons.is_empty()
 	player.set_loan(unarmed,unarmed and not GameManager.book.can_hurt_boss_alone())
@@ -126,7 +130,7 @@ func start_wave(rect: Rect2) -> void:
 	timeout_tick = int(GameManager.get_wave_duration() * 60)
 	_schedule("spawn", _interval())
 	if GameManager.wave in BOSS_WAVES:
-		_schedule("boss", 30 if GameManager.wave == 20 else ceili(timeout_tick / 2.0))
+		_schedule("boss",ceili(timeout_tick/3.0) if GameManager.fidelity_mode else (30 if GameManager.wave == 20 else ceili(timeout_tick / 2.0)))
 
 func stop_wave() -> void:
 	_wave_id = -1
@@ -216,8 +220,16 @@ func _deliver() -> void:
 		if item.generation != _wave_id or item.run != GameManager.run_id: continue
 		match item.kind:
 			"spawn":
-				for i in 1 + floori(GameManager.wave / 6.0): _prepare_spawn()
-				_schedule("spawn", _interval())
+				if not GameManager.fidelity_mode:
+					for i in 1 + floori(GameManager.wave / 6.0): _prepare_spawn()
+					_schedule("spawn", _interval())
+				elif not overtime and age+51<timeout_tick:
+					var pending: int=deadlines.filter(func(d):return d.kind=="birth").size()
+					var batch := 1+floori(GameManager.wave/7.0)
+					if GameManager.wave%5==3: batch+=1
+					for i in mini(batch,maxi(0,MAX_CAMPAIGN_ENEMIES-GameManager.enemies.size()-pending)):
+						_prepare_spawn()
+					_schedule("spawn",_interval())
 			"boss": _prepare_spawn(true)
 			"birth":
 				item.data.indicator.queue_free()
@@ -239,13 +251,30 @@ func _prepare_spawn(boss := false) -> void:
 		warning.radius = 60.0
 		t = _find_boss_def(GameManager.wave)
 	else:
-		t = ENEMY_TYPES[randi() % (4 if GameManager.wave >= 5 else 3)]
+		if GameManager.fidelity_mode:
+			var weights: Array=[4,5,1,0] if GameManager.selected_map=="cloister" else ([3,2,6,0] if GameManager.selected_map=="foundry" else [5,4,3,1])
+			if GameManager.wave>=5: weights[3]+=1+floori(GameManager.wave/8.0)
+			if GameManager.wave%5==2: weights[1]+=4
+			if GameManager.wave%5==4: weights[2]+=3
+			var total:=0
+			for w in weights: total+=w
+			var roll:=campaign_rng.randi_range(0,total-1)
+			var chosen:=0
+			for i in weights.size():
+				if roll<weights[i]:
+					chosen=i
+					break
+				roll-=weights[i]
+			t=ENEMY_TYPES[chosen]
+		else:
+			t = ENEMY_TYPES[randi() % (4 if GameManager.wave >= 5 else 3)]
 	_schedule("birth", 90 if boss else 51, {"boss": boss, "indicator": warning, "pos": pos, "type": t})
 
 func _do_spawn(pos: Vector2, t: Dictionary) -> void:
 	var enemy := ENEMY_SCENE.instantiate()
 	get_parent().get_node("GameObjects").add_child(enemy)
 	var hp: float = float(t["base_hp"]) + float(t["hp_per_wave"]) * float(GameManager.wave)
+	if GameManager.fidelity_mode: hp=(float(t["base_hp"])+float(t["hp_per_wave"])*float(GameManager.wave)*0.63)*float(GameManager.Campaign.get_map(GameManager.selected_map).scale)
 	enemy.setup(hp, float(t["speed"]) + float(GameManager.wave) * 2.0, float(t["damage"]), int(t["xp"]), int(t["mat"]))
 	var sprite := enemy.get_node("Sprite") as Sprite2D
 	if sprite:
@@ -262,12 +291,13 @@ func _spawn_boss(pos: Vector2, def: Dictionary) -> void:
 	get_parent().get_node("GameObjects").add_child(enemy)
 	var base_t = ENEMY_TYPES[0]
 	var hp: float = float(base_t["base_hp"]) * float(def["hp_mult"]) + float(GameManager.wave) * 40.0
+	if GameManager.fidelity_mode: hp=float([280,500,750,1160][floori(GameManager.wave/5.0)-1])*float(GameManager.Campaign.get_map(GameManager.selected_map).scale)
 	var dmg: float = float(base_t["damage"]) * float(def["dmg_mult"])
 	enemy.setup_boss(hp, float(def["speed"]), dmg, int(def["xp"]), int(def["mat"]), String(def["ability"]))
 	var sprite := enemy.get_node("Sprite") as Sprite2D
 	if sprite:
 		sprite.texture = _tex_for(String(def.get("tex", "boss_dash")))
-		sprite.modulate = def["color"]
+		sprite.modulate = Color.WHITE if GameManager.fidelity_mode else def["color"]
 		enemy._orig_color = sprite.modulate
 	enemy.global_position = pos
 	enemy.enroll()
@@ -294,6 +324,24 @@ func _random_offscreen_pos() -> Vector2:
 	if players.size() > 0:
 		var p := players[0] as Node2D
 		if p != null and is_instance_valid(p): player_pos = p.global_position
+
+	if GameManager.fidelity_mode:
+		var best:=Vector2.ZERO
+		var distance:= -1.0
+		for i in 12:
+			var side:=campaign_rng.randi_range(0,3)
+			var p:=Vector2(campaign_rng.randf_range(ARENA_MIN.x+40,ARENA_MAX.x-40),campaign_rng.randf_range(ARENA_MIN.y+40,ARENA_MAX.y-40))
+			match side:
+				0:p.x=ARENA_MIN.x+40
+				1:p.x=ARENA_MAX.x-40
+				2:p.y=ARENA_MIN.y+40
+				3:p.y=ARENA_MAX.y-40
+			var d:=p.distance_to(player_pos)
+			if d>distance:
+				best=p
+				distance=d
+			if d>410 and d<780: return p
+		return best
 
 	var cam_left   := player_pos.x - VIEW_HALF.x - SPAWN_MARGIN
 	var cam_right  := player_pos.x + VIEW_HALF.x + SPAWN_MARGIN

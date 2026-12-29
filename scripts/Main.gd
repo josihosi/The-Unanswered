@@ -3,6 +3,8 @@ extends Node2D
 const Ui := preload("res://scripts/ui/Ui.gd")
 var front := preload("res://scripts/ui/FrontDoor.gd").new()
 var reserve_button: Button
+var director
+const Director := preload("res://scripts/campaign/MapDirector.gd")
 
 @onready var player: CharacterBody2D       = $GameObjects/Player
 @onready var wave_manager: Node            = $WaveManager
@@ -22,10 +24,30 @@ const SHAKE_DECAY := 12.0
 const SHAKE_MAX   := 14.0
 
 func _ready() -> void:
-	$Arena.add_child(preload("res://scripts/ui/ArenaFloor.gd").new())
+	var args := OS.get_cmdline_args()
+	var user_args := OS.get_cmdline_user_args()
+	GameManager.fidelity_mode = "--fidelity-test" in user_args or ("--legacy" not in user_args and not Array(args).any(func(a):return "res://tests/" in String(a)))
+	if GameManager.fidelity_mode:
+		if GameManager.get_character_def(GameManager.selected_character).is_empty(): GameManager.selected_character="pilgrim"
+		if not InputMap.has_action("interact_world"):
+			InputMap.add_action("interact_world")
+			var e := InputEventKey.new()
+			e.physical_keycode=KEY_E
+			InputMap.action_add_event("interact_world",e)
+		InputMap.action_erase_events("switch_spell")
+		var r := InputEventKey.new()
+		r.physical_keycode=KEY_R
+		InputMap.action_add_event("switch_spell",r)
+		$Arena.hide()
+		director=Director.new()
+		add_child(director)
+		director.setup(self)
+		director.hide()
+	else:
+		$Arena.add_child(preload("res://scripts/ui/ArenaFloor.gd").new())
 	title_screen.get_node("Panel/VBox/StartBtn").pressed.connect(start_game)
-	gameover_screen.get_node("Panel/VBox/RestartBtn").pressed.connect(start_game)
-	win_screen.get_node("Panel/VBox/RestartBtn").pressed.connect(start_game)
+	gameover_screen.get_node("Panel/VBox/RestartBtn").pressed.connect(_restart)
+	win_screen.get_node("Panel/VBox/RestartBtn").pressed.connect(_restart)
 	pause_screen.get_node("Panel/VBox/ResumeBtn").pressed.connect(_toggle_pause)
 	reserve_button = Ui.button(pause_screen.get_node("Panel/VBox"),"LoanPistol","",_toggle_loan)
 	reserve_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -46,7 +68,17 @@ func _process(delta: float) -> void:
 		hud.update_hud(wave_manager.seconds_left())
 		_update_shake(delta)
 
+func _physics_process(delta: float) -> void:
+	if director==null or get_tree().paused: return
+	if GameManager.game_state=="interlude":
+		player.advance(delta)
+		hud.update_hud(0)
+	director.tick(delta)
+
 func _unhandled_input(event: InputEvent) -> void:
+	if director!=null and event.is_action_pressed("interact_world") and director.interact():
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("ui_cancel") and GameManager.game_state == "fight":
 		_toggle_pause()
 		get_viewport().set_input_as_handled()
@@ -62,7 +94,7 @@ func _toggle_pause() -> void:
 	else: get_viewport().gui_release_focus()
 
 func _refresh_loan() -> void:
-	reserve_button.visible = player.loan_available
+	reserve_button.visible = player.loan_available and not GameManager.fidelity_mode
 	reserve_button.text = Ui.lang("Holster borrowed pistol","Убрать запасной пистолет") if player.loan_active else Ui.lang("Draw borrowed pistol","Взять запасной пистолет")
 	Ui.decor(reserve_button,"normal",17)
 
@@ -87,25 +119,53 @@ func _update_shake(delta: float) -> void:
 	else:
 		cam.offset = Vector2.ZERO
 
+func _restart() -> void:
+	if GameManager.fidelity_mode:
+		GameManager.game_state="title"
+		front.refresh()
+		_show_title()
+	else: start_game()
+
 func start_game() -> void:
-	if GameManager.game_state == "fight":
+	if GameManager.game_state == "fight" or (GameManager.fidelity_mode and GameManager.game_state in ["interlude","shop"]):
 		return
 	get_tree().paused = false
 	GameManager.reset()
-	_start_wave()
+	if director!=null:
+		GameManager.wave=0
+		GameManager.game_state="interlude"
+		player.global_position=ARENA_RECT.get_center()
+		player._sync_stats()
+		player.camera.reset_smoothing()
+		_character_sprite()
+		director.start_run()
+		title_screen.hide(); gameover_screen.hide(); win_screen.hide(); shop.hide(); pause_screen.hide(); hud.show()
+	else: _start_wave()
+
+func open_altar() -> bool:
+	if not GameManager.open_altar_visit(): return false
+	hud.hide()
+	shop.open_shop()
+	return true
+
+func _character_sprite() -> void:
+	var ch := GameManager.get_selected_character()
+	var pspr := player.get_node_or_null("Sprite") as Sprite2D
+	if pspr:
+		pspr.modulate=ch.get("tint",Color.WHITE)
+		if GameManager.fidelity_mode:
+			var path: String="res://assets/sprites/player_"+ch.id+".png"
+			if ResourceLoader.exists(path): pspr.texture=load(path)
 
 func _start_wave() -> void:
 	GameManager.begin_fight()
 	get_viewport().gui_release_focus()
-	player.global_position = ARENA_RECT.get_center()
+	if director==null: player.global_position = ARENA_RECT.get_center()
 	player._sync_stats()
 	player.camera.reset_smoothing()
 	hud.begin_wave()
-	# Тинт спрайта под выбранного персонажа
-	var ch := GameManager.get_selected_character()
-	var pspr := player.get_node_or_null("Sprite") as Sprite2D
-	if pspr:
-		pspr.modulate = ch.get("tint", Color.WHITE)
+	_character_sprite()
+	if director!=null: director.begin_wave()
 	wave_manager.start_wave(ARENA_RECT)
 	title_screen.hide(); gameover_screen.hide(); win_screen.hide(); shop.hide(); pause_screen.hide(); hud.show()
 
@@ -115,7 +175,7 @@ func _leave_fight(state: String) -> bool:
 	# Death can arrive synchronously from inside an attack. Invalidate first,
 	# and retire nodes after physics rather than mutating a live iteration.
 	GameManager.leave_fight(state)
-	if state!="shop": shop.prayer.session.close()
+	if state not in ["shop","interlude"]: shop.prayer.session.close()
 	wave_manager.stop_wave()
 	for node in $GameObjects.get_children():
 		if node != player:
@@ -126,7 +186,11 @@ func _leave_fight(state: String) -> bool:
 	return true
 
 func _on_wave_ended() -> void:
-	if _leave_fight("shop"):
+	if director!=null:
+		if _leave_fight("interlude"):
+			hud.show()
+			director.interlude()
+	elif _leave_fight("shop"):
 		shop.open_shop()
 
 func _on_shop_continue() -> void:
@@ -149,11 +213,16 @@ func _on_player_died() -> void:
 	gameover_screen.get_node("Panel/VBox/RestartBtn").grab_focus()
 
 func _show_title() -> void:
+	if director!=null: director.hide()
 	hud.hide(); shop.hide(); gameover_screen.hide(); win_screen.hide(); pause_screen.hide(); title_screen.show()
 
 func _show_win() -> void:
 	if not _leave_fight("win"):
 		return
+	if director!=null:
+		GameManager.complete_map()
+		var subtitle: String="The vigil is consecrated. "+GameManager.last_unlock
+		win_screen.get_node("Panel/VBox/Sub").text=subtitle
 	win_screen.get_node("Panel/VBox/Stats/KillsVal").text = str(GameManager.player_stats["total_kills"])
 	win_screen.get_node("Panel/VBox/Stats/DmgVal").text   = str(int(GameManager.player_stats["total_damage"]))
 	hud.hide(); win_screen.show()
