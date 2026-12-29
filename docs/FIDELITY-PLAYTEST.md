@@ -319,3 +319,64 @@ combat 984.10s, wall 897.898s. Guardian15 183.5s, peak38 enemies, 83 defeats,
 trajectory across all three realms, before the next requested expansion
 of local enemy ecology, chapters, earned character unlocks and Hard mode.
 These are native scripted measurements, not human or graphical playtest.
+
+## Expanded chapter, bestiary and Hard campaign comparison
+
+Native scripted Warden, user seed `18027` / game seed `2782374333`, same
+adaptive offline controller. Both routes began with genuine prior normal
+victories in the isolated playtest profile, entered the actual realm/mode
+and pilgrim selection, walked to real altars, used the production prayer
+compiler/authority for explicitly authored fixtures (not a provider), and
+won all twenty trials. Hard ran at `756ee994`, Normal at `87ae0057`
+(the intervening source changes fix display layering and footer layout only).
+The saved `hard_completed=["cloister"]` remained distinct from the existing
+three normal clears after both runs. No wave skips or planted victories.
+One authored candidate was rejected by the normal compiler in both routes;
+no silent substitution was reported as an AI response.
+
+| Metric | Normal | Hard |
+| --- | ---: | ---: |
+| Final HP (175 max) | 163.74 | 145.73 |
+| Actual observed incoming HP loss | 25.63 | 50.27 |
+| Defeats | 566 | 599 |
+| Terminal offerings | 786 | 789 |
+| Native combat seconds | 847.72 | 850.52 |
+| Prayer slots / actual 3-card blessings picked | 5 / 9 | 5 / 9 |
+| Distinct shrines consecrated / secret claimed in trial | 3 / 6 | 3 / 6 |
+| Megawave warning/release groups | 8 | 12 |
+| Actual directional surge births | 39 | 64 |
+| Moon Wisp / Veiled Acolyte births | 227 / 67 | 308 / 91 |
+| Sampled acolyte windups / hits | 28 / 1 | 40 / 9 |
+| First Megawave peak live foes | 20 | 27 |
+| All non-guardian peak live foes | 55 | 55 |
+| Summoning guardian15 seconds / peak live foes | 130.82 / 26 | 137.73 / 26 |
+| Final guardian seconds | 52.32 | 50.82 |
+
+Hard's extra telegraphed pincer pulses and local enemy mix increase threat,
+not simply HP multipliers. Both scripted routes still win with spare health;
+Hard deals 1.96x observed damage under the same controller. One pair is not
+an estimate of human balance, and the controller doesn't reason from all the
+visual warnings. The substantial late reward and armor build-up remain worth
+human feedback rather than a blanket prayer nerf.
+
+## Actual Windows renderer and separate playable build
+
+Official matching Godot `4.8.stable.official.6b1d9928d` Windows template/editor
+verified against official digests. Native rendered QA of `756ee994` caught
+two issues impossible to establish from headless assertions alone: opaque
+legacy arena background covered the campaign floor/world objects; and
+transient legacy footer captions caused actual button overlap at both fonts.
+After targeted fixes, actual installed `87ae0057` standalone EXE/PCK replayed
+on Windows Intel Arc OpenGL compatibility: 279/279 ordered native layout and
+focus checks including measured nonoverlapping footer at 100% and 150%;
+actual rendered Cloister stone paths, gilded E altar, moonwell sprites and
+rings, warning circle, enemies/projectiles, pickups, and no-key prayer UI.
+In a separate actual native graphical run with synthetic keyboard/mouse
+inputs, 2 natural trials, 15 kills, 312.02 damage and level2 earned; normal
+three-choice UI consumed exactly one real upgrade. No forced XP, wave skip,
+live provider calls, or authored fake gameplay visuals. 36 actual viewport
+frames captured over 3.6 seconds of silent combat. A first graphical boot
+encountered an Intel OpenGL driver access violation (`igxelpgicd64.dll`);
+repeat 200-frame graphical launch and full rendered run passed. No driver or
+system changes were made. User's normal game, saves and shortcut were not
+replaced. Actual human playtest is distinct from this repeatable native QA.
