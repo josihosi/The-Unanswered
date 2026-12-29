@@ -624,3 +624,50 @@ remain identical, quote stays within budget, and actual chosen upgrade
 spends exactly one earned credit with duplicate denial. The trial verifies
 actual standard/Hard/practice/legacy threshold separation, not generated
 provider or human play. Human evaluation of game feel is next.
+
+## Combat presentation receipt pass
+
+One campaign-only world canvas replaces generic per-enemy sparks/death
+particles; the existing actual damage number and sprite flash remain.
+Positive nonlethal native spell payments choose distinct neutral, venom,
+ember or storm glyphs by actual payload family; no marks on zero, stale,
+unpaid or duplicate within a volley. Only the real enemy defeat authority
+creates ordinary/elite/echo/guardian dissipation. Actual guardian
+enrollment creates its distinct arrival, and its real defeat mark expires
+during the interlude without delaying or changing wave authority. Existing
+realm attack geometry and warning timing remain unchanged. Boss windup
+shape markers distinguish readiness of dash/shoot/summon, not predictions
+of an uncommitted target. Reduced motion uses non-moving geometry, with
+camera offset cleared; standard campaign shake is capped at three pixels,
+ordinary defeats no longer shake. A single indexed 24-mark cap preserves
+priority guardian marks, coalesces repeated enemy impacts, retires all
+stale generation effects, and idles when empty.
+
+Native focused controls pass 798 checks, including actual live automatic
+paid impacts at both motion settings, familiar venom on left/right and
+opposed target setups, 140 receipt/expiry/cap/guardian transition controls,
+real damage/loot equality, no duplicate reward, existing enemy and
+encounter scheduler/clear tests, existing presentation/settings/audio
+controls. Representative unchanged legacy Fields, UpgradeView and
+BossRoute pass 352 checks.
+
+Whole-route native headless measurement, one serial same-cloud baseline
+(63bf49b archived source, no alternate branch) and exact final source,
+same Warden/Sunshard seed18028 controlled connected/one-prayer route:
+both clear trial1 at36.25s with16 defeats/HP22, then die trial2 at31.583s
+with7 more defeats, total23. Combat step p95 baseline→final 596→575µs
+(trial1) and 1903→1821µs (trial2); worst observed step 10.6→8.9ms and
+10.2→21.1ms respectively. An earlier unindexed implementation had
+diverging outcomes and p95 616/2248µs, so do not equate that with the
+final matched route. These are native CPU step times, not renderer FPS
+or a guarantee against longer-tail frame stalls.
+
+An isolated alternating presentation-only paid-receipt load replays
+the exact 30 already accepted contact facts per batch, no new HP or
+reward mutation. Disabled/active indexed median 33–37/365–446µs across
+two runs, active p95 0.782–3.272ms (variable cloud scheduling); before
+index active median685µs and p95 1.014ms. The cap remains24 and a
+retired generation rejects all requests. Windows renderer/audio output
+and human aesthetic impressions remain unverified: the recovered cloud
+has no display or installed virtual framebuffer. No synthetic gameplay
+screenshots or claimed visual FPS are supplied.

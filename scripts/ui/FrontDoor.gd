@@ -755,6 +755,7 @@ func _mute() -> void:
 
 func _motion() -> void:
 	game.reduced_motion = not game.reduced_motion
+	if game.reduced_motion and game.fidelity_mode:host._update_shake(0.0)
 	_persist_settings()
 	focus_id = "Motion"
 	show_options()

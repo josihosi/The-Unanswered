@@ -29,8 +29,11 @@ func _run()->void:
 				main.wave_manager._do_spawn(main.player.global_position+Vector2(88,0),def)
 				var enemy=GameManager.enemies.values().front()
 				var hp:float=enemy.hp
+				var fx=main.combat_fx
 				var zero:Dictionary=enemy.take_hit(0.0,true,0,0,"spell",true)
 				check(zero.accepted and zero.applied==0 and enemy.hp==hp and enemy._flash==0.0 and enemy._numbers.is_empty(),"zero paid loss never creates local hit feedback")
+				check(fx.marks.is_empty(),"zero native payment does not create world impact")
+				var world_seen:=false
 				var cast_seen:=false
 				var hit_seen:=false
 				for i in 200:
@@ -38,9 +41,15 @@ func _run()->void:
 					if not is_instance_valid(enemy):break
 					if view.cues.any(func(c):return c.kind=="prayer_cast"):cast_seen=true
 					if enemy.hp<hp and enemy._flash>0.0 and enemy._numbers.has(true):hit_seen=true
-					if cast_seen and hit_seen:break
+					if fx.marks.any(func(row):return row.kind=="hit" and row.key==enemy.serial and row.family=="neutral"):world_seen=true
+					if cast_seen and hit_seen and world_seen:break
 				check(cast_seen and magic.stats.casts>0,"committed native prayer launch produces cast mark")
 				check(hit_seen and GameManager.player_stats.total_damage>0,"real paid loss produces impact and number")
+				check(world_seen,"actual automatic payment creates one payload-shaped world mark")
+				if quiet:
+					main.player.camera.offset=Vector2(3,3)
+					main._update_shake(0.0)
+					check(main.player.camera.offset==Vector2.ZERO and main._shake_amount==0,"reduced motion explicitly clears camera offset")
 		else: check(false,"fixture must begin actual fight")
 		get_tree().paused=false
 		main.queue_free()

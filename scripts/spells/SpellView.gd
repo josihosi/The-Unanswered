@@ -34,6 +34,8 @@ var _range := {}
 var _body_elements:Dictionary={}
 var _sound_tick:=-10000
 var _cast_sound:="neutral"
+var _campaign_fx:Node2D
+const LiveArena:=preload("res://scripts/spells/ArenaBridge.gd")
 
 # Presentation derives from the compiled payload, not a guessed wish,
 # illustrator palette or a nearby actor's effect. A mixed carrier retains
@@ -130,6 +132,9 @@ func consume() -> void:
 				if audible and e.get("amount",0)>0 and e.get("payload",0)>0:
 					var family:=SoundMix.impact_family(game.d.payloads[e.payload-1],e.get("periodic",false))
 					_campaign_sound("impact_"+family,10 if e.get("periodic",false) else 5)
+					if game.world is LiveArena and game.world.valid():
+						if not is_instance_valid(_campaign_fx):_campaign_fx=get_tree().get_first_node_in_group("campaign_combat_fx")
+						if is_instance_valid(_campaign_fx):_campaign_fx.payment(game.world._generation,e,family)
 			"spawn":
 				_animate(e.parent,"action",12,true)
 				if audible and e.parent and game.spell.style.sound!="none":_campaign_sound("emitter_wisp",10)

@@ -4,6 +4,8 @@ const Ui := preload("res://scripts/ui/Ui.gd")
 var front := preload("res://scripts/ui/FrontDoor.gd").new()
 var reserve_button: Button
 var director
+var combat_fx:Node2D
+const CombatEffects:=preload("res://scripts/campaign/CombatEffects.gd")
 var combat_blessing:CanvasLayer
 const CombatBlessing:=preload("res://scripts/ui/CombatBlessing.gd")
 var exit_dialog:CanvasLayer
@@ -60,6 +62,9 @@ func _ready() -> void:
 		# The opaque legacy fallback belongs below the campaign floor (-3)
 		# and in-world altar/shrines (-1), never over their draw commands.
 		$ArenaBg.z_index=-4
+		combat_fx=CombatEffects.new()
+		combat_fx.name="CombatEffects"
+		add_child(combat_fx)
 		director=Director.new()
 		add_child(director)
 		director.setup(self)
@@ -137,6 +142,9 @@ func _toggle_pause() -> void:
 	pause_screen.visible = get_tree().paused
 	if GameManager.fidelity_mode:AudioBus.room("pause" if get_tree().paused else GameManager.game_state)
 	if get_tree().paused:
+		if GameManager.fidelity_mode:
+			_shake_amount=0.0
+			player.camera.offset=Vector2.ZERO
 		_refresh_loan()
 		if director!=null:
 			var note:Label=pause_screen.find_child("CampaignSummary",true,false)
@@ -194,7 +202,8 @@ func _toggle_loan() -> void:
 	_refresh_loan()
 
 func _on_request_shake(amount: float) -> void:
-	if GameManager.reduced_motion: return
+	if GameManager.reduced_motion:return
+	if GameManager.fidelity_mode:amount=minf(amount,3.0)
 	_shake_amount = clampf(maxf(_shake_amount, amount), 0.0, SHAKE_MAX)
 
 func _update_shake(delta: float) -> void:
@@ -202,6 +211,10 @@ func _update_shake(delta: float) -> void:
 		return
 	var cam := player.get_node_or_null("Camera2D") as Camera2D
 	if cam == null:
+		return
+	if GameManager.reduced_motion:
+		_shake_amount=0.0
+		cam.offset=Vector2.ZERO
 		return
 	if _shake_amount > 0.05:
 		cam.offset = Vector2(GameManager.visual_rng.randf_range(-1, 1), GameManager.visual_rng.randf_range(-1, 1)) * _shake_amount
@@ -226,6 +239,7 @@ func start_game() -> void:
 		front.title_visibility(false)
 		get_window().content_scale_aspect=Window.CONTENT_SCALE_ASPECT_KEEP
 	GameManager.reset()
+	if combat_fx!=null:combat_fx.leave(false)
 	if director!=null:
 		GameManager.wave=0
 		GameManager.game_state="interlude"
@@ -304,6 +318,7 @@ func _leave_fight(state: String) -> bool:
 	# and retire nodes after physics rather than mutating a live iteration.
 	if director!=null:director.cancel_vigil("death" if state=="gameover" else "transition")
 	GameManager.leave_fight(state)
+	if combat_fx!=null:combat_fx.leave(state in ["interlude","win"])
 	if GameManager.fidelity_mode:AudioBus.room("interlude" if state=="interlude" else "result" if state in ["gameover","win"] else "title")
 	if state not in ["shop","interlude"]: shop.prayer.session.close()
 	wave_manager.stop_wave()
@@ -364,6 +379,7 @@ func _on_player_died() -> void:
 	gameover_screen.get_node("Panel/VBox/RestartBtn").grab_focus()
 
 func _show_title() -> void:
+	if combat_fx!=null:combat_fx.leave(false)
 	if GameManager.fidelity_mode:AudioBus.room("title")
 	if director!=null:
 		director.hide()

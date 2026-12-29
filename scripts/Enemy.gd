@@ -242,7 +242,7 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	# A paid contact produces four small sparks, never a fake damage area.
 	# Non-moving static marks remain in reduced motion; no hit-stop/timing edits.
-	if _flash>0.0:
+	if _flash>0.0 and get_tree().get_first_node_in_group("campaign_combat_fx")==null:
 		var life:=clampf(_flash/0.14,0.0,1.0)
 		var reach:=width+5.0+(0.0 if GameManager.reduced_motion else 6.0*(1.0-life))
 		var ink:=Color("e5c17a")
@@ -264,6 +264,17 @@ func _draw() -> void:
 			draw_arc(end,28.0,0,TAU,32,color,2,true)
 		elif warn:
 			draw_arc(Vector2.ZERO,width+11.0,-PI/2,-PI/2+TAU*(1.0-clampf(_ability_timer/0.7,0,1)),48,color,3,true)
+			for i in 3:
+				var axis:=Vector2.from_angle(-PI/2+TAU*i/3.0)
+				var tip:=axis*(width+16.0)
+				var side:=axis.orthogonal()
+				match boss_ability:
+					"shoot":
+						draw_line(tip-side*4,tip+side*4,Color("fff2c9"),2.5,true)
+					"summon":
+						draw_polyline(PackedVector2Array([tip-axis*4,tip+side*4,tip+axis*4,tip-side*4,tip-axis*4]),Color("fff2c9"),2,true)
+					"dash":
+						draw_polyline(PackedVector2Array([tip+axis*6-side*5,tip,tip+axis*6+side*5]),Color("fff2c9"),2,true)
 
 func _seek_player(delta: float, player: Node2D) -> void:
 	velocity = (player.global_position - global_position).normalized() * speed * slow_factor
@@ -334,17 +345,21 @@ func _die(receipt: Dictionary) -> void:
 		GameManager.add_xp(xp_reward)
 		_spawn_drops(receipt)
 	# Партиклы цвета врага
-	var particle := HIT_PARTICLE_SCENE.instantiate()
-	get_tree().current_scene.get_node("GameObjects").add_child(particle)
-	(particle as Node2D).global_position = global_position
-	if particle.has_method("set_color"):
-		particle.call("set_color", Color("e5c17a") if GameManager.fidelity_mode else _orig_color)
+	var effects:=get_tree().get_first_node_in_group("campaign_combat_fx") if GameManager.fidelity_mode else null
+	if is_instance_valid(effects):
+		effects.defeat(generation,receipt,guardian_summoned)
+	else:
+		var particle := HIT_PARTICLE_SCENE.instantiate()
+		get_tree().current_scene.get_node("GameObjects").add_child(particle)
+		(particle as Node2D).global_position = global_position
+		if particle.has_method("set_color"):
+			particle.call("set_color", Color("e5c17a") if GameManager.fidelity_mode else _orig_color)
 	if is_boss:
-		GameManager.request_shake.emit(10.0)
+		GameManager.request_shake.emit(3.0 if GameManager.fidelity_mode else 10.0)
 		AudioBus.play("boss_die")
 		if not receipt.has("finish_boss"): GameManager.boss_killed.emit(boss_ability)
 	else:
-		GameManager.request_shake.emit(1.0)
+		if not GameManager.fidelity_mode:GameManager.request_shake.emit(1.0)
 		if GameManager.fidelity_mode: AudioBus.play_feedback("enemy_die",6)
 		else: AudioBus.play("enemy_die")
 	queue_free()

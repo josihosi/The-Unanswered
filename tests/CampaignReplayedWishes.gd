@@ -157,6 +157,8 @@ func _live_familiar(spell,proof:Dictionary,side:int,opposed:bool=false)->void:
 	GameManager.selected_offline_practice=false
 	GameManager.reset()
 	GameManager.begin_fight()
+	var fx=preload("res://scripts/campaign/CombatEffects.gd").new()
+	add_child(fx);fx.begin(GameManager.run_id,GameManager.wave_id)
 	var objects:=Node2D.new()
 	objects.name="GameObjects"
 	add_child(objects)
@@ -191,6 +193,8 @@ func _live_familiar(spell,proof:Dictionary,side:int,opposed:bool=false)->void:
 	var paid:=0
 	var rival_paid:=0
 	var opposed_picks:=0
+	var venom_seen:=false
+	var other_family:=false
 	for tick in 200:
 		GameManager.active_tick+=1
 		var before:Vector2=player.global_position
@@ -202,6 +206,9 @@ func _live_familiar(spell,proof:Dictionary,side:int,opposed:bool=false)->void:
 		group.stage(before,contacts);contacts.sort_custom(Grid.order)
 		for item in contacts:group.resolve(item)
 		group.finish()
+		if fx.marks.any(func(row):return row.kind=="hit" and row.family=="venom" and row.key==enemy.serial):venom_seen=true
+		if fx.marks.any(func(row):return row.kind=="hit" and row.family=="storm"):other_family=true
+		fx._process(1.0/60.0)
 		for event in rt.events:
 			if event.kind=="spawn" and event.type==2:
 				emitted+=1
@@ -215,12 +222,13 @@ func _live_familiar(spell,proof:Dictionary,side:int,opposed:bool=false)->void:
 		GameManager.arena_facts.clear()
 	check(emitted>=3 and emitted==from_parent and emitted==toward and player.global_position==Vector2(640,390),"actual bridge stationary hero and moving familiar launches correctly side %d"%side)
 	check(paid>0 and enemy.hp<1000 and rt.fault=="" and GameManager.player_weapons.is_empty(),"actual Enemy HP loss from poison child, no ordinary weapon side %d"%side)
+	check(venom_seen and not other_family,"actual native poison payments produce world vapor glyph, never storm glyph")
 	print("LIVE side=",side," births=",emitted," parent=",from_parent," nearest=",toward," poison=",paid," hp=",enemy.hp)
 	if opposed:
 		check(opposed_picks==emitted and emitted>=3,"both actual eligible enemies prove opposed hero-nearest and familiar-nearest positions on every launch")
 		check(paid>0 and rival_paid==0 and enemy.hp<1000 and rival.hp==1000,"actual paid target handle and HP loss belong to familiar-nearest only")
 		print("OPPOSED births=",emitted," contrasting=",opposed_picks," familiar_target=",enemy.serial," hero_target=",rival.serial," familiar_hp=",enemy.hp," hero_nearest_hp=",rival.hp," paid=",paid," rival_paid=",rival_paid)
-	group.stop();objects.queue_free();await get_tree().process_frame
+	group.stop();objects.queue_free();fx.queue_free();await get_tree().process_frame
 
 func _replay(spell,side:int,show_venom:bool)->Dictionary:
 	AudioBus.fixture_reset()

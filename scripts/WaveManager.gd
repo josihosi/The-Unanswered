@@ -187,6 +187,9 @@ func start_wave(rect: Rect2) -> void:
 	GameManager.campaign_clearing=false
 	assert(Engine.physics_ticks_per_second == 60)
 	_wave_id = GameManager.wave_id
+	if GameManager.fidelity_mode:
+		var effects:=get_tree().get_first_node_in_group("campaign_combat_fx")
+		if is_instance_valid(effects):effects.begin(GameManager.run_id,_wave_id)
 	arena_rect = rect
 	campaign_rng.seed=GameManager.run_seed+GameManager.wave*190081
 	_realm_opening_pick=false
@@ -515,6 +518,9 @@ func _spawn_boss(pos: Vector2, def: Dictionary) -> void:
 		enemy._orig_color = sprite.modulate
 	enemy.global_position = pos
 	enemy.enroll()
+	if GameManager.fidelity_mode:
+		var effects:=get_tree().get_first_node_in_group("campaign_combat_fx")
+		if is_instance_valid(effects):effects.guardian_arrival(_wave_id,enemy)
 
 static func _find_boss_def(w: int) -> Dictionary:
 	for d in BOSS_DEFS:
@@ -601,6 +607,12 @@ class SpawnIndicator extends Node2D:
 		var r := 6.0 if GameManager.reduced_motion else 4.0+progress*4.0
 		for side in [-1,1]:
 			draw_line(Vector2(-r,r*side),Vector2(r,-r*side),Color("fff2c9"),2.5)
+		if radius>22 and GameManager.fidelity_mode:
+			for i in 4:
+				var axis:=Vector2.from_angle(-PI/2+TAU*i/4.0)
+				var at:=axis*(radius+9)
+				var side:=axis.orthogonal()*5
+				draw_polyline(PackedVector2Array([at-axis*5,at+side,at+axis*5,at-side,at-axis*5]),Color("fff2c9"),2,true)
 		if surge:
 			# Nested diamond distinguishes a warned surge birth without color.
 			var d:=radius+6.0
