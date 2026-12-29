@@ -27,3 +27,17 @@ The realm set adds eleven original 24×24 RGBA transparent sprites for the exist
 | `world_relic.png`, `world_inlay.png` | Hidden discovery, floating violet seal vs engraved flat dark floor inlay. |
 
 The world-object contact sheet was visually reviewed at integer 4× zoom, representative arena-background 2× render size, and grayscale 2× silhouette comparisons before saving. Every image was re-opened and validated against its original generated pixel bytes, binary alpha, nonempty footprint and exact dimensions. These are additional original procedural assets for the project under the same intended asset terms above.
+
+## Reproducing the source art
+
+The fully reproducible authored source is checked into `tools/art/generate_fidelity_entities.py` (37 entity and UI-icon PNGs) and `tools/art/generate_fidelity_world.py` (11 realm objects). Both scripts use only Python and Pillow, contain the original palette and drawing definitions, and have no external image, network, workspace-path or credential dependencies. The generators were verified with Pillow 13.0.0; another Pillow release may encode PNGs differently, so compare decoded pixels as shown below.
+
+From the repository root, generate a fresh copy without overwriting tracked game assets:
+
+```sh
+OUT=$(mktemp -d)
+python3 tools/art/generate_fidelity_entities.py --output-dir "$OUT" --verify-against assets
+python3 tools/art/generate_fidelity_world.py --output-dir "$OUT" --verify-against assets
+```
+
+`--output-dir` is required. Existing destination files are refused unless `--overwrite` is explicitly supplied; the reference directory cannot equal the output directory. `--verify-against assets` checks every regenerated image against its committed counterpart by exact decoded RGBA pixels and reports a deterministic manifest digest. All 48 images were independently regenerated to a fresh directory and verified against Git's committed PNG bytes as well as decoded pixels using the recorded Pillow version. No engine import or network access is required.
