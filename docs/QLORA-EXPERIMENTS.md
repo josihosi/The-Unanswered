@@ -99,6 +99,8 @@ very little direct practice in illustration, recovery or handling unusual reques
 
 ## Recreating the method
 
+The [offline replication reference](qlora-experiments/reference/QLORA.md) includes a tested Python CLI for masking, deterministic batching and exact token-loss weights using your own decision rows. It is not a GPU trainer, and the optional GPU loss helper has not been separately run in the standalone reference.
+
 ### Public starting point
 
 The public [game revision](https://github.com/josihosi/The-Unanswered/tree/a1c1d788ba4aa203889fcf030bc02db415346748)
