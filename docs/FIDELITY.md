@@ -71,3 +71,28 @@ The campaign fixture uses production Main and native UI handlers as well as
 real E input. Purpose-built setup controls place the player at selected map
 features and invoke map completion for the persistence test; this is not
 evidence of a full 20-wave win, graphical quality, or live LLM output.
+
+## Disposable Windows playtest export
+
+The feature branch includes a distinct `Windows playtest` export preset.
+Use a clean checkout and a matching **official Godot Standard editor and
+Windows x86_64 release template**. The inherited release pins Godot 4.7.2;
+cloud native tests currently use Godot 4.8, so do not mix executable/template
+or pack versions. Install the matching templates from Godot's official
+[releases](https://github.com/godotengine/godot-builds/releases) if needed.
+
+With the matching Godot console executable on your PATH, PowerShell:
+```powershell
+$build = Join-Path $env:TEMP "Unanswered-Fidelity-Playtest"
+if (Test-Path $build) { throw "Use a fresh build directory." }
+New-Item -ItemType Directory $build | Out-Null
+godot --headless --path . --editor --import --quit
+godot --headless --path . --export-release "Windows playtest" "$build\TheUnanswered.exe"
+```
+Keep the generated executable and pack together. Preserve the existing
+normal-game executable, shortcut and saves. For automated tests use an
+isolated profile; for a human smoke-test choose a separate Windows user or
+disposable Godot user-data environment, start without an API key, walk to
+the altar, bind Sunshard, hit an enemy in real combat, earn an upgrade and
+choose one of the three blessings before the next trial. Do not replace
+the normal release until that build has been verified graphically.
