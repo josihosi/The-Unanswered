@@ -27,6 +27,7 @@ const TEXT := {
 	"move_left":["Left","Влево"],"move_right":["Right","Вправо"],"move_up":["Up","Вверх"],"move_down":["Down","Вниз"],
 	"cast_spell":["Invoke","Призыв"],"on":["On","Вкл."],"off":["Off","Выкл."],
 	"switch_spell":["Switch mode","Смена режима"],
+	"interact_world":["Interact","Действие"],
 	"move":["Move","Движение"],"aim":["Aim with the mouse","Мышь — прицел"],
 	"shoot":["Weapons fire automatically","Оружие стреляет само"],
 	"offline":["Offline · new prayers unavailable","Нет сети · новые молитвы недоступны"],"available":["Luna available","Луна доступна"],
