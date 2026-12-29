@@ -367,6 +367,15 @@ func _overlays() -> void:
 		Ui.typeface(v.get_node("Title"),38,Ui.GOLD)
 		var b: Button = v.get_node("ResumeBtn" if pause else "RestartBtn")
 		b.text = Ui.word("resume" if pause else "again")
+		if game.fidelity_mode and not pause: b.text=Ui.lang("Return to realms","Вернуться к мирам")
+		if game.fidelity_mode:
+			var note:=v.get_node_or_null("CampaignSummary") as Label
+			if note==null:
+				note=Ui.label(v,"",18,Ui.MUTED,true)
+				note.name="CampaignSummary"
+				note.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+				v.move_child(note,b.get_index())
+			Ui.typeface(note,17,Ui.MUTED,true)
 		Ui.decor(b,"gold",20)
 		b.custom_minimum_size.x = 320
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

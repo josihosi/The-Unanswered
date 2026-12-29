@@ -90,6 +90,10 @@ func _toggle_pause() -> void:
 	pause_screen.visible = get_tree().paused
 	if get_tree().paused:
 		_refresh_loan()
+		if director!=null:
+			var note:Label=pause_screen.find_child("CampaignSummary",true,false)
+			if note!=null:
+				note.text="%s · Trial %d / 20 · %s\n%s"%[director.map.name,GameManager.wave,GameManager.Campaign.phase(GameManager.wave),director.hint.text]
 		pause_screen.get_node("Panel/VBox/ResumeBtn").grab_focus()
 	else: get_viewport().gui_release_focus()
 
@@ -201,7 +205,15 @@ func _on_shop_continue() -> void:
 	GameManager.wave_changed.emit(GameManager.wave)
 	_start_wave()
 
+func _result_summary(screen: CanvasLayer, slots: int) -> void:
+	if director==null: return
+	var note:Label=screen.find_child("CampaignSummary",true,false)
+	if note==null: return
+	var pilgrim:=GameManager.get_selected_character()
+	note.text="%s · %s\n%d/3 shrines consecrated · %s · %d prayers bound"%[director.map.name,pilgrim.name,director.captured.size(),"Hidden relic discovered" if director.secret_claimed else "Hidden relic undiscovered",slots]
+
 func _on_player_died() -> void:
+	var slots: int=GameManager.book.all_spells().size() if director!=null else 0
 	if not _leave_fight("gameover"):
 		return
 	gameover_screen.get_node("Panel/VBox/WaveLabel").text        = Ui.word("reached") % GameManager.wave
@@ -209,6 +221,7 @@ func _on_player_died() -> void:
 	gameover_screen.get_node("Panel/VBox/Stats/DmgVal").text    = str(int(GameManager.player_stats["total_damage"]))
 	gameover_screen.get_node("Panel/VBox/Stats/MatsVal").text   = str(GameManager.player_stats["materials"])
 	gameover_screen.get_node("Panel/VBox/Stats/LvlVal").text    = str(GameManager.player_stats["level"])
+	_result_summary(gameover_screen,slots)
 	hud.hide(); gameover_screen.show()
 	gameover_screen.get_node("Panel/VBox/RestartBtn").grab_focus()
 
@@ -217,12 +230,16 @@ func _show_title() -> void:
 	hud.hide(); shop.hide(); gameover_screen.hide(); win_screen.hide(); pause_screen.hide(); title_screen.show()
 
 func _show_win() -> void:
+	var slots:int=GameManager.book.all_spells().size() if director!=null else 0
 	if not _leave_fight("win"):
 		return
 	if director!=null:
 		GameManager.complete_map()
-		var subtitle: String="The vigil is consecrated. "+GameManager.last_unlock
+		var subtitle: String="The realm is consecrated. "+GameManager.last_unlock
+		if GameManager.last_unlock.is_empty():
+			subtitle+="%d of 3 realms consecrated."%GameManager.completed_maps.size()
 		win_screen.get_node("Panel/VBox/Sub").text=subtitle
+		_result_summary(win_screen,slots)
 	win_screen.get_node("Panel/VBox/Stats/KillsVal").text = str(GameManager.player_stats["total_kills"])
 	win_screen.get_node("Panel/VBox/Stats/DmgVal").text   = str(int(GameManager.player_stats["total_damage"]))
 	hud.hide(); win_screen.show()
