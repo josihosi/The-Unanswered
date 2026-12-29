@@ -134,5 +134,64 @@ fraction of each damaging hit before wards, and stages the Foundry seal
 behind visibly timed valve quenches across different chapters. Compare
 the matched native route and a starter-only profile after these changes.
 Native focused balance checks passed 17/17; actual campaign integration
-39/39; expanded layout/three-choice checks 195/195. Full-run comparison
-remains pending.
+39/39; expanded layout/three-choice checks 195/195. The matched Foundry full-run comparison follows.
+
+
+## Matched post-balance Foundry route — complete win
+
+Source revision `f82df9c2d6fa29706faaec740abf7567bf7e7ef5`.
+Same Warden, seed 18027, native 60 Hz simulation, authored candidates and
+default purchasing strategy. The controller adapts its path to the earned
+valve warning windows and chooses defensive gifts using actual current HP;
+this is the same profile, not an identical sequence of inputs. Both
+runs ended in natural victory without engine errors. Actual isolated
+campaign save contains Foundry completion.
+
+| Metric | Baseline | Candidate |
+| --- | ---: | ---: |
+| Completed trials | 20 | 20 |
+| Total combat seconds | 941.05 | 885.18 |
+| Peak active crowd | 60 | 55 |
+| Observed HP lost | 89.00 | 123.68 |
+| Defeats | 508 | 415 |
+| Offering balance at victory | 710 | 487 |
+| Peak independently bound prayers | 5 | 5 |
+| Actual generated-binding spend | 126 | 126 |
+| Body-gift spend | 741 | 770 |
+| Chosen three-way blessings | 9 | 8 |
+| Foundry secret earned on trial | 1 | 6 |
+| Timed valve credit trials | 1 (old immediate reveal) | 1, 6 |
+| Guardian 15 duration (seconds) | 168.08 | 111.93 |
+| Guardian 15 peak crowd | 60 | 55 |
+| Guardian 15 defeats | 109 | 48 |
+| Guardian 15 offerings gained | 279 | 167 |
+| Guardian 20 HP loss observed | 9.00 | 19.93 |
+
+The candidate preserves the exact same five bound prayers and prices while
+making the route materially less lucrative and more vulnerable. Guardian
+15 was 33% shorter, with eight explicitly tagged reward-free echoes;
+the earlier trace cannot isolate echoes from ordinary fast enemy births.
+The guardian's actual HP started falling before 30s instead of remaining
+full through 40s. Total crowd never exceeded 55 in the candidate.
+Guardian 15 still enters overtime (111.93s versus a 52.04s budget);
+that is a remaining opportunity for human pacing review, not grounds
+to alter automatic prayer targeting. Guardian 20 ended at 62.33s
+with 19.93 observed HP loss versus 62.85s and nine loss before.
+
+The foundry secret now requires earned warning-window interactions at
+clock 4.85s in trial 1 and 4.83s in trial 6. The first quench cooled the
+hazard without revealing or paying the secret. Trial 1 purse was 43
+rather than 78, and three slots rather than four entered the second
+trial; trial 2 HP loss increased from zero to four. The second quench
+genuinely revealed the hidden inlay, and the controller reached and
+claimed it in trial 6. The shrine and later reward remain intact.
+
+The candidate ends with armor 15 instead of 23 and 281.32/375 HP
+instead of 196/255, reflecting different defensive purchasing decisions
+in response to pressure. A tank with good movement still wins;
+one route does not establish human challenge or enjoyment. The native
+step p95 during guardian 15 is 8.925ms versus 9.536ms before (headless
+combat timing only, not Windows graphical frame rate).
+
+Reproduce and compare synthetic native logs with
+`tools/compare-fidelity-runs.py BASELINE CANDIDATE`.
