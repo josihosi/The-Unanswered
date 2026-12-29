@@ -26,6 +26,7 @@ func _ready()->void:
 	_run.call_deferred()
 func _run()->void:
 	GameManager.completed_maps=[]
+	GameManager.hard_completed_maps=[]
 	main=load("res://scenes/Main.tscn").instantiate()
 	get_tree().root.add_child(main)
 	get_tree().current_scene=main
@@ -127,9 +128,16 @@ func _run()->void:
 			check(GameManager.book.pending()==n-1,"one actual UI blessing consumes one credit")
 	# Isolated manager fixture: completion persists and locks are real.
 	GameManager.selected_map="cloister"
+	GameManager.selected_difficulty="normal"
+	GameManager.reset()
+	GameManager.wave=20
+	GameManager.game_state="win"
 	GameManager.complete_map()
 	check(not GameManager.map_unlocked("observatory"),"one consecration does not unlock observatory")
 	GameManager.selected_map="foundry"
+	GameManager.reset()
+	GameManager.wave=20
+	GameManager.game_state="win"
 	GameManager.complete_map()
 	check(GameManager.map_unlocked("observatory") and not GameManager.last_unlock.is_empty(),"both consecrations unlock observatory")
 	GameManager.completed_maps=[]

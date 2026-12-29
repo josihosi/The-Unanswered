@@ -159,11 +159,21 @@ const PILGRIMS := [
 	{"id":"penitent","name":"Penitent","desc":"The burden is heavy.","tint":Color.WHITE,"mods":{"armor":5,"max_hp":-18}},
 	{"id":"nomad","name":"Nomad","desc":"Outrun the darkness.","tint":Color.WHITE,"mods":{"speed":45.0,"max_hp":-22}},
 	{"id":"thorn","name":"Thorn","desc":"Survive by sacrifice.","tint":Color.WHITE,"mods":{"max_hp":20,"dodge":0.04,"speed":-10.0}},
-	{"id":"fateweaver","name":"Fateweaver","desc":"Collect the threads of chance.","tint":Color.WHITE,"mods":{"materials_pct":0.40,"max_hp":-15}}
+	{"id":"fateweaver","name":"Fateweaver","desc":"Collect the threads of chance.","tint":Color.WHITE,"mods":{"materials_pct":0.40,"max_hp":-15}},
+	{"id":"moonward","name":"Moonward","desc":"A sanctuary that walks slowly.","tint":Color.WHITE,"mods":{"max_hp":20,"armor":2,"dodge":0.08,"speed":-35.0},"requires":"cloister"},
+	{"id":"ash_courier","name":"Ash Courier","desc":"Fast offerings, fragile flesh.","tint":Color.WHITE,"mods":{"speed":35.0,"materials_pct":0.20,"max_hp":-25},"requires":"foundry"},
+	{"id":"starbound","name":"Starbound","desc":"Riches and evasion, little vitality.","tint":Color.WHITE,"mods":{"materials_pct":0.35,"dodge":0.10,"max_hp":-30,"speed":-10.0},"requires":"observatory"}
 ]
 var fidelity_mode := false
+const CAMPAIGN_REALMS := ["cloister","foundry","observatory"]
+const CAMPAIGN_PROGRESS_PATH := "user://campaign-progress-v1.cfg"
 var selected_map := "cloister"
+var selected_difficulty := "normal"
+var run_map := "cloister"
+var run_difficulty := "normal"
 var completed_maps: Array = []
+var hard_completed_maps: Array = []
+var _recorded_campaign_run := -1
 var last_unlock := ""
 var selected_character: String = "balanced"
 
@@ -171,24 +181,86 @@ func character_roster() -> Array:
 	return PILGRIMS if fidelity_mode else CHARACTER_DEFS
 
 func map_unlocked(id: String) -> bool:
-	return Campaign.unlocked(id, completed_maps)
+	return id in CAMPAIGN_REALMS and Campaign.unlocked(id, completed_maps)
+
+func hard_unlocked(id:String) -> bool:
+	return map_unlocked(id) and id in completed_maps
+
+func is_hard_mode() -> bool:
+	return fidelity_mode and run_difficulty=="hard"
+
+func character_unlocked(id:String) -> bool:
+	var ch:=get_character_def(id)
+	if ch.is_empty(): return false
+	return not fidelity_mode or not ch.has("requires") or ch.requires in completed_maps
+
+func select_campaign_map(id:String) -> bool:
+	if not fidelity_mode or game_state!="title" or not map_unlocked(id): return false
+	if selected_map!=id:selected_difficulty="normal"
+	selected_map=id
+	if not hard_unlocked(id): selected_difficulty="normal"
+	return true
+
+func select_campaign_difficulty(mode:String) -> bool:
+	if not fidelity_mode or game_state!="title" or mode not in ["normal","hard"]: return false
+	if mode=="hard" and not hard_unlocked(selected_map): return false
+	selected_difficulty=mode
+	return true
+
+func select_campaign_character(id:String) -> bool:
+	if not fidelity_mode or game_state!="title" or not character_unlocked(id): return false
+	selected_character=id
+	return true
+
+func validate_campaign_selection() -> void:
+	if not fidelity_mode: return
+	if not map_unlocked(selected_map): selected_map="cloister"
+	if selected_difficulty not in ["normal","hard"] or (selected_difficulty=="hard" and not hard_unlocked(selected_map)): selected_difficulty="normal"
+	if not character_unlocked(selected_character): selected_character="pilgrim"
+
+func _validated_clear_list(raw:Variant) -> Array:
+	var records:=[]
+	if raw is Array:
+		for id in raw:
+			if id is String and id in CAMPAIGN_REALMS and id not in records: records.append(id)
+	return records
 
 func load_campaign_progress() -> void:
-	var cfg := ConfigFile.new()
-	completed_maps = []
-	if cfg.load("user://campaign-progress-v1.cfg")==OK:
-		for id in cfg.get_value("campaign","completed",[]):
-			if id in ["cloister","foundry","observatory"] and id not in completed_maps:
-				completed_maps.append(id)
+	var cfg:=ConfigFile.new()
+	completed_maps=[]
+	hard_completed_maps=[]
+	if cfg.load(CAMPAIGN_PROGRESS_PATH)==OK:
+		# v1 stores only completed. Keep those genuine normal clears as-is;
+		# hard records must have an independently earned normal prerequisite.
+		completed_maps=_validated_clear_list(cfg.get_value("campaign","completed",[]))
+		hard_completed_maps=_validated_clear_list(cfg.get_value("campaign","hard_completed",[])).filter(func(id):return id in completed_maps)
+	validate_campaign_selection()
 
-func complete_map() -> void:
-	last_unlock = ""
-	var was_locked := not map_unlocked("observatory")
-	if selected_map not in completed_maps: completed_maps.append(selected_map)
-	if was_locked and map_unlocked("observatory"): last_unlock = "Eclipse Observatory unlocked!"
-	var cfg := ConfigFile.new()
+func complete_map() -> bool:
+	last_unlock=""
+	# The production final Guardian signal transitions through leave_fight("win").
+	# A visit, title, loss, earlier trial or repeated signal cannot award progress.
+	if not fidelity_mode or game_state!="win" or wave!=TOTAL_WAVES or _recorded_campaign_run==run_id or not map_unlocked(run_map): return false
+	if run_difficulty not in ["normal","hard"] or (run_difficulty=="hard" and not hard_unlocked(run_map)): return false
+	_recorded_campaign_run=run_id
+	var unlocked_messages:=PackedStringArray()
+	var was_locked:=not map_unlocked("observatory")
+	if run_difficulty=="hard":
+		if run_map not in hard_completed_maps:
+			hard_completed_maps.append(run_map)
+			unlocked_messages.append("Hard vigil mastered!")
+	elif run_map not in completed_maps:
+		completed_maps.append(run_map)
+		unlocked_messages.append("Hard mode unlocked for this realm!")
+		for ch in PILGRIMS:
+			if ch.get("requires","")==run_map: unlocked_messages.append(ch.name+" unlocked!")
+	if was_locked and map_unlocked("observatory"): unlocked_messages.append("Eclipse Observatory unlocked!")
+	var cfg:=ConfigFile.new()
 	cfg.set_value("campaign","completed",completed_maps)
-	cfg.save("user://campaign-progress-v1.cfg")
+	cfg.set_value("campaign","hard_completed",hard_completed_maps)
+	if cfg.save(CAMPAIGN_PROGRESS_PATH)!=OK: unlocked_messages.append("Progress could not be saved.")
+	last_unlock=" ".join(unlocked_messages)
+	return true
 
 func open_altar_visit() -> bool:
 	if not fidelity_mode or game_state!="interlude" or visit_open: return false
@@ -373,6 +445,11 @@ func close_visit() -> bool:
 	return true
 
 func reset() -> void:
+	if fidelity_mode:
+		validate_campaign_selection()
+		run_map=selected_map
+		run_difficulty=selected_difficulty
+	else: run_difficulty="normal"
 	guardian_reserved=false
 	guardian_overtime=false
 	run_id += 1
@@ -427,7 +504,7 @@ func get_character_def(char_id: String) -> Dictionary:
 
 func get_selected_character() -> Dictionary:
 	var ch := get_character_def(selected_character)
-	if ch.is_empty():
+	if ch.is_empty() or (fidelity_mode and not character_unlocked(selected_character)):
 		return character_roster()[0]
 	return ch
 

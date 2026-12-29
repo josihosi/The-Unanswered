@@ -51,7 +51,10 @@ if that would leave the loadout unable to attack.
   late-entry warning tells you when the current three-second hold cannot finish.
 
 Only one shrine belongs to each five-wave chapter. The map panel shows your
-progress and available goals. Your unlocked realms save locally. Violet guardian echoes do not yield
+progress and available goals. Your unlocked realms save locally. Clear a realm on Normal to earn its own
+Hard vigil and a new pilgrim (Moonward, Ash Courier, or Starbound). Hard is
+opt-in on the title screen, resets to Normal when changing realm, and has
+separately recorded mastery. All eight starting pilgrims remain available. Violet guardian echoes do not yield
 experience or offerings; clear them to create an opening to strike their
 guardian. Armor reduces incoming harm, but at least 22% of a hit remains
 before prayer wards.

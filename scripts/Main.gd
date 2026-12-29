@@ -28,7 +28,7 @@ func _ready() -> void:
 	var user_args := OS.get_cmdline_user_args()
 	GameManager.fidelity_mode = "--fidelity-test" in user_args or ("--legacy" not in user_args and not Array(args).any(func(a):return "res://tests/" in String(a)))
 	if GameManager.fidelity_mode:
-		if GameManager.get_character_def(GameManager.selected_character).is_empty(): GameManager.selected_character="pilgrim"
+		GameManager.validate_campaign_selection()
 		if not InputMap.has_action("interact_world"):
 			InputMap.add_action("interact_world")
 			var e := InputEventKey.new()
@@ -93,7 +93,7 @@ func _toggle_pause() -> void:
 		if director!=null:
 			var note:Label=pause_screen.find_child("CampaignSummary",true,false)
 			if note!=null:
-				note.text="%s · Trial %d / 20 · %s\n%s"%[director.map.name,GameManager.wave,GameManager.Campaign.phase(GameManager.wave),director.hint.text]
+				note.text="%s · %s · Trial %d / 20 · %s\n%s"%[director.map.name,"Hard" if GameManager.is_hard_mode() else "Normal",GameManager.wave,GameManager.Campaign.phase(GameManager.wave),director.hint.text]
 		pause_screen.get_node("Panel/VBox/ResumeBtn").grab_focus()
 	else: get_viewport().gui_release_focus()
 
@@ -158,7 +158,7 @@ func _character_sprite() -> void:
 	if pspr:
 		pspr.modulate=ch.get("tint",Color.WHITE)
 		if GameManager.fidelity_mode:
-			var path: String="res://assets/sprites/player_"+ch.id+".png"
+			var path: String="res://assets/sprites/player_"+String(ch.get("art",ch.id))+".png"
 			if ResourceLoader.exists(path): pspr.texture=load(path)
 
 func _start_wave() -> void:
@@ -210,7 +210,7 @@ func _result_summary(screen: CanvasLayer, slots: int) -> void:
 	var note:Label=screen.find_child("CampaignSummary",true,false)
 	if note==null: return
 	var pilgrim:=GameManager.get_selected_character()
-	note.text="%s · %s\n%d/3 shrines consecrated · %s · %d prayers bound"%[director.map.name,pilgrim.name,director.captured.size(),"Hidden relic discovered" if director.secret_claimed else "Hidden relic undiscovered",slots]
+	note.text="%s · %s · %s\n%d/3 shrines consecrated · %s · %d prayers bound"%[director.map.name,pilgrim.name,"Hard" if GameManager.is_hard_mode() else "Normal",director.captured.size(),"Hidden relic discovered" if director.secret_claimed else "Hidden relic undiscovered",slots]
 
 func _on_player_died() -> void:
 	var slots: int=GameManager.book.all_spells().size() if director!=null else 0
@@ -234,10 +234,11 @@ func _show_win() -> void:
 	if not _leave_fight("win"):
 		return
 	if director!=null:
-		GameManager.complete_map()
-		var subtitle: String="The realm is consecrated. "+GameManager.last_unlock
-		if GameManager.last_unlock.is_empty():
-			subtitle+="%d of 3 realms consecrated."%GameManager.completed_maps.size()
+		var recorded:=GameManager.complete_map()
+		var subtitle:String=("Hard vigil mastered. " if GameManager.is_hard_mode() else "The realm is consecrated. ")+GameManager.last_unlock
+		if not recorded: subtitle="Victory progress could not be recorded."
+		elif GameManager.last_unlock.is_empty():
+			subtitle+="%d of 3 realms cleared on %s."%[GameManager.hard_completed_maps.size() if GameManager.is_hard_mode() else GameManager.completed_maps.size(),"Hard" if GameManager.is_hard_mode() else "Normal"]
 		win_screen.get_node("Panel/VBox/Sub").text=subtitle
 		_result_summary(win_screen,slots)
 	win_screen.get_node("Panel/VBox/Stats/KillsVal").text = str(GameManager.player_stats["total_kills"])

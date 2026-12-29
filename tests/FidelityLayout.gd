@@ -78,18 +78,19 @@ func _title() -> void:
 		_usable(b,_rect(scroll),"map card fits width "+realm.id,false)
 		if is_instance_valid(b): _check(b.disabled==(realm.id=="observatory"),"correct lock "+realm.id)
 	var roles:Array=front.cards.get_children()
-	_check(roles.size()==8,"eight role cards")
+	_check(roles.size()==11,"eight available roles and three earnable roles")
 	for role in GameManager.character_roster():
 		var b:Button=main.title_screen.find_child("CharCard_"+role.id,true,false)
 		_usable(b,_rect(scroll),"role fits width "+role.id,false)
 		if is_instance_valid(b):
-			_check(not b.disabled and b.focus_mode!=Control.FOCUS_NONE,"role keyboard-focusable "+role.id)
+			_check(b.disabled==(not GameManager.character_unlocked(role.id)),"correct role unlock "+role.id)
+			if not b.disabled: _check(b.focus_mode!=Control.FOCUS_NONE,"role keyboard-focusable "+role.id)
 			# Native card content must fit its button. Vertical clipping from the
 			# enclosing scroll is intentional, but inside-card text must fit.
 			for child in b.get_children():
 				if child is Control and child.is_visible_in_tree():
 					_check(_contains(_rect(child),_rect(b)),"role inner content "+role.id,{"rect":str(_rect(child)),"card":str(_rect(b))})
-	if roles.size()==8:
+	if roles.size()>=8:
 		var first:Button=roles[0]
 		var last:Button=roles[7]
 		first.grab_focus()
