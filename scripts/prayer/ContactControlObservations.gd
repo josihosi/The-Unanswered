@@ -162,6 +162,8 @@ static func trial(spell, mode:Dictionary, lane:String, deadline:int)->Dictionary
 	var origin:=world.caster
 	world.aim=Vector2.LEFT
 	world.focus=origin+Vector2(-190,0)
+	var stationary:bool=mode.get("stationary",false)
+	var cast_at:int={"auto":0,"start_walking":4,"hurt":8,"stop_walking":12}.get(mode.trigger,-1)
 	var offsets:Array=[Vector2(76,0),Vector2(102,12),Vector2(122,-14)] if "charm" in mode.effects else [Vector2(100,0),Vector2(150,12)]
 	if mode.get("return_path",false):offsets=[Vector2(66,8),Vector2(156,23)]
 	if mode.get("blade",false):offsets=[Vector2(62,0),Vector2(-64,0),Vector2(205,0)]
@@ -174,6 +176,13 @@ static func trial(spell, mode:Dictionary, lane:String, deadline:int)->Dictionary
 		offsets[1]=first
 	if lane=="no_target": offsets=[]
 	if lane=="crowd": offsets=[Vector2(100,0),Vector2(138,11),Vector2(151,-13)]
+	if stationary and lane!="no_target":
+		var near:float=100.0 if mode.placed else mode.radius-5.0
+		var beyond:float=near+mode.radius+25.0 if mode.placed else mode.radius+24.0
+		offsets=[Vector2(near,0),Vector2(beyond,0)]
+		if lane=="swap":offsets.reverse()
+		if lane=="crowd":offsets=[Vector2(near,0),Vector2(near+12,5),Vector2(near+14,-6)]
+		if lane=="miss" and not mode.placed:offsets=[Vector2(near+185,0),Vector2(near+220,0)]
 	for i in offsets.size(): world.add(i+1,origin+offsets[i],1.0 if lane=="lethal" and i==0 else 900.0)
 	var runtime:=Runtime.new(spell,world)
 	var ticks:int=spell.data.cooldown+14 if lane=="near" else 27 if lane in ["no_edge","no_target"] else 82
@@ -185,6 +194,9 @@ static func trial(spell, mode:Dictionary, lane:String, deadline:int)->Dictionary
 		# enough observation after the last allowed hit for fear movement.
 		if mode.path=="rebound" and mode.trigger=="auto":
 			ticks=mini(ticks,spell.data.effective.bodies[0].life+18)
+	if stationary:ticks=cast_at+maxi(mode.life,mode.duration)+4
+	var stationary_frames:Dictionary={}
+	var hp_before:float=world.hp
 	var facts:Array=[]
 	var movement_edges:Array=[]
 	var previous_walk:=false
@@ -195,6 +207,7 @@ static func trial(spell, mode:Dictionary, lane:String, deadline:int)->Dictionary
 	var motion:Dictionary={}
 	var stun_state:Dictionary={}
 	var miss_frame:int=10 if mode.trigger=="hurt" else 14 if mode.trigger=="stop_walking" else 6 if mode.trigger=="start_walking" else 3
+	if stationary:miss_frame=cast_at+1 if mode.placed else -1
 	var failed:=false
 	for frame in ticks:
 		if frame%8==0 and Time.get_ticks_msec()>deadline:
@@ -218,6 +231,8 @@ static func trial(spell, mode:Dictionary, lane:String, deadline:int)->Dictionary
 		if mode.get("return_path",false):
 			var first_edge:int=0 if mode.trigger=="auto" else 4 if mode.trigger=="start_walking" else 12
 			if lane not in ["no_edge","no_target"] and frame>first_edge and frame<first_edge+23:world.move_owner(world.caster+Vector2(0,2))
+		if stationary and lane!="no_edge" and frame>cast_at+2 and frame<cast_at+8:
+			world.move_owner(world.caster+Vector2(0,3))
 		var walked:=world.caster.distance_to(world.before)>0.01
 		if walked!=previous_walk: movement_edges.append([frame,"start_walking" if walked else "stop_walking"])
 		previous_walk=walked
@@ -240,6 +255,19 @@ static func trial(spell, mode:Dictionary, lane:String, deadline:int)->Dictionary
 					if mode.get("bridge",false):
 						sample.merge({"from":prior,"to":foe.pos,"body":runtime.holds.get(id,{}).get("id",-1)})
 					directions.append(sample)
+		if stationary:
+			# After direct contact, put a separate foe in reach of a recruited
+			# ally. The native ally alone pays the resulting secondary hit.
+			if mode.effects==["charm"] and frame==cast_at+5 and lane in ["near","swap"]:
+				var recruited:int=1 if lane=="near" else 2
+				if world.foes[recruited].order=="charm":
+					world.foes[3-recruited].pos=world.foes[recruited].pos+Vector2(22,2)
+					world.foes[3-recruited].previous=world.foes[3-recruited].pos
+			var sample:Dictionary={}
+			for id in world.foes:
+				var f:Dictionary=world.foes[id]
+				sample[id]={"pos":f.pos,"radius":f.radius,"eligible":world.targetable(id),"order":f.order,"slow":f.slow}
+			stationary_frames[frame]={"hero":world.caster,"foes":sample}
 		runtime.resolve_practice([])
 		if runtime.stopped or runtime.fault!="" or world.dense:
 			failed=true
@@ -255,7 +283,7 @@ static func trial(spell, mode:Dictionary, lane:String, deadline:int)->Dictionary
 					if world.foes[id].stagger and runtime.holds.get(id,{}).get("kind","")=="stun":
 						stun_state[id]=runtime.holds[id].duplicate(true)
 		for event in runtime.events:
-			if event.kind not in EVENTS and not (mode.get("bridge",false) and event.kind=="stun"): continue
+			if event.kind not in EVENTS and not (mode.get("bridge",false) and (event.kind=="stun" or stationary and event.kind=="placed")): continue
 			if not mode.get("extended",false) and event.kind in ["push","pull","payment","turn","panic"]: continue
 			var row:Dictionary=event.duplicate(true)
 			if event.kind=="return": row.hero=world.caster
@@ -264,6 +292,10 @@ static func trial(spell, mode:Dictionary, lane:String, deadline:int)->Dictionary
 				row.cast_token=born.get("root",-1)
 				row.body_origin=born.get("origin",Vector2.INF)
 			facts.append(row)
+		if stationary:
+			for field in runtime.bodies.values():
+				if field.type==1 and not field.gone:
+					frame_points.append({"id":field.id,"pos":field.pos,"tick":runtime.tick})
 		if mode.landed:
 			for field in runtime.bodies.values():
 				if field.type!=2: continue
@@ -274,7 +306,7 @@ static func trial(spell, mode:Dictionary, lane:String, deadline:int)->Dictionary
 					if world.targetable(id) and world.foes[id].pos.distance_to(field.pos)<field.def.shape.radius: nearby.append(id)
 				eligible[field.id]=nearby
 	runtime.stop()
-	return {} if failed else {"events":facts,"edges":movement_edges,"offsets":offsets,"frames":frame_points,"eligible":eligible,"ticks":ticks,"origin":origin,"panic_motion":panic_motion,"injury":injury,"motion":motion,"stun_state":stun_state}
+	return {} if failed else {"events":facts,"edges":movement_edges,"offsets":offsets,"frames":frame_points,"eligible":eligible,"ticks":ticks,"origin":origin,"panic_motion":panic_motion,"injury":injury,"motion":motion,"stun_state":stun_state,"stationary_frames":stationary_frames,"hp_before":hp_before,"hp_after":world.hp}
 
 static func _events(trial:Dictionary, kind:String, body:int=-1)->Array:
 	return trial.events.filter(func(e):return e.kind==kind and (body<0 or e.get("id")==body))
