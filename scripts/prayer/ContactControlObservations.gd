@@ -39,6 +39,8 @@ static func observe(spell, scope:Dictionary, deadline:int)->Dictionary:
 	return {"public":report,"cases":cases}
 
 static func profile(graph:Dictionary, assignment:Array)->Dictionary:
+	if graph.payloads.size()==1 and graph.payloads[0].element=="neutral":
+		return _neutral_contact(graph,assignment)
 	var cast:Dictionary=graph.cast
 	if not cast.requires_target or cast.trigger not in ["auto","start_walking","stop_walking"] or cast.cooldown<85 or cast.cooldown>230: return {}
 	if graph.payloads.size()!=1: return {}
@@ -115,6 +117,37 @@ static func profile(graph:Dictionary, assignment:Array)->Dictionary:
 		mode.push_direction=body.get("push_direction","")
 	return mode
 
+# Neutral contact packets share one ledger contract across delivery kinds.
+# Other packet, link and utility shapes remain outside this profile.
+static func _neutral_contact(graph:Dictionary,assignment:Array)->Dictionary:
+	if assignment!=[1] or graph.bodies.size()!=1 or graph.rules.size()!=2 or not graph.channels.is_empty():return {}
+	var cast:Dictionary=graph.cast
+	if not cast.requires_target or cast.trigger not in ["auto","start_walking","stop_walking","hurt"] or cast.cooldown<85 or cast.cooldown>230:return {}
+	var payload:Dictionary=graph.payloads[0]
+	if payload.recipient!="enemy" or payload.effects.size()!=1 or payload.bank!=0 or payload.leech!=0 or payload.neighbors!=0 or payload.extra!=0 or payload.share!=0:return {}
+	var effect:String=payload.effects[0].kind
+	if effect not in ["damage","pull","push","slow","fear","panic","stun"]:return {}
+	var body:Dictionary=graph.bodies[0]
+	var path:String=body.path.kind
+	var blade:bool=body.kind=="blade" and path in ["swing","thrust"] and body.shape.kind=="sector"
+	var lob:bool=body.kind=="shot" and path=="line" and body.get("flight")=="lob" and body.shape.kind=="disk"
+	var helper:bool=body.kind=="actor" and path=="seek" and body.shape.kind=="disk" and body.get("vitality",0)>0
+	if not (blade or lob or helper) or body.has("utility") or body.has("home") or body.has("hinge"):return {}
+	if blade and (body.shape.reach<64 or body.shape.reach>144 or body.shape.windup<1 or body.shape.active<2):return {}
+	if not blade and (body.life<42 or body.life>75):return {}
+	var launch:Dictionary=graph.rules[0]
+	if not _rule(launch,0,"cast") or launch.quota!=1 or launch.select.kind!="self" or launch.policy!="event":return {}
+	var birth:Dictionary=launch.actions[0]
+	if birth.kind!="create" or birth.body!=1 or birth.count!=1 or birth.heading!="nearest" or birth.offset!=0:return {}
+	if birth.frame!=("owner" if blade else "world"):return {}
+	var rule:Dictionary=graph.rules[1]
+	if not _rule(rule,1,"contact") or rule.select.kind!="subject" or rule.policy!="once" or rule.quota!=1 or rule.each!=1:return {}
+	var action:Dictionary=rule.actions[0]
+	if action.kind!="apply" or action.payload!=1 or action.origin!="source":return {}
+	if effect=="push" and body.get("push_direction","") not in ["","away_from_owner","along_aim"]:return {}
+	return {"bridge":true,"trigger":cast.trigger,"path":path,"effects":[effect],"landed":false,"quota":1,
+		"extended":true,"blade":blade,"lob":lob,"helper":helper,"blade_reach":body.shape.get("reach",0),"push_direction":body.get("push_direction","")}
+
 static func _rule(rule:Dictionary,source:int,event:String)->bool:
 	return rule.source==source and rule.event==event and rule.delay==0 and rule.repeat==1 and rule.tests.is_empty() and rule.actions.size()==1
 
@@ -144,6 +177,7 @@ static func trial(spell, mode:Dictionary, lane:String, deadline:int)->Dictionary
 	for i in offsets.size(): world.add(i+1,origin+offsets[i],1.0 if lane=="lethal" and i==0 else 900.0)
 	var runtime:=Runtime.new(spell,world)
 	var ticks:int=spell.data.cooldown+14 if lane=="near" else 27 if lane in ["no_edge","no_target"] else 82
+	if mode.get("bridge",false):ticks=17 if lane in ["no_edge","no_target"] else 68
 	if lane=="lethal":ticks=mini(spell.data.cooldown,spell.data.effective.bodies[0].life)
 	if mode.get("extended",false) and lane not in ["no_edge","no_target"]:
 		if mode.get("periodic",false) or mode.path=="rebound":ticks=mini(ticks,spell.data.cooldown) if mode.trigger=="auto" else ticks
@@ -157,19 +191,29 @@ static func trial(spell, mode:Dictionary, lane:String, deadline:int)->Dictionary
 	var frame_points:Array=[]
 	var eligible:Dictionary={}
 	var panic_motion:Dictionary={}
+	var injury:Array=[]
+	var motion:Dictionary={}
+	var stun_state:Dictionary={}
+	var miss_frame:int=10 if mode.trigger=="hurt" else 14 if mode.trigger=="stop_walking" else 6 if mode.trigger=="start_walking" else 3
 	var failed:=false
 	for frame in ticks:
 		if frame%8==0 and Time.get_ticks_msec()>deadline:
 			failed=true
 			break
-		if lane=="miss" and frame==(14 if mode.trigger=="stop_walking" else 6 if mode.trigger=="start_walking" else 3):
+		if lane=="miss" and frame==miss_frame:
 			for f in world.foes.values():
 				f.pos+=Vector2(0,850)
 				f.previous=f.pos
+		if mode.trigger=="hurt" and frame==8 and lane!="no_edge":
+			var before_hp:float=world.hp
+			world.hp=maxf(0.0,world.hp-runtime.absorb(5.0))
+			if world.hp>0.0 and world.hp<before_hp:
+				runtime.hurt()
+				injury.append([frame,before_hp-world.hp])
 		runtime.before_movement()
 		world.before=world.caster
 		var phase:int=frame%spell.data.cooldown
-		if mode.trigger!="auto" and lane!="no_edge" and ((phase>=4 and phase<12) or (phase>=22 and phase<25)):
+		if mode.trigger!="auto" and (lane!="no_edge" or mode.trigger=="hurt") and ((phase>=4 and phase<12) or (phase>=22 and phase<25)):
 			world.move_owner(world.caster+Vector2(0,2))
 		if mode.get("return_path",false):
 			var first_edge:int=0 if mode.trigger=="auto" else 4 if mode.trigger=="start_walking" else 12
@@ -192,16 +236,33 @@ static func trial(spell, mode:Dictionary, lane:String, deadline:int)->Dictionary
 				if not panic_motion.has(id):panic_motion[id]=[]
 				var directions:Array=panic_motion[id]
 				if not moved.is_zero_approx() and (directions.is_empty() or directions.back().dir.dot(moved.normalized())<0.3):
-					directions.append({"tick":frame,"dir":moved.normalized()})
+					var sample:Dictionary={"tick":frame,"dir":moved.normalized()}
+					if mode.get("bridge",false):
+						sample.merge({"from":prior,"to":foe.pos,"body":runtime.holds.get(id,{}).get("id",-1)})
+					directions.append(sample)
 		runtime.resolve_practice([])
 		if runtime.stopped or runtime.fault!="" or world.dense:
 			failed=true
 			break
+		if mode.get("bridge",false):
+			if mode.get("helper",false):
+				for actor in runtime.bodies.values():
+					if actor.type==1 and not actor.gone:
+						if not motion.has(actor.id):motion[actor.id]=[]
+						motion[actor.id].append({"tick":runtime.tick,"point":actor.pos})
+			if "stun" in mode.effects:
+				for id in world.foes:
+					if world.foes[id].stagger and runtime.holds.get(id,{}).get("kind","")=="stun":
+						stun_state[id]=runtime.holds[id].duplicate(true)
 		for event in runtime.events:
-			if event.kind not in EVENTS: continue
+			if event.kind not in EVENTS and not (mode.get("bridge",false) and event.kind=="stun"): continue
 			if not mode.get("extended",false) and event.kind in ["push","pull","payment","turn","panic"]: continue
 			var row:Dictionary=event.duplicate(true)
 			if event.kind=="return": row.hero=world.caster
+			if mode.get("bridge",false) and event.kind=="spawn":
+				var born:Dictionary=runtime.bodies.get(event.id,{})
+				row.cast_token=born.get("root",-1)
+				row.body_origin=born.get("origin",Vector2.INF)
 			facts.append(row)
 		if mode.landed:
 			for field in runtime.bodies.values():
@@ -213,7 +274,7 @@ static func trial(spell, mode:Dictionary, lane:String, deadline:int)->Dictionary
 					if world.targetable(id) and world.foes[id].pos.distance_to(field.pos)<field.def.shape.radius: nearby.append(id)
 				eligible[field.id]=nearby
 	runtime.stop()
-	return {} if failed else {"events":facts,"edges":movement_edges,"offsets":offsets,"frames":frame_points,"eligible":eligible,"ticks":ticks,"origin":origin,"panic_motion":panic_motion}
+	return {} if failed else {"events":facts,"edges":movement_edges,"offsets":offsets,"frames":frame_points,"eligible":eligible,"ticks":ticks,"origin":origin,"panic_motion":panic_motion,"injury":injury,"motion":motion,"stun_state":stun_state}
 
 static func _events(trial:Dictionary, kind:String, body:int=-1)->Array:
 	return trial.events.filter(func(e):return e.kind==kind and (body<0 or e.get("id")==body))
@@ -242,17 +303,25 @@ static func _survival_contrast(survivor:Dictionary, lethal:Dictionary)->Dictiona
 static func project(trial:Dictionary, mode:Dictionary, lane:String, cooldown:int)->Dictionary:
 	var casts:=_events(trial,"cast").map(func(e):return e.tick)
 	var edges:Array=trial.edges.filter(func(e):return e[1]==mode.trigger).map(func(e):return e[0])
-	var expected:int=0 if mode.trigger=="auto" else 4 if mode.trigger=="start_walking" else 12
+	var expected:int=0 if mode.trigger=="auto" else 4 if mode.trigger=="start_walking" else 8 if mode.trigger=="hurt" else 12
 	var row:={"fixture":lane,"trigger":mode.trigger,"tested_ticks":trial.ticks,"walk_edges":edges,"cast_ticks":casts}
+	if mode.trigger=="hurt":
+		if lane=="no_edge" and not trial.injury.is_empty():return {}
+		if lane!="no_edge" and (trial.injury.size()!=1 or trial.injury[0][0]!=expected or trial.injury[0][1]<=0):return {}
+		row.injury=trial.injury
 	if lane in ["no_target","no_edge"]:
 		if not trial.events.is_empty(): return {}
-		if lane=="no_target" and mode.trigger!="auto" and edges.is_empty(): return {}
-		if lane=="no_edge" and not trial.edges.is_empty(): return {}
+		if mode.get("bridge",false) and ((lane=="no_target")!=trial.offsets.is_empty()):return {}
+		if lane=="no_target" and mode.trigger in ["start_walking","stop_walking"] and edges.is_empty(): return {}
+		if lane=="no_edge" and mode.trigger!="hurt" and not trial.edges.is_empty(): return {}
 		return row.merged({"foes":trial.offsets.size(),"contacts":[]})
 	if lane=="outside" and casts.is_empty() and mode.get("periodic",false) and mode.path=="seek":
 		return row.merged({"contacts":[],"foes":trial.offsets.size()}) if trial.events.is_empty() else {}
 	if casts.is_empty() or casts[0]!=expected: return {}
-	if lane=="near":
+	if mode.get("bridge",false):
+		if casts!=[expected]:return {}
+		if mode.trigger in ["start_walking","stop_walking"] and expected not in edges:return {}
+	if lane=="near" and not mode.get("bridge",false):
 		if mode.get("periodic",false) and mode.trigger=="auto" or mode.path=="rebound" and mode.get("extended",false):
 			if casts!=[expected]:return {}
 		else:
@@ -261,6 +330,16 @@ static func project(trial:Dictionary, mode:Dictionary, lane:String, cooldown:int
 	var roots:=_events(trial,"spawn").filter(func(e):return e.parent==0 and e.tick==expected)
 	if roots.size()!=(2 if mode.get("twin",false) else 1): return {}
 	var body:int=roots[0].id
+	if mode.get("bridge",false):
+		var launch:Dictionary=_events(trial,"cast")[0]
+		var root:Dictionary=roots[0]
+		if _events(trial,"spawn").size()!=1 or root.type!=1 or root.gen!=0 or root.ordinal!=1 or root.credit!="spell":return {}
+		if body<=0 or launch.cast<=0 or root.get("cast_token",-1)!=launch.cast or body==launch.cast:return {}
+		if not root.get("body_origin",Vector2.INF).is_equal_approx(launch.origin):return {}
+		# A sweep spawns at its blade tip. The native anchor still
+		# belongs to the cast, and the tip starts exactly one reach out.
+		var radius:float=mode.blade_reach if mode.path=="swing" else 0.0
+		if absf(root.pos.distance_to(launch.origin)-radius)>0.02:return {}
 	var hero:Vector2=_events(trial,"cast")[0].origin if mode.get("blade",false) else roots[0].pos
 	var near:int=0
 	var closest:=INF
@@ -270,7 +349,7 @@ static func project(trial:Dictionary, mode:Dictionary, lane:String, cooldown:int
 			near=i+1
 			closest=distance
 	if near<=0: return {}
-	if not mode.landed and roots[0].dir.dot(hero.direction_to(trial.origin+trial.offsets[near-1]))<0.98: return {}
+	if not mode.landed and not mode.get("lob",false) and roots[0].dir.dot(hero.direction_to(trial.origin+trial.offsets[near-1]))<0.98: return {}
 	row.selected_at_cast=near
 	if mode.get("twin",false):return _closing_pair(trial,mode,lane,roots,near,hero,row)
 	if mode.landed:
@@ -283,6 +362,28 @@ static func project(trial:Dictionary, mode:Dictionary, lane:String, cooldown:int
 		if frames.size()<12 or frames.any(func(e):return e.pos.distance_to(land[0].pos)>0.02): return {}
 		row.merge({"land_tick":land[0].tick,"field_birth":field[0].tick,"field_still_ticks":frames.size(),"eligible":trial.eligible.get(body,[])})
 	var hits:=_events(trial,"hit",body)
+	if mode.get("bridge",false):
+		if _events(trial,"hit").size()!=hits.size():return {}
+		if hits.any(func(e):return e.tick<roots[0].tick or e.tick>=trial.ticks or e.payload!=1 or e.packet<=0 or e.element!="neutral"):return {}
+	if mode.get("lob",false):
+		var destination:=_events(trial,"destination",body)
+		var land:=_events(trial,"land",body)
+		if destination.size()!=1 or land.size()!=1 or destination[0].target!=near or land[0].target!=near:return {}
+		if land[0].tick<=expected or land[0].tick-expected!=destination[0].duration:return {}
+		if hits.any(func(e):return e.tick<land[0].tick):return {}
+		row.land_tick=land[0].tick
+	if mode.get("helper",false) and lane not in ["miss","outside"] and not hits.is_empty():
+		var samples:Array=trial.motion.get(body,[])
+		var goal:Vector2=trial.origin+trial.offsets[near-1]
+		var prior_tick:int=roots[0].tick-1
+		var approached:=false
+		for sample in samples:
+			if sample.tick<=prior_tick or sample.tick>=trial.ticks:return {}
+			prior_tick=sample.tick
+			if sample.tick<hits[0].tick and sample.point.distance_to(goal)<roots[0].pos.distance_to(goal)-4.0:
+				approached=true
+		if not approached:return {}
+		row.helper_moved_before_contact=true
 	if lane in ["miss","outside"]:
 		if not hits.is_empty() or mode.effects.any(func(k):return not _events(trial,"payment" if k in ["damage","burn"] else k).is_empty()): return {}
 		if not _return_evidence(trial,mode,lane,body,expected,-1,row):return {}
@@ -328,11 +429,15 @@ static func _effect(trial:Dictionary, mode:Dictionary, body:int, hit:Dictionary)
 			"damage":
 				var payment:Dictionary=marks[0]
 				if payment.amount<=0 or payment.secondary or payment.periodic or payment.payload!=1:return {}
+				if mode.get("bridge",false) and (payment.packet!=hit.packet or not is_equal_approx(payment.amount,hit.amount)):return {}
 				result.damage_paid=payment.amount
 			"push", "pull":
 				var force:Dictionary=marks[0]
 				var basis:String=mode.push_direction if kind=="push" else ""
 				if force.amount<=0 or force.payload!=1:return {}
+				if mode.get("bridge",false):
+					if not is_equal_approx(force.amount,force.pos.distance_to(force.origin)):return {}
+					if not force.origin.is_equal_approx(hit.recipient_at):return {}
 				if basis=="along_aim":
 					if force.get("basis","")!=basis or (force.pos-force.origin).dot(force.axis)<=0.02:return {}
 				else:
@@ -344,11 +449,26 @@ static func _effect(trial:Dictionary, mode:Dictionary, body:int, hit:Dictionary)
 				var moved:=_events(trial,"fled",body).filter(func(e):return e.target==hit.target and not e.object and e.pos.distance_to(e.at)>e.origin.distance_to(e.at))
 				if moved.is_empty():return {}
 				var event:Dictionary=moved[0]
+				if mode.get("bridge",false) and (event.tick<=hit.tick or event.tick>=marks[0].end):return {}
 				result.fled_px=roundi((event.pos.distance_to(event.at)-event.origin.distance_to(event.at))*100)/100.0
 			"panic":
 				var sample:Array=trial.panic_motion.get(hit.target,[]).filter(func(e):return e.tick>hit.tick and e.tick<marks[0].end)
 				if sample.size()<2 or not _events(trial,"fear",body).is_empty():return {}
+				if mode.get("bridge",false):
+					var prior_tick:int=hit.tick
+					var prior_dir:=Vector2.ZERO
+					for step in sample:
+						var travel:Vector2=step.to-step.from
+						if step.body!=body or step.tick<=prior_tick or travel.is_zero_approx() or not travel.normalized().is_equal_approx(step.dir):return {}
+						if prior_dir.dot(step.dir)>=0.3:return {}
+						prior_tick=step.tick
+						prior_dir=step.dir
 				result.panic_direction_change_ticks=[sample[0].tick,sample[1].tick]
+			"stun":
+				var hold:Dictionary=trial.stun_state.get(hit.target,{})
+				if hold.get("id",-1)!=body or hold.get("start",-1)!=hit.tick or hold.get("kind","")!="stun":return {}
+				if marks[0].end<=hit.tick+1:return {}
+				result.stun_ticks=marks[0].end-hit.tick-1
 			"slow":
 				if marks[0].amount<=0 or marks[0].duration<=0:return {}
 				result.slow_percent=marks[0].amount

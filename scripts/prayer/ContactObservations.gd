@@ -3,6 +3,7 @@ extends RefCounted
 ## nearest-placed disks that apply a push away from the caster on contact.
 ## Uses shipped pure Battlefield/SpellRuntime exactly as balance and practice.
 ## Never reads player words, model IO, provenance IDs, provider or replay tools.
+const OwnerZone := preload("res://scripts/prayer/OwnerZoneObservations.gd")
 const CrowdControl := preload("res://scripts/prayer/ContactControlObservations.gd")
 const Elemental := preload("res://scripts/prayer/ElementalObservations.gd")
 const FollowingAura := preload("res://scripts/prayer/FollowingAuraObservations.gd")
@@ -39,6 +40,8 @@ func observe(scope:Dictionary,spell,feedback:Dictionary)->Dictionary:
 		var aura := FollowingAura.observe(spell,scope,deadline)
 		if not aura.is_empty():
 			return _publish(scope,spell,aura.public,aura.cases,started,deadline)
+	var utility := OwnerZone.observe(spell,scope,deadline)
+	if not utility.is_empty():return _publish(scope,spell,utility.public,utility.cases,started,deadline)
 	if scope.get("assignment",[])!=[1] or not eligible(spell.data.effective):
 		var elemental := Elemental.observe(spell,scope,deadline)
 		if not elemental.is_empty(): return _publish(scope,spell,elemental.public,elemental.cases,started,deadline)
