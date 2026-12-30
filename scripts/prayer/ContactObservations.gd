@@ -4,6 +4,7 @@ extends RefCounted
 ## Uses shipped pure Battlefield/SpellRuntime exactly as balance and practice.
 ## Never reads player words, model IO, provenance IDs, provider or replay tools.
 const OwnerZone := preload("res://scripts/prayer/OwnerZoneObservations.gd")
+const DelayedRecipient := preload("res://scripts/prayer/DelayedRecipientObservations.gd")
 const Stationary := preload("res://scripts/prayer/StationaryContactObservations.gd")
 const CrowdControl := preload("res://scripts/prayer/ContactControlObservations.gd")
 const Elemental := preload("res://scripts/prayer/ElementalObservations.gd")
@@ -49,8 +50,10 @@ func observe(scope:Dictionary,spell,feedback:Dictionary)->Dictionary:
 		var stationary := Stationary.observe(spell,scope,deadline)
 		if not stationary.is_empty():return _publish(scope,spell,stationary.public,stationary.cases,started,deadline)
 		var control := CrowdControl.observe(spell,scope,deadline)
-		if control.is_empty(): return {}
-		return _publish(scope,spell,control.public,control.cases,started,deadline)
+		if not control.is_empty(): return _publish(scope,spell,control.public,control.cases,started,deadline)
+		var delayed := DelayedRecipient.observe(spell,scope,deadline)
+		if delayed.is_empty(): return {}
+		return _publish(scope,spell,delayed.public,delayed.cases,started,deadline)
 	var cases:Array=[]
 	var private_cases:Array=[]
 	for name in ["no_target","nearest","nearest_swapped","vacated","crowd"]:
