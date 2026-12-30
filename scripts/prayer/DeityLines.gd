@@ -721,10 +721,12 @@ static func caution(report: Dictionary, detailed := false) -> String:
 		parts.append(say("Unconfirmed in trials — ","Не подтверждено в испытаниях — ")+", ".join(unconfirmed)+tail+".")
 	return " ".join(parts)
 
-static func omission(s: Dictionary) -> String:
+static func omission(s: Dictionary, display_omissions: Variant = null) -> String:
 	if s.style.fit=="direct": return ""
+	var omissions: Array = s.style.omissions if display_omissions==null else display_omissions
+	if omissions.is_empty(): return ""
 	var labels := PackedStringArray()
-	for k in s.style.omissions: labels.append(term(k))
+	for k in omissions: labels.append(term(k))
 	return say("Partial offer. Missing or changed — ","Частичное предложение. Пропущено или изменено — ")+", ".join(labels)
 
 static func when(s: Dictionary) -> String:

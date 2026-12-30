@@ -787,7 +787,8 @@ func _card(s: Dictionary, proposal: bool) -> void:
 		if delivery!="":Ui.label(column,delivery,15,Ui.GOLD,true)
 	var summary := Lines.compact_effects(s) if _normal_campaign() else Lines.brief(s)
 	if summary!="": Ui.label(column,summary,16 if _campaign() else 17,_ink(),true)
-	var omitted := Lines.omission(s)
+	var offer_report := session.current_offer() if proposal else {}
+	var omitted := Lines.omission(s,offer_report.get("display_omissions"))
 	if omitted!="" and not _normal_campaign(): Ui.label(column,omitted,17,Ui.WARN,true)
 	if proposal and not _normal_campaign():
 		var warning := Lines.caution(session.current_offer().report)
@@ -868,7 +869,8 @@ func _commit_offer(_id:String,confirmed:bool) -> void:
 func _details(s: Dictionary, proposal: bool) -> void:
 	_preview(s)
 	if _normal_campaign():
-		var omitted:=Lines.omission(s)
+		var offer_report := session.current_offer() if proposal else {}
+		var omitted:=Lines.omission(s,offer_report.get("display_omissions"))
 		if not omitted.is_empty():Ui.label(audience,omitted,15,Ui.MUTED,true)
 	for pair in [["happens",Lines.summary(s)],["when",Lines.when(s)],["limits",Lines.limits(s)]]:
 		_pair(Ui.sentence(pair[0]),pair[1])

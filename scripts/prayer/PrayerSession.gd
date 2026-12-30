@@ -1389,6 +1389,7 @@ func _balanced(proof: Dictionary) -> void:
 	checked.unmatched = Design.Intent.missing(edit.spell.data.effective,_requirements,proof)
 	var unverified: Array = checked.not_confirmed.filter(func(m):return m[1] in _requirements.get("essentials",[]))
 	var caveats: Array = checked.missing + unverified.map(func(m):return m[1])
+	var comparison_uncertainties: Array[int] = []
 	if not checked.coverage.unseen.is_empty(): caveats.append("effect")
 	if not _reading.is_empty():
 		var link: Dictionary = _plan.get("relation",{})
@@ -1417,6 +1418,8 @@ func _balanced(proof: Dictionary) -> void:
 			checked.tradeoffs.append({"acted":clause.has("observations"),"subject":clause.subject,"action":clause.action,"when":clause.when,
 				"reference":clause.reference,"extent":clause.extent,"state":item.state,"judgment":judgment,
 				"via":clause.get("via","any"),"missing":item.missing})
+			if _comparison_is_uncertain(item,judgment):
+				comparison_uncertainties.append(caveats.size())
 			caveats.append(Measure.category(clause))
 	if not _plan.get("not_shown",[]).is_empty():
 		checked.not_shown = _plan.not_shown.duplicate(true)
@@ -1455,6 +1458,8 @@ func _balanced(proof: Dictionary) -> void:
 	if _automatic_campaign():
 		for item in _campaign_omissions+call.get("campaign_normalized",[]):
 			if item not in caveats: caveats.append(item)
+	var display_omissions := _display_omissions(edit.draft.style.omissions,caveats,
+		comparison_uncertainties,_automatic_campaign())
 	if not caveats.is_empty():
 		var style: Dictionary = edit.draft.style.duplicate(true)
 		style.fit = "approximate"
@@ -1477,7 +1482,9 @@ func _balanced(proof: Dictionary) -> void:
 	_resume = {}
 	provider.accepted_offer(_evidence,call)
 	decision_complete.emit(call.name,"OK")
-	offers.append(offer)
+	# Keep presentation separate from the signed offer and the retained tool report.
+	offers.append(C.freeze(offer.merged({"display_omissions":display_omissions,
+		"comparison_uncertain":not comparison_uncertainties.is_empty()})))
 	_remember_binding()
 	_offer_origins.append(initial)
 	var saved := _plan.duplicate(true)
@@ -1503,6 +1510,23 @@ func _balanced(proof: Dictionary) -> void:
 	_clear_turn()
 	changed.emit()
 	focus_requested.emit("offer")
+
+static func _comparison_is_uncertain(item: Dictionary, judgment: String) -> bool:
+	if judgment!="not_testable": return false
+	if item.state=="seen": return item.missing.is_empty()
+	if item.state!="unseen": return false
+	# A contrary direction is an observed mismatch, not just an absent witness.
+	return "reversed_direction" not in item.missing and "direction_reversed" not in item.missing
+
+static func _display_omissions(declared: Array, caveats: Array, uncertainty_indices: Array[int],
+		automatic: bool) -> Array:
+	var result := declared.duplicate()
+	for i in caveats.size():
+		if i in uncertainty_indices: continue
+		var key: String = caveats[i]
+		var label: String = key if automatic and key in ["timing","target"] else Evidence.category(key)
+		if label not in result: result.append(label)
+	return result
 
 func _process(_delta: float) -> void:
 	# Market purchases may spend the same wallet while a wish is active.
