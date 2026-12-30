@@ -1,0 +1,212 @@
+extends RefCounted
+## Same-proposal contact controls. A move-script supplies ordinary footsteps;
+## hit, status, allegiance, release and payment come from the native runtime.
+const Arena := preload("res://scripts/spells/Battlefield.gd")
+const Runtime := preload("res://scripts/spells/SpellRuntime.gd")
+const EVENTS := ["cast","spawn","destination","land","hit","fear","slow","charm","ally_hit","release","rebound","return","fled"]
+
+static func observe(spell, scope:Dictionary, deadline:int)->Dictionary:
+	var mode := profile(spell.data.effective,scope.assignment)
+	if mode.is_empty(): return {}
+	var lanes := ["near","swap","no_target","miss"]
+	if mode.trigger!="auto": lanes.append("no_edge")
+	if mode.landed: lanes.append("crowd")
+	var cases:Array=[]
+	var trials:Array=[]
+	for lane in lanes:
+		var capture := trial(spell,mode,lane,deadline)
+		if capture.is_empty(): return {}
+		var row := project(capture,mode,lane,spell.data.cooldown)
+		if row.is_empty(): return {}
+		cases.append(capture)
+		trials.append(row)
+	if trials[0].selected_at_cast==trials[1].selected_at_cast: return {}
+	return {"public":{"version":1,"proposal":scope.proposal,"assignment":scope.assignment.duplicate(),"trials":trials},"cases":cases}
+
+static func profile(graph:Dictionary, assignment:Array)->Dictionary:
+	var cast:Dictionary=graph.cast
+	if not cast.requires_target or cast.trigger not in ["auto","start_walking","stop_walking"] or cast.cooldown<85 or cast.cooldown>230: return {}
+	if graph.payloads.size()!=1 or not graph.channels.is_empty(): return {}
+	var payload:Dictionary=graph.payloads[0]
+	if payload.recipient!="enemy" or payload.element!="frost" or payload.bank!=0 or payload.leech!=0 or payload.neighbors!=0 or payload.extra!=0: return {}
+	var effects:Array=payload.effects.map(func(e):return e.kind)
+	if effects not in [["slow","fear"],["fear"],["charm"]]: return {}
+	var landed:bool=assignment==[1,2] and graph.bodies.size()==2 and graph.rules.size()==3
+	if not landed and (assignment!=[1] or graph.bodies.size()!=1 or graph.rules.size()!=2):return {}
+	var body:Dictionary=graph.bodies[0]
+	var path:String=body.path.kind
+	if body.kind not in ["shot","actor"] or body.shape.kind!="disk" or body.life<32 or body.life>120: return {}
+	if not _create(graph.rules[0],0,"cast",1,"nearest"): return {}
+	if landed:
+		var field:Dictionary=graph.bodies[1]
+		if body.kind!="shot" or body.get("flight")!="lob" or field.kind!="zone" or field.path.kind!="fixed" or field.shape.kind!="disk" or field.shape.radius<48 or field.shape.radius>90: return {}
+		if not _create(graph.rules[1],1,"land",2,"radial"): return {}
+	elif body.has("flight") or path not in ["line","seek","return","rebound"]:
+		return {}
+	if (cast.trigger=="auto")!=(path=="rebound") or (path in ["return","rebound"] and effects!=["charm"]): return {}
+	var contact:Dictionary=graph.rules[-1]
+	var quota:=2 if path=="rebound" else 1
+	if not _rule(contact,2 if landed else 1,"contact") or contact.select.kind!="subject" or contact.policy!="once" or contact.quota!=quota or contact.each!=quota: return {}
+	if contact.actions[0].kind!="apply" or contact.actions[0].payload!=1: return {}
+	return {"trigger":cast.trigger,"path":path,"effects":effects,"landed":landed,"quota":quota}
+
+static func _rule(rule:Dictionary,source:int,event:String)->bool:
+	return rule.source==source and rule.event==event and rule.delay==0 and rule.repeat==1 and rule.tests.is_empty() and rule.actions.size()==1
+
+static func _create(rule:Dictionary,source:int,event:String,body:int,heading:String)->bool:
+	if not _rule(rule,source,event) or rule.quota!=1: return false
+	var action:Dictionary=rule.actions[0]
+	return action.kind=="create" and action.body==body and action.count==1 and action.frame=="world" and action.heading==heading and action.offset==0
+
+static func trial(spell, mode:Dictionary, lane:String, deadline:int)->Dictionary:
+	var world:=Arena.new()
+	world.run_seed=91136
+	var origin:=world.caster
+	world.aim=Vector2.LEFT
+	world.focus=origin+Vector2(-190,0)
+	var offsets:Array=[Vector2(76,0),Vector2(102,12),Vector2(122,-14)] if "charm" in mode.effects else [Vector2(100,0),Vector2(150,12)]
+	if mode.path=="rebound": offsets=[Vector2(75,0),Vector2(99,25),Vector2(118,-12),Vector2(125,28)]
+	if lane=="swap":
+		var first:Vector2=offsets[0]
+		offsets[0]=offsets[1]
+		offsets[1]=first
+	if lane=="no_target": offsets=[]
+	if lane=="crowd": offsets=[Vector2(100,0),Vector2(138,11),Vector2(151,-13)]
+	for i in offsets.size(): world.add(i+1,origin+offsets[i],900.0)
+	var runtime:=Runtime.new(spell,world)
+	var ticks:int=spell.data.cooldown+14 if lane=="near" else 27 if lane in ["no_edge","no_target"] else 82
+	var facts:Array=[]
+	var movement_edges:Array=[]
+	var previous_walk:=false
+	var frame_points:Array=[]
+	var eligible:Dictionary={}
+	var failed:=false
+	for frame in ticks:
+		if frame%8==0 and Time.get_ticks_msec()>deadline:
+			failed=true
+			break
+		if lane=="miss" and frame==(14 if mode.trigger=="stop_walking" else 6 if mode.trigger=="start_walking" else 3):
+			for f in world.foes.values():
+				f.pos+=Vector2(0,850)
+				f.previous=f.pos
+		runtime.before_movement()
+		world.before=world.caster
+		var phase:int=frame%spell.data.cooldown
+		if mode.trigger!="auto" and lane!="no_edge" and ((phase>=4 and phase<12) or (phase>=22 and phase<25)):
+			world.move_owner(world.caster+Vector2(0,2))
+		var walked:=world.caster.distance_to(world.before)>0.01
+		if walked!=previous_walk: movement_edges.append([frame,"start_walking" if walked else "stop_walking"])
+		previous_walk=walked
+		runtime.move_player()
+		# Apply only the runtime's active orders using Practice's normal foe
+		# step length. Keep the other foes stationary as a negative control.
+		for foe in world.foes.values():
+			if foe.order not in ["fear","charm"] or foe.held or foe.stagger: continue
+			var step:Vector2=foe.direction*0.85*(1.0-foe.slow/100.0)
+			var pad:=Vector2.ONE*float(foe.radius)
+			foe.pos=(foe.pos+step).clamp(Arena.ARENA.position+pad,Arena.ARENA.end-pad).snapped(Vector2.ONE/256)
+		runtime.resolve_practice([])
+		if runtime.stopped or runtime.fault!="" or world.dense:
+			failed=true
+			break
+		for event in runtime.events:
+			if event.kind not in EVENTS: continue
+			var row:Dictionary=event.duplicate(true)
+			if event.kind=="return": row.hero=world.caster
+			facts.append(row)
+		if mode.landed:
+			for field in runtime.bodies.values():
+				if field.type!=2: continue
+				frame_points.append({"id":field.id,"pos":field.pos})
+				if eligible.has(field.id): continue
+				var nearby:Array=[]
+				for id in world.foes:
+					if world.targetable(id) and world.foes[id].pos.distance_to(field.pos)<field.def.shape.radius: nearby.append(id)
+				eligible[field.id]=nearby
+	runtime.stop()
+	return {} if failed else {"events":facts,"edges":movement_edges,"offsets":offsets,"frames":frame_points,"eligible":eligible,"ticks":ticks,"origin":origin}
+
+static func _events(trial:Dictionary, kind:String, body:int=-1)->Array:
+	return trial.events.filter(func(e):return e.kind==kind and (body<0 or e.get("id")==body))
+
+static func project(trial:Dictionary, mode:Dictionary, lane:String, cooldown:int)->Dictionary:
+	var casts:=_events(trial,"cast").map(func(e):return e.tick)
+	var edges:Array=trial.edges.filter(func(e):return e[1]==mode.trigger).map(func(e):return e[0])
+	var expected:int=0 if mode.trigger=="auto" else 4 if mode.trigger=="start_walking" else 12
+	var row:={"fixture":lane,"trigger":mode.trigger,"tested_ticks":trial.ticks,"walk_edges":edges,"cast_ticks":casts}
+	if lane in ["no_target","no_edge"]:
+		if not trial.events.is_empty(): return {}
+		if lane=="no_target" and mode.trigger!="auto" and edges.is_empty(): return {}
+		if lane=="no_edge" and not trial.edges.is_empty(): return {}
+		return row.merged({"foes":trial.offsets.size(),"contacts":[]})
+	if casts.is_empty() or casts[0]!=expected: return {}
+	if lane=="near":
+		if casts!=[expected,expected+cooldown]: return {}
+		row.cooldown_ticks=casts[1]-casts[0]
+	var roots:=_events(trial,"spawn").filter(func(e):return e.parent==0 and e.tick==expected)
+	if roots.size()!=1: return {}
+	var body:int=roots[0].id
+	var hero:Vector2=roots[0].pos
+	var near:int=0
+	var closest:=INF
+	for i in trial.offsets.size():
+		var distance:float=(trial.origin+trial.offsets[i]).distance_to(hero)
+		if distance<closest:
+			near=i+1
+			closest=distance
+	if near<=0: return {}
+	if not mode.landed and roots[0].dir.dot(hero.direction_to(trial.origin+trial.offsets[near-1]))<0.98: return {}
+	row.selected_at_cast=near
+	if mode.landed:
+		var land:=_events(trial,"land",body)
+		if land.size()!=1 or land[0].target!=near or not _events(trial,"hit",body).is_empty(): return {}
+		var field:=_events(trial,"spawn").filter(func(e):return e.parent==body and e.type==2 and e.tick==land[0].tick)
+		if field.size()!=1 or field[0].pos.distance_to(land[0].pos)>0.02: return {}
+		body=field[0].id
+		var frames:Array=trial.frames.filter(func(e):return e.id==body)
+		if frames.size()<12 or frames.any(func(e):return e.pos.distance_to(land[0].pos)>0.02): return {}
+		row.merge({"land_tick":land[0].tick,"field_birth":field[0].tick,"field_still_ticks":frames.size(),"eligible":trial.eligible.get(body,[])})
+	var hits:=_events(trial,"hit",body)
+	if lane=="miss":
+		if not hits.is_empty() or mode.effects.any(func(k):return not _events(trial,k).is_empty()): return {}
+		return row.merged({"contacts":[]})
+	if hits.size()!=mode.quota or (not mode.landed and hits[0].target!=near): return {}
+	var contacts:Array=[]
+	for hit in hits:
+		var contact:=_effect(trial,mode,body,hit)
+		if contact.is_empty(): return {}
+		contacts.append(contact)
+	if mode.path=="rebound":
+		var rebound:=_events(trial,"rebound",body)
+		if rebound.is_empty() or hits[0].target==hits[1].target or rebound[0].target!=hits[1].target or rebound[0].tick!=hits[0].tick:return {}
+		row.rebound_target=hits[1].target
+	if mode.path=="return":
+		var arrivals:=_events(trial,"return",body)
+		if arrivals.size()!=1 or arrivals[0].tick<=hits[0].tick or arrivals[0].pos.distance_to(arrivals[0].hero)>0.02:return {}
+		row.return_to_hero_tick=arrivals[0].tick
+	if lane=="crowd" and (row.eligible.size()!=3 or contacts.size()!=1): return {}
+	return row.merged({"contacts":contacts})
+
+static func _effect(trial:Dictionary, mode:Dictionary, body:int, hit:Dictionary)->Dictionary:
+	var result:={"target":hit.target,"tick":hit.tick,"effects":mode.effects}
+	if hit.applied!=mode.effects: return {}
+	for kind in mode.effects:
+		var marks:=_events(trial,kind,body).filter(func(e):return e.target==hit.target and e.tick==hit.tick)
+		if marks.size()!=1:return {}
+		match kind:
+			"fear":
+				var moved:=_events(trial,"fled",body).filter(func(e):return e.target==hit.target and not e.object and e.pos.distance_to(e.at)>e.origin.distance_to(e.at))
+				if moved.is_empty():return {}
+				var event:Dictionary=moved[0]
+				result.fled_px=roundi((event.pos.distance_to(event.at)-event.origin.distance_to(event.at))*100)/100.0
+			"slow":
+				if marks[0].amount<=0 or marks[0].duration<=0:return {}
+				result.slow_percent=marks[0].amount
+				result.slow_ticks=marks[0].duration
+			"charm":
+				var pays:=_events(trial,"ally_hit",body).filter(func(e):return e.ally==hit.target and e.target!=hit.target and e.amount>0)
+				var released:=_events(trial,"release",body).filter(func(e):return e.target==hit.target and e.normal and e.tick>hit.tick)
+				if pays.is_empty() or released.size()!=1 or pays[0].tick<hit.tick or pays[0].tick>=released[0].tick:return {}
+				result.ally_hit=[pays[0].target,pays[0].tick,pays[0].amount]
+				result.released_tick=released[0].tick
+	return result
