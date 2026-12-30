@@ -4,6 +4,7 @@ const Runtime := preload("res://scripts/spells/SpellRuntime.gd")
 const Art := preload("res://scripts/spells/SpriteCompiler.gd")
 const Dynamics := preload("res://scripts/spells/SpellDynamics.gd")
 const Links := preload("res://scripts/spells/InstanceLinks.gd")
+const StatusArt := preload("res://scripts/spells/StatusCueArt.gd")
 const INK := Color("171b35")
 const FRIEND := Color("83f8e9")
 const WARM := Color("ffcf75")
@@ -175,7 +176,12 @@ func consume() -> void:
 			"alarm","surrounded":
 				_animate(h,"action",18)
 				_cue("warning",e,28,{"bearing":e.pos.direction_to(e.at),"count":e.count})
-			"pull","push": _cue(e.kind,e,10,{"from":e.origin})
+			"pull","push":
+				if e.get("amount",0)>0 and e.origin.distance_squared_to(e.pos)>0.01:
+					# One short direction mark per actual recipient/kind.
+					# Rapid attacks may refresh, never flood repeated arrows.
+					cues=cues.filter(func(c):return c.kind!=e.kind or c.get("force_target",0)!=e.target)
+					_cue(e.kind,e,16,{"from":e.origin,"force_target":e.target})
 			"absorb","blocked":
 				if audible and (e.kind=="blocked" or e.get("amount",0)>0):_campaign_sound("impact_guard",10)
 				if e.has("helper"):
@@ -739,11 +745,7 @@ func _draw_cue(cue: Dictionary) -> void:
 					draw_line(edge,tip,Color(INK,life),4)
 					draw_line(edge,tip,Color(WARM,life),2)
 		"pull","push":
-			var dir: Vector2 = cue.from.direction_to(at)
-			var tip := at+dir*20
-			draw_line(at+dir*5,tip,Color(WARM,life),2)
-			for signum in [1,-1]:
-				draw_line(tip-dir*6+dir.orthogonal()*4*signum,tip,Color(WARM,life),2)
+			StatusArt.paint(self,StatusArt.force(cue.kind,cue.from,at,life,reduced))
 
 func _pips(point: Vector2, count: int, color: Color) -> void:
 	for i in mini(count,5):
@@ -763,6 +765,26 @@ func transformed_frame(state: Dictionary) -> Texture2D:
 	var frame := 0 if reduced else floori(elapsed*4.0/game.spell.art[idx].period)%4
 	return sheets[idx].idle[frame].texture
 
+# Shared and inspectable draw inputs: one mark per actual fulfilled state
+# and recipient; reduced motion uses the same recognizable silhouette.
+func status_mark_rows() -> Array:
+	var result:Array=[]
+	if game==null or game.stopped:return result
+	var slow_seen:Dictionary={}
+	for state in game.statuses.values():
+		if state.kind!="slow" or state.target in slow_seen or not game.world.targetable(state.target):continue
+		slow_seen[state.target]=true
+		var foe:Dictionary=game.world.foes[state.target]
+		result.append({"kind":"slow","target":state.target,"at":foe.pos,"radius":foe.radius,
+			"geometry":StatusArt.persistent("slow",foe.pos,foe.radius,Vector2.ZERO,game.tick,reduced)})
+	for state in game.holds.values():
+		if state.kind not in ["charm","fear","panic"] or not game.world.foes.has(state.target):continue
+		var foe:Dictionary=game.world.foes[state.target]
+		if foe.get("order","")!=state.kind or foe.get("held",false) or foe.hp<=0:continue
+		result.append({"kind":state.kind,"target":state.target,"at":foe.pos,"radius":foe.radius,"bearing":foe.direction,
+			"geometry":StatusArt.persistent(state.kind,foe.pos,foe.radius,foe.direction,game.tick,reduced)})
+	return result
+
 func _state() -> void:
 	var rows := {}
 	for state in game.statuses.values():
@@ -781,7 +803,6 @@ func _state() -> void:
 						draw_line(drop-Vector2(0,5),drop,Color("58e0ff"),2)
 						draw_circle(drop,2.3,Color("58e0ff"))
 					continue
-				for i in 2: draw_line(at+Vector2(-9,17+i*4),at+Vector2(9,17+i*4),FRIEND,2)
 	for state in game.holds.values():
 		if state.kind in ["veil","lure"] and game.world.foes.has(state.target):
 			draw_arc(state.last,10,0,TAU,18,Color(FRIEND,0.55),1.5)
@@ -793,17 +814,11 @@ func _state() -> void:
 				draw_texture_rect(transformed_frame(state),Rect2(point-Vector2.ONE*16,Vector2.ONE*32),false)
 			var radius := 12 if state.kind=="shrink" else 21
 			draw_arc(point,radius,-PI/2,-PI/2+TAU*time,24,WARM,1.5)
-		if state.kind in ["fear","panic","charm"] and game.world.foes.has(state.target):
-			var pos: Vector2 = game.world.foes[state.target].pos
-			if state.kind=="charm":
-				draw_arc(pos,22,0,TAU,25,FRIEND,2)
-				_label(pos+Vector2(-5,-22),"+",FRIEND)
-			else:
-				_label(pos+Vector2(-5,-22),"!" if state.kind=="fear" else "?!",WARM)
 		if state.kind == "stun" and game.exists(-state.target):
 			var pt := game.pos(-state.target)
 			draw_rect(Rect2(pt-Vector2.ONE*17,Vector2.ONE*34),FRIEND,false,2)
 			_label(pt+Vector2(-4,-22),str(state.end-game.tick),FRIEND)
+	for mark in status_mark_rows():StatusArt.paint(self,mark.geometry)
 	for id in game.immunity:
 		if game.exists(-id): draw_arc(game.pos(-id),19,0,PI,12,WARM,2)
 
