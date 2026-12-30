@@ -3,6 +3,7 @@ extends RefCounted
 ## nearest-placed disks that apply a push away from the caster on contact.
 ## Uses shipped pure Battlefield/SpellRuntime exactly as balance and practice.
 ## Never reads player words, model IO, provenance IDs, provider or replay tools.
+const Elemental := preload("res://scripts/prayer/ElementalObservations.gd")
 const FollowingAura := preload("res://scripts/prayer/FollowingAuraObservations.gd")
 const Arena:=preload("res://scripts/spells/Battlefield.gd")
 const Runtime:=preload("res://scripts/spells/SpellRuntime.gd")
@@ -35,9 +36,12 @@ func observe(scope:Dictionary,spell,feedback:Dictionary)->Dictionary:
 	var deadline:=Time.get_ticks_msec()+MAX_MS
 	if scope.get("assignment",[])==[1,2]:
 		var aura := FollowingAura.observe(spell,scope,deadline)
-		if aura.is_empty(): return {}
-		return _publish(scope,spell,aura.public,aura.cases,started,deadline)
-	if scope.get("assignment",[])!=[1] or not eligible(spell.data.effective): return {}
+		if not aura.is_empty():
+			return _publish(scope,spell,aura.public,aura.cases,started,deadline)
+	if scope.get("assignment",[])!=[1] or not eligible(spell.data.effective):
+		var elemental := Elemental.observe(spell,scope,deadline)
+		if elemental.is_empty(): return {}
+		return _publish(scope,spell,elemental.public,elemental.cases,started,deadline)
 	var cases:Array=[]
 	var private_cases:Array=[]
 	for name in ["no_target","nearest","nearest_swapped","vacated","crowd"]:
