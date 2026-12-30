@@ -188,7 +188,15 @@ func consume() -> void:
 					_animate(h,"action",14)
 					_cue("beam",e,10,{"from":e.actor_at})
 				if not accents.has(h) or e.kind!=accents[h].when: _cue("rim",e,12)
-			"exchange","dash","recoil","glide","steer","evade","backtrack","retrieve": _cue("beam",e,10,{"from":e.from})
+			"dash":
+				if e.from.distance_squared_to(e.pos)>0.01:
+					var start_at:Vector2=e.from
+					for last in cues:
+						if last.kind=="dash_motion" and last.get("source",0)==h and last.get("tick",-1)==game.tick-1 and last.pos.distance_to(e.from)<0.02:
+							start_at=last.from
+					cues=cues.filter(func(c):return c.kind!="dash_motion")
+					_cue("dash_motion",e,6,{"from":start_at,"source":h,"tick":game.tick})
+			"exchange","recoil","glide","steer","evade","backtrack","retrieve": _cue("beam",e,10,{"from":e.from})
 			"grapple": _cue("beam",e,8,{"from":e.at})
 			"wound": _animate(h,"impact",10)
 			"destroyed":
@@ -672,6 +680,8 @@ func _draw_cue(cue: Dictionary) -> void:
 			var bolt := PackedVector2Array([at+Vector2(8,-34),at+Vector2(-7,-12),at+Vector2(6,-14),at+Vector2(-6,9)])
 			draw_polyline(bolt,Color("735fe9",life),7)
 			draw_polyline(bolt,Color("fff0ac",life),3)
+		"dash_motion":
+			StatusArt.paint(self,StatusArt.sprint(cue.from,at,life,reduced))
 		"beam":
 			draw_line(cue.from,at,Color(FRIEND,0.65*life),2)
 			draw_circle(at,5,Color(WARM,life))
@@ -778,9 +788,12 @@ func status_mark_rows() -> Array:
 		result.append({"kind":"slow","target":state.target,"at":foe.pos,"radius":foe.radius,
 			"geometry":StatusArt.persistent("slow",foe.pos,foe.radius,Vector2.ZERO,game.tick,reduced)})
 	for state in game.holds.values():
-		if state.kind not in ["charm","fear","panic"] or not game.world.foes.has(state.target):continue
+		if state.kind not in ["charm","fear","panic","stun"] or not game.world.foes.has(state.target):continue
 		var foe:Dictionary=game.world.foes[state.target]
-		if foe.get("order","")!=state.kind or foe.get("held",false) or foe.hp<=0:continue
+		if foe.get("held",false) or foe.hp<=0:continue
+		if state.kind=="stun":
+			if not foe.get("stagger",false):continue
+		elif foe.get("order","")!=state.kind:continue
 		result.append({"kind":state.kind,"target":state.target,"at":foe.pos,"radius":foe.radius,"bearing":foe.direction,
 			"geometry":StatusArt.persistent(state.kind,foe.pos,foe.radius,foe.direction,game.tick,reduced)})
 	return result
@@ -814,10 +827,6 @@ func _state() -> void:
 				draw_texture_rect(transformed_frame(state),Rect2(point-Vector2.ONE*16,Vector2.ONE*32),false)
 			var radius := 12 if state.kind=="shrink" else 21
 			draw_arc(point,radius,-PI/2,-PI/2+TAU*time,24,WARM,1.5)
-		if state.kind == "stun" and game.exists(-state.target):
-			var pt := game.pos(-state.target)
-			draw_rect(Rect2(pt-Vector2.ONE*17,Vector2.ONE*34),FRIEND,false,2)
-			_label(pt+Vector2(-4,-22),str(state.end-game.tick),FRIEND)
 	for mark in status_mark_rows():StatusArt.paint(self,mark.geometry)
 	for id in game.immunity:
 		if game.exists(-id): draw_arc(game.pos(-id),19,0,PI,12,WARM,2)
