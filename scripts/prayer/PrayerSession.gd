@@ -122,7 +122,13 @@ func provider_access_allowed() -> bool:
 	if provider.capabilities().get("test_double",false):return GameManager.explicit_fidelity_test()
 	return not book.authored_enabled
 
+# A null service keeps the legacy wire unchanged.
+var _observation_service: RefCounted
+
 func configure(next: Adapter) -> void:
+	_observation_service = null
+	if ProjectSettings.get_setting("prayer/observed_trials_enabled",false)==true:
+		_observation_service=load("res://scripts/prayer/ContactObservations.gd").new()
 	if provider != null:
 		if phase in WAIT: cancel()
 		provider.completed.disconnect(_complete)
@@ -712,9 +718,18 @@ func _history() -> Array:
 			if (copy.name in Weave.NAMES or copy.name=="accept_adjustment" and copy.feedback.has("actors")) and copy.feedback.ok:
 				var conversion:Array=copy.feedback.get("campaign_substitution",[])
 				copy.feedback = Weave.compact(copy.name,copy.feedback)
+				# Measurements belong to the currently retained tested proposal.
+				if copy.feedback.has("observed_trials") and not _current_observation(copy.id,copy.feedback.observed_trials):
+					copy.feedback.erase("observed_trials")
 				if not conversion.is_empty(): copy.feedback.campaign_substitution=conversion
 			history.append(copy)
 	return history
+
+func _current_observation(call_id:String, public:Dictionary)->bool:
+	return _observation_service!=null and _observation_service.current(public,{
+		"session":get_instance_id(),"ticket":_make_ticket(),"opening_sha":_source.sha256_text(),
+		"call_id":call_id,"proposal":_plan.get("handle",0),"draft_sha":C.fingerprint(draft),
+		"assignment":_plan.get("assigned",[])})
 
 # Campaign context is host-owned, not a way to expand any spell's native
 # grammar. Other equipped spells are independent; their internal handles
@@ -1222,7 +1237,7 @@ func _consistent_edit(plan: Dictionary) -> bool:
 		if ids.is_empty() or ids.any(func(id):return id<1 or id>count or assigned[id-1]!=id): return false
 	return true
 
-func _balanced(proof: Dictionary) -> void:
+func _balanced(proof: Dictionary, completed_ticket:Dictionary) -> void:
 	var call: Dictionary = _verdict.call
 	var edit: Dictionary = _verdict.edit
 	_verdict = {}
@@ -1373,6 +1388,18 @@ func _balanced(proof: Dictionary) -> void:
 				edit.feedback.next = "Some final forms never appeared. Check coverage.unseen, their triggers and targets. Disclose every unproven follow-up."
 				if unseen.any(func(id):return id in graph.get("missed_search",[])):
 					edit.feedback.next += " A search for another eligible enemy within %d px failed. Consider a direction independent of a target."%C.TARGET_RADIUS
+		if call.name=="illustrate" and _observation_service!=null and completed_ticket==_make_ticket() and _current():
+			var evidence_context := {"session":get_instance_id(),"ticket":completed_ticket.duplicate(true),
+				"revision":revision,"opening_sha":_source.sha256_text(),"call_id":call.id,"proposal":edit.plan.get("handle",0),
+				"draft_sha":C.fingerprint(edit.draft),"assignment":edit.plan.get("assigned",[]).duplicate(),
+				"trial_verified":edit.plan.has("trial") and edit.plan.trial.get("unverified",[0]).is_empty(),
+				"clauses_observed":edit.plan.has("observations") and edit.plan.observations.get("unconfirmed",[0]).is_empty()}
+			var observed: Variant = _observation_service.observe(evidence_context,edit.review,edit.feedback.duplicate(true))
+			if observed is Dictionary and observed.get("version")==1 and observed.get("proposal")==evidence_context.proposal \
+					and observed.get("assignment")==evidence_context.assignment and observed.get("trials") is Array \
+					and observed.size()==4 and JSON.stringify(observed).to_utf8_buffer().size()<=2048 \
+					and completed_ticket==_make_ticket() and _current() and Time.get_ticks_msec()<_turn_deadline:
+				edit.feedback.observed_trials = observed.duplicate(true)
 		_feedback(call,edit)
 		return
 	var checked := proof.duplicate(true)
@@ -1556,7 +1583,7 @@ func _process(_delta: float) -> void:
 			_fail("TIMEOUT")
 			return
 		_ticket = {}
-		_balanced(task.result)
+		_balanced(task.result,task.ticket)
 	elif phase=="upgrading":
 		_ticket = {}
 		if not book.accept_choices(task.result): book.accept_choices(Upgrades.ordinary(book.upgrade_context()))

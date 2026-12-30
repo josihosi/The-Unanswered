@@ -1062,7 +1062,7 @@ static func compact(name: String,feedback: Dictionary) -> Dictionary:
 	var result := {}
 	var keys := ["ok","adjustment","next_tools","decisions_left","drawing","activation","group","mode","assigned","missing","transfers","counteroffer","link","periodic","new_anchor"]
 	if name=="illustrate":
-		keys += ["reduction","recovery","proposal","example_cast","one_trial","cannot_do","coverage","unmatched","binding_conflict","cues","not_shown","outline_fit","inactive_next_wave","advice"]
+		keys += ["reduction","recovery","proposal","example_cast","one_trial","cannot_do","coverage","unmatched","binding_conflict","cues","not_shown","outline_fit","inactive_next_wave","advice","observed_trials"]
 		if feedback.has("simulation"):
 			# Preserve proof the simulations ran and any negative evidence.
 			# Aggregate damage or one successful status is not a fidelity test.
