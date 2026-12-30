@@ -3,7 +3,7 @@ extends RefCounted
 ## hit, status, allegiance, release and payment come from the native runtime.
 const Arena := preload("res://scripts/spells/Battlefield.gd")
 const Runtime := preload("res://scripts/spells/SpellRuntime.gd")
-const EVENTS := ["cast","spawn","destination","land","hit","fear","slow","charm","ally_hit","release","rebound","return","fled"]
+const EVENTS := ["cast","spawn","destination","land","hit","fear","slow","charm","ally_hit","release","rebound","return","fled","push","pull","payment"]
 
 static func observe(spell, scope:Dictionary, deadline:int)->Dictionary:
 	var mode := profile(spell.data.effective,scope.assignment)
@@ -30,7 +30,10 @@ static func profile(graph:Dictionary, assignment:Array)->Dictionary:
 	var payload:Dictionary=graph.payloads[0]
 	if payload.recipient!="enemy" or payload.element!="frost" or payload.bank!=0 or payload.leech!=0 or payload.neighbors!=0 or payload.extra!=0: return {}
 	var effects:Array=payload.effects.map(func(e):return e.kind)
-	if effects not in [["slow","fear"],["fear"],["charm"]]: return {}
+	var legacy_effects:bool = effects in [["slow","fear"],["fear"],["charm"]]
+	if effects.is_empty() or effects.size()>2: return {}
+	var ordered := ["damage","slow","push","pull","fear","charm"].filter(func(k):return k in effects)
+	if ordered.size()!=effects.size(): return {}
 	var landed:bool=assignment==[1,2] and graph.bodies.size()==2 and graph.rules.size()==3
 	if not landed and (assignment!=[1] or graph.bodies.size()!=1 or graph.rules.size()!=2):return {}
 	var body:Dictionary=graph.bodies[0]
@@ -43,12 +46,22 @@ static func profile(graph:Dictionary, assignment:Array)->Dictionary:
 		if not _create(graph.rules[1],1,"land",2,"radial"): return {}
 	elif body.has("flight") or path not in ["line","seek","return","rebound"]:
 		return {}
-	if (cast.trigger=="auto")!=(path=="rebound") or (path in ["return","rebound"] and effects!=["charm"]): return {}
+	var legacy:bool = legacy_effects and (cast.trigger=="auto")== (path=="rebound") and (path not in ["return","rebound"] or effects==["charm"])
+	if legacy:
+		ordered=effects
+	elif landed or body.kind!="shot" or path not in ["line","seek"]:
+		return {}
 	var contact:Dictionary=graph.rules[-1]
 	var quota:=2 if path=="rebound" else 1
 	if not _rule(contact,2 if landed else 1,"contact") or contact.select.kind!="subject" or contact.policy!="once" or contact.quota!=quota or contact.each!=quota: return {}
 	if contact.actions[0].kind!="apply" or contact.actions[0].payload!=1: return {}
-	return {"trigger":cast.trigger,"path":path,"effects":effects,"landed":landed,"quota":quota}
+	var mode := {"trigger":cast.trigger,"path":path,"effects":ordered,"landed":landed,"quota":quota}
+	if not legacy:
+		if contact.actions[0].origin!="source": return {}
+		if "push" in effects and body.get("push_direction","") not in ["","away_from_owner","along_aim"]: return {}
+		mode.extended=true
+		mode.push_direction=body.get("push_direction","")
+	return mode
 
 static func _rule(rule:Dictionary,source:int,event:String)->bool:
 	return rule.source==source and rule.event==event and rule.delay==0 and rule.repeat==1 and rule.tests.is_empty() and rule.actions.size()==1
@@ -111,6 +124,7 @@ static func trial(spell, mode:Dictionary, lane:String, deadline:int)->Dictionary
 			break
 		for event in runtime.events:
 			if event.kind not in EVENTS: continue
+			if not mode.get("extended",false) and event.kind in ["push","pull","payment"]: continue
 			var row:Dictionary=event.duplicate(true)
 			if event.kind=="return": row.hero=world.caster
 			facts.append(row)
@@ -168,7 +182,7 @@ static func project(trial:Dictionary, mode:Dictionary, lane:String, cooldown:int
 		row.merge({"land_tick":land[0].tick,"field_birth":field[0].tick,"field_still_ticks":frames.size(),"eligible":trial.eligible.get(body,[])})
 	var hits:=_events(trial,"hit",body)
 	if lane=="miss":
-		if not hits.is_empty() or mode.effects.any(func(k):return not _events(trial,k).is_empty()): return {}
+		if not hits.is_empty() or mode.effects.any(func(k):return not _events(trial,"payment" if k=="damage" else k).is_empty()): return {}
 		return row.merged({"contacts":[]})
 	if hits.size()!=mode.quota or (not mode.landed and hits[0].target!=near): return {}
 	var contacts:Array=[]
@@ -191,9 +205,24 @@ static func _effect(trial:Dictionary, mode:Dictionary, body:int, hit:Dictionary)
 	var result:={"target":hit.target,"tick":hit.tick,"effects":mode.effects}
 	if hit.applied!=mode.effects: return {}
 	for kind in mode.effects:
-		var marks:=_events(trial,kind,body).filter(func(e):return e.target==hit.target and e.tick==hit.tick)
+		var marks:=_events(trial,"payment" if kind=="damage" else kind,body).filter(func(e):return e.target==hit.target and e.tick==hit.tick)
 		if marks.size()!=1:return {}
 		match kind:
+			"damage":
+				var payment:Dictionary=marks[0]
+				if payment.amount<=0 or payment.secondary or payment.periodic or payment.payload!=1:return {}
+				result.damage_paid=payment.amount
+			"push", "pull":
+				var force:Dictionary=marks[0]
+				var basis:String=mode.push_direction if kind=="push" else ""
+				if force.amount<=0 or force.payload!=1:return {}
+				if basis=="along_aim":
+					if force.get("basis","")!=basis or (force.pos-force.origin).dot(force.axis)<=0.02:return {}
+				else:
+					var distance_change:float=force.pos.distance_to(force.from)-force.origin.distance_to(force.from)
+					if distance_change*(1 if kind=="push" else -1)<=0.02:return {}
+					if basis=="away_from_owner" and force.from.distance_to(force.at)>0.02:return {}
+				result.displacement={"kind":kind,"px":roundi(force.amount*100)/100.0,"reference":basis if basis!="" else "source"}
 			"fear":
 				var moved:=_events(trial,"fled",body).filter(func(e):return e.target==hit.target and not e.object and e.pos.distance_to(e.at)>e.origin.distance_to(e.at))
 				if moved.is_empty():return {}

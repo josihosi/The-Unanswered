@@ -13,7 +13,7 @@ static func observe(spell, scope:Dictionary, deadline:int)->Dictionary:
 	var shown:Array = []
 	var lanes := ["empty","rank","swap","miss"]
 	if mode=="ranked_burn": lanes.append("out_of_range")
-	if mode=="landed_burn": lanes = ["empty","land","vacate","crowd"]
+	if (mode=="landed_burn" or mode.begins_with("landed/")): lanes = ["empty","land","vacate","crowd"]
 	for lane in lanes:
 		var capture := _trial(spell,mode,lane,deadline)
 		if capture.is_empty(): return {}
@@ -62,11 +62,12 @@ static func profile(graph:Dictionary, assignment:Array)->String:
 	if assignment==[1,2] and graph.bodies.size()==2 and graph.rules.size()==3:
 		var shot:Dictionary = graph.bodies[0]
 		var field:Dictionary = graph.bodies[1]
-		if (shot.kind=="shot" and shot.get("flight")=="lob" and field.kind=="zone" and field.path.kind=="fixed"
+		if (shot.kind=="shot" and shot.get("flight") in ["lob","fall"] and field.kind=="zone" and field.path.kind=="fixed"
 			and field.shape.kind=="disk" and field.shape.radius>=40 and field.shape.radius<=140
 			and _create(graph.rules[0],0,"cast",1,"nearest") and _create(graph.rules[1],1,"land",2,"radial")
-			and _contact(graph.rules[2],2,3) and payload.element=="ember" and payload.effects[0].kind=="burn"):
-			mode="landed_burn"
+			and graph.rules[2].quota>=1 and graph.rules[2].quota<=3
+			and _contact(graph.rules[2],2,graph.rules[2].quota) and payload.element=="ember" and payload.effects[0].kind=="burn"):
+			mode="landed_burn" if shot.flight=="lob" and graph.rules[2].quota==3 else "landed/%s/%d"%[shot.flight,graph.rules[2].quota]
 	return mode
 
 static func _one_action(rule:Dictionary, source:int, event:String)->bool:
@@ -125,7 +126,7 @@ static func _trial(spell, mode:String, lane:String, deadline:int)->Dictionary:
 				foe.pos+=Vector2(0,850)
 				foe.previous=foe.pos
 		world.before=world.caster
-		if (mode.begins_with("return/") or mode=="landed_burn") and frame>=4 and frame<31:
+		if (mode.begins_with("return/") or (mode=="landed_burn" or mode.begins_with("landed/"))) and frame>=4 and frame<31:
 			world.move_owner(world.caster+Vector2(0,2))
 		runtime.step()
 		if runtime.stopped or runtime.fault!="" or world.dense:
@@ -136,7 +137,7 @@ static func _trial(spell, mode:String, lane:String, deadline:int)->Dictionary:
 			var fact:Dictionary = event.duplicate(true)
 			if event.kind=="return": fact.hero_at_arrival=world.caster
 			facts.append(fact)
-		if mode=="landed_burn":
+		if (mode=="landed_burn" or mode.begins_with("landed/")):
 			for body in runtime.bodies.values():
 				if body.type!=2: continue
 				positions.append({"id":body.id,"pos":body.pos})
@@ -170,9 +171,10 @@ static func project(trial:Dictionary, mode:String, lane:String, cooldown:int)->D
 	var turn_mode:String = mode.get_slice("/",1) if returns_home else ""
 	var anchor:String = mode.get_slice("/",2) if returns_home else ""
 	var element:String = mode.get_slice("/",3) if returns_home else "ember"
-	if mode=="landed_burn":
+	if (mode=="landed_burn" or mode.begins_with("landed/")):
 		if lane!="vacate" and (casts.size()!=2 or casts[1]-casts[0]!=cooldown): return {}
-		return _field(trial,lane,actor,fact)
+		var quota:int=3 if mode=="landed_burn" else int(mode.get_slice("/",2))
+		return _field(trial,lane,actor,fact,quota,"" if mode=="landed_burn" else mode.get_slice("/",1))
 	if lane=="miss":
 		if not _events(trial,"hit").is_empty() or not _events(trial,"payment").is_empty(): return {}
 		if mode=="ranked_burn" and _events(trial,"acquire",actor).is_empty(): return {}
@@ -235,11 +237,12 @@ static func _contact_payment(trial:Dictionary, actor:int, hit:Dictionary, period
 		return {}
 	return {"target":hit.target,"contact_tick":hit.tick,"element":element,"payments":payments}
 
-static func _field(trial:Dictionary, lane:String, parent:int, fact:Dictionary)->Dictionary:
+static func _field(trial:Dictionary, lane:String, parent:int, fact:Dictionary, quota:int, flight:String)->Dictionary:
 	var land := _events(trial,"land",parent)
 	if land.size()!=1 or not _events(trial,"payment",parent).is_empty() or not _events(trial,"hit",parent).is_empty(): return {}
 	var child := _events(trial,"spawn").filter(func(e):return e.parent==parent and e.tick==land[0].tick and e.type==2)
 	if child.size()!=1 or child[0].pos.distance_to(land[0].pos)>0.02: return {}
+	if flight=="fall" and land[0].pos.y<=land[0].origin.y+20: return {}
 	var id:int = child[0].id
 	var frames := trial.field_frames.filter(func(e):return e.id==id) as Array
 	if frames.size()<16 or frames.any(func(e):return e.pos.distance_to(land[0].pos)>0.02): return {}
@@ -252,7 +255,10 @@ static func _field(trial:Dictionary, lane:String, parent:int, fact:Dictionary)->
 		payments+=paid.payments.size()
 		contacts.append(paid)
 	var eligible:Array = trial.field_eligible.get(id,[])
-	if lane=="crowd" and (eligible.size()!=4 or contacts.size()!=3 or contacts.any(func(e):return e.target not in eligible)): return {}
+	if lane=="crowd" and (eligible.size()!=4 or contacts.size()!=quota or contacts.any(func(e):return e.target not in eligible)): return {}
+	if contacts.size()>quota: return {}
+	if flight!="":
+		fact.merge({"arrival":flight,"contact_cap":quota})
 	if payments!=_events(trial,"payment",id).size() or (lane=="land" and contacts.is_empty()) or (lane=="vacate" and not contacts.is_empty()): return {}
 	return fact.merged({"land_tick":land[0].tick,"field_birth_tick":child[0].tick,"land_px":_vec(land[0].pos),
 		"field_px":_vec(child[0].pos),"stationary_frames":frames.size(),"eligible_at_birth":eligible,"contacts":contacts,"payments":payments})
