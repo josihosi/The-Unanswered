@@ -4,9 +4,18 @@ extends RefCounted
 ## observation leaves the session.
 const Arena := preload("res://scripts/spells/Battlefield.gd")
 const Runtime := preload("res://scripts/spells/SpellRuntime.gd")
+const Vertical := preload("res://scripts/prayer/VerticalVenomObservations.gd")
+const Annulus := preload("res://scripts/prayer/AnnulusVenomObservations.gd")
+const TimedField := preload("res://scripts/prayer/TimedFieldObservations.gd")
 const EVENTS := ["cast","spawn","acquire","land","hit","payment","shock","turn","return"]
 
 static func observe(spell, scope:Dictionary, deadline:int)->Dictionary:
+	if not Vertical.profile(spell.data.effective,scope.assignment).is_empty():
+		return Vertical.observe(spell,scope,deadline)
+	if not Annulus.profile(spell.data.effective,scope.assignment).is_empty():
+		return Annulus.observe(spell,scope,deadline)
+	if not TimedField.profile(spell.data.effective,scope.assignment).is_empty():
+		return TimedField.observe(spell,scope,deadline)
 	var mode := profile(spell.data.effective,scope.assignment)
 	if mode=="": return {}
 	var captured:Array = []
