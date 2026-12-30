@@ -3,7 +3,7 @@ extends RefCounted
 ## hit, status, allegiance, release and payment come from the native runtime.
 const Arena := preload("res://scripts/spells/Battlefield.gd")
 const Runtime := preload("res://scripts/spells/SpellRuntime.gd")
-const EVENTS := ["cast","spawn","destination","land","hit","fear","slow","charm","ally_hit","release","rebound","return","fled","push","pull","payment"]
+const EVENTS := ["cast","spawn","destination","land","hit","fear","slow","charm","ally_hit","release","rebound","return","fled","push","pull","payment","turn","panic"]
 
 static func observe(spell, scope:Dictionary, deadline:int)->Dictionary:
 	var mode := profile(spell.data.effective,scope.assignment)
@@ -11,6 +11,7 @@ static func observe(spell, scope:Dictionary, deadline:int)->Dictionary:
 	var lanes := ["near","swap","no_target","miss"]
 	if mode.trigger!="auto": lanes.append("no_edge")
 	if mode.landed: lanes.append("crowd")
+	if mode.get("blade",false) or mode.get("periodic",false) and mode.path=="seek":lanes.append("outside")
 	var cases:Array=[]
 	var trials:Array=[]
 	for lane in lanes:
@@ -21,45 +22,80 @@ static func observe(spell, scope:Dictionary, deadline:int)->Dictionary:
 		cases.append(capture)
 		trials.append(row)
 	if trials[0].selected_at_cast==trials[1].selected_at_cast: return {}
+	if mode.get("return_path",false) and mode.turn=="timer" and trials[0].turn_tick!=trials[3].turn_tick:return {}
 	return {"public":{"version":1,"proposal":scope.proposal,"assignment":scope.assignment.duplicate(),"trials":trials},"cases":cases}
 
 static func profile(graph:Dictionary, assignment:Array)->Dictionary:
 	var cast:Dictionary=graph.cast
 	if not cast.requires_target or cast.trigger not in ["auto","start_walking","stop_walking"] or cast.cooldown<85 or cast.cooldown>230: return {}
-	if graph.payloads.size()!=1 or not graph.channels.is_empty(): return {}
+	if graph.payloads.size()!=1: return {}
 	var payload:Dictionary=graph.payloads[0]
-	if payload.recipient!="enemy" or payload.element!="frost" or payload.bank!=0 or payload.leech!=0 or payload.neighbors!=0 or payload.extra!=0: return {}
+	if payload.recipient!="enemy" or payload.element not in ["frost","ember","venom"] or payload.bank!=0 or payload.leech!=0 or payload.neighbors!=0 or payload.extra!=0: return {}
 	var effects:Array=payload.effects.map(func(e):return e.kind)
-	var legacy_effects:bool = effects in [["slow","fear"],["fear"],["charm"]]
+	var periodic:bool = effects==["burn"] and payload.element in ["ember","venom"]
+	if periodic:
+		if graph.channels.size()!=1:return {}
+		var channel:Dictionary=graph.channels[0]
+		var burn:Dictionary=payload.effects[0]
+		if channel.type!="status" or channel.scope!="victim" or channel.stack!="target" or channel.loss!="time" or channel.cap!=1:return {}
+		if burn.channel!=1 or burn.interval<1 or burn.ticks<1 or burn.ticks>4 or burn.interval*burn.ticks>65 or burn.amount<=0:return {}
+	elif not graph.channels.is_empty() or payload.element!="frost":return {}
+	var legacy_effects:bool = not periodic and effects in [["slow","fear"],["fear"],["charm"]]
 	if effects.is_empty() or effects.size()>2: return {}
-	var ordered := ["damage","slow","push","pull","fear","charm"].filter(func(k):return k in effects)
+	var ordered := ["damage","slow","push","pull","fear","panic","charm","burn"].filter(func(k):return k in effects)
 	if ordered.size()!=effects.size(): return {}
 	var landed:bool=assignment==[1,2] and graph.bodies.size()==2 and graph.rules.size()==3
 	if not landed and (assignment!=[1] or graph.bodies.size()!=1 or graph.rules.size()!=2):return {}
 	var body:Dictionary=graph.bodies[0]
 	var path:String=body.path.kind
-	if body.kind not in ["shot","actor"] or body.shape.kind!="disk" or body.life<32 or body.life>120: return {}
-	if not _create(graph.rules[0],0,"cast",1,"nearest"): return {}
+	var blade:bool=body.kind=="blade" and path in ["swing","thrust"] and body.shape.kind=="sector"
+	var twin:bool=blade and body.get("hinge",false)
+	if twin and (not periodic or path!="swing"):return {}
+	if not blade and (body.kind not in ["shot","actor"] or body.shape.kind!="disk" or body.life<32 or body.life>120): return {}
+	if blade and (body.shape.reach<64 or body.shape.reach>144 or body.shape.windup<1 or body.shape.active<2):return {}
+	var home:Dictionary=body.get("home",{})
+	if path=="sortie" and (home.get("turn")!="paid_hit" or home.get("destination") not in ["hero","launch"] or effects not in [["slow"],["burn"]]):return {}
+	if path!="sortie" and not home.is_empty():return {}
+	if blade:
+		var blade_cast:Dictionary=graph.rules[0]
+		if not _rule(blade_cast,0,"cast") or blade_cast.quota!=1:return {}
+		var birth:Dictionary=blade_cast.actions[0]
+		if birth.kind!="create" or birth.body!=1 or birth.count!=(2 if twin else 1) or birth.frame!="owner" or birth.heading!="nearest" or birth.offset!=0:return {}
+	elif not _create(graph.rules[0],0,"cast",1,"nearest"): return {}
 	if landed:
 		var field:Dictionary=graph.bodies[1]
 		if body.kind!="shot" or body.get("flight")!="lob" or field.kind!="zone" or field.path.kind!="fixed" or field.shape.kind!="disk" or field.shape.radius<48 or field.shape.radius>90: return {}
 		if not _create(graph.rules[1],1,"land",2,"radial"): return {}
-	elif body.has("flight") or path not in ["line","seek","return","rebound"]:
+	elif body.has("flight") or path not in ["line","seek","return","rebound","sortie","swing","thrust"]:
 		return {}
 	var legacy:bool = legacy_effects and (cast.trigger=="auto")== (path=="rebound") and (path not in ["return","rebound"] or effects==["charm"])
 	if legacy:
 		ordered=effects
-	elif landed or body.kind!="shot" or path not in ["line","seek"]:
+	elif landed or (body.kind!="shot" and not blade):
 		return {}
 	var contact:Dictionary=graph.rules[-1]
 	var quota:=2 if path=="rebound" else 1
-	if not _rule(contact,2 if landed else 1,"contact") or contact.select.kind!="subject" or contact.policy!="once" or contact.quota!=quota or contact.each!=quota: return {}
+	if periodic and path=="seek":quota=contact.quota
+	if periodic and blade:quota=2 if twin else 1
+	if quota<1 or quota>2:return {}
+	if not _rule(contact,2 if landed else 1,"contact") or contact.select.kind!="subject" or contact.policy!="once" or contact.quota!=quota or contact.each!=(1 if blade else quota): return {}
 	if contact.actions[0].kind!="apply" or contact.actions[0].payload!=1: return {}
 	var mode := {"trigger":cast.trigger,"path":path,"effects":ordered,"landed":landed,"quota":quota}
 	if not legacy:
 		if contact.actions[0].origin!="source": return {}
 		if "push" in effects and body.get("push_direction","") not in ["","away_from_owner","along_aim"]: return {}
 		mode.extended=true
+		mode.blade=blade
+		mode.twin=twin
+		mode.return_path=path in ["return","sortie"]
+		mode.turn="contact_applied" if path=="sortie" else "timer"
+		mode.anchor=home.get("destination","hero")
+		mode.return_age=body.path.get("age",0)
+		mode.periodic=periodic
+		mode.element=payload.element
+		if periodic:
+			mode.interval=payload.effects[0].interval
+			mode.doses=payload.effects[0].ticks
 		mode.push_direction=body.get("push_direction","")
 	return mode
 
@@ -78,6 +114,10 @@ static func trial(spell, mode:Dictionary, lane:String, deadline:int)->Dictionary
 	world.aim=Vector2.LEFT
 	world.focus=origin+Vector2(-190,0)
 	var offsets:Array=[Vector2(76,0),Vector2(102,12),Vector2(122,-14)] if "charm" in mode.effects else [Vector2(100,0),Vector2(150,12)]
+	if mode.get("return_path",false):offsets=[Vector2(66,8),Vector2(156,23)]
+	if mode.get("blade",false):offsets=[Vector2(62,0),Vector2(-64,0),Vector2(205,0)]
+	if mode.get("periodic",false) and mode.path=="seek":offsets=[Vector2(66,0),Vector2(120,10),Vector2(186,-10)]
+	if lane=="outside":offsets=[Vector2(184,0),Vector2(218,30)] if mode.get("blade",false) else [Vector2(670,0),Vector2(700,30)]
 	if mode.path=="rebound": offsets=[Vector2(75,0),Vector2(99,25),Vector2(118,-12),Vector2(125,28)]
 	if lane=="swap":
 		var first:Vector2=offsets[0]
@@ -88,11 +128,18 @@ static func trial(spell, mode:Dictionary, lane:String, deadline:int)->Dictionary
 	for i in offsets.size(): world.add(i+1,origin+offsets[i],900.0)
 	var runtime:=Runtime.new(spell,world)
 	var ticks:int=spell.data.cooldown+14 if lane=="near" else 27 if lane in ["no_edge","no_target"] else 82
+	if mode.get("extended",false) and lane not in ["no_edge","no_target"]:
+		if mode.get("periodic",false) or mode.path=="rebound":ticks=mini(ticks,spell.data.cooldown) if mode.trigger=="auto" else ticks
+		# A rebound is checked to the end of its body's lifetime, with
+		# enough observation after the last allowed hit for fear movement.
+		if mode.path=="rebound" and mode.trigger=="auto":
+			ticks=mini(ticks,spell.data.effective.bodies[0].life+18)
 	var facts:Array=[]
 	var movement_edges:Array=[]
 	var previous_walk:=false
 	var frame_points:Array=[]
 	var eligible:Dictionary={}
+	var panic_motion:Dictionary={}
 	var failed:=false
 	for frame in ticks:
 		if frame%8==0 and Time.get_ticks_msec()>deadline:
@@ -107,24 +154,35 @@ static func trial(spell, mode:Dictionary, lane:String, deadline:int)->Dictionary
 		var phase:int=frame%spell.data.cooldown
 		if mode.trigger!="auto" and lane!="no_edge" and ((phase>=4 and phase<12) or (phase>=22 and phase<25)):
 			world.move_owner(world.caster+Vector2(0,2))
+		if mode.get("return_path",false):
+			var first_edge:int=0 if mode.trigger=="auto" else 4 if mode.trigger=="start_walking" else 12
+			if lane not in ["no_edge","no_target"] and frame>first_edge and frame<first_edge+23:world.move_owner(world.caster+Vector2(0,2))
 		var walked:=world.caster.distance_to(world.before)>0.01
 		if walked!=previous_walk: movement_edges.append([frame,"start_walking" if walked else "stop_walking"])
 		previous_walk=walked
 		runtime.move_player()
 		# Apply only the runtime's active orders using Practice's normal foe
 		# step length. Keep the other foes stationary as a negative control.
-		for foe in world.foes.values():
-			if foe.order not in ["fear","charm"] or foe.held or foe.stagger: continue
+		for id in world.foes:
+			var foe:Dictionary=world.foes[id]
+			if foe.order not in ["fear","charm","panic"] or foe.held or foe.stagger: continue
 			var step:Vector2=foe.direction*0.85*(1.0-foe.slow/100.0)
+			var prior:Vector2=foe.pos
 			var pad:=Vector2.ONE*float(foe.radius)
-			foe.pos=(foe.pos+step).clamp(Arena.ARENA.position+pad,Arena.ARENA.end-pad).snapped(Vector2.ONE/256)
+			foe.pos=(prior+step).clamp(Arena.ARENA.position+pad,Arena.ARENA.end-pad).snapped(Vector2.ONE/256)
+			if foe.order=="panic" and "panic" in mode.effects:
+				var moved:Vector2=foe.pos-prior
+				if not panic_motion.has(id):panic_motion[id]=[]
+				var directions:Array=panic_motion[id]
+				if not moved.is_zero_approx() and (directions.is_empty() or directions.back().dir.dot(moved.normalized())<0.3):
+					directions.append({"tick":frame,"dir":moved.normalized()})
 		runtime.resolve_practice([])
 		if runtime.stopped or runtime.fault!="" or world.dense:
 			failed=true
 			break
 		for event in runtime.events:
 			if event.kind not in EVENTS: continue
-			if not mode.get("extended",false) and event.kind in ["push","pull","payment"]: continue
+			if not mode.get("extended",false) and event.kind in ["push","pull","payment","turn","panic"]: continue
 			var row:Dictionary=event.duplicate(true)
 			if event.kind=="return": row.hero=world.caster
 			facts.append(row)
@@ -138,7 +196,7 @@ static func trial(spell, mode:Dictionary, lane:String, deadline:int)->Dictionary
 					if world.targetable(id) and world.foes[id].pos.distance_to(field.pos)<field.def.shape.radius: nearby.append(id)
 				eligible[field.id]=nearby
 	runtime.stop()
-	return {} if failed else {"events":facts,"edges":movement_edges,"offsets":offsets,"frames":frame_points,"eligible":eligible,"ticks":ticks,"origin":origin}
+	return {} if failed else {"events":facts,"edges":movement_edges,"offsets":offsets,"frames":frame_points,"eligible":eligible,"ticks":ticks,"origin":origin,"panic_motion":panic_motion}
 
 static func _events(trial:Dictionary, kind:String, body:int=-1)->Array:
 	return trial.events.filter(func(e):return e.kind==kind and (body<0 or e.get("id")==body))
@@ -153,14 +211,19 @@ static func project(trial:Dictionary, mode:Dictionary, lane:String, cooldown:int
 		if lane=="no_target" and mode.trigger!="auto" and edges.is_empty(): return {}
 		if lane=="no_edge" and not trial.edges.is_empty(): return {}
 		return row.merged({"foes":trial.offsets.size(),"contacts":[]})
+	if lane=="outside" and casts.is_empty() and mode.get("periodic",false) and mode.path=="seek":
+		return row.merged({"contacts":[],"foes":trial.offsets.size()}) if trial.events.is_empty() else {}
 	if casts.is_empty() or casts[0]!=expected: return {}
 	if lane=="near":
-		if casts!=[expected,expected+cooldown]: return {}
-		row.cooldown_ticks=casts[1]-casts[0]
+		if mode.get("periodic",false) and mode.trigger=="auto" or mode.path=="rebound" and mode.get("extended",false):
+			if casts!=[expected]:return {}
+		else:
+			if casts!=[expected,expected+cooldown]: return {}
+			row.cooldown_ticks=casts[1]-casts[0]
 	var roots:=_events(trial,"spawn").filter(func(e):return e.parent==0 and e.tick==expected)
-	if roots.size()!=1: return {}
+	if roots.size()!=(2 if mode.get("twin",false) else 1): return {}
 	var body:int=roots[0].id
-	var hero:Vector2=roots[0].pos
+	var hero:Vector2=_events(trial,"cast")[0].origin if mode.get("blade",false) else roots[0].pos
 	var near:int=0
 	var closest:=INF
 	for i in trial.offsets.size():
@@ -171,6 +234,7 @@ static func project(trial:Dictionary, mode:Dictionary, lane:String, cooldown:int
 	if near<=0: return {}
 	if not mode.landed and roots[0].dir.dot(hero.direction_to(trial.origin+trial.offsets[near-1]))<0.98: return {}
 	row.selected_at_cast=near
+	if mode.get("twin",false):return _closing_pair(trial,mode,lane,roots,near,hero,row)
 	if mode.landed:
 		var land:=_events(trial,"land",body)
 		if land.size()!=1 or land[0].target!=near or not _events(trial,"hit",body).is_empty(): return {}
@@ -181,10 +245,14 @@ static func project(trial:Dictionary, mode:Dictionary, lane:String, cooldown:int
 		if frames.size()<12 or frames.any(func(e):return e.pos.distance_to(land[0].pos)>0.02): return {}
 		row.merge({"land_tick":land[0].tick,"field_birth":field[0].tick,"field_still_ticks":frames.size(),"eligible":trial.eligible.get(body,[])})
 	var hits:=_events(trial,"hit",body)
-	if lane=="miss":
-		if not hits.is_empty() or mode.effects.any(func(k):return not _events(trial,"payment" if k=="damage" else k).is_empty()): return {}
+	if lane in ["miss","outside"]:
+		if not hits.is_empty() or mode.effects.any(func(k):return not _events(trial,"payment" if k in ["damage","burn"] else k).is_empty()): return {}
+		if not _return_evidence(trial,mode,lane,body,expected,-1,row):return {}
 		return row.merged({"contacts":[]})
 	if hits.size()!=mode.quota or (not mode.landed and hits[0].target!=near): return {}
+	if mode.get("extended",false) and (mode.path=="rebound" or mode.get("periodic",false) and mode.path=="seek"):
+		if trial.offsets.size()<=hits.size() or hits.map(func(e):return e.target).count(hits[0].target)!=1:return {}
+		row.merge({"contact_cap_witness":hits.size(),"foes_in_fixture":trial.offsets.size()})
 	var contacts:Array=[]
 	for hit in hits:
 		var contact:=_effect(trial,mode,body,hit)
@@ -194,7 +262,8 @@ static func project(trial:Dictionary, mode:Dictionary, lane:String, cooldown:int
 		var rebound:=_events(trial,"rebound",body)
 		if rebound.is_empty() or hits[0].target==hits[1].target or rebound[0].target!=hits[1].target or rebound[0].tick!=hits[0].tick:return {}
 		row.rebound_target=hits[1].target
-	if mode.path=="return":
+	if not _return_evidence(trial,mode,lane,body,expected,hits[0].tick,row):return {}
+	if mode.path=="return" and not mode.get("return_path",false):
 		var arrivals:=_events(trial,"return",body)
 		if arrivals.size()!=1 or arrivals[0].tick<=hits[0].tick or arrivals[0].pos.distance_to(arrivals[0].hero)>0.02:return {}
 		row.return_to_hero_tick=arrivals[0].tick
@@ -204,6 +273,16 @@ static func project(trial:Dictionary, mode:Dictionary, lane:String, cooldown:int
 static func _effect(trial:Dictionary, mode:Dictionary, body:int, hit:Dictionary)->Dictionary:
 	var result:={"target":hit.target,"tick":hit.tick,"effects":mode.effects}
 	if hit.applied!=mode.effects: return {}
+	if mode.get("periodic",false):
+		if hit.element!=mode.element:return {}
+		var periodic:=_events(trial,"payment",body).filter(func(e):return e.target==hit.target)
+		if periodic.size()!=mode.doses:return {}
+		var doses:Array=[]
+		for i in periodic.size():
+			var paid:Dictionary=periodic[i]
+			if not paid.periodic or paid.amount<=0 or paid.tick!=hit.tick+(i+1)*mode.interval:return {}
+			doses.append([paid.tick,paid.amount])
+		return result.merged({"element":mode.element,"periodic_payments":doses})
 	for kind in mode.effects:
 		var marks:=_events(trial,"payment" if kind=="damage" else kind,body).filter(func(e):return e.target==hit.target and e.tick==hit.tick)
 		if marks.size()!=1:return {}
@@ -228,6 +307,10 @@ static func _effect(trial:Dictionary, mode:Dictionary, body:int, hit:Dictionary)
 				if moved.is_empty():return {}
 				var event:Dictionary=moved[0]
 				result.fled_px=roundi((event.pos.distance_to(event.at)-event.origin.distance_to(event.at))*100)/100.0
+			"panic":
+				var sample:Array=trial.panic_motion.get(hit.target,[]).filter(func(e):return e.tick>hit.tick and e.tick<marks[0].end)
+				if sample.size()<2 or not _events(trial,"fear",body).is_empty():return {}
+				result.panic_direction_change_ticks=[sample[0].tick,sample[1].tick]
 			"slow":
 				if marks[0].amount<=0 or marks[0].duration<=0:return {}
 				result.slow_percent=marks[0].amount
@@ -239,3 +322,55 @@ static func _effect(trial:Dictionary, mode:Dictionary, body:int, hit:Dictionary)
 				result.ally_hit=[pays[0].target,pays[0].tick,pays[0].amount]
 				result.released_tick=released[0].tick
 	return result
+
+static func _return_evidence(trial:Dictionary,mode:Dictionary,lane:String,body:int,cast:int,hit:int,row:Dictionary)->bool:
+	if not mode.get("return_path",false):return true
+	var turns:=_events(trial,"turn",body)
+	var arrivals:=_events(trial,"return",body)
+	if mode.turn=="contact_applied" and lane=="miss":
+		if not turns.is_empty() or not arrivals.is_empty():return false
+		row.returned=false
+		return true
+	if turns.size()!=1 or arrivals.size()!=1 or arrivals[0].tick<=turns[0].tick:return false
+	if mode.turn=="timer" and turns[0].tick-cast!=mode.return_age:return false
+	if mode.turn=="contact_applied" and turns[0].tick!=hit:return false
+	var arrived:Dictionary=arrivals[0]
+	var spawned:=_events(trial,"spawn",body)
+	if spawned.size()!=1:return false
+	var launch:Vector2=spawned[0].pos
+	var hero:Vector2=arrived.hero
+	if hero.distance_to(launch)<2.0:return false
+	if arrived.pos.distance_to(launch if mode.anchor=="launch" else hero)>0.02:return false
+	row.merge({"turn_cause":mode.turn,"turn_tick":turns[0].tick,"arrived_tick":arrived.tick,"anchor":mode.anchor,
+		"anchor_px":[arrived.pos.x,arrived.pos.y],"hero_px":[hero.x,hero.y],"launch_px":[launch.x,launch.y]})
+	return true
+
+
+static func _closing_pair(trial:Dictionary,mode:Dictionary,lane:String,roots:Array,near:int,hero:Vector2,row:Dictionary)->Dictionary:
+	var ids:Array=roots.map(func(e):return e.id)
+	var first:Dictionary=roots[0]
+	var second:Dictionary=roots[1]
+	if first.type!=second.type or first.id==second.id or first.dir.dot(second.dir)<0.98:return {}
+	var sides:float=first.dir.cross(first.pos-hero)*second.dir.cross(second.pos-hero)
+	if sides>=-1.0:return {}
+	var hits:=_events(trial,"hit").filter(func(e):return e.id in ids)
+	var payments:=_events(trial,"payment").filter(func(e):return e.id in ids)
+	if lane in ["miss","outside"]:
+		return row.merged({"posed_copies":2,"contacts":[]}) if hits.is_empty() and payments.is_empty() else {}
+	if hits.size()!=2 or payments.size()!=mode.doses:return {}
+	var copies:Array=[]
+	for hit in hits:
+		var ord:int=ids.find(hit.id)+1
+		if ord in copies or hit.target!=near or hit.applied!=["burn"] or hit.element!=mode.element:return {}
+		var born:Dictionary=roots[ord-1]
+		# Compare each copy's transverse motion to the common launch axis.
+		if absf(born.dir.cross(hit.actor_at-hero))>=absf(born.dir.cross(born.pos-hero)):return {}
+		copies.append(ord)
+	var stream:Array=[]
+	for i in payments.size():
+		var paid:Dictionary=payments[i]
+		if paid.id!=hits[0].id or paid.target!=near or not paid.periodic or paid.amount<=0:return {}
+		if paid.tick!=hits[0].tick+(i+1)*mode.interval:return {}
+		stream.append([paid.tick,paid.amount])
+	return row.merged({"posed_copies":2,"contacts":[{"target":near,"fixture_copy_indices":copies,
+		"contact_ticks":hits.map(func(e):return e.tick),"element":mode.element,"shared_recipient_stream":stream}]})
