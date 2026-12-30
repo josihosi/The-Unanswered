@@ -67,7 +67,10 @@ static func profile(graph:Dictionary, assignment:Array)->Dictionary:
 	if not blade and (body.kind not in ["shot","actor"] or body.shape.kind!="disk" or body.life<32 or body.life>120): return {}
 	if blade and (body.shape.reach<64 or body.shape.reach>144 or body.shape.windup<1 or body.shape.active<2):return {}
 	var home:Dictionary=body.get("home",{})
-	if path=="sortie" and (home.get("turn")!="paid_hit" or home.get("destination") not in ["hero","launch"] or effects not in [["slow"],["burn"]]):return {}
+	if path=="sortie":
+		if home.get("destination") not in ["hero","launch"] or home.get("turn") not in ["timed","paid_hit"]:return {}
+		if home.turn=="timed" and effects!=["damage"]:return {}
+		if body.kind!="shot" or body.path.out<1 or body.path.out>=body.life or body.path.back<1:return {}
 	if path!="sortie" and not home.is_empty():return {}
 	if blade:
 		var blade_cast:Dictionary=graph.rules[0]
@@ -81,7 +84,7 @@ static func profile(graph:Dictionary, assignment:Array)->Dictionary:
 		if not _create(graph.rules[1],1,"land",2,"radial"): return {}
 	elif body.has("flight") or path not in ["line","seek","return","rebound","sortie","swing","thrust"]:
 		return {}
-	var legacy:bool = legacy_effects and (cast.trigger=="auto")== (path=="rebound") and (path not in ["return","rebound"] or effects==["charm"])
+	var legacy:bool = path!="sortie" and legacy_effects and (cast.trigger=="auto")== (path=="rebound") and (path not in ["return","rebound"] or effects==["charm"])
 	if legacy:
 		ordered=effects
 	elif landed or (body.kind!="shot" and not blade):
@@ -101,9 +104,9 @@ static func profile(graph:Dictionary, assignment:Array)->Dictionary:
 		mode.blade=blade
 		mode.twin=twin
 		mode.return_path=path in ["return","sortie"]
-		mode.turn="contact_applied" if path=="sortie" else "timer"
+		mode.turn="contact_applied" if path=="sortie" and home.turn=="paid_hit" else "timer"
 		mode.anchor=home.get("destination","hero")
-		mode.return_age=body.path.get("age",0)
+		mode.return_age=body.path.out if path=="sortie" else body.path.get("age",0)
 		mode.periodic=periodic
 		mode.element=payload.element
 		if periodic:
