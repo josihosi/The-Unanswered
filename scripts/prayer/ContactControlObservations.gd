@@ -23,7 +23,20 @@ static func observe(spell, scope:Dictionary, deadline:int)->Dictionary:
 		trials.append(row)
 	if trials[0].selected_at_cast==trials[1].selected_at_cast: return {}
 	if mode.get("return_path",false) and mode.turn=="timer" and trials[0].turn_tick!=trials[3].turn_tick:return {}
-	return {"public":{"version":1,"proposal":scope.proposal,"assignment":scope.assignment.duplicate(),"trials":trials},"cases":cases}
+	var report:={"version":1,"proposal":scope.proposal,"assignment":scope.assignment.duplicate(),"trials":trials}
+	# Limit the contrast to one straight shot with one direct damage/fear
+	# packet. The regular contact witness still stands if the contrast
+	# cannot be demonstrated in the remaining observation budget.
+	if mode.trigger=="auto" and mode.path=="line" and not mode.landed and mode.effects==["damage","fear"] and Time.get_ticks_msec()+12<deadline:
+		var lethal := trial(spell,mode,"lethal",deadline-5)
+		var contrast := _survival_contrast(cases[0],lethal)
+		if not contrast.is_empty() and Time.get_ticks_msec()<=deadline:
+			trials[0].survival_contrast=contrast
+			if JSON.stringify(report).to_utf8_buffer().size()<=2048:
+				cases.append(lethal)
+			else:
+				trials[0].erase("survival_contrast")
+	return {"public":report,"cases":cases}
 
 static func profile(graph:Dictionary, assignment:Array)->Dictionary:
 	var cast:Dictionary=graph.cast
@@ -125,9 +138,10 @@ static func trial(spell, mode:Dictionary, lane:String, deadline:int)->Dictionary
 		offsets[1]=first
 	if lane=="no_target": offsets=[]
 	if lane=="crowd": offsets=[Vector2(100,0),Vector2(138,11),Vector2(151,-13)]
-	for i in offsets.size(): world.add(i+1,origin+offsets[i],900.0)
+	for i in offsets.size(): world.add(i+1,origin+offsets[i],1.0 if lane=="lethal" and i==0 else 900.0)
 	var runtime:=Runtime.new(spell,world)
 	var ticks:int=spell.data.cooldown+14 if lane=="near" else 27 if lane in ["no_edge","no_target"] else 82
+	if lane=="lethal":ticks=mini(spell.data.cooldown,spell.data.effective.bodies[0].life)
 	if mode.get("extended",false) and lane not in ["no_edge","no_target"]:
 		if mode.get("periodic",false) or mode.path=="rebound":ticks=mini(ticks,spell.data.cooldown) if mode.trigger=="auto" else ticks
 		# A rebound is checked to the end of its body's lifetime, with
@@ -200,6 +214,27 @@ static func trial(spell, mode:Dictionary, lane:String, deadline:int)->Dictionary
 
 static func _events(trial:Dictionary, kind:String, body:int=-1)->Array:
 	return trial.events.filter(func(e):return e.kind==kind and (body<0 or e.get("id")==body))
+
+static func _survival_contrast(survivor:Dictionary, lethal:Dictionary)->Dictionary:
+	if survivor.is_empty() or lethal.is_empty() or survivor.offsets!=lethal.offsets:return {}
+	var survived_hits:=_events(survivor,"hit")
+	var lethal_hits:=_events(lethal,"hit")
+	if survived_hits.is_empty() or lethal_hits.size()!=1:return {}
+	var hit:Dictionary=survived_hits[0]
+	var killed:Dictionary=lethal_hits[0]
+	if hit.id!=killed.id or hit.tick!=killed.tick or hit.target!=killed.target:return {}
+	if hit.target!=1 or hit.applied!=["damage","fear"] or killed.applied!=["damage"]:return {}
+	var survived_pay:=_events(survivor,"payment",hit.id).filter(func(e):return e.tick==hit.tick)
+	var lethal_pay:=_events(lethal,"payment")
+	if survived_pay.size()!=1 or lethal_pay.size()!=1:return {}
+	var damage:Dictionary=survived_pay[0]
+	var final_damage:Dictionary=lethal_pay[0]
+	if damage.target!=hit.target or final_damage.target!=hit.target or final_damage.id!=hit.id or final_damage.tick!=hit.tick:return {}
+	if damage.payload!=1 or final_damage.payload!=1 or damage.secondary or final_damage.secondary or damage.periodic or final_damage.periodic:return {}
+	if damage.killed or not final_damage.killed or damage.amount<=0 or final_damage.amount!=1 or damage.attempt!=final_damage.attempt:return {}
+	var fears:=_events(survivor,"fear",hit.id).filter(func(e):return e.target==hit.target and e.tick==hit.tick)
+	if fears.size()!=1 or not _events(lethal,"fear").is_empty() or not _events(lethal,"fled").is_empty():return {}
+	return {"target":hit.target,"contact_tick":hit.tick,"survivor":{"damage_paid":damage.amount,"killed":false,"fear_applied":true},"lethal":{"damage_paid":final_damage.amount,"killed":true,"fear_applied":false}}
 
 static func project(trial:Dictionary, mode:Dictionary, lane:String, cooldown:int)->Dictionary:
 	var casts:=_events(trial,"cast").map(func(e):return e.tick)
