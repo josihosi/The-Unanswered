@@ -21,9 +21,9 @@ static func observe(spell, scope:Dictionary, deadline:int)->Dictionary:
 		if result.is_empty(): return {}
 		captured.append(capture)
 		shown.append(result)
-	if mode in ["timed_venom","hit_lightning","ranked_burn"]:
+	if mode.begins_with("return/") or mode=="ranked_burn":
 		if shown[1].target==shown[2].target: return {}
-		if mode=="timed_venom" and shown[1].turn_after_cast!=shown[3].turn_after_cast: return {}
+		if mode.begins_with("return/timer/") and shown[1].turn_after_cast!=shown[3].turn_after_cast: return {}
 	return {"public":{"version":1,"proposal":scope.proposal,"assignment":scope.assignment.duplicate(),"trials":shown},"cases":captured}
 
 static func profile(graph:Dictionary, assignment:Array)->String:
@@ -52,10 +52,13 @@ static func profile(graph:Dictionary, assignment:Array)->String:
 			mode="ranked_burn"
 		if heading=="nearest" and shot.path.kind=="sortie":
 			var home:Dictionary = shot.get("home",{})
-			if home.is_empty() and payload.element=="venom" and payload.effects[0].kind=="burn":
-				mode="timed_venom"
-			if home.get("destination")=="hero" and home.get("turn")=="paid_hit" and payload.element=="storm" and payload.effects[0].kind=="damage":
-				mode="hit_lightning"
+			var turn:String = home.get("turn","timed")
+			if turn=="timed": turn="timer"
+			var anchor:String = home.get("destination","hero")
+			var supported:bool = (payload.element in ["ember","venom"] and payload.effects[0].kind=="burn") or (payload.element=="storm" and payload.effects[0].kind=="damage")
+			if supported and (turn=="timer" or (turn=="paid_hit" and payload.effects[0].kind=="damage")) and anchor in ["hero","launch"]:
+				mode="return/%s/%s/%s"%[turn,anchor,payload.element]
+
 	if assignment==[1,2] and graph.bodies.size()==2 and graph.rules.size()==3:
 		var shot:Dictionary = graph.bodies[0]
 		var field:Dictionary = graph.bodies[1]
@@ -122,7 +125,7 @@ static func _trial(spell, mode:String, lane:String, deadline:int)->Dictionary:
 				foe.pos+=Vector2(0,850)
 				foe.previous=foe.pos
 		world.before=world.caster
-		if mode in ["timed_venom","hit_lightning","landed_burn"] and frame>=4 and frame<31:
+		if (mode.begins_with("return/") or mode=="landed_burn") and frame>=4 and frame<31:
 			world.move_owner(world.caster+Vector2(0,2))
 		runtime.step()
 		if runtime.stopped or runtime.fault!="" or world.dense:
@@ -163,6 +166,10 @@ static func project(trial:Dictionary, mode:String, lane:String, cooldown:int)->D
 	var children := _events(trial,"spawn").filter(func(e):return e.parent==0 and e.tick==0)
 	if children.size()!=1: return {}
 	var actor:int = children[0].id
+	var returns_home := mode.begins_with("return/")
+	var turn_mode:String = mode.get_slice("/",1) if returns_home else ""
+	var anchor:String = mode.get_slice("/",2) if returns_home else ""
+	var element:String = mode.get_slice("/",3) if returns_home else "ember"
 	if mode=="landed_burn":
 		if lane!="vacate" and (casts.size()!=2 or casts[1]-casts[0]!=cooldown): return {}
 		return _field(trial,lane,actor,fact)
@@ -175,7 +182,7 @@ static func project(trial:Dictionary, mode:String, lane:String, cooldown:int)->D
 		var hits := _events(trial,"hit",actor)
 		if hits.size()!=1 or hits[0].leg!="out": return {}
 		var hit:Dictionary = hits[0]
-		var contact := _contact_payment(trial,actor,hit,mode!="hit_lightning","storm" if mode=="hit_lightning" else "venom" if mode=="timed_venom" else "ember")
+		var contact := _contact_payment(trial,actor,hit,element!="storm",element)
 		if contact.is_empty() or _events(trial,"payment",actor).size()!=contact.payments.size(): return {}
 		fact.merge(contact)
 		if mode=="ranked_burn":
@@ -197,16 +204,20 @@ static func project(trial:Dictionary, mode:String, lane:String, cooldown:int)->D
 			if hit.target!=nearest.foe or children[0].dir.dot(nearest.offset.normalized())<0.999: return {}
 			fact.merge({"nearest_at_cast":nearest.foe,"spawn_heading":_vec(children[0].dir),
 				"candidate_distances_px":candidates.map(func(c):return [c.foe,roundi(c.distance*100)/100.0])})
-	if mode in ["timed_venom","hit_lightning"]:
+	if returns_home:
 		var turns := _events(trial,"turn",actor)
 		var returns := _events(trial,"return",actor)
-		if mode=="hit_lightning" and lane=="miss":
+		if turn_mode=="paid_hit" and lane=="miss":
 			if not turns.is_empty() or not returns.is_empty(): return {}
 			fact.returned=false
 		else:
 			if turns.size()!=1 or returns.size()!=1 or returns[0].tick<=turns[0].tick: return {}
-			if returns[0].pos.distance_to(returns[0].hero_at_arrival)>0.02 or returns[0].pos.distance_to(trial.origin)<2.0: return {}
-			if mode=="hit_lightning" and turns[0].tick!=fact.contact_tick: return {}
+			var arrival:Dictionary = returns[0]
+			var home:Vector2 = trial.origin if anchor=="launch" else arrival.hero_at_arrival
+			if arrival.pos.distance_to(home)>0.02 or arrival.hero_at_arrival.distance_to(trial.origin)<2.0: return {}
+			if anchor=="launch" and arrival.pos.distance_to(arrival.hero_at_arrival)<2.0: return {}
+			if turn_mode=="paid_hit" and turns[0].tick!=fact.contact_tick: return {}
+			if anchor=="launch": fact.launch_px=_vec(trial.origin)
 			fact.merge({"turn_after_cast":turns[0].tick,"return_tick":returns[0].tick,
 				"returned":true,"home_px":_vec(returns[0].pos),"hero_px":_vec(returns[0].hero_at_arrival)})
 	return fact
