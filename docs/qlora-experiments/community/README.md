@@ -1,22 +1,36 @@
 # Community replication supplement
 
-This proposed supplement is for independent review. The released game source and its offline QLoRA reference are the starting points. This folder contains a public-projection exporter and a matched-outcome scorer. Its toy fixture is fabricated solely to exercise the scorer. It contains no benchmark wish or actual model result.
+This supplement supports independent review of the released game source and its offline QLoRA reference. It contains a public-projection exporter and a matched-outcome scorer. The toy scoring fixture is fabricated solely to exercise the scorer; it contains no benchmark wish or actual model result.
+
+## Community dataset
+
+The exact [149-row TRAIN-only community projection](community-train-149.jsonl) is available under **CC0 1.0 Universal**, with optional attribution. Read the [dataset card](DATASET.md), [notice](NOTICE.md), and [export manifest](EXPORT-MANIFEST.json). It is a 149-of-395 retained-dialogue subset (24 original offline authored wishes and 125 deterministic project renderer instructions). The historical trained count remains 88; the 500 and 1,000 experiments and matched Luna results are not yet completed. The code remains MIT.
 
 ## Fresh-checkout, no-key smoke test
 
-After this folder is published, clone the public repository, enter this directory, and run the following with Python 3.12. The same commands work from a fresh copy of this proposed folder. They require no Python dependencies, credentials, network, game install or GPU.
+Clone the public repository, enter this directory, and run these with Python 3.12 or later. They require no Python dependencies, credentials, network, game installation, or GPU. The expected allowlist hash and reviewed row order come from the release manifest. The exporter first produces canonical rows sorted by public ID; the following step restores the reviewed release order and checks the exact released bytes.
 
 ```bash
 python3 test_release.py
 python3 compare_to_luna.py fixtures/offline-score-demo.json
 python3 export_reviewed.py \
   --allowlist release-allowlist.json \
-  --allowlist-sha256 "$(sha256sum release-allowlist.json | cut -d' ' -f1)" \
-  --projections reviewed-projections.jsonl --output community-train.smoke.jsonl
-sha256sum community-train.smoke.jsonl
+  --allowlist-sha256 2b27cbae90144c63a1889ab4e97faaf03c9b6dc0a1f964813b3de3497b50e517 \
+  --projections community-train-149.jsonl --output community-train.smoke-canonical.jsonl
+python3 - <<'PYTHON'
+import hashlib, json
+from pathlib import Path
+manifest = json.loads(Path("EXPORT-MANIFEST.json").read_text())
+rows = {json.loads(line)["row_id"]: line for line in
+        Path("community-train.smoke-canonical.jsonl").read_bytes().splitlines(keepends=True)}
+data = b"".join(rows[key] for key in manifest["reviewed_row_order"])
+assert data == Path("community-train-149.jsonl").read_bytes()
+assert hashlib.sha256(data).hexdigest() == manifest["dataset_sha256"]
+print(len(rows), manifest["dataset_sha256"])
+PYTHON
 ```
 
-For an actual release, pin the reviewed allowlist checksum from independent release metadata rather than calculating a new expected value just before export. The reviewed allowlist is intentionally empty. The demo outputs a zero-row JSONL with SHA-256 `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`. It makes no training data claim. A future approved output is a reviewed dialogue projection. It does not contain the full retained menus, token rows or action masks. Generate those from a replay using your own approved inputs. Restricted-field checks and secret-pattern checks are a second line of defense. Review the exact projection and its scope before allowlisting; off-pattern personal information needs independent review.
+The expected result is 149 rows, SHA-256 `81ea8962390d321529acdb8c636186e5d900a42cf5f374d4078863c1e534fac6`. The old empty `reviewed-projections.jsonl` is an earlier placeholder, not the current release input. The public projection does not contain full retained menus, token rows or action masks. Reconstruct those with a replay using your own approved inputs. Restricted-field and secret-pattern checks are a second line of defense. Review each new exact projection and scope before allowlisting; off-pattern personal information requires independent review.
 
 ## Build new, reproducible examples
 

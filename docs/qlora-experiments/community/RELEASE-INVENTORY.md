@@ -3,7 +3,7 @@
 | Component | Current public starting point | This supplement | Still needed for exact replay |
 | --- | --- | --- | --- |
 | Original source generation and wording | Public game schema, native tests and protocol | Credential-free prompt and verification recipe using newly sourced material | Historical generator, author prompts, external provenance receipts and permission to redistribute selected text |
-| Release-safe data projection | Repository data notice | Explicit allowlist, reviewed projection exporter, zero-row JSONL and deterministic checks | Independent rights, secrets and protected-overlap review on any positive exact subset |
+| Release-safe data projection | Repository data notice | Explicit allowlist, reviewed projection exporter, 149 exact CC0 TRAIN projections and deterministic checks | Complete upstream private dialogue, menus and masks are not released; new rows require independent rights, secrets and protected-overlap review |
 | Native testing | Public game tests and optional no-key headless run | Pin and test list, source-to-native evidence contract | Exact archived harness, test artifacts and reviewed scope-specific verifier |
 | Canonical constrained decoding | Public dynamic tool menu and experiment method | Rebuild schema per turn, verify one call and fail closed on unsupported schemas | Frozen private grammar, decoder and reference test corpus |
 | QLoRA | Tested offline planner, historical parameter/quantization recipe | Exact reference path and dependency list | Exact private trainer and transitive wheel lock, licensed data and GPU for numerical reproduction |

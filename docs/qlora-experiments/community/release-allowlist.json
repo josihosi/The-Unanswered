@@ -1,1 +1,1049 @@
-{"approved":[],"schema":"community-review-allowlist-v1","status":"exact_projection_reviewed"}
+{
+  "approved": [
+    {
+      "projection_sha256": "360db0985cbb2480b9c663ad6eb25ceb22740d06542d6b99d64ad44e5f916e3d",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-offline-001",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "d75f99e3edeb30db89483364857bc6352ab11fe6edcd9c604fc893f75170643c",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-offline-002",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "2310aaccfe0adbfc3185fb57aadbea81515a6d66a3c3c117f58a5e298d719b1f",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-offline-003",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "b3898108cfac9ce5ccd41a705a211f002e8ff94fb796407adf42557432b1f269",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-offline-004",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "5a934551449ac0bd1810398b2f672781ad4fd1d9e2eb7aaeeb3ac8f3942fd58d",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-offline-005",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "cb35310d8fe546378cc00abaf761a4129b2a96e45627846ece86068d6469db6d",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-offline-006",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "7cb436f99cda3805267aa3e6083416f96a03c9de3c27726ed670ee55fae1576a",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-offline-007",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "2dbf72d4abd4e1308e5d1563c921170c48b249fc7595d40f80c311f068e1b909",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-offline-008",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "98cdd0e9fa337d330a2de1f4780ab841ce1b18e935bf140e9fedc79926de4961",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-offline-009",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "4752ba0c6b98a10ad60f9d05682637aa0c221ea32e262c4f5ecc076c9d78cfb9",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-offline-010",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "134300ce17c0cb94a3ea634986875fef901d75cf63a78f7b2ab9476278d5e370",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-offline-011",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "169516c1ced9b08c33029a1d2e554d2637ac90315eda5450759fcd9a87086e29",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-offline-012",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "7b4ee63655de4abd20e626a0c12d41ada567b84e3cd6c22c9e58f15c75f1bcbb",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-offline-013",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "1992dac6cc2675ebba712b3796295173cea910a19b4554de8d68d1892997776a",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-offline-014",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "ba01d28df194e3b85b46611e6d1e60facb07560a03da145107653317dde3143b",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-offline-015",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "774fa54773c81e2919f50394930865c67b49f09234ea9a4f9ad3cd965b47ab2a",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-offline-016",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "5eb55a3bbc660be8e64df4004f980743288c3c6fa52a8657c46eed1527d01d9a",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-offline-017",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "8fb131c868b88797428ef93e4a643ea26456c75eab1f4aaa66e65a4a3d611c43",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-offline-018",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "a05f721a1a5a6f849f337dd5823a536aaa4769c2d5c3dadf27ef051c2e89d546",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-offline-019",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "b3287ee846464fc7397540a92889b1d4881e071654948e718130c0d568118e80",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-offline-020",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "ea9a788190bc17c85f411c321f5ec6bc91f4b55f35b1be8dcf3367dc32fc29db",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-offline-021",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "a65179d14935a6566b34527b95bce20c236ad40d008ce51f99140fd4a2f94909",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-offline-022",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "0d3ac9f3cfdb31d1e2eaaac02636dfa48a1b40cc73446bc6e91438bc15559eaf",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-offline-023",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "1154f1f71c95e4952a906547131fede1e562d7fd937df49ec4a67a33f211e816",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-offline-024",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "586b18a0bd2143bf745705254cfc9aefe972507239e4e389da764f2a24863998",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-001",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "66c5fea6df35e38def32fb0ea45d775b9c3bdb0f0d91bced4d20478f45bf9120",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-002",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "52ebb266d9a51e3cdfb0cd9fe30da2ce582cf7c01f55437526e00935fc41806f",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-003",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "311414e3ee96a9f6de4092cccdd2c27222b5f1732387c4e571cf960badcf0154",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-004",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "ccf59aeae18442af62245496643daf41b2e17c0c7fba46a228a6a28488b91c1d",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-005",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "85381eb21bb1fcf1eabe280467ffdb452b030c3b1fadb8e3b57f13dc543db6fb",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-006",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "81083d4788517c361253303eff5aeaf5c52b1f8e9266aacaf6d302114aeca602",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-007",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "51eaf276c9f3e670483cb0a4793a09b6423fe18f43c13a0b5f83cfc2060af906",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-008",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "8f79000089ef7c33c2e23fef7d5bbef96059a2e55c94aaf6bffab90fd0a898f8",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-009",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "76823a55278aa00d7648722ea7bba3589555a2ef5dd15028d97e46f23661af43",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-010",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "a28b20aa8185b20f834ebbd5c65fd089615aef1e4e265417a294a6a8e5e63bc1",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-011",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "a31d751a56c16d91c317316c6985b711b13d65f2df4a0672afa1e4cf6388e36c",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-012",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "ddea770ce060eec99dc1ee6de4cd347bbae41cfa42d6b715e5e2e216918f34d8",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-013",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "70f8c22bc86f60a44ded6b362570bf411d39bafb37eb10aed11c31dc7bee2eb4",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-014",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "5f106c141f06d05d1795977abc19c27b76fb93e9c36db3530a714c5ec4a51fd6",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-015",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "c2fcd19a3cc682236fd8f442764f77f2b435e9c194e14dedc3e5185a45fc227e",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-016",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "6262a43db0dfca1afd80f8dd0b148f2ffd6dbdaf9d3d4c0125e0b4352a0acf8f",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-017",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "43e909afcb2ffe5886f88d332579091856d17b3cc77770259ac99ea82a9ddb6a",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-018",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "4cf6ee9ec59394c0a0d74bd0592c80f0f3ca47d5be1de2547d356855d954410a",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-019",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "9997b63e0a5c69f7e16bb7bd25925effa9ab78a2fcb368c5132e9be79154580a",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-020",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "9df5a97e8777cc8961096998399f2c269244420e1dcfe81f9195b26a48892657",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-021",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "3d5116bf09898361164aee2a6c46a78ed78a7903348326904c835416ddf6cd82",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-022",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "0d61f9511deb30a88f44ea262250af0edeae493cf18f288b787812174b26d642",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-023",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "a33ee46e1e23e1eed608acffe4c80ff0c1fc1a18a0bdd699573840c702641701",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-024",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "ab69decda61ce6dfce39902d938b61882858a4a3305805bf3928415c54065700",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-025",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "4eff142a6253a7954d270527c490aa7db895008d943c33ab259ce57c75f5f748",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-026",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "f8fe7a23ae947a6e19a9a03a51899294ba7ffe37bf30f2c7f0386e8ec321d6ea",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-027",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "4f44ff6202e73d5202cd0a7018b78120fe651f15cd35c0ab382becf75eb1ddb5",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-028",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "a875daa5ce72721421f20387912ba14aa13bfb248540c9b66dd9f51345ca7610",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-029",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "b8e85ad989dee704fa2195b207612c7a528327ffd5205de7723fbd2f15ed4911",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-030",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "19fde67c144a0e1c56aebf227f9c43c18ac3d17f40ce46be6633ce92c1e684b3",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-031",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "27c3cc6d6534f142cd002ff38a5a5f196c1b44fe5b65e0cdd33c31f026c9c5b8",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-032",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "d3a47dedc06a0e8f389e829c7e6f3711e99e48208ca2304bcdaa69bef6b7e679",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-033",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "62e2155faf0cdf81295732a2a072bcd71ab5160167783bcce019497e712a4629",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-034",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "7f4de94fb4dfa7d81ea24ac018b097ccc905040bbc729fb58c38a2d193402dfa",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-035",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "03704a261d986f69beacd011d66661b8b7ba321780d72bf436afcd0514855484",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-036",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "5920de5e65a4ea74c2c17e6300cbb2fe532e3929f551ceffb4b966d729df1f1b",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-037",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "7b4fad9930af1b676b131a2ca9a92f841423aea17dc178cad73d0997ac1e9ae9",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-038",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "34b6560e1f0d59b56d4aac98d507125dbc2f75bb940c6070ea811bc37aa8e430",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-039",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "bdbaf7ae7b365a433f2230a7102e157c65faa06ee58b0e65372df835d5369620",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-040",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "a54367891a81fcbce93256031a46dcdb5f8cb9a58c151c6fc9fa1f8d78282652",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-041",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "f1566e427a070ee4dcd5700c8cdde854be98b3602da707df8fa82f8808b50970",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-042",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "bb8be64bb2a2dbde5c8998c1a44a561494f57d72b3d21489f1ed66ae68ddd919",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-043",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "2aa603bf7c2408f2786ed1906cd18e2af160eaa2e7eb463f7189540ce0d2f118",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-044",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "a70067712a1f63448716a993228c2eefbf228f9ec0480ce25966d4d5544ad524",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-045",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "8a6ef619e74285bb3708415bfc4116542aebbcf956a87f5db67966e829e45765",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-046",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "9967bd1d2cce8058bc6aa78674c1a1cd0d9951d24a24466b04f38fa4ced303bf",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-047",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "ec873bf899bf866d2847a4278c7963f84a4f3bbc27b0883f98b0660f5aab4b09",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-048",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "1e6b30ef640ebc56d673f3fbf66fa7ca08744d3670c5a046f1b2a5cea72fff5d",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-049",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "94fffaee30fb6692c05ae312f1b4abdce394abf397fb595a58228fcbc1d41e7c",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-050",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "26887ad9bc86b5c91071b42356ac172a68b48f647c5a08ae3de655bc3bcba0cc",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-051",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "270d03a938abd453c85acb21ee269ff033be55d365f78adea45987218d267b39",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-052",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "be738eaa6cf6955e04c334447e9c4d7050e687eee91a2e2dd30722866c2bf01e",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-053",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "b8bd701a98d85de3629520b930e5f059909cdcc358ea4688dce8297f0c170e20",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-054",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "2100e77c0544ed2c1292bde7d9d09796e95f24c88d7dac1cc7112f7d35a9766f",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-055",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "53aad6d8658ce8315fc0cd35c4dcd8416eb50a37daf02ee0d44e63d92296a260",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-056",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "eecfb42063a6d5973a17ff561e70a7c9fc15ab958fbfb5f9a9048df670742acb",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-057",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "20165d6667f199ae91c24254adb0eda2a7140b90f1959c86b59359401e9d1983",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-058",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "f1b3a15fa613ffd5e3f73c8b22370c68fbb26ef16456d407c266c826b3b0f2b4",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-059",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "1a1eea70fab8659b1ea9228c5aac736000fd1b2797535e9c230020b763c5c3c6",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-060",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "2fe0c322291d8197dd61a08755720c274699ea0d2e4dcbfb034dc9f74a895332",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-061",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "e75561e21985abf9d3f52ea9a397d16719946d4f6e28d89587543e41084c2afa",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-062",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "78180c5ee1ef5a4fb9ca77ffc2cfcd60954fde0bca74665b99fec80db7534407",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-063",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "829376da6eab3e7c1f8db608e26a0dc1293453eaf63eaa7ad48837bed128b13e",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-064",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "781c5a6e270d4a543e79d77ae68ff3cd27859fbd941f495fd10a40cd517142f5",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-065",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "8fa58e8e9b53a5b05056eed2d791e0e95a393f3c348640d8d87a5a69c10f3197",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-066",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "2ca8fee7a5ff888dfc01090a684e908d9a1dfb701cb457cb7f9562edd51c727a",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-067",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "4651527fc8f8ecb58c0bea0f81b0f47d67f13a0cb29a874102174f4fc1695c89",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-068",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "5fc0913c13eac9951d3a4b9a2c07c0054844f2c943cc6148fae652088037b1cd",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-069",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "dd9ff9026f6eced5ac4750c8c873faab14d6d70bd3c095fb0b07e7a7d98a25c0",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-070",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "74235d2909b98f9d7c4a7204f64b0dc3f4b82c5f64e75916981418e009d1307f",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-071",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "d8518135cc98773cfa8ea6a7a8d94b9d999e10faaf46af2b19bdde2094daa6c1",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-072",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "70d6c3d9ed09ccfb0812a2d3dc6ab7cc9e8fa77d0e968dc8451a6bea14aba724",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-073",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "45f0ccbf15c99498d35c9af7b792fc18fd76d6e8f71e5d575b9761176b4db603",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-074",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "2f6ef0bb17e8b3e6100abdcdc87c11d1dc0221bd3a1d19f3ac881f213fb2276a",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-075",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "6f780f984b2987b90ace5f3039cbac83e07e29ccd92c9c6c770af2b0a3a0adc6",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-076",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "71b2b6ed342bcba0931d22b8adc37f9a3724cdd8327a6b7788ef9a4306e74859",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-077",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "da7d894afd07969995bd0cb9331175dc5f82219b1288315a7764e691d20e2670",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-078",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "31010168e7aae565c65925c2fbbd8bc9c5ce69580a3d9c34c705ef76dcf068f2",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-079",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "9fa6fbe1363de18ebe0d9e223cb56d76104e84f7f99190e40eba45d5191685bc",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-080",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "2c759576064726c04db2a84d16aaf1ab1a33ac766c65b5fcb1486698ea6e9e75",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-081",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "8125661b320d92a4fcb2acd76c65790547bb057d9d2a3e0212c40ec150338cbf",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-082",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "d9cf7fe899a0a6f19dba616a070c4a02219a5cfd285e546bed0979aed42fd0ba",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-083",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "64716d5da94840f75ac2b4eae71a60a34b3a5d49b8dd1a42431612088c41db0b",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-084",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "659d73f312b3f09b53a475799370735afb07a25542b7e05865121859fc43433f",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-085",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "2b4fa01d524ceb037822b269496f15b8039026336fe991650084baf4ed1a27ee",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-086",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "21fd8964f555327875eb080ce956d6341e87993dc1ac0938d08c393b6f433183",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-087",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "79902ff47d463c204026b0c47b2ae1bb2888b117a671c2a763090d06c4b253bb",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-088",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "8492ecc403fb08f7cdbcc84c85ae29617eb4bc5ed6112005a0c3b0364115cfc2",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-089",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "3a6dbf032f838f42eeef1936f2f8541513629edd56a82410d6fa605cc5fc2656",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-090",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "2ba358e938aa09d867f4e82907f4a4ba62e8df38a24d67e9e828d28a0884c2d4",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-091",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "22e1240eaf1982697b684e1c720946a8661a963090fda7048285df9f6643b552",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-092",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "7b874cf42d1bc44f24e2fe8d23760e9a064aaff046e07b9ec99ba8422ea2631b",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-093",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "3ff4339bf957837aa2c046ff7081e767852e8388522dcce0e39712bb91fe2bd7",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-094",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "d54eb795490cf05b4c6bebbf669f56e8e2038ede1e4c9c802d26d803cfb08dd2",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-095",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "5a465176e043b6bae1d6ecde526ca2898bacf495203e1248f8afac66cf1b7106",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-096",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "9a4213acf9c2ba6d5490b07c9514135c62e88f87103fc1b37943f999985ce689",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-097",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "0311d1b1ca168226a74533485335d56e696c91f9acf3f0191ce46d13defd7dd5",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-098",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "d6a3b99e2df3369cf5c138ef3d7d8517f296141587d62a5578623b51de5f3580",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-099",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "b36db6121e10c2e0af36d8ca3497a4fcf86d1dd5486353e4731f9f649c38e5fb",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-100",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "9dccef005dd7e4cfe2ffe51fc56539431479703ff3b95d18a8397f0ecb85c9f1",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-101",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "c7b21a8c0538f726c5eb35ca7c8934bf65644280956cf77fb0291fbf5637d80b",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-102",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "3a875ab37faf97d3d330d415572d4db99dae6ffd331b8272aa59e8d1c1673bda",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-103",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "009fab7c5d9b5c6e72eac404ff308afadffa97a0eb3293a7082740134992e1f2",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-104",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "766fdb67c05b5c9dd5a576726a880390b127358f8dbc9d4765e637c6f30b9d3a",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-105",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "8afb7d9e9a953b239866605b67f199175c0bbeb196f2bba3b0ea1e36e5b4758b",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-106",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "7a49bf7a64f36e3f006761846338ac607a160f1a708a8e5f3c66d522d4acf729",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-107",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "7adc7712545fc19a8bf6eb31e97bf533efedfae841c4482172d92c4d5dc7697c",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-108",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "a892da45f96aecf182c386548cb76786b84650872440b01aa8162d8e85326f90",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-109",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "063893602e9c72d05c3462a2b9a5490b21e148aa4165a55ba80e762f54cbb6eb",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-110",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "bcb75051a6b3bfe3ac90345c6cfcf503a7a8e0935b2c357d2f2e59c93c0c4c26",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-111",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "6471fe82bf42419577f43c6501be34ea575dc8b2c0744942c9c3e0771eb8b616",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-112",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "4198da6d4a97894c07ac08f106325298fcd0cc60e4a6c7c7f74303f0f8296ce8",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-113",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "61ff284a9ee778177553608c43773a611a2e2833e173b072f7b59e519f297043",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-114",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "2af9d1362c6d63bd6aeeb9fc1c86a16cfd8b789ee9cd6c6e347d373c9db8646d",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-115",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "e534bd4e8a86dcad7ceb1be1326c6b4b0417ab82c1dc5e42e4ed52915982d722",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-116",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "636d1225cc15e2d7726c1fc2b605f69d41885de29da6629356a266c39901f52d",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-117",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "5ea171580b40bae1ae07f81decb79659a971058e6daaab433c008ced49e234ec",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-118",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "29834439606de65b55054dc19ea1c73381a95851b7d6c26195cb8b01fa8687d1",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-119",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "032adf28536e3f5c31e943c2fffea5839c9c4f92d6bb30bb40363b2d380752e7",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-120",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "0d6202c025f2199b6003e4e4f73507e2ec6c164b1349bc32bdb68755143d6a70",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-121",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "fdd8fc350da0b2cfd69c5a97d6b4c5d2aa8822bad2ca381bfe153cb230f6134d",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-122",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "a9f1740b3fd426231789ae7a72f307510419d4419e03504e3afd6901dfa1857f",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-123",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "178396357e89adf9400abc4b7ee9d3983729def4bc579382c6a19c0739283542",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-124",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    },
+    {
+      "projection_sha256": "0875fea968d31a55ada8adacef4cd6474b1b36636c0d014e96c70e0bfa5c13b5",
+      "release_review": "rights_secret_overlap_pass",
+      "row_id": "public-explicit-125",
+      "target_permission": "cleared_for_public_redistribution",
+      "wording_permission": "cleared_for_public_redistribution"
+    }
+  ],
+  "schema": "community-review-allowlist-v1",
+  "status": "exact_projection_reviewed"
+}
