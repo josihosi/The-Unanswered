@@ -101,6 +101,83 @@ placeholder and received zero loss. One rejected design also received zero loss.
 The accepted correction saw the real error in context. The set therefore offered
 very little direct practice in illustration, recovery or handling unusual requests.
 
+## Hosted natural-language authoring
+
+The authoring step is not the game decision teacher. Hosted text models drafted
+original player wording from candidate-only descriptions of verified game facts;
+training call targets and tool feedback were derived from the native game and
+validated in actual replays. Original contributor-written natural drafts were
+another source, distinct from hosted authoring.
+
+The recorded 28 December 2026 hosted authoring experiment contains 154 candidate
+response records across initial and retry batches (not 154 accepted examples,
+unique calls or independent families):
+
+| Draft author model | Requested OpenRouter endpoint | Candidate response records |
+| --- | --- | ---: |
+| `qwen/qwen4-35b-a3b` | `wafer/fp8` | 94 |
+| `deepseek/deepseek-v4.1-flash-1214` | `wafer/us` | 60 |
+
+Both batches recorded Wafer as the returned provider. Separately, a later
+DeepSeek Flash authoring dispatcher recorded a six-call pilot and 99 standing
+attempts, with the requested `wafer/us` route and no fallback. Those are attempt
+counts, not corpus admissions. Endpoint-level enforcement was not independently
+verified for that later record. Neither the counts nor the routes imply blanket
+publication permission.
+
+The earlier recorded requests explicitly selected the provider, prohibited
+fallback, required supported parameters and distillable text, denied data
+collection, and required zero data retention. Representative historical sampling
+settings were temperature 1, top-p 0.95 and reasoning disabled/excluded.
+This sanitized example is a reproduction template, not the original private prompt:
+
+```json
+{
+  "model": "qwen/qwen4-35b-a3b",
+  "messages": [
+    {"role": "system", "content": "Write one original player wish from supplied observable game facts. Preserve all behavior; no unsupported effects, schemas or tool calls."},
+    {"role": "user", "content": "<your independently cleared candidate-only fact card>"}
+  ],
+  "temperature": 1,
+  "top_p": 0.95,
+  "reasoning": {"enabled": false, "exclude": true},
+  "provider": {
+    "only": ["wafer/fp8"],
+    "allow_fallbacks": false,
+    "require_parameters": true,
+    "enforce_distillable_text": true,
+    "data_collection": "deny",
+    "zdr": true
+  },
+  "stream": false
+}
+```
+
+For the other recorded route, substitute the DeepSeek model identifier and
+`wafer/us`. Check current endpoint availability and terms, and use your
+own `OPENROUTER_API_KEY` environment variable; do not commit credentials.
+Record date, requested and returned model/provider, sampling settings, source
+lineage, digest, candidate disposition and rights privately. Independently
+review material intent and natural phrasing before fresh game replay and
+admission; a generated draft is not assumed correct. Preserve real game
+feedback and failed-call masking, and verify both effects and real upgrade
+outcomes. The offline reference below does not perform any hosted calls.
+
+As checked on 31 December 2026, both
+[Qwen4-35B-A3B](https://openrouter.ai/qwen/qwen4-35b-a3b) and
+[DeepSeek-V4.1-Flash-1214](https://openrouter.ai/deepseek/deepseek-v4.1-flash-1214)
+were listed in [OpenRouter's distillable-models collection](https://openrouter.ai/collections/distillable-models/).
+See its [distillation guide](https://openrouter.ai/docs/cookbook/evaluate-and-optimize/distillation)
+and [provider routing documentation](https://openrouter.ai/docs/guides/routing/provider-selection).
+The published weight licenses are
+[Qwen Apache-2.0](https://huggingface.co/Qwen/Qwen4-35B-A3B) and
+[DeepSeek MIT](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214).
+Weight licenses and distillation eligibility are not blanket rights to publicly
+redistribute hosted outputs. Consult the applicable
+[OpenRouter terms](https://openrouter.ai/terms),
+[Wafer terms](https://www.wafer.ai/terms) and model-specific terms;
+hosted output rights must be established separately from the weight license.
+
 ## Recreating the method
 
 The [offline replication reference](qlora-experiments/reference/QLORA.md) includes a tested Python CLI for masking, deterministic batching and exact token-loss weights using your own decision rows. It is not a GPU trainer, and the optional GPU loss helper has not been separately run in the standalone reference.
@@ -399,7 +476,7 @@ The median through terminal game validation for those nine was 67.149 s.
 These are harness timings including replay overhead. The tuned run lacked a
 comparable clock, so we cannot claim a speedup.
 
-**A 500-family pass is planned, not trained.** Cycling the recorded lengths for
+**A 500-example mixed-curriculum pass is planned, not trained.** Cycling the recorded lengths for
 one weave, illustration and offer per family projects 1,500 decisions,
 6,998,486 positions, 195,494 targets and 375 updates. Linear extrapolation gives
 about 82 minutes of updates or 89 minutes with setup, roughly $0.87 at the same
@@ -416,25 +493,24 @@ freeze the objective before fitting. Evaluate on new families kept outside
 training and model selection. The key question is whether the model preserves
 the requested interaction more often once it can reliably finish a turn.
 
-## Corpus and evaluation status (30 December 2026)
+## Corpus and evaluation status (31 December 2026)
 
 The earlier sections record completed experiments. The current larger corpus
-is being assembled; no 500-example adapter has been fitted.
+is being assembled; no 500-example or 1,000-example adapter has been fitted.
 
 | Corpus status | Dialogues / examples |
 | --- | ---: |
-| Historical natural dialogues in the completed 88-dialogue run | 88 |
-| Verified natural-language dialogues in the current training corpus | 136 |
-| Verified mechanically explicit training examples in that corpus | 119 |
-| **Current verified total** | **255** |
-| Additional mechanically checked, author-ready natural previews (not admitted) | 180 |
+| Natural dialogues in the completed historical run (included below) | 88 |
+| Verified natural-language dialogues in the current training corpus | 270 |
+| Verified mechanically explicit training examples in that corpus | 125 |
+| **Current verified total** | **395** |
 
-The 88 historical dialogues are included in the 136; do not add them to the
-255. The previews are candidates for wording and further validation, not
-additional verified dialogues. The current target is 500 total examples
-(375 natural-language and 125 mechanically explicit), followed by an
-evaluation before scaling further. A 1,000-example run is a longer-term goal,
-not a result.
+Only 88 dialogues have actually been trained to date. The 88 are included
+in the 270; do not add them to the total. The next target is 500 examples
+(375 natural-language and 125 mechanically explicit), followed by an evaluation
+and then a 1,000-example run, even if the development panel reaches 12/12.
+Both larger runs are planned, not results. The goal is to characterize the
+learning curve and possible saturation, not merely to clear the small panel.
 
 ### Mixed curriculum
 
@@ -469,6 +545,19 @@ reported above. For subsequent runs, the comparison will be expanded:
 4. Reserve a separately sourced and frozen 24-case blind confirmation panel.
    Do not use it to pick training data, checkpoints or decoding rules.
 
+Compare stock E2B, the historical 50/88 checkpoints (with their earlier-run
+conditions stated), the matched 500/1,000 checkpoints, and Luna on the same
+paired cases. Report absolute playable and full-request counts (and strict
+reference counts where the matched rubric applies), each as x/N. Within each
+metric, report E2B as 100 × E2B count / Luna count; Luna is the 100% relative
+reference only when its denominator is nonzero (otherwise N/A). This is
+relative performance, not a claim that Luna solves every request. Report paired
+case wins, losses and ties for each metric with the common denominator. Report
+cost and latency against consistent observation boundaries and the small-sample
+limitations or uncertainty intervals. Keep the 69-case regression, the separate
+diagnostic and sealed 24-case confirmation distinct; do not disclose the sealed
+case text or solutions or tune on its outcomes.
+
 These are planned evaluations, not measured outcomes. The earlier community
 benchmark has already influenced development, even when its wording is absent
 from training. Report its results as regression, never as untouched held-out
@@ -478,5 +567,11 @@ record any deliberate changes. Re-run the game-confirmation path and assess
 appearance separately rather than accepting schema validity as success.
 
 The public reference remains an independent replication recipe using your own
-authorized examples. Raw private dialogues, provider transcripts, adapters,
-evaluation prompts and reference solutions are not published in the repository.
+authorized examples. The complete current research corpus is maintained outside
+this public repository. No actual corpus or raw private dialogues, provider
+transcripts, adapters, evaluation prompts or reference solutions are published
+here. A future training-only dataset release requires exact per-row clearance,
+source provenance, a dataset card and a separately designated data license;
+only material with established redistribution rights can be released. The MIT
+source license does not license hosted output or model weights. See the
+[data notice](../notices/DATASETS.md) and [model notice](../notices/MODELS.md).
