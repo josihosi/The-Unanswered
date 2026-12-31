@@ -1,5 +1,6 @@
 # QLoRA experiments in The Unanswered
 
+See the [community replication supplement](qlora-experiments/community/README.md) for a no-key scoring fixture, an allow-listed export recipe, and the matched Luna comparison protocol.
 Can a small model turn a player's wish into a spell that works in combat? We tried
 two changes separately and together. We trained a low-rank adapter on 50 verified
 spell families. We also restricted generation to tool calls allowed by the game's

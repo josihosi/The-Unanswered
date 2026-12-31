@@ -1,0 +1,68 @@
+{
+  "condition": {
+    "cost_definition": "generation_debits_usd_all_starts",
+    "game_revision": "offline-example-only",
+    "initial_conditions_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+    "menus_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "panel_revision": "toy-light-indicator-one-case",
+    "scoring_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+    "scoring_stratum": "synthetic_scorer_demo",
+    "starts_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "timing_definition": "opening_native_receipt_to_terminal_native_outcome_all_starts"
+  },
+  "fixture": true,
+  "runs": {
+    "luna": {
+      "condition": {
+        "cost_definition": "generation_debits_usd_all_starts",
+        "game_revision": "offline-example-only",
+        "initial_conditions_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+        "menus_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+        "panel_revision": "toy-light-indicator-one-case",
+        "scoring_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+        "scoring_stratum": "synthetic_scorer_demo",
+        "starts_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "timing_definition": "opening_native_receipt_to_terminal_native_outcome_all_starts"
+      },
+      "decoder_protocol": "fabricated offline fixture",
+      "outcomes": [
+        {
+          "cost_usd": null,
+          "elapsed_ms": null,
+          "full_wish": false,
+          "playable": true,
+          "start": "toy-light-case",
+          "strict_reference": false
+        }
+      ]
+    },
+    "stock": {
+      "condition": {
+        "cost_definition": "generation_debits_usd_all_starts",
+        "game_revision": "offline-example-only",
+        "initial_conditions_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+        "menus_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+        "panel_revision": "toy-light-indicator-one-case",
+        "scoring_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+        "scoring_stratum": "synthetic_scorer_demo",
+        "starts_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "timing_definition": "opening_native_receipt_to_terminal_native_outcome_all_starts"
+      },
+      "decoder_protocol": "fabricated offline fixture",
+      "outcomes": [
+        {
+          "cost_usd": null,
+          "elapsed_ms": null,
+          "full_wish": true,
+          "playable": true,
+          "start": "toy-light-case",
+          "strict_reference": false
+        }
+      ]
+    }
+  },
+  "schema": "paired-luna-comparison-v1",
+  "starts": [
+    "toy-light-case"
+  ]
+}
