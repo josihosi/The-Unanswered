@@ -195,10 +195,11 @@ twice more. It includes delayed doses and time spent waiting for healing
 to become available again.
 
 A connected game lets you ask for magic in your own words. Try asking for an
-ally that catches one foe and leaves a lingering mist. You have 400 characters
-for a new wish and 240 for a follow-up. When Vesper asks a question, write your
-own answer or select **Suggest a reply**. You can edit that suggestion before
-pressing **Send**. Your draft stays with the current ritual; Leave altar retires that visit.
+ally that catches one foe and leaves a lingering mist. You have 1,000 characters
+for a new wish or when reshaping a spell, and 240 for a follow-up. When Vesper asks
+a question, write your own answer or select **Suggest a reply**. You can edit that
+suggestion before pressing **Send**. Your draft stays with the current ritual.
+Leave altar retires that visit.
 
 You can specify details that change the fight. Tell Vesper whether a spell
 should start when you lose health or when another independently cast prayer actually harms an enemy.

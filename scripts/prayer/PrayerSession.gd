@@ -34,7 +34,7 @@ const Design := preload("res://scripts/prayer/DesignTools.gd")
 const Evidence := preload("res://scripts/spells/SpellEvidence.gd")
 const TURN_MSEC := 240000
 const CALL_MSEC := 42000
-const FIRST := 400
+const FIRST := 1000
 const REPLY := 240
 const WAIT := ["composing","checking"]
 var provider: Adapter
