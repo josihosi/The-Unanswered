@@ -9,6 +9,8 @@ in combat, complete with its own behavior, appearance and upgrades. An optional
 AI connection interprets the request, while the game's spell and combat engines
 run locally.
 
+**[Experimental local-model adapters and training results on Hugging Face](https://huggingface.co/JosiHosi/the-unanswered-e2b)**
+
 ## Five prayers
 
 [![Five Prayers: a look at the game's spell creations](docs/media/five-prayers-poster.png)](docs/media/five-prayers.mp4)
