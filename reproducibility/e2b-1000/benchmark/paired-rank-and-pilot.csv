@@ -1,0 +1,13 @@
+candidate,reference,metric,improved,regressed,unchanged,uncertain,denominator,candidate_timely_playable_of69,reference_timely_playable_of69
+deepseek-flash-1000-rank32,deepseek-flash-1000,wish_accuracy,8,6,51,4,69,50,47
+deepseek-flash-1000-rank32,deepseek-flash-1000,playable,7,5,57,0,69,50,47
+deepseek-flash-1000-rank32,deepseek-flash-1000,playable_within20s,8,5,56,0,69,50,47
+deepseek-flash-1000-rank64,deepseek-flash-1000,wish_accuracy,8,6,48,7,69,41,47
+deepseek-flash-1000-rank64,deepseek-flash-1000,playable,9,6,54,0,69,41,47
+deepseek-flash-1000-rank64,deepseek-flash-1000,playable_within20s,5,11,53,0,69,41,47
+deepseek-bf16-pilot,deepseek-flash-1000,wish_accuracy,4,11,51,3,69,53,47
+deepseek-bf16-pilot,deepseek-flash-1000,playable,9,6,54,0,69,53,47
+deepseek-bf16-pilot,deepseek-flash-1000,playable_within20s,11,5,53,0,69,53,47
+deepseek-bf16-pilot,deepseek-flash-500,wish_accuracy,3,11,50,5,69,53,55
+deepseek-bf16-pilot,deepseek-flash-500,playable,3,12,54,0,69,53,55
+deepseek-bf16-pilot,deepseek-flash-500,playable_within20s,5,7,57,0,69,53,55

@@ -1,0 +1,150 @@
+{
+  "clause_group_by_observed_state": {
+    "direct": {
+      "fulfilled": 13,
+      "missing": 57
+    },
+    "negative_constraint_not_counted": {
+      "fulfilled": 1,
+      "missing": 1
+    },
+    "proxy": {
+      "fulfilled": 5,
+      "missing": 33
+    },
+    "specific_state_timing_quantitative_or_no_direct_weave_field": {
+      "fulfilled": 1,
+      "missing": 49
+    },
+    "visual_or_art_unsupervised": {
+      "fulfilled": 8,
+      "missing": 38,
+      "unknown": 3
+    }
+  },
+  "definitions": {
+    "all_requested_atoms_selected": "first weave has all permissively mapped values but locked reviewer judged clause missing; remaining issue can be relation/order, downstream actions, nuance or native failure, not necessarily incorrect engine behavior",
+    "atoms_seen_separately": "all requested feature groups present individually somewhere in training but no one target recipe contains conjunction",
+    "different_nondefault_field_choice": "first weave lacks requested value(s) but uses another non-default value for a missing field; descriptive not guaranteed wrong implementation",
+    "direct": "explicit clause can be assigned a coarse matching Weave field value or conjunction; not guarantee of full equivalence",
+    "one_or_more_atoms_absent": "at least one feature group not present in any exact training target",
+    "proxy": "related Weave feature, but requested nuance not directly represented",
+    "same_recipe_seen": "at least one of 1000 decoded target recipes includes one allowed value per requested group, anywhere across parts",
+    "unfilled_or_default_field": "first weave lacks requested value(s), no other non-default value in any missing field"
+  },
+  "failed_mapped_field_occurrence_counts": {
+    "A": 37,
+    "C": 18,
+    "E": 15,
+    "G": 5,
+    "M": 10,
+    "N": 4,
+    "Q": 6,
+    "R": 4,
+    "S": 7,
+    "T": 23
+  },
+  "failure_case_composition": {
+    "cases_with_known_missing_clause": 68,
+    "direct_only_composition_same_recipe": 8,
+    "direct_only_composition_separate_only": 17,
+    "failure_cases_mapped_composition_all_atoms_seen_but_joint_absent": 25,
+    "failure_cases_mapped_composition_all_mapped_atoms_same_recipe": 13,
+    "failure_cases_mapped_composition_at_least_one_atom_absent": 3,
+    "failure_cases_no_mapped_features": 17,
+    "failure_cases_single_mapped_feature": 10,
+    "failure_cases_with_at_least_one_unmapped_clause": 58
+  },
+  "failure_case_composition_mean_known_lower_pct": {
+    "all_atoms_seen_but_joint_absent": 17.705,
+    "all_mapped_atoms_same_recipe": 9.872,
+    "at_least_one_atom_absent": 0.0
+  },
+  "mapped_clause_coverage_and_selection": {
+    "direct_fulfilled": {
+      "atoms_seen_separately": 1,
+      "same_recipe_seen": 12
+    },
+    "direct_missing": {
+      "atoms_seen_separately": 8,
+      "atoms_seen_separately|all_requested_atoms_selected": 1,
+      "atoms_seen_separately|different_nondefault_field_choice": 7,
+      "atoms_seen_separately|native_unplayable": 4,
+      "atoms_seen_separately|no_requested_atoms_selected": 2,
+      "atoms_seen_separately|some_requested_atoms_selected": 5,
+      "one_or_more_atoms_absent": 2,
+      "one_or_more_atoms_absent|different_nondefault_field_choice": 1,
+      "one_or_more_atoms_absent|no_requested_atoms_selected": 2,
+      "one_or_more_atoms_absent|unfilled_or_default_field": 1,
+      "same_recipe_seen": 47,
+      "same_recipe_seen|all_requested_atoms_selected": 17,
+      "same_recipe_seen|different_nondefault_field_choice": 20,
+      "same_recipe_seen|native_unplayable": 14,
+      "same_recipe_seen|no_requested_atoms_selected": 23,
+      "same_recipe_seen|some_requested_atoms_selected": 7,
+      "same_recipe_seen|unfilled_or_default_field": 10
+    },
+    "proxy_fulfilled": {
+      "atoms_seen_separately": 1,
+      "same_recipe_seen": 4
+    },
+    "proxy_missing": {
+      "atoms_seen_separately": 4,
+      "atoms_seen_separately|all_requested_atoms_selected": 1,
+      "atoms_seen_separately|different_nondefault_field_choice": 2,
+      "atoms_seen_separately|native_unplayable": 1,
+      "atoms_seen_separately|no_requested_atoms_selected": 1,
+      "atoms_seen_separately|some_requested_atoms_selected": 2,
+      "atoms_seen_separately|unfilled_or_default_field": 1,
+      "one_or_more_atoms_absent": 2,
+      "one_or_more_atoms_absent|all_requested_atoms_selected": 1,
+      "one_or_more_atoms_absent|some_requested_atoms_selected": 1,
+      "one_or_more_atoms_absent|unfilled_or_default_field": 1,
+      "same_recipe_seen": 27,
+      "same_recipe_seen|all_requested_atoms_selected": 10,
+      "same_recipe_seen|different_nondefault_field_choice": 11,
+      "same_recipe_seen|native_unplayable": 8,
+      "same_recipe_seen|no_requested_atoms_selected": 10,
+      "same_recipe_seen|some_requested_atoms_selected": 7,
+      "same_recipe_seen|unfilled_or_default_field": 6
+    }
+  },
+  "primary_atomic_states": {
+    "fulfilled": 28,
+    "missing": 178,
+    "unknown": 3
+  },
+  "scope": "DS1000 rank8 exact supervised weave targets vs frozen primary69; C026 diagnostic excluded. No protected text or case IDs. Descriptive only, no causal or generalization proof. Manual clause mapping post-outcome; coverage analysis not independent evaluation or training selection. Includes approximate proxies separately; same-recipe cooccurrence is permissive, ignores exact actor binding, trigger order, numeric precision, art and wording. Missing direct atom does not mean engine cannot implement via expert or later calls. Presence does not prove correct target behavior was learned. No inference calls.",
+  "training": {
+    "active_rows": 1000,
+    "context_only_operations": [
+      "illustrate",
+      "offer"
+    ],
+    "first_route_counts": {
+      "weave": 69
+    },
+    "later_expert_route_cases": 8,
+    "native_playable": 51,
+    "supervised_operations": {
+      "weave": 135858
+    },
+    "target_gzip_sha256": "91a5a6ae666fcadef310fe606056575e1200083c2fc9a0de0750f1165afd65a1",
+    "target_uncompressed_sha256": "de715542396b295c56206a058a90c43ce7d14486f296d528333a177915dbc795"
+  },
+  "wording_ambiguity_manual_descriptive": {
+    "aggregate": {
+      "material_reference_or_trigger_unclear": {
+        "cases": 8,
+        "cases_with_missing_clause": 7,
+        "mean_known_lower_pct": 23.333
+      },
+      "no_material_ambiguity_identified": {
+        "cases": 61,
+        "cases_with_missing_clause": 61,
+        "mean_known_lower_pct": 10.671
+      }
+    },
+    "definition": "Post-outcome manual review of original wish for at least one unresolved actor/recipient/trigger/reference or persistent-state interpretation that would materially change the recipe. Unspecified balance magnitude, time interval, palette, and other ordinary design freedom not counted. This is separate from representability and evidence unknowns, no claim of reviewer agreement or causality."
+  }
+}

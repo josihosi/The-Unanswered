@@ -29,3 +29,24 @@ Each wish has equal weight. The lower bound is the mean fraction of explicit cla
 Latency is observed wall time to a successful Offer. Its denominator can differ from playable counts. The 20-second metric counts playable outcomes over all attempts. E2B and E4B ran locally on a Mac mini, while Luna ran in the cloud, so the timings reflect the deployments as tested. The [E4B execution notes](../e4b/RUNS.md) describe the model-identity instrumentation correction.
 
 The public aggregate omits the separately logged diagnostic scores and the private clause-lock digest. The figures use the primary panel.
+
+## Final 21-arm closeout
+
+The sections above describe the original 18-arm release. The [final 21-arm aggregate](final-aggregate.json) adds the rank-32, rank-64 and BF16 pilot runs. See the [follow-up recipes and results](../follow-up/README.md) and the [rank and pilot summary CSV](rank-and-pilot.csv).
+
+![Final wish-accuracy evidence bounds for the development panel](final-wish-accuracy.png)
+
+![Final observed response times for the development panel](final-response-time.png)
+
+### Same-wish changes
+
+The following fidelity changes compare each candidate with its reference on the same 69 primary wishes. The full [paired CSV](paired-rank-and-pilot.csv) includes playability and timely outcomes, and the [paired definitions](paired-rank-and-pilot.json) explain the uncertain outcomes.
+
+| Candidate | Reference | Improved | Regressed | Unchanged | Uncertain |
+|---|---|---:|---:|---:|---:|
+| Rank 32 | Rank 8 DeepSeek 1,000 | 8 | 6 | 51 | 4 |
+| Rank 64 | Rank 8 DeepSeek 1,000 | 8 | 6 | 48 | 7 |
+| BF16 pilot | Rank 8 DeepSeek 1,000 | 4 | 11 | 51 | 3 |
+| BF16 pilot | Rank 8 DeepSeek 500 | 3 | 11 | 50 | 5 |
+
+The [fault analysis](fault-analysis.md) examines the original rank-8 DeepSeek 1,000 run. It found misses even where requested mechanics were represented coarsely in the training targets. Its post-outcome annotations describe possible failure patterns. The public data are [aggregate CSV](fault-analysis.csv) and [aggregate JSON](fault-analysis.json).

@@ -38,7 +38,7 @@ The pinned base model is [Gemma 4 E2B IT](https://huggingface.co/google/gemma-4-
 
 ## Benchmark results and E4B follow-up
 
-The [combined E2B and E4B benchmark report](benchmark/README.md) includes final accuracy, latency, and 18-arm aggregate data. The [E4B CPU projection](e4b/README.md) reproduces the selected DeepSeek arm with the pinned E4B tokenizer and preserves the nested training sets. [E4B runs](e4b/RUNS.md) records the completed fits and exports.
+The [combined E2B and E4B benchmark report](benchmark/README.md) includes accuracy, latency, and the final 21-arm aggregate. The [scientific closeout](follow-up/README.md) documents the rank-only comparisons and BF16 pilot. The [E4B CPU projection](e4b/README.md) reproduces the selected DeepSeek arm with the pinned E4B tokenizer and preserves the nested training sets. [E4B runs](e4b/RUNS.md) records the completed fits and exports.
 
 ## Licenses
 

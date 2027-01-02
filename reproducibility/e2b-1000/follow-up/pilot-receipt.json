@@ -1,0 +1,136 @@
+{
+  "execution": {
+    "fit_update_s": 4386.7009561624145,
+    "gguf_sha": "72b99da23a7a6cdc725a7886d5c6aafe2b803798cbc69f2701736dfb93418ce3",
+    "selection": {
+      "best_checkpoint": "epoch-03",
+      "best_epoch": 3,
+      "best_files": {
+        "adapter_config.json": "14c1c973eef777f44df0201deb69abdc309950f1faa89dce4dd8b5e799135040",
+        "adapter_model.safetensors": "a069147d3198142c482a8db5317b57b1583b8e93086e1f03d407b11e4a6cef57"
+      },
+      "best_val_loss": 0.0143533298955054,
+      "epochs": [
+        {
+          "checkpoint": "epoch-01",
+          "epoch": 1,
+          "files": {
+            "adapter_config.json": "14c1c973eef777f44df0201deb69abdc309950f1faa89dce4dd8b5e799135040",
+            "adapter_model.safetensors": "4f4c0626b75282dd2356a7af59d57d1283b902a11b257024512cb3b3ca18ed37"
+          },
+          "train_loss": 0.10550987733273143,
+          "train_targets": 121042,
+          "val_loss": 0.021640491821846304,
+          "val_targets": 14816,
+          "val_wall_s": 31.102558401064016
+        },
+        {
+          "checkpoint": "epoch-02",
+          "epoch": 2,
+          "files": {
+            "adapter_config.json": "14c1c973eef777f44df0201deb69abdc309950f1faa89dce4dd8b5e799135040",
+            "adapter_model.safetensors": "bb02be3d9f81a53dfc41550b3bdb462092e10df9d7b86e5de4120acc162a1a12"
+          },
+          "train_loss": 0.017104349261628043,
+          "train_targets": 121042,
+          "val_loss": 0.01544303809074929,
+          "val_targets": 14816,
+          "val_wall_s": 31.381407657987438
+        },
+        {
+          "checkpoint": "epoch-03",
+          "epoch": 3,
+          "files": {
+            "adapter_config.json": "14c1c973eef777f44df0201deb69abdc309950f1faa89dce4dd8b5e799135040",
+            "adapter_model.safetensors": "a069147d3198142c482a8db5317b57b1583b8e93086e1f03d407b11e4a6cef57"
+          },
+          "train_loss": 0.009912854581315375,
+          "train_targets": 121042,
+          "val_loss": 0.0143533298955054,
+          "val_targets": 14816,
+          "val_wall_s": 31.606300246086903
+        }
+      ],
+      "release_sha": "7d64e46f655cb30871876a5377cb8e8cb6205c3a10114baafd43b37c1558ca14",
+      "selection": "minimum held-out validation supervised-token-weighted loss; epoch number tie-break",
+      "split_sha": "9f5c4cfc2938a9f9d166e3f00122e1770f72e4f43a8554f017deba5ef743ed72",
+      "total_updates": 171
+    },
+    "split_sha": "9f5c4cfc2938a9f9d166e3f00122e1770f72e4f43a8554f017deba5ef743ed72",
+    "total_train_positions": 11745267,
+    "total_train_targets": 363126,
+    "updates": 171
+  },
+  "receipt_sha256": "b046f072ec2d49e7bcd89edfa11cb46492ff2e20548777f351f5f27b580f57ad",
+  "reported_total_debit_usd": 3.271169,
+  "source": {
+    "alpha": 64,
+    "base_dtype": "bfloat16",
+    "base_model": "google/gemma-4-E2B-it",
+    "base_revision": "4adf15748de9e1a0097b6274cee9c15836c41c37",
+    "batch": 16,
+    "epochs": 3,
+    "expected_trainables": 48316416,
+    "grad_clip": 1,
+    "lr": 0.0001,
+    "microbatch": 1,
+    "original_release_sha256": "07161ce818cfdf0380a7fc7cd357422370e78829cdb7c1b30dcb275346128e59",
+    "rank": 32,
+    "release_sha256": "7d64e46f655cb30871876a5377cb8e8cb6205c3a10114baafd43b37c1558ca14",
+    "run_script_sha256": "2d4f9c5be54dd79c629f601ca4d24714b9535a0a1f34d959e7a84986041a353b",
+    "scaling": 2,
+    "seed": 14627,
+    "source_hashes": {
+      "converter-wheel.lock": "f912ec321b298a31bde2af5c5d979c62cc9e264887e83c6ef3023f9447261af2",
+      "exporter/EXPORTER-SHA256SUMS": "d4e9b43a3e7bc09042bc9af08354a1495824a10323a430e7f1cf177d9f0e1553",
+      "exporter/README.md": "280d09dc30eccd6e016edca58372e9349fa1665f2a3d01052d352dfaafae6db2",
+      "exporter/convert-env.lock": "9b9635efc476b344aaae4a69a8a7996d8777c9a60ef9022bd860486bd5db1f18",
+      "exporter/convert_same.sh": "276ea589687e9bb0db9e9c231ac8c4eb6ba838bac8e8a92f30f20550835498ef",
+      "exporter/fetch.py": "b20fae80cb8d58c425f28a950420798319048f1a7072611d404aa6bbdd6d11cb",
+      "exporter/merge_exact.py": "5318bfaf98bcf74797d8b1cd2535ee98419eca015dfa64bb1e9258328f6dd9e6",
+      "exporter/pin.json": "89032e9143b53c5a0b3c0c65fccb27eceb776e2a90fea13ba01f92dce859c3c2",
+      "exporter/pin.py": "387230707cca4de7ff26b1f6ea79c5756fefc8ec88218abb1fa6ab0bcd8accb6",
+      "exporter/setup_linux_converter.sh": "66b2d3740493b248554a89dbddc14738d5f8ec3966c7e0a0cd077a9f333ce15d",
+      "setup_converter_exact.sh": "5f246ba5be3ab573d0d7b2e8c1d48426de5e4b74d1b4c4099f3193fc3910ba78",
+      "setup_exact.sh": "b06d982cbdb541cfdcea11e409ac2204d56d7dad27e81e81ad4e6fe7494c270c",
+      "trainer/GPU-GUARD-DELTA.sha256": "0db45ccdda0d8ec4ac73c5f059a45cb48fd96e1cf5c4575755160947d1d73fdb",
+      "trainer/README.md": "9d07826c7f58227e4108afd13b39ba3853ab3fb77426e5d5ae0a7d8fb77dd5e5",
+      "trainer/TRAINER-SHA256SUMS": "b9eade690238cc444c69e5ea0cdf006e6c056e0d6eb937a2cf7b80dca7b4094a",
+      "trainer/adapter.py": "6e778faf0e7c96434d8f6475b54d15c1eb7225c462e6bb6e5df1ecec93e6212f",
+      "trainer/fetch.py": "b20fae80cb8d58c425f28a950420798319048f1a7072611d404aa6bbdd6d11cb",
+      "trainer/fit_arm.py": "5e6502041c8b6abbf8d11b0a95b206bcff3dda13e1ec9f04d7dad438d3aae547",
+      "trainer/gate.py": "9be3b897a0013449b3334eb0f87829e1580f92f49d65ff4dfa60f0a80ec245db",
+      "trainer/pilot.py": "583ce6f09ddc950e0277a85b1b308dc200576db378ae5fbd1057f5bee271eeb9",
+      "trainer/pin.json": "89032e9143b53c5a0b3c0c65fccb27eceb776e2a90fea13ba01f92dce859c3c2",
+      "trainer/pin.py": "387230707cca4de7ff26b1f6ea79c5756fefc8ec88218abb1fa6ab0bcd8accb6",
+      "trainer/runtime.txt": "ae78b815c0618794eb0e20bbec4868f19f266a8c3b6a50236f8e35aa26c5f5a5",
+      "trainer/setup.sh": "17a40a9bcf4170882a591155a7b8c75a72e5d12ffbb0c49dab7bde585e228528",
+      "trainer/smoke_fit.py": "de564da95af0e1493987486999abca4d4e1f09d62790d65ee12135899c284c00",
+      "trainer/stack.A40-original.py": "e4e90b7bd571c8fb0c7e899c5935fd5f62509914ab81c7788063e363a1892364",
+      "trainer/stack.py": "b15bcf1c91fd96ec08b39328d8e7bc9b0052a4703792c87a4b133f4bf9f0a556",
+      "trainer/stack_bf16.py": "fca2814abf351b3121f64de65d21f666cdb75245f90024e16502fa1127fc5917",
+      "trainer/wheelhouse.py": "2580b6063e7a288450df4e6fc6b7fda9d553883ea8514dc4f32ba0ad03efcc39",
+      "training-wheel.lock": "a28937983fb0d522ff4f342fd36e373c078ca60477a58b0213d6e0d229346ecf"
+    },
+    "warmup_steps": 9,
+    "weight_decay": 0.01
+  },
+  "source_archive_sha256": "98fb654489d186015b8b0ffe9f4ecb21f0a24044ad13f27a3f9f26313d3e8c36",
+  "split_validation": {
+    "epoch_order_sha": [
+      "b3125f2bf83bfecd70ec569f2f865dfdb67923aa9285a4d34e9b890f1adee39a",
+      "5217915910bb8d99cb9c63948e5e94d62d1f893ecbbaebb057708ca2157cd579",
+      "419f590dfdc648a589bcf224859aa2b457e8e793814963fc6c759d080cd3db69"
+    ],
+    "split_sha": "9f5c4cfc2938a9f9d166e3f00122e1770f72e4f43a8554f017deba5ef743ed72",
+    "status": "PASS_SPLIT_VALIDATION_ONLY",
+    "train_positions": 3915089,
+    "train_rows": 900,
+    "train_targets": 121042,
+    "updates": 171,
+    "valid_rows": 100,
+    "validation_positions": 437947,
+    "validation_targets": 14816,
+    "warmup": 9
+  }
+}

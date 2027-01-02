@@ -1,0 +1,75 @@
+{
+  "adapter_files": {
+    "adapter_config.json": "1255b7f686ab0534debd03c5ee6f9627a8cecf3ed52b258be1f63b1f4e1fa73d",
+    "adapter_model.safetensors": "5ae7cd28288835cfab05fa8c090b54882a21aca2253417c56a4d9a3b6838e808"
+  },
+  "execution": {
+    "fit_update_s": 1412.5780089572072,
+    "gguf_sha": "e38f8b4d273d418153b5669d37deea23543985b70ef9fbca6ca0dc0b2c31bc61",
+    "positions": 4353036,
+    "release_sha": "7d64e46f655cb30871876a5377cb8e8cb6205c3a10114baafd43b37c1558ca14",
+    "targets": 135858,
+    "updates": 250,
+    "weighted_loss": 0.048358232272179454
+  },
+  "execution_receipt_sha256": "e0e3d66ceb6221a30c486b9bd4334695f201b3953807e89802f9837501c99e78",
+  "source": {
+    "alpha": 128,
+    "delta": {
+      "exporter/merge_exact.py": {
+        "previous": "c6a93a4ca32ac319af36bd126f0380ee1dbd667ad2f5b6b79e84635af434c5c4",
+        "rank64": "847c10516fe8856b20d1b32bafeb51e4625fc261df03545990f2162f4f68bee0"
+      },
+      "setup_converter_exact.sh": {
+        "previous": "ccc16732df355589858e0b29d95cd1a39fe550eb5f3b4614a81e0b198f01b03e",
+        "rank64": "5f246ba5be3ab573d0d7b2e8c1d48426de5e4b74d1b4c4099f3193fc3910ba78"
+      },
+      "setup_exact.sh": {
+        "previous": "ba79cabb26d6d0b27aef236bd5fc4ba1cfea8986e7c62d0cba1ce303d5502315",
+        "rank64": "b06d982cbdb541cfdcea11e409ac2204d56d7dad27e81e81ad4e6fe7494c270c"
+      },
+      "trainer/stack.py": {
+        "previous": "681e14580619b955d8d7aa1f53d37297030f3fa297175bb3be86d3879deaef9e",
+        "rank64": "915e13c94cdb9b4195b4d9209c54741e9455e89f732ebe083f858a82471c5a8c"
+      }
+    },
+    "expected_trainables": 21430272,
+    "model_revision": "4adf15748de9e1a0097b6274cee9c15836c41c37",
+    "original_release_sha256": "07161ce818cfdf0380a7fc7cd357422370e78829cdb7c1b30dcb275346128e59",
+    "rank": 64,
+    "release_sha256": "7d64e46f655cb30871876a5377cb8e8cb6205c3a10114baafd43b37c1558ca14",
+    "scaling": 2,
+    "seed": 14627,
+    "source_sha256": {
+      "converter-wheel.lock": "f912ec321b298a31bde2af5c5d979c62cc9e264887e83c6ef3023f9447261af2",
+      "exporter/EXPORTER-SHA256SUMS": "d4e9b43a3e7bc09042bc9af08354a1495824a10323a430e7f1cf177d9f0e1553",
+      "exporter/README.md": "280d09dc30eccd6e016edca58372e9349fa1665f2a3d01052d352dfaafae6db2",
+      "exporter/convert-env.lock": "9b9635efc476b344aaae4a69a8a7996d8777c9a60ef9022bd860486bd5db1f18",
+      "exporter/convert_same.sh": "276ea589687e9bb0db9e9c231ac8c4eb6ba838bac8e8a92f30f20550835498ef",
+      "exporter/fetch.py": "b20fae80cb8d58c425f28a950420798319048f1a7072611d404aa6bbdd6d11cb",
+      "exporter/merge_exact.py": "847c10516fe8856b20d1b32bafeb51e4625fc261df03545990f2162f4f68bee0",
+      "exporter/pin.json": "89032e9143b53c5a0b3c0c65fccb27eceb776e2a90fea13ba01f92dce859c3c2",
+      "exporter/pin.py": "387230707cca4de7ff26b1f6ea79c5756fefc8ec88218abb1fa6ab0bcd8accb6",
+      "exporter/setup_linux_converter.sh": "66b2d3740493b248554a89dbddc14738d5f8ec3966c7e0a0cd077a9f333ce15d",
+      "setup_converter_exact.sh": "5f246ba5be3ab573d0d7b2e8c1d48426de5e4b74d1b4c4099f3193fc3910ba78",
+      "setup_exact.sh": "b06d982cbdb541cfdcea11e409ac2204d56d7dad27e81e81ad4e6fe7494c270c",
+      "trainer/GPU-GUARD-DELTA.sha256": "0db45ccdda0d8ec4ac73c5f059a45cb48fd96e1cf5c4575755160947d1d73fdb",
+      "trainer/README.md": "9d07826c7f58227e4108afd13b39ba3853ab3fb77426e5d5ae0a7d8fb77dd5e5",
+      "trainer/TRAINER-SHA256SUMS": "b9eade690238cc444c69e5ea0cdf006e6c056e0d6eb937a2cf7b80dca7b4094a",
+      "trainer/adapter.py": "6e778faf0e7c96434d8f6475b54d15c1eb7225c462e6bb6e5df1ecec93e6212f",
+      "trainer/fetch.py": "b20fae80cb8d58c425f28a950420798319048f1a7072611d404aa6bbdd6d11cb",
+      "trainer/fit_arm.py": "5e6502041c8b6abbf8d11b0a95b206bcff3dda13e1ec9f04d7dad438d3aae547",
+      "trainer/gate.py": "9be3b897a0013449b3334eb0f87829e1580f92f49d65ff4dfa60f0a80ec245db",
+      "trainer/pin.json": "89032e9143b53c5a0b3c0c65fccb27eceb776e2a90fea13ba01f92dce859c3c2",
+      "trainer/pin.py": "387230707cca4de7ff26b1f6ea79c5756fefc8ec88218abb1fa6ab0bcd8accb6",
+      "trainer/runtime.txt": "ae78b815c0618794eb0e20bbec4868f19f266a8c3b6a50236f8e35aa26c5f5a5",
+      "trainer/setup.sh": "17a40a9bcf4170882a591155a7b8c75a72e5d12ffbb0c49dab7bde585e228528",
+      "trainer/smoke_fit.py": "de564da95af0e1493987486999abca4d4e1f09d62790d65ee12135899c284c00",
+      "trainer/stack.A40-original.py": "e4e90b7bd571c8fb0c7e899c5935fd5f62509914ab81c7788063e363a1892364",
+      "trainer/stack.py": "915e13c94cdb9b4195b4d9209c54741e9455e89f732ebe083f858a82471c5a8c",
+      "trainer/wheelhouse.py": "2580b6063e7a288450df4e6fc6b7fda9d553883ea8514dc4f32ba0ad03efcc39",
+      "training-wheel.lock": "a28937983fb0d522ff4f342fd36e373c078ca60477a58b0213d6e0d229346ecf"
+    }
+  },
+  "source_receipt_sha256": "ae45882530ebf73cccda1297d83ed2a124822a4d16cf57e49fc764f950d9f4e9"
+}

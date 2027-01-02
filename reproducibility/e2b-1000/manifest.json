@@ -279,6 +279,12 @@
   },
   "row_count": 3000,
   "schema": "unanswered-e2b-1000-public-tensors-v1",
+  "scientific_closeout": {
+    "aggregate": "benchmark/final-aggregate.json",
+    "arms": 21,
+    "follow_up": "follow-up/README.md",
+    "upstream_aggregate_sha256": "37936e90c2bb4382067b10c8247ccb674d38be67d1961a354cdb51d309b81517"
+  },
   "shared_ordered_spell_ids_sha256": "a85be923e2b22c7cc4462a450aac9e783fad35bdf5ec7f81ae769830bca1117a",
   "source_final_frozen_roster_sha256": "8acf6f014959e56afe6351405e4a586e6fb937f2551a918815b582d6496bd0ad",
   "verified_run_aggregates": {

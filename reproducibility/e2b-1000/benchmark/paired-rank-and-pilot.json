@@ -1,0 +1,118 @@
+{
+  "scope": "Same 69 primary historical benchmark wishes; C026 diagnostic excluded. No new inference or regrading. Evidence bounds are intervals of incomplete clause-level observations, not seed variance or confidence intervals.",
+  "definitions": {
+    "wish_accuracy": "Improved only if candidate lower bound > reference upper bound. Regressed only if candidate upper < reference lower. Unchanged only if both exact and equal. Otherwise uncertain, including overlapping unknown evidence or infrastructure interruption. Genuine unplayable scores exact 0.",
+    "playable": "Binary native outcome: improved false\u2192true; regressed true\u2192false; unchanged equal; uncertain if either infrastructure interruption.",
+    "playable_within20s": "True only native playable and Offer \u226420s. Failure is false, infrastructure unknown. Denominator 69 including failures."
+  },
+  "pairs": [
+    {
+      "candidate": "deepseek-flash-1000-rank32",
+      "reference": "deepseek-flash-1000",
+      "primary_count": 69,
+      "comparisons": {
+        "wish_accuracy": {
+          "improved": 8,
+          "regressed": 6,
+          "unchanged": 51,
+          "uncertain": 4
+        },
+        "playable": {
+          "improved": 7,
+          "regressed": 5,
+          "unchanged": 57,
+          "uncertain": 0
+        },
+        "playable_within20s": {
+          "improved": 8,
+          "regressed": 5,
+          "unchanged": 56,
+          "uncertain": 0
+        }
+      },
+      "candidate_playable_within20s_of69": 50,
+      "reference_playable_within20s_of69": 47
+    },
+    {
+      "candidate": "deepseek-flash-1000-rank64",
+      "reference": "deepseek-flash-1000",
+      "primary_count": 69,
+      "comparisons": {
+        "wish_accuracy": {
+          "improved": 8,
+          "regressed": 6,
+          "unchanged": 48,
+          "uncertain": 7
+        },
+        "playable": {
+          "improved": 9,
+          "regressed": 6,
+          "unchanged": 54,
+          "uncertain": 0
+        },
+        "playable_within20s": {
+          "improved": 5,
+          "regressed": 11,
+          "unchanged": 53,
+          "uncertain": 0
+        }
+      },
+      "candidate_playable_within20s_of69": 41,
+      "reference_playable_within20s_of69": 47
+    },
+    {
+      "candidate": "deepseek-bf16-pilot",
+      "reference": "deepseek-flash-1000",
+      "primary_count": 69,
+      "comparisons": {
+        "wish_accuracy": {
+          "improved": 4,
+          "regressed": 11,
+          "unchanged": 51,
+          "uncertain": 3
+        },
+        "playable": {
+          "improved": 9,
+          "regressed": 6,
+          "unchanged": 54,
+          "uncertain": 0
+        },
+        "playable_within20s": {
+          "improved": 11,
+          "regressed": 5,
+          "unchanged": 53,
+          "uncertain": 0
+        }
+      },
+      "candidate_playable_within20s_of69": 53,
+      "reference_playable_within20s_of69": 47
+    },
+    {
+      "candidate": "deepseek-bf16-pilot",
+      "reference": "deepseek-flash-500",
+      "primary_count": 69,
+      "comparisons": {
+        "wish_accuracy": {
+          "improved": 3,
+          "regressed": 11,
+          "unchanged": 50,
+          "uncertain": 5
+        },
+        "playable": {
+          "improved": 3,
+          "regressed": 12,
+          "unchanged": 54,
+          "uncertain": 0
+        },
+        "playable_within20s": {
+          "improved": 5,
+          "regressed": 7,
+          "unchanged": 57,
+          "uncertain": 0
+        }
+      },
+      "candidate_playable_within20s_of69": 53,
+      "reference_playable_within20s_of69": 55
+    }
+  ]
+}
