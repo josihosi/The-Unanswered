@@ -4,7 +4,7 @@ This supplement supports independent review of the released game source and its 
 
 ## Community dataset
 
-The exact [149-row TRAIN-only community projection](community-train-149.jsonl) is available under **CC0 1.0 Universal**, with optional attribution. Read the [dataset card](DATASET.md), [notice](NOTICE.md), and [export manifest](EXPORT-MANIFEST.json). It is a 149-of-395 retained-dialogue subset (24 original offline authored wishes and 125 deterministic project renderer instructions). The historical trained count remains 88; the 500 and 1,000 experiments and matched Luna results are not yet completed. The code remains MIT.
+The exact [149-row TRAIN-only community projection](community-train-149.jsonl) is available under **CC0 1.0 Universal**, with optional attribution. Read the [dataset card](DATASET.md), [notice](NOTICE.md), and [export manifest](EXPORT-MANIFEST.json). It is a 149-of-395 retained-dialogue subset (24 original offline authored wishes and 125 deterministic project renderer instructions). The historical training run used 88 examples. The code remains MIT.
 
 ## Fresh-checkout, no-key smoke test
 
@@ -68,7 +68,9 @@ The public planner and this scorer/exporter reproduce their stated local logic. 
 
 ## Actual Luna comparison at 500 and 1,000
 
-Keep the 12-case historical development anchor distinct from future confirmation. Cross stock Gemma, the historical 50 and 88 adapters, and the planned 500 and 1,000 adapters against Luna on matched starts. The labels count dialogues/examples according to the corresponding experiment. None of the 500/1,000 runs is a measured result yet. Group mechanical siblings and wording variants before splitting. Use the planned balanced expansion, separately labelled historical regression and a separately frozen blind panel. Compare within each panel and protocol, not across different benchmark sets. Do not use confirmation to choose training data, checkpoints or decoder settings. Preserve the 500 snapshot unchanged as the nested base for expansion.
+The 500- and 1,000-example experiments and matched Luna comparison are complete. See the [released training inputs and recipes](../../../reproducibility/e2b-1000/README.md) and the [completed aggregate benchmark report](../../../reproducibility/e2b-1000/benchmark/README.md). The exact evaluation panel cases remain private. For a game check without model inference, see the [native combat replay instructions](../../COMBAT-CHECKS.md).
+
+The toy fixture checks scorer arithmetic on fabricated outcomes and runs without model inference. Keep the 12-case historical development anchor separate from the completed benchmark and any future confirmation panel. Group mechanical siblings and wording variants before splitting. Compare within the same panel and protocol. Keep confirmation cases out of training data, checkpoint selection and decoder tuning. Preserve the 500-example snapshot as the nested base for expansion.
 
 The reference arm is the actual Luna game integration, not an inferred score. Bind a common frozen panel, native build revision, legal menu protocol, initial states and outcomes rubric. Freeze host rules and compare like decoder strata for Gemma. Record Luna's actual tools/provider protocol separately. Each arm has exactly one outcome per frozen start. A clarification without an authorized reply, rejection without recovery, disconnect or cutoff remains part of the denominator. Infrastructure failures are flagged and handled under a predeclared paired policy. No repaired references or rerolls.
 
