@@ -4,7 +4,7 @@ cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30  ./LICENSE-UPST
 b96c32be1ca0c0276fbefae43626c0547d00c1aee9b92f6593f94f39daa8127d  ./README.md
 17a3031bb7544455752b915edc3ffe01e74d98f697dba5ef90d8bab176c0ad46  ./RECIPE.md
 922cd818f52796867c9089eacbdab40345764e229dc77b7b761b8941ef78a272  ./RUNS.md
-92039a173af6667b5b186502ca838cfdea75321974ca7046dfc013e950f98e14  ./benchmark/README.md
+e924c5a7615ff2d0bde71b3d036fcd6c790fa5e5d18e6b0bb4d821bc65a7e32b  ./benchmark/README.md
 e61e83396dbaec395843c97b03fbc99e2cc00fc0b92d94507ef6de4a0812bb4a  ./benchmark/aggregate.json
 8ed1064cb2c84096d75f508673256af2a960ec425c392aad4e41391541e3ae78  ./benchmark/all-22-response-time.png
 02818d84d5f319414e485cd0e786f2c6f174d88fed26364d5d5488ef48dc0c98  ./benchmark/all-22-wish-accuracy.png
@@ -18,6 +18,8 @@ d416548f21acb53212784b4e8a8322aa71372ee4314181c85faaf843ddf243da  ./benchmark/fa
 ca95a3c5f23f76e4785b4c568a70e567587e5cabfbf2554fe89ad64b64b66384  ./benchmark/matched-size-wish-accuracy.png
 6dc0f7b616ac1ab4e5bed515f51b79e19c4a1e0ae1fc62775976c8987cf98c11  ./benchmark/paired-rank-and-pilot.csv
 f90e7a4bddc0b18049c58b0baafba23e2a7fa69b90cd5857bfcee4e6e5fdd584  ./benchmark/paired-rank-and-pilot.json
+bce375b76b054a2de2d02a9bc4efa72a52f614559e7d8f452e1bc819e592ba47  ./benchmark/publication-story.png
+f9ce4cdb88203e772c48f24f7ad0ea546b084dafac9dda73c85ec8a72db296f0  ./benchmark/publication-story.svg
 b35ebe95a0945208330426e6d647fb29ccb7f8e47ad7ab80fb0f55ce3586868d  ./benchmark/rank-and-pilot.csv
 b41ed4a1a16a5a713be7c93dcdbbc6c16d58a6952176b4552a9af6bf1c1d4071  ./benchmark/time-to-offer.png
 66bf567feed5b680081100f6985a65ed2add7c32206caa468d7c7a5d804348fa  ./benchmark/wish-accuracy.png

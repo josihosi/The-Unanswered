@@ -32,6 +32,11 @@ The public aggregate omits the separately logged diagnostic scores and the priva
 
 ## Final 22-arm closeout
 
+![Combined figure showing training size, rank and pilot comparisons, validation loss, and response time](publication-story.png)
+
+*Observed results on the fixed 69-wish development and regression panel. Fidelity ranges reflect incomplete clause evidence, and the comparisons do not establish causal effects.* [Download SVG](publication-story.svg).
+
+
 The sections above describe the original 18-arm release. The [final 22-arm aggregate](final-aggregate.json) adds the rank-32, rank-64 and both matched BF16 pilot runs. See the [follow-up recipes and results](../follow-up/README.md) and the [rank and pilot summary CSV](rank-and-pilot.csv).
 
 ![Final wish-accuracy evidence bounds for the development panel](all-22-wish-accuracy.png)

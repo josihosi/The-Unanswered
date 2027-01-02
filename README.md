@@ -9,7 +9,7 @@ in combat, complete with its own behavior, appearance and upgrades. An optional
 AI connection interprets the request, while the game's spell and combat engines
 run locally.
 
-**Experimental local model releases** · [Gemma 4 E2B](https://huggingface.co/JosiHosi/the-unanswered-e2b) · [Gemma 4 E4B](https://huggingface.co/JosiHosi/the-unanswered-e4b)
+**Public local model releases** · [Gemma 4 E2B](https://huggingface.co/JosiHosi/the-unanswered-e2b/tree/a0c8734b4ec65ea5b2bb28ae217db9afbfc60da2) · [Gemma 4 E4B](https://huggingface.co/JosiHosi/the-unanswered-e4b/tree/af89d7a23c8ce57f3f9ebf32755b70abeae9459e) · [Selected E4B BF16 pilot adapter and config](https://huggingface.co/JosiHosi/the-unanswered-e4b/tree/af89d7a23c8ce57f3f9ebf32755b70abeae9459e/1000/deepseek-bf16-pilot)
 
 [Reproduce the E2B and E4B experiments](reproducibility/e2b-1000/README.md) or read the [final 22-arm benchmark and closeout](reproducibility/e2b-1000/benchmark/README.md#final-22-arm-closeout).
 

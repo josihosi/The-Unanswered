@@ -1,0 +1,202 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1640" viewBox="0 0 1200 1640" role="img"><title>One-pass QLoRA improves modestly; rank and stronger pilots do not reliably improve semantic fidelity</title><desc>Three panels: rank8 data-size curves, controlled rank comparison and separate BF16 pilots, matched pilot validation loss curves. Same 69 primary historical wish panel; evidence bounds only.</desc>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<g font-family="Inter, Arial, Helvetica, sans-serif">
+<text x="46" y="57" font-size="41" fill="#17283A" font-weight="bold" text-anchor="start">Does a bigger fine-tune make better spells?</text>
+<text x="46" y="90" font-size="23" fill="#506275" font-weight="normal" text-anchor="start">Gemma 4 E2B / E4B • one fixed historical game-wish benchmark</text>
+<text x="46" y="121" font-size="20" fill="#506275" font-weight="normal" text-anchor="start">22 evaluated arms · 69 primary wishes · actual Mac mini Q4_K_M deployment</text>
+<line x1="46" y1="140" x2="1154" y2="140" stroke="#17283A" stroke-width="2"/>
+<rect x="46" y="154" width="39" height="39" rx="7" fill="#17283A" opacity="1"/>
+<text x="65.5" y="182" font-size="24" fill="white" font-weight="bold" text-anchor="middle">A</text>
+<text x="101" y="184" font-size="28" fill="#17283A" font-weight="bold" text-anchor="start">Wish accuracy rises through 500, then falls</text>
+<text x="101" y="212" font-size="18" fill="#506275" font-weight="normal" text-anchor="start">Rank8 attention-only QLoRA · alpha16 · NF4 frozen base · 1 epoch</text>
+<line x1="116" y1="556.0" x2="1130" y2="556.0" stroke="#DDE4EA" stroke-width="1"/>
+<text x="99" y="562.0" font-size="18" fill="#506275" font-weight="normal" text-anchor="end">0%</text>
+<line x1="116" y1="498.8" x2="1130" y2="498.8" stroke="#DDE4EA" stroke-width="1"/>
+<text x="99" y="504.8" font-size="18" fill="#506275" font-weight="normal" text-anchor="end">10%</text>
+<line x1="116" y1="441.6" x2="1130" y2="441.6" stroke="#DDE4EA" stroke-width="1"/>
+<text x="99" y="447.6" font-size="18" fill="#506275" font-weight="normal" text-anchor="end">20%</text>
+<line x1="116" y1="384.4" x2="1130" y2="384.4" stroke="#DDE4EA" stroke-width="1"/>
+<text x="99" y="390.4" font-size="18" fill="#506275" font-weight="normal" text-anchor="end">30%</text>
+<line x1="116" y1="327.2" x2="1130" y2="327.2" stroke="#DDE4EA" stroke-width="1"/>
+<text x="99" y="333.2" font-size="18" fill="#506275" font-weight="normal" text-anchor="end">40%</text>
+<line x1="116" y1="270.0" x2="1130" y2="270.0" stroke="#DDE4EA" stroke-width="1"/>
+<text x="99" y="276.0" font-size="18" fill="#506275" font-weight="normal" text-anchor="end">50%</text>
+<line x1="116.0" y1="556" x2="116.0" y2="562" stroke="#506275" stroke-width="1"/>
+<text x="116.0" y="586" font-size="18" fill="#506275" font-weight="normal" text-anchor="middle">0</text>
+<line x1="242.75" y1="556" x2="242.75" y2="562" stroke="#506275" stroke-width="1"/>
+<text x="242.75" y="586" font-size="18" fill="#506275" font-weight="normal" text-anchor="middle">125</text>
+<line x1="369.5" y1="556" x2="369.5" y2="562" stroke="#506275" stroke-width="1"/>
+<text x="369.5" y="586" font-size="18" fill="#506275" font-weight="normal" text-anchor="middle">250</text>
+<line x1="623.0" y1="556" x2="623.0" y2="562" stroke="#506275" stroke-width="1"/>
+<text x="623.0" y="586" font-size="18" fill="#506275" font-weight="normal" text-anchor="middle">500</text>
+<line x1="1130.0" y1="556" x2="1130.0" y2="562" stroke="#506275" stroke-width="1"/>
+<text x="1130.0" y="586" font-size="18" fill="#506275" font-weight="normal" text-anchor="middle">1000</text>
+<text x="623.0" y="612" font-size="19" fill="#506275" font-weight="normal" text-anchor="middle">Training examples (same 1,000-spell design roster)</text>
+<text x="51" y="413.0" font-size="19" fill="#506275" font-weight="normal" text-anchor="start"></text>
+<rect x="116" y="298.43984" width="1014" height="28.600000000000023" rx="0" fill="#596572" opacity="0.08"/>
+<line x1="116" y1="327.03984" x2="1130" y2="327.03984" stroke="#596572" stroke-width="2.4" stroke-dasharray="9 6"/>
+<line x1="116" y1="298.43984" x2="1130" y2="298.43984" stroke="#596572" stroke-width="1.3" stroke-dasharray="4 5"/>
+<text x="1122" y="319.03984" font-size="18" fill="#596572" font-weight="bold" text-anchor="end">Luna cloud 40.0–45.0%</text>
+<line x1="116" y1="239" x2="150" y2="239" stroke="#0077B6" stroke-width="3"/>
+<circle cx="133" cy="239" r="5" fill="#0077B6" stroke="white" stroke-width="1.5"/>
+<text x="160" y="245" font-size="18" fill="#0077B6" font-weight="bold" text-anchor="start">E2B DeepSeek</text>
+<polygon points="116.00,532.23 242.75,513.86 369.50,511.98 623.00,482.28 1130.00,486.56 1130.00,475.51 623.00,466.12 369.50,504.39 242.75,507.64 116.00,532.23" fill="#0077B6" opacity=".115"/>
+<polyline points="116.00,532.23 242.75,513.86 369.50,511.98 623.00,482.28 1130.00,486.56" fill="none" stroke="#0077B6" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="116.00,532.23 242.75,507.64 369.50,504.39 623.00,466.12 1130.00,475.51" fill="none" stroke="#0077B6" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 4"/>
+<circle cx="116.0" cy="532.2334" r="5" fill="#0077B6" stroke="white" stroke-width="1.5"/>
+<circle cx="242.75" cy="513.86076" r="5" fill="#0077B6" stroke="white" stroke-width="1.5"/>
+<circle cx="369.5" cy="511.9846" r="5" fill="#0077B6" stroke="white" stroke-width="1.5"/>
+<circle cx="623.0" cy="482.28064" r="5" fill="#0077B6" stroke="white" stroke-width="1.5"/>
+<circle cx="1130.0" cy="486.56492000000003" r="5" fill="#0077B6" stroke="white" stroke-width="1.5"/>
+<line x1="364" y1="239" x2="398" y2="239" stroke="#7656A5" stroke-width="3"/>
+<circle cx="381" cy="239" r="5" fill="#7656A5" stroke="white" stroke-width="1.5"/>
+<text x="408" y="245" font-size="18" fill="#7656A5" font-weight="bold" text-anchor="start">E2B Qwen</text>
+<polygon points="116.00,532.23 242.75,517.18 369.50,498.17 623.00,484.35 1130.00,496.87 1130.00,485.54 623.00,470.54 369.50,492.64 242.75,509.58 116.00,532.23" fill="#7656A5" opacity=".115"/>
+<polyline points="116.00,532.23 242.75,517.18 369.50,498.17 623.00,484.35 1130.00,496.87" fill="none" stroke="#7656A5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="116.00,532.23 242.75,509.58 369.50,492.64 623.00,470.54 1130.00,485.54" fill="none" stroke="#7656A5" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 4"/>
+<circle cx="116.0" cy="532.2334" r="5" fill="#7656A5" stroke="white" stroke-width="1.5"/>
+<circle cx="242.75" cy="517.17836" r="5" fill="#7656A5" stroke="white" stroke-width="1.5"/>
+<circle cx="369.5" cy="498.1708" r="5" fill="#7656A5" stroke="white" stroke-width="1.5"/>
+<circle cx="623.0" cy="484.35128" r="5" fill="#7656A5" stroke="white" stroke-width="1.5"/>
+<circle cx="1130.0" cy="496.86664" r="5" fill="#7656A5" stroke="white" stroke-width="1.5"/>
+<line x1="612" y1="239" x2="646" y2="239" stroke="#B86B17" stroke-width="3"/>
+<circle cx="629" cy="239" r="5" fill="#B86B17" stroke="white" stroke-width="1.5"/>
+<text x="656" y="245" font-size="18" fill="#B86B17" font-weight="bold" text-anchor="start">E2B Mistral</text>
+<polygon points="116.00,532.23 242.75,514.41 369.50,510.60 623.00,495.40 1130.00,490.79 1130.00,469.10 623.00,484.08 369.50,507.84 242.75,508.88 116.00,532.23" fill="#B86B17" opacity=".115"/>
+<polyline points="116.00,532.23 242.75,514.41 369.50,510.60 623.00,495.40 1130.00,490.79" fill="none" stroke="#B86B17" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="116.00,532.23 242.75,508.88 369.50,507.84 623.00,484.08 1130.00,469.10" fill="none" stroke="#B86B17" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 4"/>
+<circle cx="116.0" cy="532.2334" r="5" fill="#B86B17" stroke="white" stroke-width="1.5"/>
+<circle cx="242.75" cy="514.40988" r="5" fill="#B86B17" stroke="white" stroke-width="1.5"/>
+<circle cx="369.5" cy="510.60036" r="5" fill="#B86B17" stroke="white" stroke-width="1.5"/>
+<circle cx="623.0" cy="495.40232000000003" r="5" fill="#B86B17" stroke="white" stroke-width="1.5"/>
+<circle cx="1130.0" cy="490.78628" r="5" fill="#B86B17" stroke="white" stroke-width="1.5"/>
+<line x1="860" y1="239" x2="894" y2="239" stroke="#008577" stroke-width="3"/>
+<circle cx="877" cy="239" r="5" fill="#008577" stroke="white" stroke-width="1.5"/>
+<text x="904" y="245" font-size="18" fill="#008577" font-weight="bold" text-anchor="start">E4B DeepSeek</text>
+<polygon points="116.00,528.09 369.50,507.01 623.00,506.52 1130.00,517.10 1130.00,513.37 623.00,491.74 369.50,495.27 116.00,528.09" fill="#008577" opacity=".115"/>
+<polyline points="116.00,528.09 369.50,507.01 623.00,506.52 1130.00,517.10" fill="none" stroke="#008577" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="116.00,528.09 369.50,495.27 623.00,491.74 1130.00,513.37" fill="none" stroke="#008577" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 4"/>
+<circle cx="116.0" cy="528.09212" r="5" fill="#008577" stroke="white" stroke-width="1.5"/>
+<circle cx="369.5" cy="507.0082" r="5" fill="#008577" stroke="white" stroke-width="1.5"/>
+<circle cx="623.0" cy="506.51628" r="5" fill="#008577" stroke="white" stroke-width="1.5"/>
+<circle cx="1130.0" cy="517.09828" r="5" fill="#008577" stroke="white" stroke-width="1.5"/>
+<circle cx="623.0" cy="482.28064" r="7" fill="#0077B6" stroke="white" stroke-width="1.5"/>
+<line x1="623.0" y1="473.28064" x2="661.0" y2="441.28064" stroke="#0077B6" stroke-width="1.5"/>
+<text x="669.0" y="437.28064" font-size="18" fill="#0077B6" font-weight="bold" text-anchor="start">E2B DS500: 12.9–15.7%</text>
+<text x="116" y="630" font-size="18" fill="#506275" font-weight="normal" text-anchor="start">Stock E2B 4.2% · E4B 4.9%. No E4B-125 arm was run.</text>
+<line x1="46" y1="650" x2="1154" y2="650" stroke="#DDE4EA" stroke-width="2"/>
+<rect x="46" y="665" width="39" height="39" rx="7" fill="#17283A" opacity="1"/>
+<text x="65.5" y="693" font-size="24" fill="white" font-weight="bold" text-anchor="middle">B</text>
+<text x="101" y="695" font-size="28" fill="#17283A" font-weight="bold" text-anchor="start">Increasing rank is not a robust solution</text>
+<text x="101" y="723" font-size="18" fill="#506275" font-weight="normal" text-anchor="start">Same 1000 DS examples for controlled rank8/32/64; pilot changes multiple factors</text>
+<line x1="505.0" y1="746" x2="505.0" y2="1052" stroke="#DDE4EA" stroke-width="1"/>
+<text x="505.0" y="739" font-size="17" fill="#506275" font-weight="normal" text-anchor="middle">0%</text>
+<line x1="611.6666666666666" y1="746" x2="611.6666666666666" y2="1052" stroke="#DDE4EA" stroke-width="1"/>
+<text x="611.6666666666666" y="739" font-size="17" fill="#506275" font-weight="normal" text-anchor="middle">6%</text>
+<line x1="718.3333333333334" y1="746" x2="718.3333333333334" y2="1052" stroke="#DDE4EA" stroke-width="1"/>
+<text x="718.3333333333334" y="739" font-size="17" fill="#506275" font-weight="normal" text-anchor="middle">12%</text>
+<line x1="825.0" y1="746" x2="825.0" y2="1052" stroke="#DDE4EA" stroke-width="1"/>
+<text x="825.0" y="739" font-size="17" fill="#506275" font-weight="normal" text-anchor="middle">18%</text>
+<text x="48" y="739" font-size="18" fill="#506275" font-weight="bold" text-anchor="start">Model / recipe</text>
+<text x="484" y="739" font-size="18" fill="#506275" font-weight="bold" text-anchor="end">Accuracy %</text>
+<text x="935" y="739" font-size="18" fill="#506275" font-weight="bold" text-anchor="middle">Playable /69</text>
+<text x="1093" y="739" font-size="18" fill="#506275" font-weight="bold" text-anchor="middle">Median (s)</text>
+<rect x="41" y="754" width="1114" height="40" rx="5" fill="#F0F6FA" opacity="1"/>
+<text x="48" y="782" font-size="19" fill="#0077B6" font-weight="bold" text-anchor="start">DS500 r8 · practical pick</text>
+<text x="484" y="782" font-size="18" fill="#17283A" font-weight="normal" text-anchor="end">12.9–15.7</text>
+<line x1="734.12" y1="777" x2="784.36" y2="777" stroke="#0077B6" stroke-width="5"/>
+<line x1="784.36" y1="771" x2="784.36" y2="783" stroke="#0077B6" stroke-width="1.5"/>
+<circle cx="734.12" cy="777" r="6" fill="#0077B6" stroke="white" stroke-width="1.5"/>
+<text x="935" y="782" font-size="20" fill="#17283A" font-weight="bold" text-anchor="middle">63/69</text>
+<text x="1093" y="782" font-size="20" fill="#17283A" font-weight="normal" text-anchor="middle">15.1s</text>
+<text x="48" y="824" font-size="19" fill="#0077B6" font-weight="normal" text-anchor="start">E2B 1000 r8 · baseline</text>
+<text x="484" y="824" font-size="18" fill="#17283A" font-weight="normal" text-anchor="end">12.1–14.1</text>
+<line x1="720.8044444444445" y1="819" x2="755.1688888888889" y2="819" stroke="#0077B6" stroke-width="5"/>
+<line x1="755.1688888888889" y1="813" x2="755.1688888888889" y2="825" stroke="#0077B6" stroke-width="1.5"/>
+<circle cx="720.8044444444445" cy="819" r="6" fill="#0077B6" stroke="white" stroke-width="1.5"/>
+<text x="935" y="824" font-size="20" fill="#17283A" font-weight="normal" text-anchor="middle">51/69</text>
+<text x="1093" y="824" font-size="20" fill="#17283A" font-weight="normal" text-anchor="middle">15.1s</text>
+<rect x="41" y="838" width="1114" height="40" rx="5" fill="#F0F6FA" opacity="1"/>
+<text x="48" y="866" font-size="19" fill="#0077B6" font-weight="bold" text-anchor="start">E2B 1000 r32 · best lower</text>
+<text x="484" y="866" font-size="18" fill="#17283A" font-weight="normal" text-anchor="end">13.8–15.2</text>
+<line x1="750.8666666666667" y1="861" x2="774.4933333333333" y2="861" stroke="#0077B6" stroke-width="5"/>
+<line x1="774.4933333333333" y1="855" x2="774.4933333333333" y2="867" stroke="#0077B6" stroke-width="1.5"/>
+<circle cx="750.8666666666667" cy="861" r="6" fill="#0077B6" stroke="white" stroke-width="1.5"/>
+<text x="935" y="866" font-size="20" fill="#17283A" font-weight="normal" text-anchor="middle">53/69</text>
+<text x="1093" y="866" font-size="20" fill="#17283A" font-weight="normal" text-anchor="middle">14.2s</text>
+<text x="48" y="908" font-size="19" fill="#0077B6" font-weight="normal" text-anchor="start">E2B 1000 r64</text>
+<text x="484" y="908" font-size="18" fill="#17283A" font-weight="normal" text-anchor="end">12.3–14.4</text>
+<line x1="722.9555555555555" y1="903" x2="760.3244444444445" y2="903" stroke="#0077B6" stroke-width="5"/>
+<line x1="760.3244444444445" y1="897" x2="760.3244444444445" y2="909" stroke="#0077B6" stroke-width="1.5"/>
+<circle cx="722.9555555555555" cy="903" r="6" fill="#0077B6" stroke="white" stroke-width="1.5"/>
+<text x="935" y="908" font-size="20" fill="#17283A" font-weight="normal" text-anchor="middle">54/69</text>
+<text x="1093" y="908" font-size="20" fill="#17283A" font-weight="normal" text-anchor="middle">15.5s</text>
+<rect x="41" y="922" width="1114" height="40" rx="5" fill="#F9F1F4" opacity="1"/>
+<text x="48" y="950" font-size="19" fill="#A74561" font-weight="bold" text-anchor="start">E2B BF16 pilot · 900 train</text>
+<text x="484" y="950" font-size="18" fill="#17283A" font-weight="normal" text-anchor="end">9.3</text>
+<line x1="669.7111111111111" y1="945" x2="669.7111111111111" y2="945" stroke="#A74561" stroke-width="5"/>
+<line x1="669.7111111111111" y1="939" x2="669.7111111111111" y2="951" stroke="#A74561" stroke-width="1.5"/>
+<path d="M 669.7111111111111 937 L 677.7111111111111 945 669.7111111111111 953 661.7111111111111 945 Z" fill="#A74561" stroke="white" stroke-width="1.5"/>
+<text x="935" y="950" font-size="20" fill="#17283A" font-weight="normal" text-anchor="middle">54/69</text>
+<text x="1093" y="950" font-size="20" fill="#17283A" font-weight="normal" text-anchor="middle">13.1s</text>
+<text x="48" y="992" font-size="19" fill="#008577" font-weight="normal" text-anchor="start">E4B 1000 r8 · baseline</text>
+<text x="484" y="992" font-size="18" fill="#17283A" font-weight="normal" text-anchor="end">6.8–7.5</text>
+<line x1="625.9066666666666" y1="987" x2="637.4977777777777" y2="987" stroke="#008577" stroke-width="5"/>
+<line x1="637.4977777777777" y1="981" x2="637.4977777777777" y2="993" stroke="#008577" stroke-width="1.5"/>
+<circle cx="625.9066666666666" cy="987" r="6" fill="#008577" stroke="white" stroke-width="1.5"/>
+<text x="935" y="992" font-size="20" fill="#17283A" font-weight="normal" text-anchor="middle">55/69</text>
+<text x="1093" y="992" font-size="20" fill="#17283A" font-weight="normal" text-anchor="middle">31.0s</text>
+<rect x="41" y="1006" width="1114" height="40" rx="5" fill="#F9F1F4" opacity="1"/>
+<text x="48" y="1034" font-size="19" fill="#A74561" font-weight="bold" text-anchor="start">E4B BF16 pilot · 900 train</text>
+<text x="484" y="1034" font-size="18" fill="#17283A" font-weight="normal" text-anchor="end">10.7–12.7</text>
+<line x1="694.3688888888889" y1="1029" x2="730.8666666666667" y2="1029" stroke="#A74561" stroke-width="5"/>
+<line x1="730.8666666666667" y1="1023" x2="730.8666666666667" y2="1035" stroke="#A74561" stroke-width="1.5"/>
+<path d="M 694.3688888888889 1021 L 702.3688888888889 1029 694.3688888888889 1037 686.3688888888889 1029 Z" fill="#A74561" stroke="white" stroke-width="1.5"/>
+<text x="935" y="1034" font-size="20" fill="#17283A" font-weight="normal" text-anchor="middle">49/69</text>
+<text x="1093" y="1034" font-size="20" fill="#17283A" font-weight="normal" text-anchor="middle">35.0s</text>
+<text x="48" y="1097" font-size="18" fill="#506275" font-weight="normal" text-anchor="start">Controlled: r8/32/64, attention only, alpha=2r, NF4, 1 epoch. Rank32 + r64 vs r8:</text>
+<text x="48" y="1121" font-size="18" fill="#506275" font-weight="normal" text-anchor="start">each 8 improved / 6 regressed wishes; 51 / 48 unchanged, 4 / 7 uncertain. One run per arm.</text>
+<text x="48" y="1145" font-size="18" fill="#A74561" font-weight="bold" text-anchor="start">Pilots: BF16, attention+MLP r32, alpha64, 3 epochs, 900/100 split. Not rank-only.</text>
+<text x="48" y="1169" font-size="18" fill="#506275" font-weight="normal" text-anchor="start">Pilots vs own r8: E2B +4/−11 wishes; E4B +7/−5 but fewer playable. Neither beats E2B rank32.</text>
+<line x1="46" y1="1190" x2="1154" y2="1190" stroke="#DDE4EA" stroke-width="2"/>
+<rect x="46" y="1206" width="39" height="39" rx="7" fill="#17283A" opacity="1"/>
+<text x="65.5" y="1234" font-size="24" fill="white" font-weight="bold" text-anchor="middle">C</text>
+<text x="101" y="1236" font-size="28" fill="#17283A" font-weight="bold" text-anchor="start">Lower validation loss is not higher wish accuracy</text>
+<text x="101" y="1264" font-size="18" fill="#506275" font-weight="normal" text-anchor="start">Matched pilots only · same 100 held-out training-corpus IDs · different tokenizers</text>
+<line x1="116" y1="1480.0" x2="1090" y2="1480.0" stroke="#DDE4EA" stroke-width="1"/>
+<text x="101" y="1485.0" font-size="17" fill="#506275" font-weight="normal" text-anchor="end">0.000</text>
+<line x1="116" y1="1446.4" x2="1090" y2="1446.4" stroke="#DDE4EA" stroke-width="1"/>
+<text x="101" y="1451.4" font-size="17" fill="#506275" font-weight="normal" text-anchor="end">0.005</text>
+<line x1="116" y1="1412.8" x2="1090" y2="1412.8" stroke="#DDE4EA" stroke-width="1"/>
+<text x="101" y="1417.8" font-size="17" fill="#506275" font-weight="normal" text-anchor="end">0.010</text>
+<line x1="116" y1="1379.2" x2="1090" y2="1379.2" stroke="#DDE4EA" stroke-width="1"/>
+<text x="101" y="1384.2" font-size="17" fill="#506275" font-weight="normal" text-anchor="end">0.015</text>
+<line x1="116" y1="1345.6" x2="1090" y2="1345.6" stroke="#DDE4EA" stroke-width="1"/>
+<text x="101" y="1350.6" font-size="17" fill="#506275" font-weight="normal" text-anchor="end">0.020</text>
+<line x1="116" y1="1312.0" x2="1090" y2="1312.0" stroke="#DDE4EA" stroke-width="1"/>
+<text x="101" y="1317.0" font-size="17" fill="#506275" font-weight="normal" text-anchor="end">0.025</text>
+<text x="161.0" y="1506" font-size="18" fill="#506275" font-weight="normal" text-anchor="middle">Epoch 1</text>
+<text x="603.0" y="1506" font-size="18" fill="#506275" font-weight="normal" text-anchor="middle">Epoch 2</text>
+<text x="1045.0" y="1506" font-size="18" fill="#506275" font-weight="normal" text-anchor="middle">Epoch 3</text>
+<polyline points="161.00,1334.58 603.00,1376.22 1045.00,1383.55" fill="none" stroke="#0077B6" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="161.0" cy="1334.5759072" r="5" fill="#0077B6" stroke="white" stroke-width="1.5"/>
+<text x="171.0" y="1325.5759072" font-size="17" fill="#0077B6" font-weight="bold" text-anchor="start">0.02164</text>
+<circle cx="603.0" cy="1376.2227712" r="5" fill="#0077B6" stroke="white" stroke-width="1.5"/>
+<text x="613.0" y="1367.2227712" font-size="17" fill="#0077B6" font-weight="bold" text-anchor="start">0.01544</text>
+<circle cx="1045.0" cy="1383.5456224" r="7" fill="#0077B6" stroke="white" stroke-width="1.5"/>
+<text x="1055.0" y="1374.5456224" font-size="17" fill="#0077B6" font-weight="bold" text-anchor="start">0.01435</text>
+<text x="151.0" y="1339.5759072" font-size="19" fill="#0077B6" font-weight="bold" text-anchor="end">E2B</text>
+<polyline points="161.00,1373.26 603.00,1396.05 1045.00,1405.47" fill="none" stroke="#008577" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="161.0" cy="1373.2575712" r="5" fill="#008577" stroke="white" stroke-width="1.5"/>
+<text x="171.0" y="1393.2575712" font-size="17" fill="#008577" font-weight="bold" text-anchor="start">0.01588</text>
+<circle cx="603.0" cy="1396.053424" r="5" fill="#008577" stroke="white" stroke-width="1.5"/>
+<text x="613.0" y="1416.053424" font-size="17" fill="#008577" font-weight="bold" text-anchor="start">0.01249</text>
+<circle cx="1045.0" cy="1405.4710336" r="7" fill="#008577" stroke="white" stroke-width="1.5"/>
+<text x="1055.0" y="1425.4710336" font-size="17" fill="#008577" font-weight="bold" text-anchor="start">0.01109</text>
+<text x="151.0" y="1379.2575712" font-size="19" fill="#008577" font-weight="bold" text-anchor="end">E4B</text>
+<text x="1093" y="1355.5456224" font-size="17" fill="#506275" font-weight="bold" text-anchor="end">Epoch 3 selected</text>
+<text x="48" y="1540" font-size="18" fill="#506275" font-weight="normal" text-anchor="start">Prior rank8 runs had no held-out split. Only selected epoch 3 was evaluated in the game;</text>
+<text x="48" y="1564" font-size="18" fill="#506275" font-weight="normal" text-anchor="start">held-out token loss is not comparable semantic accuracy, nor evidence of per-epoch game gains.</text>
+<rect x="46" y="1582" width="1108" height="43" rx="7" fill="#F2F6F9" opacity="1"/>
+<text x="61" y="1609" font-size="16" fill="#17283A" font-weight="bold" text-anchor="start">Accuracy = mean fulfilled clause fraction per wish. Bounds = incomplete evidence, not CIs. Fixed panel, no generalization.</text>
+</g></svg>
