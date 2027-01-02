@@ -1,8 +1,6 @@
 # Development and research
 
-This is the technical starting point for contributors and coding agents.
-The root README is intentionally a short introduction for people curious
-about the experiment, not a maintainer manual.
+Start with the [player guide](PLAY.md) to see how a prayer works in the arena, or [run the game from source](DEVELOPMENT.md#run-from-source). For the model comparison, jump to [results and reproduction](#results-and-reproduction). If you’re working on the code, read the [branch and testing instructions](#for-coding-agents).
 
 | Document | What it covers |
 | --- | --- |
@@ -14,6 +12,22 @@ about the experiment, not a maintainer manual.
 | [QLoRA experiments](QLORA-EXPERIMENTS.md) | Inverse generation of training data, masking and training specifications, measured model comparisons, and evaluation roadmap. |
 | [Offline QLoRA reference](qlora-experiments/reference/QLORA.md) | Tested planning and loss-weight reference; not a complete GPU training harness. |
 | [Asset](../notices/ASSETS.md), [model](../notices/MODELS.md), [runtime](../notices/RUNTIME.md) and [data](../notices/DATASETS.md) notices | Attribution and distribution boundaries. |
+
+## Results and reproduction
+
+The [final 22-arm report](../reproducibility/e2b-1000/benchmark/README.md#final-22-arm-closeout) compares how closely each spell matched the request, whether it was playable and how long the player waited. We tested each model on the same 69 wishes during development. A spell could work in combat and still miss the part the player cared about.
+
+- **Compare runs.** See the [wish fidelity plot](../reproducibility/e2b-1000/benchmark/wish-fidelity-vs-dataset-size.svg), [aggregate scores](../reproducibility/e2b-1000/benchmark/final-aggregate.json), [changes on the same wishes](../reproducibility/e2b-1000/benchmark/README.md#same-wish-changes) and [failure analysis](../reproducibility/e2b-1000/benchmark/fault-analysis.md).
+- **Recreate the inputs.** The [3,000 released rows](../reproducibility/e2b-1000/data/) cover the same 1,000 spells three times. DeepSeek, Mistral and Qwen supplied the wording through routes that permitted distillation. See [exact teacher models, providers and wording exceptions](../reproducibility/e2b-1000/README.md). The game supplied the accepted spell actions. [Rebuild the ordered splits](../reproducibility/e2b-1000/README.md#recreate-the-training-inputs) or inspect the [E4B token conversion](../reproducibility/e2b-1000/e4b/README.md).
+- **Trace the training decisions.** Start with the [original E2B recipe](../reproducibility/e2b-1000/RECIPE.md), then see [rank comparisons, pilot settings and checkpoint selection](../reproducibility/e2b-1000/follow-up/README.md) and the [follow-up source files](../reproducibility/e2b-1000/follow-up/source/).
+
+### Model downloads
+
+[Gemma 4 E2B](https://huggingface.co/JosiHosi/the-unanswered-e2b/tree/a0c8734b4ec65ea5b2bb28ae217db9afbfc60da2) · [Gemma 4 E4B](https://huggingface.co/JosiHosi/the-unanswered-e4b/tree/af89d7a23c8ce57f3f9ebf32755b70abeae9459e) · [Selected E4B BF16 pilot adapter and config](https://huggingface.co/JosiHosi/the-unanswered-e4b/tree/af89d7a23c8ce57f3f9ebf32755b70abeae9459e/1000/deepseek-bf16-pilot)
+
+The linked Hugging Face releases include **19 LoRA adapters** that require the matching Gemma base model. For inference in a compatible runtime, choose one of the **three merged Q4 GGUFs** in the [E2B downloads](https://huggingface.co/JosiHosi/the-unanswered-e2b/tree/a0c8734b4ec65ea5b2bb28ae217db9afbfc60da2/gguf) or [E4B downloads](https://huggingface.co/JosiHosi/the-unanswered-e4b/tree/af89d7a23c8ce57f3f9ebf32755b70abeae9459e/gguf).
+
+The public game uses Luna for custom prayers. The [offline model demonstration](../reproducibility/e2b-1000/README.md#offline-game-smoke-test) used a separate integration patch. This branch cannot load a GGUF file directly.
 
 ## For coding agents
 

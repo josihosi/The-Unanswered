@@ -1,59 +1,24 @@
 # The Unanswered
 
-**Imagine a roguelite where your build starts with a prayer.**
+**What weapon would you pray for?**
 
-The Unanswered is an experimental arena survival game built in Godot. Rather
-than just choosing a spell from a fixed list, you describe what you want to
-happen. The idea is to turn that wish into something you can actually use
-in combat, complete with its own behavior, appearance and upgrades. An optional
-AI connection interprets the request, while the game's spell and combat engines
-run locally.
+A bolt that hits on the way back? A little witch who follows you around and casts curses?
 
-**Public local model releases** · [Gemma 4 E2B](https://huggingface.co/JosiHosi/the-unanswered-e2b/tree/a0c8734b4ec65ea5b2bb28ae217db9afbfc60da2) · [Gemma 4 E4B](https://huggingface.co/JosiHosi/the-unanswered-e4b/tree/af89d7a23c8ce57f3f9ebf32755b70abeae9459e) · [Selected E4B BF16 pilot adapter and config](https://huggingface.co/JosiHosi/the-unanswered-e4b/tree/af89d7a23c8ce57f3f9ebf32755b70abeae9459e/1000/deepseek-bf16-pilot)
+In this arena roguelite, you visit the moon’s altar between waves and describe a spell in your own words. Try it against a swarm, ask for changes, then take it into the next fight.
 
-[Reproduce the E2B and E4B experiments](reproducibility/e2b-1000/README.md) or read the [final 22-arm benchmark and closeout](reproducibility/e2b-1000/benchmark/README.md#final-22-arm-closeout).
+[![Play Five Prayers, a short film made from recorded spell replays](docs/media/five-prayers-poster.png)](https://cdn.jsdelivr.net/gh/josihosi/The-Unanswered@6b9226df21c329e6dc109cbc9172820dda8d2a3a/docs/media/five-prayers.mp4)
 
-The release contains **3,000 training rows** across three matched wording sets
-for the same 1,000 spells. See the [datasets and teacher model/provider provenance](reproducibility/e2b-1000/README.md),
-[training methods and checkpoint selection](reproducibility/e2b-1000/follow-up/README.md),
-and [benchmark plots and detailed scores](reproducibility/e2b-1000/benchmark/README.md#final-22-arm-closeout).
+[**Watch Five Prayers** · 43 seconds of edited replays](https://cdn.jsdelivr.net/gh/josihosi/The-Unanswered@6b9226df21c329e6dc109cbc9172820dda8d2a3a/docs/media/five-prayers.mp4) · [Download MP4](https://github.com/josihosi/The-Unanswered/raw/refs/heads/main/docs/media/five-prayers.mp4)
 
-[![Observed wish fidelity by dataset size on the fixed development panel](reproducibility/e2b-1000/benchmark/wish-fidelity-vs-dataset-size.png)](reproducibility/e2b-1000/benchmark/README.md#final-22-arm-closeout)
+## Play the prototype
 
-*Points are midpoints of incomplete-evidence bounds. Each BF16 pilot used 900 training and 100 validation rows from the 1,000-row pool. Several settings changed between the NF4 rank-8 and BF16 rank-32 recipes.*
+Open `project.godot` in Godot Standard 4.7.2 and press **F5**. Move with **WASD** or the arrow keys while your guns fire automatically. Collect purple crystals, spend them between waves, and face a boss every fifth wave.
 
+You can play all 20 waves offline. To pray for a custom spell, [set up Luna with your own API key](docs/PLAY.md#connection-and-privacy) and press **F4** in the shop. API calls cost money.
 
-## Five prayers
+Luna came closest to what players asked for in our tests. Locally trained models gave mixed results. [See the results](reproducibility/e2b-1000/benchmark/README.md#final-22-arm-closeout).
 
-[![Five Prayers: a look at the game's spell creations](docs/media/five-prayers-poster.png)](docs/media/five-prayers.mp4)
-
-[Watch the video (MP4)](docs/media/five-prayers.mp4)
-
-*An edited visualization of five spells from recorded, tested replays.*
-
-## What if you could make your own magic?
-
-- Ask for a familiar, a projectile, a spell that changes on impact, or an unusual combination of effects.
-- Try the resulting creation in combat, refine it and decide how to upgrade it.
-- Experiment with different builds while surviving increasingly difficult waves.
-
-The interesting question is not whether AI can write a convincing description
-of a spell. It is whether it can create a **real mechanic** that works inside a
-game with consistent rules.
-
-**This is very much a work in progress.** The current public prototype is
-playable, but prayer results can be incomplete or wrong. A larger campaign
-and revised prayer-first progression are being developed on
-[feature/game-fidelity](https://github.com/josihosi/The-Unanswered/tree/feature/game-fidelity);
-they are not part of the default branch yet. There is no bundled AI model or
-API key.
-
-## Want to explore or contribute?
-
-See the [player guide](docs/PLAY.md) for the source prototype. For contributors
-and coding agents, all the technical material is in the
-[development and research documentation](docs/README.md), including the engine,
-setup, tests, training data and model experiments.
+[Player guide](docs/PLAY.md) · [Linux build instructions](docs/DEVELOPMENT.md#reproduce-the-linux-build) · [Developer and agent guide](docs/README.md)
 
 ## Credits
 
