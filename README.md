@@ -11,6 +11,8 @@ run locally.
 
 **[Experimental local-model adapters and training results on Hugging Face](https://huggingface.co/JosiHosi/the-unanswered-e2b)**
 
+[Reproduce the E2B and E4B experiments](reproducibility/e2b-1000/README.md) using the released training data, recipes, and final benchmark results.
+
 ## Five prayers
 
 [![Five Prayers: a look at the game's spell creations](docs/media/five-prayers-poster.png)](docs/media/five-prayers.mp4)

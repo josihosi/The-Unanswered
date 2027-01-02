@@ -1,0 +1,1430 @@
+{
+  "arms": [
+    {
+      "accuracy": {
+        "coverage_pct": 98.068,
+        "lower_pct": 12.139,
+        "paired_valid": {
+          "arm_coverage_pct": 98.039,
+          "arm_lower_pct": 11.583,
+          "arm_upper_pct": 13.543,
+          "coverage_cases": 68,
+          "luna_coverage_pct": 96.397,
+          "luna_lower_pct": 40.616,
+          "luna_upper_pct": 44.219
+        },
+        "upper_pct": 14.072
+      },
+      "arm": "deepseek-flash-1000",
+      "full_wish": 1,
+      "luna_relative_pct": {
+        "full_wish": 12.5,
+        "playable": 87.9,
+        "strict_match": 0.0
+      },
+      "offer_latency": {
+        "median_s": 15.121083,
+        "n": 51,
+        "p90_s": 18.414502,
+        "p95_s": 20.201892
+      },
+      "paired": {
+        "full_wish": {
+          "coverage": 64,
+          "excluded_infrastructure_or_unverified": 5,
+          "losses": 7,
+          "ties": 57,
+          "wins": 0
+        },
+        "playable": {
+          "coverage": 68,
+          "excluded_infrastructure_or_unverified": 1,
+          "losses": 14,
+          "ties": 48,
+          "wins": 6
+        },
+        "playable_offer_within20s": {
+          "arm_within20": 46,
+          "coverage": 68,
+          "losses": 5,
+          "luna_within20": 22,
+          "ties": 34,
+          "wins": 29
+        },
+        "strict_match": {
+          "coverage": 59,
+          "excluded_infrastructure_or_unverified": 10,
+          "losses": 3,
+          "ties": 56,
+          "wins": 0
+        }
+      },
+      "playable": 51,
+      "playable_offer_within20s": 47,
+      "recipe_diversity": {
+        "most_repeated_mechanics_wish_count": 4,
+        "primary_offer_count": 51,
+        "unique_mechanics_count": 47
+      },
+      "strict_match": 0,
+      "submit_bind_latency": {
+        "median_s": 15.195712,
+        "n": 51,
+        "p90_s": 18.489458,
+        "p95_s": 20.281894
+      },
+      "unverified": {
+        "full_wish": 0,
+        "strict_match": 1
+      },
+      "valid_case_count": 69
+    },
+    {
+      "accuracy": {
+        "coverage_pct": 98.913,
+        "lower_pct": 7.367,
+        "paired_valid": {
+          "arm_coverage_pct": 98.897,
+          "arm_lower_pct": 7.475,
+          "arm_upper_pct": 8.578,
+          "coverage_cases": 68,
+          "luna_coverage_pct": 96.397,
+          "luna_lower_pct": 40.616,
+          "luna_upper_pct": 44.219
+        },
+        "upper_pct": 8.454
+      },
+      "arm": "deepseek-flash-125",
+      "full_wish": 0,
+      "luna_relative_pct": {
+        "full_wish": 0.0,
+        "playable": 115.5,
+        "strict_match": 0.0
+      },
+      "offer_latency": {
+        "median_s": 13.723819,
+        "n": 67,
+        "p90_s": 15.836271,
+        "p95_s": 16.110927
+      },
+      "paired": {
+        "full_wish": {
+          "coverage": 64,
+          "excluded_infrastructure_or_unverified": 5,
+          "losses": 8,
+          "ties": 56,
+          "wins": 0
+        },
+        "playable": {
+          "coverage": 68,
+          "excluded_infrastructure_or_unverified": 1,
+          "losses": 1,
+          "ties": 58,
+          "wins": 9
+        },
+        "playable_offer_within20s": {
+          "arm_within20": 66,
+          "coverage": 68,
+          "losses": 0,
+          "luna_within20": 22,
+          "ties": 24,
+          "wins": 44
+        },
+        "strict_match": {
+          "coverage": 59,
+          "excluded_infrastructure_or_unverified": 10,
+          "losses": 3,
+          "ties": 56,
+          "wins": 0
+        }
+      },
+      "playable": 67,
+      "playable_offer_within20s": 67,
+      "recipe_diversity": {
+        "most_repeated_mechanics_wish_count": 12,
+        "primary_offer_count": 67,
+        "unique_mechanics_count": 47
+      },
+      "strict_match": 0,
+      "submit_bind_latency": {
+        "median_s": 13.79009,
+        "n": 67,
+        "p90_s": 15.901969,
+        "p95_s": 16.184584
+      },
+      "unverified": {
+        "full_wish": 0,
+        "strict_match": 0
+      },
+      "valid_case_count": 69
+    },
+    {
+      "accuracy": {
+        "coverage_pct": 98.671,
+        "lower_pct": 7.695,
+        "paired_valid": {
+          "arm_coverage_pct": 98.652,
+          "arm_lower_pct": 7.808,
+          "arm_upper_pct": 9.156,
+          "coverage_cases": 68,
+          "luna_coverage_pct": 96.397,
+          "luna_lower_pct": 40.616,
+          "luna_upper_pct": 44.219
+        },
+        "upper_pct": 9.023
+      },
+      "arm": "deepseek-flash-250",
+      "full_wish": 0,
+      "luna_relative_pct": {
+        "full_wish": 0.0,
+        "playable": 113.8,
+        "strict_match": 0.0
+      },
+      "offer_latency": {
+        "median_s": 15.814105999999999,
+        "n": 66,
+        "p90_s": 18.443744,
+        "p95_s": 21.696914
+      },
+      "paired": {
+        "full_wish": {
+          "coverage": 64,
+          "excluded_infrastructure_or_unverified": 5,
+          "losses": 8,
+          "ties": 56,
+          "wins": 0
+        },
+        "playable": {
+          "coverage": 68,
+          "excluded_infrastructure_or_unverified": 1,
+          "losses": 2,
+          "ties": 57,
+          "wins": 9
+        },
+        "playable_offer_within20s": {
+          "arm_within20": 60,
+          "coverage": 68,
+          "losses": 1,
+          "luna_within20": 22,
+          "ties": 28,
+          "wins": 39
+        },
+        "strict_match": {
+          "coverage": 59,
+          "excluded_infrastructure_or_unverified": 10,
+          "losses": 3,
+          "ties": 56,
+          "wins": 0
+        }
+      },
+      "playable": 66,
+      "playable_offer_within20s": 61,
+      "recipe_diversity": {
+        "most_repeated_mechanics_wish_count": 4,
+        "primary_offer_count": 66,
+        "unique_mechanics_count": 57
+      },
+      "strict_match": 0,
+      "submit_bind_latency": {
+        "median_s": 15.8831445,
+        "n": 66,
+        "p90_s": 18.49947,
+        "p95_s": 21.892065
+      },
+      "unverified": {
+        "full_wish": 0,
+        "strict_match": 0
+      },
+      "valid_case_count": 69
+    },
+    {
+      "accuracy": {
+        "coverage_pct": 97.174,
+        "lower_pct": 12.888,
+        "paired_valid": {
+          "arm_coverage_pct": 97.132,
+          "arm_lower_pct": 13.078,
+          "arm_upper_pct": 15.945,
+          "coverage_cases": 68,
+          "luna_coverage_pct": 96.397,
+          "luna_lower_pct": 40.616,
+          "luna_upper_pct": 44.219
+        },
+        "upper_pct": 15.714
+      },
+      "arm": "deepseek-flash-500",
+      "full_wish": 0,
+      "luna_relative_pct": {
+        "full_wish": 0.0,
+        "playable": 108.6,
+        "strict_match": 0.0
+      },
+      "offer_latency": {
+        "median_s": 15.061993,
+        "n": 63,
+        "p90_s": 20.264153,
+        "p95_s": 22.06825
+      },
+      "paired": {
+        "full_wish": {
+          "coverage": 64,
+          "excluded_infrastructure_or_unverified": 5,
+          "losses": 8,
+          "ties": 56,
+          "wins": 0
+        },
+        "playable": {
+          "coverage": 68,
+          "excluded_infrastructure_or_unverified": 1,
+          "losses": 5,
+          "ties": 54,
+          "wins": 9
+        },
+        "playable_offer_within20s": {
+          "arm_within20": 54,
+          "coverage": 68,
+          "losses": 4,
+          "luna_within20": 22,
+          "ties": 28,
+          "wins": 36
+        },
+        "strict_match": {
+          "coverage": 59,
+          "excluded_infrastructure_or_unverified": 10,
+          "losses": 3,
+          "ties": 56,
+          "wins": 0
+        }
+      },
+      "playable": 63,
+      "playable_offer_within20s": 55,
+      "recipe_diversity": {
+        "most_repeated_mechanics_wish_count": 4,
+        "primary_offer_count": 63,
+        "unique_mechanics_count": 56
+      },
+      "strict_match": 0,
+      "submit_bind_latency": {
+        "median_s": 15.122586,
+        "n": 63,
+        "p90_s": 20.363024,
+        "p95_s": 22.136375
+      },
+      "unverified": {
+        "full_wish": 0,
+        "strict_match": 0
+      },
+      "valid_case_count": 69
+    },
+    {
+      "accuracy": {
+        "coverage_pct": 95.0,
+        "lower_pct": 40.028,
+        "paired_valid": {
+          "arm_coverage_pct": 96.397,
+          "arm_lower_pct": 40.616,
+          "arm_upper_pct": 44.219,
+          "coverage_cases": 68,
+          "luna_coverage_pct": 96.397,
+          "luna_lower_pct": 40.616,
+          "luna_upper_pct": 44.219
+        },
+        "upper_pct": 45.028
+      },
+      "arm": "luna",
+      "full_wish": 8,
+      "luna_relative_pct": {
+        "full_wish": 100.0,
+        "playable": 100.0,
+        "strict_match": 100.0
+      },
+      "offer_latency": {
+        "median_s": 23.8264055,
+        "n": 60,
+        "p90_s": 42.087758,
+        "p95_s": 48.002502
+      },
+      "paired": {
+        "full_wish": {
+          "coverage": 64,
+          "excluded_infrastructure_or_unverified": 5,
+          "losses": 0,
+          "ties": 64,
+          "wins": 0
+        },
+        "playable": {
+          "coverage": 68,
+          "excluded_infrastructure_or_unverified": 1,
+          "losses": 0,
+          "ties": 68,
+          "wins": 0
+        },
+        "playable_offer_within20s": {
+          "arm_within20": 22,
+          "coverage": 68,
+          "losses": 0,
+          "luna_within20": 22,
+          "ties": 68,
+          "wins": 0
+        },
+        "strict_match": {
+          "coverage": 59,
+          "excluded_infrastructure_or_unverified": 10,
+          "losses": 0,
+          "ties": 59,
+          "wins": 0
+        }
+      },
+      "playable": 58,
+      "playable_offer_within20s": 22,
+      "recipe_diversity": {
+        "most_repeated_mechanics_wish_count": 2,
+        "primary_offer_count": 60,
+        "unique_mechanics_count": 59
+      },
+      "strict_match": 3,
+      "submit_bind_latency": {
+        "median_s": null,
+        "n": 0,
+        "p90_s": null,
+        "p95_s": null
+      },
+      "unverified": {
+        "full_wish": 5,
+        "strict_match": 10
+      },
+      "valid_case_count": 68
+    },
+    {
+      "accuracy": {
+        "coverage_pct": 96.208,
+        "lower_pct": 11.401,
+        "paired_valid": {
+          "arm_coverage_pct": 97.587,
+          "arm_lower_pct": 10.995,
+          "arm_upper_pct": 13.408,
+          "coverage_cases": 67,
+          "luna_coverage_pct": 96.343,
+          "luna_lower_pct": 40.476,
+          "luna_upper_pct": 44.133
+        },
+        "upper_pct": 15.193
+      },
+      "arm": "mistral-flash-1000",
+      "full_wish": 1,
+      "luna_relative_pct": {
+        "full_wish": 12.5,
+        "playable": 93.1,
+        "strict_match": 0.0
+      },
+      "offer_latency": {
+        "median_s": 14.556999000000001,
+        "n": 56,
+        "p90_s": 17.558491,
+        "p95_s": 24.984796
+      },
+      "paired": {
+        "full_wish": {
+          "coverage": 63,
+          "excluded_infrastructure_or_unverified": 6,
+          "losses": 7,
+          "ties": 56,
+          "wins": 0
+        },
+        "playable": {
+          "coverage": 67,
+          "excluded_infrastructure_or_unverified": 2,
+          "losses": 8,
+          "ties": 55,
+          "wins": 4
+        },
+        "playable_offer_within20s": {
+          "arm_within20": 49,
+          "coverage": 67,
+          "losses": 5,
+          "luna_within20": 22,
+          "ties": 30,
+          "wins": 32
+        },
+        "strict_match": {
+          "coverage": 58,
+          "excluded_infrastructure_or_unverified": 11,
+          "losses": 3,
+          "ties": 55,
+          "wins": 0
+        }
+      },
+      "playable": 54,
+      "playable_offer_within20s": 50,
+      "recipe_diversity": {
+        "most_repeated_mechanics_wish_count": 5,
+        "primary_offer_count": 56,
+        "unique_mechanics_count": 52
+      },
+      "strict_match": 0,
+      "submit_bind_latency": {
+        "median_s": 14.606675,
+        "n": 56,
+        "p90_s": 17.625935,
+        "p95_s": 25.133159
+      },
+      "unverified": {
+        "full_wish": 1,
+        "strict_match": 2
+      },
+      "valid_case_count": 68
+    },
+    {
+      "accuracy": {
+        "coverage_pct": 99.034,
+        "lower_pct": 7.271,
+        "paired_valid": {
+          "arm_coverage_pct": 99.02,
+          "arm_lower_pct": 7.377,
+          "arm_upper_pct": 8.358,
+          "coverage_cases": 68,
+          "luna_coverage_pct": 96.397,
+          "luna_lower_pct": 40.616,
+          "luna_upper_pct": 44.219
+        },
+        "upper_pct": 8.237
+      },
+      "arm": "mistral-flash-125",
+      "full_wish": 0,
+      "luna_relative_pct": {
+        "full_wish": 0.0,
+        "playable": 117.2,
+        "strict_match": 0.0
+      },
+      "offer_latency": {
+        "median_s": 12.766216,
+        "n": 68,
+        "p90_s": 15.396257,
+        "p95_s": 15.895842
+      },
+      "paired": {
+        "full_wish": {
+          "coverage": 64,
+          "excluded_infrastructure_or_unverified": 5,
+          "losses": 8,
+          "ties": 56,
+          "wins": 0
+        },
+        "playable": {
+          "coverage": 68,
+          "excluded_infrastructure_or_unverified": 1,
+          "losses": 0,
+          "ties": 59,
+          "wins": 9
+        },
+        "playable_offer_within20s": {
+          "arm_within20": 67,
+          "coverage": 68,
+          "losses": 0,
+          "luna_within20": 22,
+          "ties": 23,
+          "wins": 45
+        },
+        "strict_match": {
+          "coverage": 59,
+          "excluded_infrastructure_or_unverified": 10,
+          "losses": 3,
+          "ties": 56,
+          "wins": 0
+        }
+      },
+      "playable": 68,
+      "playable_offer_within20s": 68,
+      "recipe_diversity": {
+        "most_repeated_mechanics_wish_count": 10,
+        "primary_offer_count": 68,
+        "unique_mechanics_count": 50
+      },
+      "strict_match": 0,
+      "submit_bind_latency": {
+        "median_s": 12.8419005,
+        "n": 68,
+        "p90_s": 15.465301,
+        "p95_s": 15.971192
+      },
+      "unverified": {
+        "full_wish": 0,
+        "strict_match": 0
+      },
+      "valid_case_count": 69
+    },
+    {
+      "accuracy": {
+        "coverage_pct": 99.517,
+        "lower_pct": 7.937,
+        "paired_valid": {
+          "arm_coverage_pct": 99.51,
+          "arm_lower_pct": 8.053,
+          "arm_upper_pct": 8.543,
+          "coverage_cases": 68,
+          "luna_coverage_pct": 96.397,
+          "luna_lower_pct": 40.616,
+          "luna_upper_pct": 44.219
+        },
+        "upper_pct": 8.42
+      },
+      "arm": "mistral-flash-250",
+      "full_wish": 0,
+      "luna_relative_pct": {
+        "full_wish": 0.0,
+        "playable": 113.8,
+        "strict_match": 0.0
+      },
+      "offer_latency": {
+        "median_s": 16.049034499999998,
+        "n": 66,
+        "p90_s": 18.480518,
+        "p95_s": 19.279642
+      },
+      "paired": {
+        "full_wish": {
+          "coverage": 64,
+          "excluded_infrastructure_or_unverified": 5,
+          "losses": 8,
+          "ties": 56,
+          "wins": 0
+        },
+        "playable": {
+          "coverage": 68,
+          "excluded_infrastructure_or_unverified": 1,
+          "losses": 2,
+          "ties": 57,
+          "wins": 9
+        },
+        "playable_offer_within20s": {
+          "arm_within20": 62,
+          "coverage": 68,
+          "losses": 0,
+          "luna_within20": 22,
+          "ties": 28,
+          "wins": 40
+        },
+        "strict_match": {
+          "coverage": 59,
+          "excluded_infrastructure_or_unverified": 10,
+          "losses": 3,
+          "ties": 56,
+          "wins": 0
+        }
+      },
+      "playable": 66,
+      "playable_offer_within20s": 63,
+      "recipe_diversity": {
+        "most_repeated_mechanics_wish_count": 4,
+        "primary_offer_count": 66,
+        "unique_mechanics_count": 58
+      },
+      "strict_match": 0,
+      "submit_bind_latency": {
+        "median_s": 16.123135,
+        "n": 66,
+        "p90_s": 18.566911,
+        "p95_s": 19.352302
+      },
+      "unverified": {
+        "full_wish": 0,
+        "strict_match": 0
+      },
+      "valid_case_count": 69
+    },
+    {
+      "accuracy": {
+        "coverage_pct": 98.019,
+        "lower_pct": 10.594,
+        "paired_valid": {
+          "arm_coverage_pct": 97.99,
+          "arm_lower_pct": 10.749,
+          "arm_upper_pct": 12.759,
+          "coverage_cases": 68,
+          "luna_coverage_pct": 96.397,
+          "luna_lower_pct": 40.616,
+          "luna_upper_pct": 44.219
+        },
+        "upper_pct": 12.574
+      },
+      "arm": "mistral-flash-500",
+      "full_wish": 0,
+      "luna_relative_pct": {
+        "full_wish": 0.0,
+        "playable": 106.9,
+        "strict_match": 0.0
+      },
+      "offer_latency": {
+        "median_s": 14.935636500000001,
+        "n": 62,
+        "p90_s": 17.998215,
+        "p95_s": 18.78925
+      },
+      "paired": {
+        "full_wish": {
+          "coverage": 64,
+          "excluded_infrastructure_or_unverified": 5,
+          "losses": 8,
+          "ties": 56,
+          "wins": 0
+        },
+        "playable": {
+          "coverage": 68,
+          "excluded_infrastructure_or_unverified": 1,
+          "losses": 5,
+          "ties": 55,
+          "wins": 8
+        },
+        "playable_offer_within20s": {
+          "arm_within20": 58,
+          "coverage": 68,
+          "losses": 3,
+          "luna_within20": 22,
+          "ties": 26,
+          "wins": 39
+        },
+        "strict_match": {
+          "coverage": 59,
+          "excluded_infrastructure_or_unverified": 10,
+          "losses": 3,
+          "ties": 56,
+          "wins": 0
+        }
+      },
+      "playable": 62,
+      "playable_offer_within20s": 59,
+      "recipe_diversity": {
+        "most_repeated_mechanics_wish_count": 4,
+        "primary_offer_count": 62,
+        "unique_mechanics_count": 56
+      },
+      "strict_match": 0,
+      "submit_bind_latency": {
+        "median_s": 15.0012335,
+        "n": 62,
+        "p90_s": 18.061722,
+        "p95_s": 18.855934
+      },
+      "unverified": {
+        "full_wish": 0,
+        "strict_match": 0
+      },
+      "valid_case_count": 69
+    },
+    {
+      "accuracy": {
+        "coverage_pct": 98.019,
+        "lower_pct": 10.338,
+        "paired_valid": {
+          "arm_coverage_pct": 97.99,
+          "arm_lower_pct": 9.755,
+          "arm_upper_pct": 11.765,
+          "coverage_cases": 68,
+          "luna_coverage_pct": 96.397,
+          "luna_lower_pct": 40.616,
+          "luna_upper_pct": 44.219
+        },
+        "upper_pct": 12.319
+      },
+      "arm": "qwen-a3b-1000",
+      "full_wish": 1,
+      "luna_relative_pct": {
+        "full_wish": 12.5,
+        "playable": 70.7,
+        "strict_match": 0.0
+      },
+      "offer_latency": {
+        "median_s": 15.416408,
+        "n": 43,
+        "p90_s": 17.576907,
+        "p95_s": 17.636331
+      },
+      "paired": {
+        "full_wish": {
+          "coverage": 64,
+          "excluded_infrastructure_or_unverified": 5,
+          "losses": 7,
+          "ties": 57,
+          "wins": 0
+        },
+        "playable": {
+          "coverage": 68,
+          "excluded_infrastructure_or_unverified": 1,
+          "losses": 25,
+          "ties": 36,
+          "wins": 7
+        },
+        "playable_offer_within20s": {
+          "arm_within20": 38,
+          "coverage": 68,
+          "losses": 10,
+          "luna_within20": 22,
+          "ties": 32,
+          "wins": 26
+        },
+        "strict_match": {
+          "coverage": 59,
+          "excluded_infrastructure_or_unverified": 10,
+          "losses": 3,
+          "ties": 56,
+          "wins": 0
+        }
+      },
+      "playable": 41,
+      "playable_offer_within20s": 39,
+      "recipe_diversity": {
+        "most_repeated_mechanics_wish_count": 1,
+        "primary_offer_count": 43,
+        "unique_mechanics_count": 43
+      },
+      "strict_match": 0,
+      "submit_bind_latency": {
+        "median_s": 15.493273,
+        "n": 43,
+        "p90_s": 17.652868,
+        "p95_s": 17.757142
+      },
+      "unverified": {
+        "full_wish": 0,
+        "strict_match": 1
+      },
+      "valid_case_count": 69
+    },
+    {
+      "accuracy": {
+        "coverage_pct": 98.671,
+        "lower_pct": 6.787,
+        "paired_valid": {
+          "arm_coverage_pct": 98.652,
+          "arm_lower_pct": 6.887,
+          "arm_upper_pct": 8.235,
+          "coverage_cases": 68,
+          "luna_coverage_pct": 96.397,
+          "luna_lower_pct": 40.616,
+          "luna_upper_pct": 44.219
+        },
+        "upper_pct": 8.116
+      },
+      "arm": "qwen-a3b-125",
+      "full_wish": 0,
+      "luna_relative_pct": {
+        "full_wish": 0.0,
+        "playable": 117.2,
+        "strict_match": 0.0
+      },
+      "offer_latency": {
+        "median_s": 15.1572485,
+        "n": 68,
+        "p90_s": 16.262745,
+        "p95_s": 17.258619
+      },
+      "paired": {
+        "full_wish": {
+          "coverage": 64,
+          "excluded_infrastructure_or_unverified": 5,
+          "losses": 8,
+          "ties": 56,
+          "wins": 0
+        },
+        "playable": {
+          "coverage": 68,
+          "excluded_infrastructure_or_unverified": 1,
+          "losses": 0,
+          "ties": 59,
+          "wins": 9
+        },
+        "playable_offer_within20s": {
+          "arm_within20": 66,
+          "coverage": 68,
+          "losses": 0,
+          "luna_within20": 22,
+          "ties": 24,
+          "wins": 44
+        },
+        "strict_match": {
+          "coverage": 59,
+          "excluded_infrastructure_or_unverified": 10,
+          "losses": 3,
+          "ties": 56,
+          "wins": 0
+        }
+      },
+      "playable": 68,
+      "playable_offer_within20s": 67,
+      "recipe_diversity": {
+        "most_repeated_mechanics_wish_count": 17,
+        "primary_offer_count": 68,
+        "unique_mechanics_count": 41
+      },
+      "strict_match": 0,
+      "submit_bind_latency": {
+        "median_s": 15.229840500000002,
+        "n": 68,
+        "p90_s": 16.337712,
+        "p95_s": 17.322526
+      },
+      "unverified": {
+        "full_wish": 0,
+        "strict_match": 0
+      },
+      "valid_case_count": 69
+    },
+    {
+      "accuracy": {
+        "coverage_pct": 99.034,
+        "lower_pct": 10.11,
+        "paired_valid": {
+          "arm_coverage_pct": 99.02,
+          "arm_lower_pct": 10.259,
+          "arm_upper_pct": 11.239,
+          "coverage_cases": 68,
+          "luna_coverage_pct": 96.397,
+          "luna_lower_pct": 40.616,
+          "luna_upper_pct": 44.219
+        },
+        "upper_pct": 11.077
+      },
+      "arm": "qwen-a3b-250",
+      "full_wish": 0,
+      "luna_relative_pct": {
+        "full_wish": 0.0,
+        "playable": 103.4,
+        "strict_match": 0.0
+      },
+      "offer_latency": {
+        "median_s": 15.373810500000001,
+        "n": 60,
+        "p90_s": 18.49899,
+        "p95_s": 21.938331
+      },
+      "paired": {
+        "full_wish": {
+          "coverage": 64,
+          "excluded_infrastructure_or_unverified": 5,
+          "losses": 8,
+          "ties": 56,
+          "wins": 0
+        },
+        "playable": {
+          "coverage": 68,
+          "excluded_infrastructure_or_unverified": 1,
+          "losses": 6,
+          "ties": 55,
+          "wins": 7
+        },
+        "playable_offer_within20s": {
+          "arm_within20": 53,
+          "coverage": 68,
+          "losses": 3,
+          "luna_within20": 22,
+          "ties": 31,
+          "wins": 34
+        },
+        "strict_match": {
+          "coverage": 59,
+          "excluded_infrastructure_or_unverified": 10,
+          "losses": 3,
+          "ties": 56,
+          "wins": 0
+        }
+      },
+      "playable": 60,
+      "playable_offer_within20s": 54,
+      "recipe_diversity": {
+        "most_repeated_mechanics_wish_count": 3,
+        "primary_offer_count": 60,
+        "unique_mechanics_count": 53
+      },
+      "strict_match": 0,
+      "submit_bind_latency": {
+        "median_s": 15.434124,
+        "n": 60,
+        "p90_s": 18.579489,
+        "p95_s": 22.085033
+      },
+      "unverified": {
+        "full_wish": 0,
+        "strict_match": 0
+      },
+      "valid_case_count": 69
+    },
+    {
+      "accuracy": {
+        "coverage_pct": 97.585,
+        "lower_pct": 12.526,
+        "paired_valid": {
+          "arm_coverage_pct": 97.549,
+          "arm_lower_pct": 11.975,
+          "arm_upper_pct": 14.426,
+          "coverage_cases": 68,
+          "luna_coverage_pct": 96.397,
+          "luna_lower_pct": 40.616,
+          "luna_upper_pct": 44.219
+        },
+        "upper_pct": 14.941
+      },
+      "arm": "qwen-a3b-500",
+      "full_wish": 0,
+      "luna_relative_pct": {
+        "full_wish": 0.0,
+        "playable": 101.7,
+        "strict_match": 0.0
+      },
+      "offer_latency": {
+        "median_s": 14.695421,
+        "n": 59,
+        "p90_s": 18.468098,
+        "p95_s": 22.165495
+      },
+      "paired": {
+        "full_wish": {
+          "coverage": 64,
+          "excluded_infrastructure_or_unverified": 5,
+          "losses": 8,
+          "ties": 56,
+          "wins": 0
+        },
+        "playable": {
+          "coverage": 68,
+          "excluded_infrastructure_or_unverified": 1,
+          "losses": 8,
+          "ties": 52,
+          "wins": 8
+        },
+        "playable_offer_within20s": {
+          "arm_within20": 55,
+          "coverage": 68,
+          "losses": 5,
+          "luna_within20": 22,
+          "ties": 25,
+          "wins": 38
+        },
+        "strict_match": {
+          "coverage": 59,
+          "excluded_infrastructure_or_unverified": 10,
+          "losses": 3,
+          "ties": 56,
+          "wins": 0
+        }
+      },
+      "playable": 59,
+      "playable_offer_within20s": 56,
+      "recipe_diversity": {
+        "most_repeated_mechanics_wish_count": 2,
+        "primary_offer_count": 59,
+        "unique_mechanics_count": 55
+      },
+      "strict_match": 0,
+      "submit_bind_latency": {
+        "median_s": 14.748174,
+        "n": 59,
+        "p90_s": 18.542404,
+        "p95_s": 22.32517
+      },
+      "unverified": {
+        "full_wish": 0,
+        "strict_match": 0
+      },
+      "valid_case_count": 69
+    },
+    {
+      "accuracy": {
+        "coverage_pct": 100.0,
+        "lower_pct": 4.155,
+        "paired_valid": {
+          "arm_coverage_pct": 100.0,
+          "arm_lower_pct": 4.216,
+          "arm_upper_pct": 4.216,
+          "coverage_cases": 68,
+          "luna_coverage_pct": 96.397,
+          "luna_lower_pct": 40.616,
+          "luna_upper_pct": 44.219
+        },
+        "upper_pct": 4.155
+      },
+      "arm": "stock",
+      "full_wish": 0,
+      "luna_relative_pct": {
+        "full_wish": 0.0,
+        "playable": 87.9,
+        "strict_match": 0.0
+      },
+      "offer_latency": {
+        "median_s": 19.2615155,
+        "n": 52,
+        "p90_s": 22.370073,
+        "p95_s": 23.702794
+      },
+      "paired": {
+        "full_wish": {
+          "coverage": 64,
+          "excluded_infrastructure_or_unverified": 5,
+          "losses": 8,
+          "ties": 56,
+          "wins": 0
+        },
+        "playable": {
+          "coverage": 68,
+          "excluded_infrastructure_or_unverified": 1,
+          "losses": 13,
+          "ties": 50,
+          "wins": 5
+        },
+        "playable_offer_within20s": {
+          "arm_within20": 32,
+          "coverage": 68,
+          "losses": 11,
+          "luna_within20": 22,
+          "ties": 36,
+          "wins": 21
+        },
+        "strict_match": {
+          "coverage": 59,
+          "excluded_infrastructure_or_unverified": 10,
+          "losses": 3,
+          "ties": 56,
+          "wins": 0
+        }
+      },
+      "playable": 51,
+      "playable_offer_within20s": 33,
+      "recipe_diversity": {
+        "most_repeated_mechanics_wish_count": 1,
+        "primary_offer_count": 52,
+        "unique_mechanics_count": 52
+      },
+      "strict_match": 0,
+      "submit_bind_latency": {
+        "median_s": 19.317896,
+        "n": 52,
+        "p90_s": 22.443018,
+        "p95_s": 23.771195
+      },
+      "unverified": {
+        "full_wish": 0,
+        "strict_match": 0
+      },
+      "valid_case_count": 69
+    },
+    {
+      "accuracy": {
+        "coverage_pct": 99.348,
+        "lower_pct": 6.801,
+        "paired_valid": {
+          "arm_coverage_pct": 99.338,
+          "arm_lower_pct": 6.901,
+          "arm_upper_pct": 7.563,
+          "coverage_cases": 68,
+          "luna_coverage_pct": 96.397,
+          "luna_lower_pct": 40.616,
+          "luna_upper_pct": 44.219
+        },
+        "upper_pct": 7.453
+      },
+      "arm": "e4b-deepseek-flash-1000",
+      "full_wish": 0,
+      "luna_relative_pct": {
+        "full_wish": 0.0,
+        "playable": 94.8,
+        "strict_match": 0.0
+      },
+      "offer_latency": {
+        "median_s": 31.040576,
+        "n": 58,
+        "p90_s": 38.401663,
+        "p95_s": 44.967353
+      },
+      "paired": {
+        "full_wish": {
+          "coverage": 64,
+          "excluded_infrastructure_or_unverified": 5,
+          "losses": 8,
+          "ties": 56,
+          "wins": 0
+        },
+        "playable": {
+          "coverage": 68,
+          "excluded_infrastructure_or_unverified": 1,
+          "losses": 11,
+          "ties": 50,
+          "wins": 7
+        },
+        "playable_offer_within20s": {
+          "arm_within20": 0,
+          "coverage": 68,
+          "losses": 22,
+          "luna_within20": 22,
+          "ties": 46,
+          "wins": 0
+        },
+        "strict_match": {
+          "coverage": 59,
+          "excluded_infrastructure_or_unverified": 10,
+          "losses": 3,
+          "ties": 56,
+          "wins": 0
+        }
+      },
+      "playable": 55,
+      "playable_offer_within20s": 0,
+      "recipe_diversity": {
+        "most_repeated_mechanics_wish_count": 3,
+        "primary_offer_count": 58,
+        "unique_mechanics_count": 53
+      },
+      "strict_match": 0,
+      "submit_bind_latency": {
+        "median_s": 31.1183525,
+        "n": 58,
+        "p90_s": 38.463006,
+        "p95_s": 45.022526
+      },
+      "unverified": {
+        "full_wish": 0,
+        "strict_match": 0
+      },
+      "valid_case_count": 69
+    },
+    {
+      "accuracy": {
+        "coverage_pct": 97.947,
+        "lower_pct": 8.565,
+        "paired_valid": {
+          "arm_coverage_pct": 97.917,
+          "arm_lower_pct": 8.69,
+          "arm_upper_pct": 10.774,
+          "coverage_cases": 68,
+          "luna_coverage_pct": 96.397,
+          "luna_lower_pct": 40.616,
+          "luna_upper_pct": 44.219
+        },
+        "upper_pct": 10.618
+      },
+      "arm": "e4b-deepseek-flash-250",
+      "full_wish": 0,
+      "luna_relative_pct": {
+        "full_wish": 0.0,
+        "playable": 101.7,
+        "strict_match": 0.0
+      },
+      "offer_latency": {
+        "median_s": 37.176183,
+        "n": 61,
+        "p90_s": 41.232631,
+        "p95_s": 46.313231
+      },
+      "paired": {
+        "full_wish": {
+          "coverage": 64,
+          "excluded_infrastructure_or_unverified": 5,
+          "losses": 8,
+          "ties": 56,
+          "wins": 0
+        },
+        "playable": {
+          "coverage": 68,
+          "excluded_infrastructure_or_unverified": 1,
+          "losses": 8,
+          "ties": 52,
+          "wins": 8
+        },
+        "playable_offer_within20s": {
+          "arm_within20": 0,
+          "coverage": 68,
+          "losses": 22,
+          "luna_within20": 22,
+          "ties": 46,
+          "wins": 0
+        },
+        "strict_match": {
+          "coverage": 59,
+          "excluded_infrastructure_or_unverified": 10,
+          "losses": 3,
+          "ties": 56,
+          "wins": 0
+        }
+      },
+      "playable": 59,
+      "playable_offer_within20s": 0,
+      "recipe_diversity": {
+        "most_repeated_mechanics_wish_count": 7,
+        "primary_offer_count": 61,
+        "unique_mechanics_count": 44
+      },
+      "strict_match": 0,
+      "submit_bind_latency": {
+        "median_s": 37.231188,
+        "n": 61,
+        "p90_s": 41.289588,
+        "p95_s": 46.371205
+      },
+      "unverified": {
+        "full_wish": 0,
+        "strict_match": 0
+      },
+      "valid_case_count": 69
+    },
+    {
+      "accuracy": {
+        "coverage_pct": 97.415,
+        "lower_pct": 8.651,
+        "paired_valid": {
+          "arm_coverage_pct": 97.377,
+          "arm_lower_pct": 8.778,
+          "arm_upper_pct": 11.401,
+          "coverage_cases": 68,
+          "luna_coverage_pct": 96.397,
+          "luna_lower_pct": 40.616,
+          "luna_upper_pct": 44.219
+        },
+        "upper_pct": 11.235
+      },
+      "arm": "e4b-deepseek-flash-500",
+      "full_wish": 0,
+      "luna_relative_pct": {
+        "full_wish": 0.0,
+        "playable": 93.1,
+        "strict_match": 0.0
+      },
+      "offer_latency": {
+        "median_s": 34.504055,
+        "n": 55,
+        "p90_s": 40.830823,
+        "p95_s": 45.843572
+      },
+      "paired": {
+        "full_wish": {
+          "coverage": 64,
+          "excluded_infrastructure_or_unverified": 5,
+          "losses": 8,
+          "ties": 56,
+          "wins": 0
+        },
+        "playable": {
+          "coverage": 68,
+          "excluded_infrastructure_or_unverified": 1,
+          "losses": 12,
+          "ties": 49,
+          "wins": 7
+        },
+        "playable_offer_within20s": {
+          "arm_within20": 0,
+          "coverage": 68,
+          "losses": 22,
+          "luna_within20": 22,
+          "ties": 46,
+          "wins": 0
+        },
+        "strict_match": {
+          "coverage": 59,
+          "excluded_infrastructure_or_unverified": 10,
+          "losses": 3,
+          "ties": 56,
+          "wins": 0
+        }
+      },
+      "playable": 54,
+      "playable_offer_within20s": 0,
+      "recipe_diversity": {
+        "most_repeated_mechanics_wish_count": 2,
+        "primary_offer_count": 55,
+        "unique_mechanics_count": 52
+      },
+      "strict_match": 0,
+      "submit_bind_latency": {
+        "median_s": 34.561061,
+        "n": 55,
+        "p90_s": 40.890029,
+        "p95_s": 45.89062
+      },
+      "unverified": {
+        "full_wish": 0,
+        "strict_match": 0
+      },
+      "valid_case_count": 69
+    },
+    {
+      "accuracy": {
+        "coverage_pct": 100.0,
+        "lower_pct": 4.879,
+        "paired_valid": {
+          "arm_coverage_pct": 100.0,
+          "arm_lower_pct": 4.951,
+          "arm_upper_pct": 4.951,
+          "coverage_cases": 68,
+          "luna_coverage_pct": 96.397,
+          "luna_lower_pct": 40.616,
+          "luna_upper_pct": 44.219
+        },
+        "upper_pct": 4.879
+      },
+      "arm": "e4b-stock",
+      "full_wish": 1,
+      "luna_relative_pct": {
+        "full_wish": 12.5,
+        "playable": 31.0,
+        "strict_match": 0.0
+      },
+      "offer_latency": {
+        "median_s": 58.2035125,
+        "n": 18,
+        "p90_s": 78.116792,
+        "p95_s": 81.541805
+      },
+      "paired": {
+        "full_wish": {
+          "coverage": 64,
+          "excluded_infrastructure_or_unverified": 5,
+          "losses": 7,
+          "ties": 57,
+          "wins": 0
+        },
+        "playable": {
+          "coverage": 68,
+          "excluded_infrastructure_or_unverified": 1,
+          "losses": 41,
+          "ties": 26,
+          "wins": 1
+        },
+        "playable_offer_within20s": {
+          "arm_within20": 0,
+          "coverage": 68,
+          "losses": 22,
+          "luna_within20": 22,
+          "ties": 46,
+          "wins": 0
+        },
+        "strict_match": {
+          "coverage": 59,
+          "excluded_infrastructure_or_unverified": 10,
+          "losses": 3,
+          "ties": 56,
+          "wins": 0
+        }
+      },
+      "playable": 18,
+      "playable_offer_within20s": 0,
+      "recipe_diversity": {
+        "most_repeated_mechanics_wish_count": 1,
+        "primary_offer_count": 18,
+        "unique_mechanics_count": 18
+      },
+      "strict_match": 0,
+      "submit_bind_latency": {
+        "median_s": 58.268964499999996,
+        "n": 18,
+        "p90_s": 78.173717,
+        "p95_s": 81.597978
+      },
+      "unverified": {
+        "full_wish": 0,
+        "strict_match": 1
+      },
+      "valid_case_count": 69
+    }
+  ],
+  "formula": "For wish i with n_i distinct explicit requested clauses, lower_i = #fulfilled/n_i; upper_i = (#fulfilled+#unknown)/n_i; coverage_i=(#fulfilled+#missing)/n_i. Overall percentages are 100 times equal mean of per-wish values over fixed 69. Genuine unplayable all0 (known missing). Infrastructure all unknown; excluded paired-valid. Unknown is not treated as disproven.",
+  "latency_definition": "Actual wall seconds to successful Offer; p50 and p90, all attempted fixed denominator companion timely playable \u226420s; failure latencies separately in native report. Luna actual cloud, E2B and E4B actual Mac Mini.",
+  "matched_teacher": "DeepSeek at matched E2B/E4B tiers 250, 500 and 1000, with both stock baselines. E2B also has a 125 tier.",
+  "scope": "Fixed historical development panel of 69 wishes. A separate diagnostic is excluded from this release. Comparisons apply to this panel."
+}

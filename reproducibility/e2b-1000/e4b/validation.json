@@ -1,0 +1,31 @@
+{
+  "context_limit": 8192,
+  "device": "CPU",
+  "model_revision": "4ecc2ba63bcac23ba4a767fc87025b1450f84c9c",
+  "tiers": {
+    "1000": {
+      "positions": 4353036,
+      "projected_jsonl_sha256": "6d37175389399d2b25465252b0fc147edac999589c966b26a88fb70e5935ea71",
+      "rows": 1000,
+      "supervised_tokens": 135858,
+      "unchanged_rows": 1000
+    },
+    "250": {
+      "positions": 1082333,
+      "projected_jsonl_sha256": "79213a81b6bae486ac11598dc60e5ab7123dc6f31f4cc4148f6e6a332be10d6e",
+      "rows": 250,
+      "supervised_tokens": 31915,
+      "unchanged_rows": 250
+    },
+    "500": {
+      "positions": 2170975,
+      "projected_jsonl_sha256": "4862c87a6ffeceecca8a873371b43177efe103b1e49db3ff78b64924291365ee",
+      "rows": 500,
+      "supervised_tokens": 66828,
+      "unchanged_rows": 500
+    }
+  },
+  "tokenizers": "0.23.3",
+  "transformers": "5.27.1",
+  "validation": "All 1,000 rows independently encoded with E4B. Each tier is a prefix of that run."
+}

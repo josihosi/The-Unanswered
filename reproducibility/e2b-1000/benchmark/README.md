@@ -1,0 +1,31 @@
+# E2B and E4B benchmark results
+
+DeepSeek 500 on E2B had the highest observed lower bound among the local runs at **12.888%**. DeepSeek 500 also had the highest E4B lower bound at **8.651%**. DeepSeek was selected for the E4B follow-up because its E2B 1,000-row run led the three 1,000-row arms by lower bound. Those E2B evidence ranges overlap. All comparisons use the same historical development panel of 69 wishes.
+
+| Run | Continuous wish accuracy | Playable | Playable by 20 s | Median successful Offer |
+|---|---:|---:|---:|---:|
+| E2B DeepSeek 500 | 12.888–15.714% | 63 | 55 | 15.06 s |
+| E2B DeepSeek 1,000 | 12.139–14.072% | 51 | 47 | 15.12 s |
+| E4B stock | 4.879% | 18 | 0 | 58.20 s |
+| E4B DeepSeek 250 | 8.565–10.618% | 59 | 0 | 37.18 s |
+| E4B DeepSeek 500 | 8.651–11.235% | 54 | 0 | 34.50 s |
+| E4B DeepSeek 1,000 | 6.801–7.453% | 55 | 0 | 31.04 s |
+| Luna | 40.028–45.028% | 58 | 22 | 23.83 s |
+
+Luna completed eight full wishes and three strict matches. The higher playable count for E2B DeepSeek 500 captures a different outcome from complete wish fidelity. The E4B results varied across training sizes, and all four E4B configurations produced zero playable outcomes within 20 seconds.
+
+## Matched DeepSeek comparison
+
+![Continuous wish accuracy for matching E2B and E4B training sizes with the Luna comparator](matched-size-wish-accuracy.png)
+
+![Median and 90th-percentile time to a successful Offer for matching E2B and E4B training sizes](matched-size-response-time.png)
+
+The earlier [E2B accuracy](wish-accuracy.png) and [E2B response time](time-to-offer.png) charts show all three authoring arms. The [aggregate JSON](aggregate.json) covers all 18 configurations, including both stock runs and Luna.
+
+## How to read the results
+
+Each wish has equal weight. The lower bound is the mean fraction of explicit clauses verified as fulfilled. The upper bound also counts unresolved clauses as potentially fulfilled. Unplayable outcomes count their clauses as missing. Infrastructure failures leave outcomes unresolved and are excluded from paired-valid comparisons. The ranges describe evidence completeness. The panel was used during development, so these results do not establish generalization to fresh wishes.
+
+Latency is observed wall time to a successful Offer. Its denominator can differ from playable counts. The 20-second metric counts playable outcomes over all attempts. E2B and E4B ran locally on a Mac mini, while Luna ran in the cloud, so the timings reflect the deployments as tested. The [E4B execution notes](../e4b/RUNS.md) describe the model-identity instrumentation correction.
+
+The public aggregate omits the separately logged diagnostic scores and the private clause-lock digest. The figures use the primary panel.

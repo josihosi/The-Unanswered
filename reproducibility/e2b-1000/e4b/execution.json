@@ -1,0 +1,63 @@
+{
+  "base_model": "google/gemma-4-E4B-it",
+  "benchmark_grades_included": false,
+  "benchmark_instrumentation": {
+    "actual_native_observations_from_invalid_records": 0,
+    "corrected_local_identity": "local.e4b",
+    "invalid_initial_stock_instrument_records": 33,
+    "rubric_and_other_common_settings_changed": false,
+    "status": "final grades in ../benchmark/aggregate.json"
+  },
+  "export": {
+    "llama_cpp_revision": "1eaa3059aaa0c7d61c950bf6a35657cec2582816",
+    "quantization": "Q4_K_M"
+  },
+  "fits": [
+    {
+      "fit_update_seconds": 527.2792494492605,
+      "merged_q4_k_m_gguf_sha256": "1d7466903807bbacc361e748bc815c42dea76c9cd473e59fae444ff999362e85",
+      "positions": 1082333,
+      "rows": 250,
+      "supervised_tokens": 31915,
+      "target_weighted_training_loss": 0.09854341448099675,
+      "updates": 63,
+      "verified_receipt_sha256": "df0e0c0055c825f8dd5ac19b6316d230bbd79cd0057cd83b414ab73c6388dd8c"
+    },
+    {
+      "fit_update_seconds": 1059.8703473467613,
+      "merged_q4_k_m_gguf_sha256": "9169ece3c785c542f048a2c905af81789b3facd9c850caa5df46f1e23c535e96",
+      "positions": 2170975,
+      "rows": 500,
+      "supervised_tokens": 66828,
+      "target_weighted_training_loss": 0.06672490155368065,
+      "updates": 125,
+      "verified_receipt_sha256": "c563ca72e581f0f631c737628ebe079adc1a3112420d11b26aa0f16dfe5c3bf4"
+    },
+    {
+      "fit_update_seconds": 2130.3767023719847,
+      "merged_q4_k_m_gguf_sha256": "8bcf103f34cea96c648f319c6c3f62c9e9bf0b14c5db8b6c97c36889c0a0928d",
+      "positions": 4353036,
+      "rows": 1000,
+      "supervised_tokens": 135858,
+      "target_weighted_training_loss": 0.04382009965038786,
+      "updates": 250,
+      "verified_receipt_sha256": "c58cfc8e437e01744b11c4ef8df5d8f9bcef92f47eb65aecf9193772691727f4"
+    }
+  ],
+  "license": "apache-2.0",
+  "model_revision": "4ecc2ba63bcac23ba4a767fc87025b1450f84c9c",
+  "reported_gpu_cost_usd": {
+    "active_pods_after_archive": 0,
+    "adapter_train_export_transport": "4.63972",
+    "reported_total": "5.34665",
+    "stock": "0.706935"
+  },
+  "schema": "THE_UNANSWERED_PUBLIC_E4B_EXECUTION_V1",
+  "stock": {
+    "bf16_gguf_sha256": "c76a7b976d0616c15aa96f8bc93c75e4ab57d9fdfb8b63edeb8fea4ac3650aa6",
+    "q4_k_m_gguf_sha256": "d8b700cf4f922eb91795899b2a087e0d445a0290be0a3abc5b14ef1a80480975",
+    "source_weights_sha256": "cfbd3d2f1cd71bd471c37fe2bf8546d5028d41e5736f64e1ca6c6b8893125503",
+    "verified_source_receipt_sha256": "d9791408266b51cc9e69c049dddb3bec7175de5c12d1b3211904c90f73ad3864"
+  },
+  "teacher_arm": "deepseek-flash"
+}

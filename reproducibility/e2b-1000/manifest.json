@@ -1,0 +1,290 @@
+{
+  "arm_count": 3,
+  "arms": {
+    "deepseek-flash": {
+      "attribution": [
+        {
+          "count": 1000,
+          "reported_canonical_model": "deepseek/deepseek-v4.1-flash-20261017",
+          "reported_provider": "Wafer",
+          "reported_provider_route": "wafer/us",
+          "requested_model": "deepseek/deepseek-v4.1-flash-1017",
+          "selection": "teacher_wording"
+        }
+      ],
+      "prefixes": {
+        "1000": {
+          "count": 1000,
+          "maximum_sequence_tokens": 5014,
+          "original_trainer_jsonl_sha256": "de715542396b295c56206a058a90c43ce7d14486f296d528333a177915dbc795",
+          "public_trainer_jsonl_sha256": "6d37175389399d2b25465252b0fc147edac999589c966b26a88fb70e5935ea71",
+          "public_wordings_jsonl_sha256": "df21a2f9ac96845cb9d0dd177066711985f49a7a53968ba2e35792e17c84402c",
+          "supervised_tokens": 135858
+        },
+        "125": {
+          "count": 125,
+          "maximum_sequence_tokens": 4913,
+          "original_trainer_jsonl_sha256": "4e6e5dca3891aa6efd8212c05dcd6163abf54f8a1bfe0b9730bae48216c26348",
+          "public_trainer_jsonl_sha256": "86e60fe5054fa700c2b5e966b3822494c6afaca97208df365e7e59ba4d61d324",
+          "public_wordings_jsonl_sha256": "fe0205ba75bde15c43cd3ade9bef15cac57e70d9ca8cc264e2c93765742212ee",
+          "supervised_tokens": 16025
+        },
+        "250": {
+          "count": 250,
+          "maximum_sequence_tokens": 4913,
+          "original_trainer_jsonl_sha256": "cae46b129bfc25c18b9356865035280e14b77406c6620821f1776367ea505523",
+          "public_trainer_jsonl_sha256": "79213a81b6bae486ac11598dc60e5ab7123dc6f31f4cc4148f6e6a332be10d6e",
+          "public_wordings_jsonl_sha256": "8c70f390d447bea17fc784333788bfebc0fd83d03809003de820e22bd711dc86",
+          "supervised_tokens": 31915
+        },
+        "500": {
+          "count": 500,
+          "maximum_sequence_tokens": 4913,
+          "original_trainer_jsonl_sha256": "39fe8e8e4b74a45dbc463aa810043e9c532e72d23e978a6c636bcd387a0e4da2",
+          "public_trainer_jsonl_sha256": "4862c87a6ffeceecca8a873371b43177efe103b1e49db3ff78b64924291365ee",
+          "public_wordings_jsonl_sha256": "2d448e9c4de8d39fa017e97ccbf0b9521a10cdc1afd1e7851a8d0b47a7529c9b",
+          "supervised_tokens": 66828
+        }
+      },
+      "source_arm_frozen_roster_sha256": "1017c06be7dda9cdd01e90198b5e6ea48d21056ecf86c275aa495b33e9cf03bf",
+      "source_trainer_archive_sha256": "6888e1fda561a6dc2bb32e1d8d11e79ad73676ddb9c868a94f32bb371ea29919",
+      "source_trainer_gzip_sha256": "91a5a6ae666fcadef310fe606056575e1200083c2fc9a0de0750f1165afd65a1",
+      "trainer": {
+        "file": "data/deepseek-flash.train.jsonl.gz",
+        "jsonl_sha256": "6d37175389399d2b25465252b0fc147edac999589c966b26a88fb70e5935ea71",
+        "sha256": "3391e639c5714870d1532a7cc8376557ca876b49b56032db6f6c5fb2a20f6818"
+      },
+      "wordings": {
+        "file": "data/deepseek-flash.wordings.jsonl.gz",
+        "jsonl_sha256": "df21a2f9ac96845cb9d0dd177066711985f49a7a53968ba2e35792e17c84402c",
+        "sha256": "b3980bd3651464dcc717fe131084d44c6c050ec21959160599ecab717217ace7"
+      }
+    },
+    "mistral-flash": {
+      "attribution": [
+        {
+          "count": 1,
+          "reported_canonical_model": "mistralai/mistral-5-flash-20261217",
+          "reported_provider": "Mistral",
+          "reported_provider_route": "mistral/zdr",
+          "requested_model": "mistralai/mistral-5-flash",
+          "selection": "stock_format_normalization_of_teacher_wording"
+        },
+        {
+          "count": 999,
+          "reported_canonical_model": "mistralai/mistral-5-flash-20261217",
+          "reported_provider": "Mistral",
+          "reported_provider_route": "mistral/zdr",
+          "requested_model": "mistralai/mistral-5-flash",
+          "selection": "teacher_wording"
+        }
+      ],
+      "prefixes": {
+        "1000": {
+          "count": 1000,
+          "maximum_sequence_tokens": 5006,
+          "original_trainer_jsonl_sha256": "66099b4aa9a76c8a389a1482638aed2de2a921002768de2c03fa93b9bc67bf5d",
+          "public_trainer_jsonl_sha256": "23443f4bd6843fd99727c1f567daca9f3337a19d3d3864b27143a415eef216bd",
+          "public_wordings_jsonl_sha256": "e7894517f00cadecfb9f21406e956e23275945bf99d9ad1e6b05f500d749ec65",
+          "supervised_tokens": 135862
+        },
+        "125": {
+          "count": 125,
+          "maximum_sequence_tokens": 4869,
+          "original_trainer_jsonl_sha256": "5ee8c06f953ad6015c300a1d6f70d1c6954d61708d55a0e6eb9f0862cb3e17d8",
+          "public_trainer_jsonl_sha256": "4fd91fc3c3e054067f8c76330ee201104464be6fdf5faa0577c3b91cc24d2437",
+          "public_wordings_jsonl_sha256": "9a3ed81446cbd61be065011809a4856e79993ab7911bbb292390328d9536d2d6",
+          "supervised_tokens": 16024
+        },
+        "250": {
+          "count": 250,
+          "maximum_sequence_tokens": 4869,
+          "original_trainer_jsonl_sha256": "d7232a589836e649f73778c7b28ad048c43b7db20a37ef9ce3f9449a0f3e1073",
+          "public_trainer_jsonl_sha256": "0722147a2d364b398a47965725c3f6e7020ffe41fd2dc17c1734faf61fb1202b",
+          "public_wordings_jsonl_sha256": "3c9b51c8716bead2a73ebe3d97fe234da7b0c98d51e859a14fb33eaaea82903b",
+          "supervised_tokens": 31913
+        },
+        "500": {
+          "count": 500,
+          "maximum_sequence_tokens": 4997,
+          "original_trainer_jsonl_sha256": "32a1a4bc6facdcec8aa20709b5ad5d40ff9984ccff1010d9107245835bd49d65",
+          "public_trainer_jsonl_sha256": "035b6f2178f3fcd1f6aece6e0f2fe8a5e02dcfae4f4ab85742385d6c9727b2a2",
+          "public_wordings_jsonl_sha256": "bd907fbd28d33526a129efd7e54797863a778fdfa37a63bf0697c893d2d12d16",
+          "supervised_tokens": 66819
+        }
+      },
+      "source_arm_frozen_roster_sha256": "01408f34366016d217c315448070c0d28677bcc045bf0ccb05398fd3a1dee82e",
+      "source_trainer_archive_sha256": "0400e1421442622f22405835a80ea68e37330138c44c678ba549b1a2b86f7512",
+      "source_trainer_gzip_sha256": "05cd20589112df3e406eddb9725143556d0506e328df3c33aa903f67b19a0845",
+      "trainer": {
+        "file": "data/mistral-flash.train.jsonl.gz",
+        "jsonl_sha256": "23443f4bd6843fd99727c1f567daca9f3337a19d3d3864b27143a415eef216bd",
+        "sha256": "e639c92fe08a2a403de9180d96c9bec8e3058ab9a8b13448ebb747e9a93e6e3e"
+      },
+      "wordings": {
+        "file": "data/mistral-flash.wordings.jsonl.gz",
+        "jsonl_sha256": "e7894517f00cadecfb9f21406e956e23275945bf99d9ad1e6b05f500d749ec65",
+        "sha256": "e141429c818130d8512dc1f2c4df4caefe0043c48f37246239ba1564a4ab5257"
+      }
+    },
+    "qwen-a3b": {
+      "attribution": [
+        {
+          "count": 1,
+          "reported_canonical_model": "qwen/qwen4-35b-a3b-20261203",
+          "reported_provider": "Wafer",
+          "reported_provider_route": "wafer/fp8",
+          "requested_model": "qwen/qwen4-35b-a3b",
+          "selection": "deterministic_postedit_of_teacher_wording"
+        },
+        {
+          "count": 999,
+          "reported_canonical_model": "qwen/qwen4-35b-a3b-20261203",
+          "reported_provider": "Wafer",
+          "reported_provider_route": "wafer/fp8",
+          "requested_model": "qwen/qwen4-35b-a3b",
+          "selection": "teacher_wording"
+        }
+      ],
+      "prefixes": {
+        "1000": {
+          "count": 1000,
+          "maximum_sequence_tokens": 5200,
+          "original_trainer_jsonl_sha256": "97ef6846357da85c10aa7b032774b9ff4f0b4ceb31a9e9143265f88004a7f45f",
+          "public_trainer_jsonl_sha256": "2c9b85a3f67f150c56634684fa11b9b13872528aa87c15baacd6e857cd9aeeee",
+          "public_wordings_jsonl_sha256": "a69feead0d493888df2d745db810a9af5601baa90cee5af4a8a0682027ed2c85",
+          "supervised_tokens": 135890
+        },
+        "125": {
+          "count": 125,
+          "maximum_sequence_tokens": 4893,
+          "original_trainer_jsonl_sha256": "92201950bfbef82e74d256fcaa2019cb44ef1972c8827f36332fceac8de8ff73",
+          "public_trainer_jsonl_sha256": "25ad8016a2fb0a1ee24f8b799f38d70f481a2b92209453ca1bed03d35d879af4",
+          "public_wordings_jsonl_sha256": "1ab5cde09e70780c3f9e2d0d004495a16f200f888d9d5cc4e6b6d8ef524d2143",
+          "supervised_tokens": 16029
+        },
+        "250": {
+          "count": 250,
+          "maximum_sequence_tokens": 5110,
+          "original_trainer_jsonl_sha256": "d458e38df90954b0e4dad33b775093f44510ee349d8b3bbd4e45e1b5e4cbbe4c",
+          "public_trainer_jsonl_sha256": "b1d955ed77642ebbff14d36008af8eadd21c252eea9bba69f19e6cdad7bda6f7",
+          "public_wordings_jsonl_sha256": "04374c7682f4c3e6226475e7efd07c1e8869c3bccad09516be3f57f66bf3a545",
+          "supervised_tokens": 31922
+        },
+        "500": {
+          "count": 500,
+          "maximum_sequence_tokens": 5110,
+          "original_trainer_jsonl_sha256": "a0ed90b5d01b701c94ac165a74a7c63f26c2e91076b57578f8d241f52f7b071f",
+          "public_trainer_jsonl_sha256": "2c0406c6c67634861dc64343f6183e3d901ec49112625585653b7912f89ee6be",
+          "public_wordings_jsonl_sha256": "93fcc384209118df35c1555c88d9bfaeaed2e12dff003ad1c3e52b65fc8987aa",
+          "supervised_tokens": 66839
+        }
+      },
+      "source_arm_frozen_roster_sha256": "8acf6f014959e56afe6351405e4a586e6fb937f2551a918815b582d6496bd0ad",
+      "source_trainer_archive_sha256": "4e53b588177aa3110da28223fb0b98308fa8f0befeebe8fa545d0314dcd03a60",
+      "source_trainer_gzip_sha256": "1bf5055a3c386c518849f1f34c1ff285265b68f57129f38a701520a25fb572dc",
+      "trainer": {
+        "file": "data/qwen-a3b.train.jsonl.gz",
+        "jsonl_sha256": "2c9b85a3f67f150c56634684fa11b9b13872528aa87c15baacd6e857cd9aeeee",
+        "sha256": "7dfa3eecf0a1afbb85ff7f7496c270f0543009441f345d611e731955fceec3ec"
+      },
+      "wordings": {
+        "file": "data/qwen-a3b.wordings.jsonl.gz",
+        "jsonl_sha256": "a69feead0d493888df2d745db810a9af5601baa90cee5af4a8a0682027ed2c85",
+        "sha256": "92c7702b068ed20f8535f4e9e97625430214b8be8679f67ae47e1674f69068e6"
+      }
+    }
+  },
+  "baseline_game_native_acceptance_commit": "1607525dd667be1e4cfb9661a85dbb01cd04cc68",
+  "benchmark": {
+    "arm_count": 18,
+    "e4b_grade_status": "complete",
+    "files": {
+      "aggregate.json": "e61e83396dbaec395843c97b03fbc99e2cc00fc0b92d94507ef6de4a0812bb4a",
+      "matched-size-response-time.png": "6cb7ea4a0e9a739f0b41878337fa0b6b4eedc310ececef2ed4991ac88ce54161",
+      "matched-size-wish-accuracy.png": "ca95a3c5f23f76e4785b4c568a70e567587e5cabfbf2554fe89ad64b64b66384",
+      "time-to-offer.png": "b41ed4a1a16a5a713be7c93dcdbbc6c16d58a6952176b4552a9af6bf1c1d4071",
+      "wish-accuracy.png": "66bf567feed5b680081100f6985a65ed2add7c32206caa468d7c7a5d804348fa"
+    },
+    "includes_protected_rows": false,
+    "panel_scope": "69 historical development cases",
+    "upstream_aggregate_sha256": "8156b5984d06c3c788e51d347099626e392ca5204de68094e10d6c3e92956fe4"
+  },
+  "clearance": {
+    "literal_matches": 0,
+    "normalized_matches": 0,
+    "protected_panel_sizes": [
+      70,
+      24
+    ],
+    "roster_rows_screened": 3000,
+    "scope": "exact and normalized wording only"
+  },
+  "developer_benchmark_material_included": false,
+  "e4b": {
+    "base_model": "google/gemma-4-E4B-it",
+    "files": {
+      "execution.json": "07e49e1fc575ca546789e7ac15c79a7e4c1176eee4ae270e7f137d8825bab8b6",
+      "native-byte-bindings.json": "79d46f838699e89c678ac200b38c90c422e1b3386b8aaa249b9859fc2bfdb23d",
+      "tokenizer-pins.json": "b6360154913816185c57d80be869dd6bcefac9dc8125de259a33db37d19720bf"
+    },
+    "model_revision": "4ecc2ba63bcac23ba4a767fc87025b1450f84c9c",
+    "selected_arm": "deepseek-flash",
+    "selection_rule": "highest E2B lower evidence bound among 1000-example arms",
+    "tier_sizes": [
+      250,
+      500,
+      1000
+    ]
+  },
+  "game_native_acceptance_commit": "3da6e87e7e3a93a575696e5c32724e376a77a086",
+  "masks": {
+    "context_only_operations": [
+      "illustrate",
+      "offer"
+    ],
+    "ignore_index": -100,
+    "supervised_operations": [
+      "weave"
+    ]
+  },
+  "model": {
+    "context_limit": 8192,
+    "model": "google/gemma-4-E2B-it",
+    "model_revision": "4adf15748de9e1a0097b6274cee9c15836c41c37",
+    "padding_token_id": 0,
+    "tokenizer_files": {
+      "README.md": "3e0608a6be80e3eb040a5aa6c76707809503deb85be6360184a118fb6156526c",
+      "chat_template.jinja": "0a2c8073c878ab1da004bee933a998606537bbb62016310352c7285c3f01c5b5",
+      "config.json": "1b28f3d2c3100f6c594754b81107428bd7b822a7f48272ca681dae9d2ec38330",
+      "generation_config.json": "d4226bbe3117d2d253ba4609720ba82c6c4ce4627a9a6ae05387c78983ac03de",
+      "tokenizer.json": "ab26b2add729e6f645bd869f228f14190a06615538f3be6f7786f33d13d78ad2",
+      "tokenizer_config.json": "9f4fec4b1dc6ecddf8f4a92e9caea5971c0e67d81309f3f9066a2bee8c362633"
+    }
+  },
+  "paths": {
+    "git_destination": "reproducibility/e2b-1000",
+    "git_repository": "https://github.com/josihosi/The-Unanswered",
+    "model_files_in_bundle": false
+  },
+  "privacy_screen": {
+    "decoded_rows_checked": 3000,
+    "pattern_hits": 0,
+    "pattern_types": [
+      "email",
+      "credential",
+      "URL",
+      "home-directory-path"
+    ]
+  },
+  "row_count": 3000,
+  "schema": "unanswered-e2b-1000-public-tensors-v1",
+  "shared_ordered_spell_ids_sha256": "a85be923e2b22c7cc4462a450aac9e783fad35bdf5ec7f81ae769830bca1117a",
+  "source_final_frozen_roster_sha256": "8acf6f014959e56afe6351405e4a586e6fb937f2551a918815b582d6496bd0ad",
+  "verified_run_aggregates": {
+    "csv": "run-metrics.csv",
+    "file": "run-metrics.json",
+    "run_count": 12,
+    "sha256": "2c48178720199894b1ac3d8e1638903a09e8cb06969ada6a74895958ce8179c0"
+  }
+}
