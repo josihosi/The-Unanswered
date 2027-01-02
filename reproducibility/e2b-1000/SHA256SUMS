@@ -32,8 +32,9 @@ e141429c818130d8512dc1f2c4df4caefe0043c48f37246239ba1564a4ab5257  ./data/mistral
 703d5adde79d6392a91cb1a5e3e0b5d51c639c8b491f5e0cb71bb2194158e8e9  ./e4b/project.py
 b6360154913816185c57d80be869dd6bcefac9dc8125de259a33db37d19720bf  ./e4b/tokenizer-pins.json
 5a00f775a6ec60d2b0443d11559046008518ac4fb7f8282ad45537a9e33a8e94  ./e4b/validation.json
-9d735b26755a21edcee6978b447dad6c679157dc9ba0b8982fdd4bb309eeda8e  ./follow-up/README.md
+81f50c30a37a89e5e1f096fff1274e2f8aaab0ddcdbd2c6b0055606b075eb76f  ./follow-up/README.md
 184cffd00133e3dd79a0a8253219585daaeefd51ffc8455d8b7999196ad67bee  ./follow-up/pilot-loss.png
+2744733a96674b98445357a266f04440572965999e225eaeaf7f877d0efa553f  ./follow-up/pilot-public-validation-slots.json
 007997fb2610d6793be00b9cac0d12149bdfdc182a3c9e6e6aa009113621938d  ./follow-up/pilot-receipt.json
 05e3ae1c82d744e1890461884735a9efebc94287fec0dd40ae8af3415df041cc  ./follow-up/rank32-receipt.json
 80b11bae87c33a79ab58044152169e1250570c5b52849db86be0da520b3666b1  ./follow-up/rank64-receipt.json
