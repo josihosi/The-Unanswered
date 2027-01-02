@@ -13,6 +13,16 @@ run locally.
 
 [Reproduce the E2B and E4B experiments](reproducibility/e2b-1000/README.md) or read the [final 22-arm benchmark and closeout](reproducibility/e2b-1000/benchmark/README.md#final-22-arm-closeout).
 
+The release contains **3,000 training rows** across three matched wording sets
+for the same 1,000 spells. See the [datasets and teacher model/provider provenance](reproducibility/e2b-1000/README.md),
+[training methods and checkpoint selection](reproducibility/e2b-1000/follow-up/README.md),
+and [benchmark plots and detailed scores](reproducibility/e2b-1000/benchmark/README.md#final-22-arm-closeout).
+
+[![Observed wish fidelity by dataset size on the fixed development panel](reproducibility/e2b-1000/benchmark/wish-fidelity-vs-dataset-size.png)](reproducibility/e2b-1000/benchmark/README.md#final-22-arm-closeout)
+
+*Points are midpoints of incomplete-evidence bounds. Each BF16 pilot used 900 training and 100 validation rows from the 1,000-row pool. Several settings changed between the NF4 rank-8 and BF16 rank-32 recipes.*
+
+
 ## Five prayers
 
 [![Five Prayers: a look at the game's spell creations](docs/media/five-prayers-poster.png)](docs/media/five-prayers.mp4)

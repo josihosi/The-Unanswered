@@ -32,7 +32,11 @@ The public aggregate omits the separately logged diagnostic scores and the priva
 
 ## Final 22-arm closeout
 
-![Combined figure showing training size, rank and pilot comparisons, validation loss, and response time](publication-story.png)
+![Wish fidelity by training set size for Gemma 4 E2B and E4B, with Luna as the reference](wish-fidelity-vs-dataset-size.png)
+
+*Points show midpoints of incomplete-evidence bounds. They are not statistical means. The nominal 1,000-row pool includes 900 training and 100 validation rows for each BF16 pilot. The NF4 rank-8 and BF16 rank-32 recipes differ in several ways. The observed differences do not establish causation.* See [detailed ranges and other scores](final-aggregate.json) and [download the SVG](wish-fidelity-vs-dataset-size.svg).
+
+[Supplemental multi-panel analysis](publication-story.png)
 
 *Observed results on the fixed 69-wish development and regression panel. Fidelity ranges reflect incomplete clause evidence, and the comparisons do not establish causal effects.* [Download SVG](publication-story.svg).
 

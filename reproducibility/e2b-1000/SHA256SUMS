@@ -4,7 +4,7 @@ cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30  ./LICENSE-UPST
 b96c32be1ca0c0276fbefae43626c0547d00c1aee9b92f6593f94f39daa8127d  ./README.md
 17a3031bb7544455752b915edc3ffe01e74d98f697dba5ef90d8bab176c0ad46  ./RECIPE.md
 922cd818f52796867c9089eacbdab40345764e229dc77b7b761b8941ef78a272  ./RUNS.md
-e924c5a7615ff2d0bde71b3d036fcd6c790fa5e5d18e6b0bb4d821bc65a7e32b  ./benchmark/README.md
+785e77ae9fc3f6e42a98f9662d0118a36313dc9f6bd565e2fa77c652571a21db  ./benchmark/README.md
 e61e83396dbaec395843c97b03fbc99e2cc00fc0b92d94507ef6de4a0812bb4a  ./benchmark/aggregate.json
 8ed1064cb2c84096d75f508673256af2a960ec425c392aad4e41391541e3ae78  ./benchmark/all-22-response-time.png
 02818d84d5f319414e485cd0e786f2c6f174d88fed26364d5d5488ef48dc0c98  ./benchmark/all-22-wish-accuracy.png
@@ -23,6 +23,8 @@ f9ce4cdb88203e772c48f24f7ad0ea546b084dafac9dda73c85ec8a72db296f0  ./benchmark/pu
 b35ebe95a0945208330426e6d647fb29ccb7f8e47ad7ab80fb0f55ce3586868d  ./benchmark/rank-and-pilot.csv
 b41ed4a1a16a5a713be7c93dcdbbc6c16d58a6952176b4552a9af6bf1c1d4071  ./benchmark/time-to-offer.png
 66bf567feed5b680081100f6985a65ed2add7c32206caa468d7c7a5d804348fa  ./benchmark/wish-accuracy.png
+66d3aa009d2547a3620c68dfc4d86de497142c006e359afd755db53662444bcc  ./benchmark/wish-fidelity-vs-dataset-size.png
+f0bded0db8a8d8ff062e2e3575e23e3c8c708852df3a51f11d9394230ddb0622  ./benchmark/wish-fidelity-vs-dataset-size.svg
 3391e639c5714870d1532a7cc8376557ca876b49b56032db6f6c5fb2a20f6818  ./data/deepseek-flash.train.jsonl.gz
 b3980bd3651464dcc717fe131084d44c6c050ec21959160599ecab717217ace7  ./data/deepseek-flash.wordings.jsonl.gz
 e639c92fe08a2a403de9180d96c9bec8e3058ab9a8b13448ebb747e9a93e6e3e  ./data/mistral-flash.train.jsonl.gz
