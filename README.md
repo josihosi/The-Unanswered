@@ -11,7 +11,7 @@ run locally.
 
 **Experimental local model releases** · [Gemma 4 E2B](https://huggingface.co/JosiHosi/the-unanswered-e2b) · [Gemma 4 E4B](https://huggingface.co/JosiHosi/the-unanswered-e4b)
 
-[Reproduce the E2B and E4B experiments](reproducibility/e2b-1000/README.md) or read the [final 21-arm benchmark and closeout](reproducibility/e2b-1000/benchmark/README.md#final-21-arm-closeout).
+[Reproduce the E2B and E4B experiments](reproducibility/e2b-1000/README.md) or read the [final 22-arm benchmark and closeout](reproducibility/e2b-1000/benchmark/README.md#final-22-arm-closeout).
 
 ## Five prayers
 

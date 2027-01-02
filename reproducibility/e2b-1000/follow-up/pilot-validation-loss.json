@@ -1,0 +1,18 @@
+{
+  "epochs": [
+    1,
+    2,
+    3
+  ],
+  "E2B": [
+    0.02164049,
+    0.01544304,
+    0.01435333
+  ],
+  "E4B": [
+    0.01588429,
+    0.01249205,
+    0.01109062
+  ],
+  "selection": "Both epoch3 chosen by lowest held-out loss, 100 held-out training-corpus IDs, before fixed development evaluation. Different pinned tokenizers; token-level losses are not interchangeable units of semantic wish accuracy."
+}

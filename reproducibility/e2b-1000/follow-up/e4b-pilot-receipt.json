@@ -1,0 +1,55 @@
+{
+  "active_pods_after_archive": 0,
+  "active_projections": 258,
+  "base_revision": "4ecc2ba63bcac23ba4a767fc87025b1450f84c9c",
+  "epochs": [
+    {
+      "epoch": 1,
+      "train_loss": 0.06817826841015813,
+      "val_loss": 0.01588429068554435
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.011472695616234464,
+      "val_loss": 0.01249205455287793
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.006696261484455105,
+      "val_loss": 0.011090622013668486
+    }
+  ],
+  "execution": {
+    "execution_sha": "4556c2b6d639073248988b8ba1e4f0e25ea2fb3cda67240bd6c3b006c9d03c38",
+    "fit_update_s": 6307.574764903518,
+    "gguf_sha": "67845baaa7914273ebd456c31d2d4482894c20f1e3f7c7a0fbad626ec6feefe9",
+    "peak_reserved": 24096276480,
+    "release_sha": "d48b106ef8e8994c2b41928ad19d390f6b6e5869a33341715baadd45812abe45",
+    "split_sha": "9f5c4cfc2938a9f9d166e3f00122e1770f72e4f43a8554f017deba5ef743ed72",
+    "total_train_positions": 11745267,
+    "total_train_targets": 363126,
+    "updates": 171
+  },
+  "private_execution_archive_sha256": "7a84596d6728817f81fca8da9ce3b5f34d70eb7bef773a56554abcd2f02a6b6b",
+  "reported_debit_usd": 5.179699,
+  "selected_epoch": 3,
+  "source_archive_sha256": "4c889d88ea6f59d2fecc9ff0328ec6f4349edcf2828010c166a971c1f939b4df",
+  "split_validation": {
+    "epoch_order_sha": [
+      "b3125f2bf83bfecd70ec569f2f865dfdb67923aa9285a4d34e9b890f1adee39a",
+      "5217915910bb8d99cb9c63948e5e94d62d1f893ecbbaebb057708ca2157cd579",
+      "419f590dfdc648a589bcf224859aa2b457e8e793814963fc6c759d080cd3db69"
+    ],
+    "split_sha": "9f5c4cfc2938a9f9d166e3f00122e1770f72e4f43a8554f017deba5ef743ed72",
+    "status": "PASS_SPLIT_VALIDATION_ONLY",
+    "train_positions": 3915089,
+    "train_rows": 900,
+    "train_targets": 121042,
+    "updates": 171,
+    "valid_rows": 100,
+    "validation_positions": 437947,
+    "validation_targets": 14816,
+    "warmup": 9
+  },
+  "trainable_parameters": 69763072
+}

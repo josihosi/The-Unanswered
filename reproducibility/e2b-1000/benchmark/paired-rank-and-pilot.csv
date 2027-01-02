@@ -11,3 +11,12 @@ deepseek-bf16-pilot,deepseek-flash-1000,playable_within20s,11,5,53,0,69,53,47
 deepseek-bf16-pilot,deepseek-flash-500,wish_accuracy,3,11,50,5,69,53,55
 deepseek-bf16-pilot,deepseek-flash-500,playable,3,12,54,0,69,53,55
 deepseek-bf16-pilot,deepseek-flash-500,playable_within20s,5,7,57,0,69,53,55
+e4b-deepseek-bf16-pilot,e4b-deepseek-flash-1000,wish_accuracy,7,5,52,5,69,0,0
+e4b-deepseek-bf16-pilot,e4b-deepseek-flash-1000,playable,6,12,51,0,69,0,0
+e4b-deepseek-bf16-pilot,e4b-deepseek-flash-1000,playable_within20s,0,0,69,0,69,0,0
+e4b-deepseek-bf16-pilot,e4b-deepseek-flash-500,wish_accuracy,6,5,51,7,69,0,0
+e4b-deepseek-bf16-pilot,e4b-deepseek-flash-500,playable,6,11,52,0,69,0,0
+e4b-deepseek-bf16-pilot,e4b-deepseek-flash-500,playable_within20s,0,0,69,0,69,0,0
+e4b-deepseek-bf16-pilot,deepseek-bf16-pilot,wish_accuracy,7,6,53,3,69,0,53
+e4b-deepseek-bf16-pilot,deepseek-bf16-pilot,playable,7,12,50,0,69,0,53
+e4b-deepseek-bf16-pilot,deepseek-bf16-pilot,playable_within20s,0,53,16,0,69,0,53

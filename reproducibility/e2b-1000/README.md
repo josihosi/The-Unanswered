@@ -38,10 +38,14 @@ The pinned base model is [Gemma 4 E2B IT](https://huggingface.co/google/gemma-4-
 
 ## Benchmark results and E4B follow-up
 
-The [combined E2B and E4B benchmark report](benchmark/README.md) includes accuracy, latency, and the final 21-arm aggregate. The [scientific closeout](follow-up/README.md) documents the rank-only comparisons and BF16 pilot. The [E4B CPU projection](e4b/README.md) reproduces the selected DeepSeek arm with the pinned E4B tokenizer and preserves the nested training sets. [E4B runs](e4b/RUNS.md) records the completed fits and exports.
+The [combined E2B and E4B benchmark report](benchmark/README.md) includes accuracy, latency, and the final 22-arm aggregate. The [scientific closeout](follow-up/README.md) documents the rank-only comparisons and BF16 pilot. The [E4B CPU projection](e4b/README.md) reproduces the selected DeepSeek arm with the pinned E4B tokenizer and preserves the nested training sets. [E4B runs](e4b/RUNS.md) records the completed fits and exports.
 
 ## Licenses
 
 - [CC0 1.0](LICENSE-DATA-CC0.txt) applies to the dataset material that the project is authorized to dedicate. Provider attribution and provenance remain documented.
 - The reproduction scripts use the project's [MIT license](LICENSE-CODE-MIT.txt).
 - Google's base model and derivatives use the applicable [Apache 2.0 terms](LICENSE-UPSTREAM-APACHE-2.0.txt). A later model release should preserve upstream attribution and identify fine-tuning, merges, and quantization as modifications.
+
+### Offline game smoke test
+
+A fresh starlight wish produced an automatic aether Bolt using the public DeepSeek 500 GGUF pinned by SHA-256 prefix `c94e6579`. The spell was equipped and exercised in native combat, earning XP and reaching level 2 with zero API calls. This verification used product source `3da6e87e` with a private, unpublished integration patch. Running that GGUF in the game requires the integration patch.

@@ -37,3 +37,17 @@ The selection rule chose epoch 3 by minimum held-out supervised-token loss withi
 3. The exact [pilot trainer](source/pilot.py) and [BF16 stack](source/stack_bf16.py) record the split algorithm, update order and checkpoint selection. The guarded trainer consumes the original admitted envelope, including its manifest and stable IDs. Use the [exact validation slot map](pilot-public-validation-slots.json) to partition the public tensors. Select the 100 listed one-based `frozen_slot` values for validation and keep the remaining 900 rows in released order for training before each epoch shuffle. The released tensors match the originals in slot order. Rehashing anonymized public trace IDs can select a different holdout. A guarded rerun still requires the original admitted envelope. The public receipts provide hashes and counts for comparison. They omit operational logs, private inputs and the evaluation panel. The receipts also pin the export source hashes.
 
 See the [final aggregate](../benchmark/final-aggregate.json), [same-wish comparisons](../benchmark/paired-rank-and-pilot.csv) and [fault analysis](../benchmark/fault-analysis.md).
+
+## Matched E4B BF16 pilot
+
+The E4B pilot used the pinned [E4B base and tokenizer](../e4b/README.md), the same 900/100 slot split, order, seed, target masks and weights, and optimizer schedule as the E2B pilot. It trained 69,763,072 rank-32 parameters across 258 active text projection modules in the seven projection types. There were 171 updates in 105m 08s, with 24.096 GB peak reserved GPU memory and a $5.179699 RunPod debit. No pods remained after archival. The [sanitized execution receipt](e4b-pilot-receipt.json) binds the fit and split to the archived sources and export.
+
+![Held-out supervised-token loss by epoch for both pilots](pilot-validation-loss.png)
+
+| Epoch | E4B training loss | E4B held-out loss | E2B held-out loss |
+|---|---:|---:|---:|
+| 1 | 0.06817827 | 0.01588429 | 0.02164049 |
+| 2 | 0.01147270 | 0.01249205 | 0.01544304 |
+| 3 | 0.00669626 | 0.01109062 | 0.01435333 |
+
+Both pilots selected epoch 3 by minimum held-out loss before gameplay evaluation. Only the selected checkpoint from each pilot was tested in-game. The loss curves measure token prediction with pinned model-specific tokenizers. They cannot explain changes in gameplay fidelity or establish that the dataset caused them. See the [matched gameplay comparison](../benchmark/README.md#matched-e4b-pilot) and [loss data](pilot-validation-loss.json).

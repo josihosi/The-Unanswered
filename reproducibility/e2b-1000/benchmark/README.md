@@ -30,13 +30,13 @@ Latency is observed wall time to a successful Offer. Its denominator can differ 
 
 The public aggregate omits the separately logged diagnostic scores and the private clause-lock digest. The figures use the primary panel.
 
-## Final 21-arm closeout
+## Final 22-arm closeout
 
-The sections above describe the original 18-arm release. The [final 21-arm aggregate](final-aggregate.json) adds the rank-32, rank-64 and BF16 pilot runs. See the [follow-up recipes and results](../follow-up/README.md) and the [rank and pilot summary CSV](rank-and-pilot.csv).
+The sections above describe the original 18-arm release. The [final 22-arm aggregate](final-aggregate.json) adds the rank-32, rank-64 and both matched BF16 pilot runs. See the [follow-up recipes and results](../follow-up/README.md) and the [rank and pilot summary CSV](rank-and-pilot.csv).
 
-![Final wish-accuracy evidence bounds for the development panel](final-wish-accuracy.png)
+![Final wish-accuracy evidence bounds for the development panel](all-22-wish-accuracy.png)
 
-![Final observed response times for the development panel](final-response-time.png)
+![Final observed response times for the development panel](all-22-response-time.png)
 
 ### Same-wish changes
 
@@ -50,3 +50,20 @@ The following fidelity changes compare each candidate with its reference on the 
 | BF16 pilot | Rank 8 DeepSeek 500 | 3 | 11 | 50 | 5 |
 
 The [fault analysis](fault-analysis.md) examines the original rank-8 DeepSeek 1,000 run. It found misses even where requested mechanics were represented coarsely in the training targets. Its post-outcome annotations describe possible failure patterns. The public data are [aggregate CSV](fault-analysis.csv) and [aggregate JSON](fault-analysis.json).
+
+### Matched E4B pilot
+
+| Run | Wish fidelity | Playable / 69 | Timely / 69 | Median Offer |
+|---|---:|---:|---:|---:|
+| E4B BF16 pilot | 10.652–12.705% | 49 | 0 | 34.97 s |
+| E4B DeepSeek 1,000 | 6.801–7.453% | 55 | 0 | 31.04 s |
+| E4B DeepSeek 500 | 8.651–11.235% | 54 | 0 | 34.50 s |
+| E2B BF16 pilot | 9.265% | 54 | 53 | 13.12 s |
+
+The E4B pilot raised the observed fidelity lower bound among E4B runs and had fewer playable outcomes than either E4B reference. Its evidence range overlaps E4B DeepSeek 500 and falls below the best local E2B lower bound of 13.830% for rank-32 DeepSeek 1,000. E2B DeepSeek 500 remains the original practical pick with 63 playable outcomes. E4B pilot coverage was 97.947%. One full wish and zero strict matches were verified, with one full-wish and two strict-match outcomes unknown. Successful Offer p90 and p95 were 42.08 s and 45.78 s.
+
+| E4B pilot reference | Fidelity improved | Regressed | Unchanged | Uncertain | Playability gains | Losses |
+|---|---:|---:|---:|---:|---:|---:|
+| E4B DeepSeek 1,000 | 7 | 5 | 52 | 5 | 6 | 12 |
+| E4B DeepSeek 500 | 6 | 5 | 51 | 7 | 6 | 11 |
+| E2B BF16 pilot | 7 | 6 | 53 | 3 | 7 | 12 |

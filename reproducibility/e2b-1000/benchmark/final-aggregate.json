@@ -1,6 +1,6 @@
 {
   "additional_experiments": {
-    "pilot": "separate exploratory multifactorial run, BF16 base training, all-seven LoRA r32, three epochs, 900/100 train/validation of same DS1000, validation-selected checkpoint only, Q4_K_M deployment. No attribution to single knob.",
+    "pilots": "separate matched exploratory multifactorial E2B and E4B runs, BF16 base training, all-seven LoRA r32, three epochs, identical 900/100 train/validation of same DS1000 and order, validation-selected checkpoint only, Q4_K_M deployment. Different base/tokenizer; do not attribute change vs rank8 to a single knob.",
     "rank32": "controlled rank32 attention-only alpha64 vs rank8; exact same 1000 DS targets, seed/order/one-pass recipe and Q4_K_M deployment",
     "rank64": "controlled rank64 attention-only alpha128; same dataset/recipe"
   },
@@ -1663,10 +1663,89 @@
         "strict_match": 0
       },
       "valid_case_count": 69
+    },
+    {
+      "accuracy": {
+        "coverage_pct": 97.947,
+        "lower_pct": 10.652,
+        "paired_valid": {
+          "arm_coverage_pct": 97.917,
+          "arm_lower_pct": 10.809,
+          "arm_upper_pct": 12.892,
+          "coverage_cases": 68,
+          "luna_coverage_pct": 96.397,
+          "luna_lower_pct": 40.616,
+          "luna_upper_pct": 44.219
+        },
+        "upper_pct": 12.705
+      },
+      "arm": "e4b-deepseek-bf16-pilot",
+      "full_wish": 1,
+      "luna_relative_pct": {
+        "full_wish": 12.5,
+        "playable": 84.5,
+        "strict_match": 0.0
+      },
+      "offer_latency": {
+        "median_s": 34.968658,
+        "n": 50,
+        "p90_s": 42.075499,
+        "p95_s": 45.7751
+      },
+      "paired": {
+        "full_wish": {
+          "coverage": 63,
+          "excluded_infrastructure_or_unverified": 6,
+          "losses": 7,
+          "ties": 56,
+          "wins": 0
+        },
+        "playable": {
+          "coverage": 68,
+          "excluded_infrastructure_or_unverified": 1,
+          "losses": 17,
+          "ties": 44,
+          "wins": 7
+        },
+        "playable_offer_within20s": {
+          "arm_within20": 0,
+          "coverage": 68,
+          "losses": 22,
+          "luna_within20": 22,
+          "ties": 46,
+          "wins": 0
+        },
+        "strict_match": {
+          "coverage": 58,
+          "excluded_infrastructure_or_unverified": 11,
+          "losses": 3,
+          "ties": 55,
+          "wins": 0
+        }
+      },
+      "playable": 49,
+      "playable_offer_within20s": 0,
+      "recipe_diversity": {
+        "most_repeated_mechanics_wish_count": 2,
+        "primary_offer_count": 50,
+        "unique_mechanics_count": 47
+      },
+      "strict_match": 0,
+      "submit_bind_latency": {
+        "median_s": 35.041931500000004,
+        "n": 50,
+        "p90_s": 42.140029,
+        "p95_s": 45.824502
+      },
+      "unverified": {
+        "full_wish": 1,
+        "strict_match": 2
+      },
+      "valid_case_count": 69
     }
   ],
   "formula": "For wish i with n_i distinct explicit requested clauses, lower_i = #fulfilled/n_i; upper_i = (#fulfilled+#unknown)/n_i; coverage_i=(#fulfilled+#missing)/n_i. Overall percentages are 100 times equal mean of per-wish values over fixed 69. Genuine unplayable all0 (known missing). Infrastructure all unknown; excluded paired-valid. Unknown is not treated as disproven.",
   "latency_definition": "Actual wall seconds to successful Offer; p50 and p90, all attempted fixed denominator companion timely playable \u226420s; failure latencies separately in native report. Luna actual cloud, E2B and E4B actual Mac Mini.",
   "matched_teacher": "DeepSeek; E4B sizes 0,250,500,1000; E2B additionally 125. No E4B-125 run.",
-  "scope": "Fixed 69-wish historical development panel. C026 was a separate diagnostic and is outside these results."
+  "scope": "Fixed 69-wish historical development and regression panel. Separate diagnostic excluded."
 }

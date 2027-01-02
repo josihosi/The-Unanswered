@@ -113,6 +113,87 @@
       },
       "candidate_playable_within20s_of69": 53,
       "reference_playable_within20s_of69": 55
+    },
+    {
+      "candidate": "e4b-deepseek-bf16-pilot",
+      "reference": "e4b-deepseek-flash-1000",
+      "primary_count": 69,
+      "comparisons": {
+        "wish_accuracy": {
+          "improved": 7,
+          "regressed": 5,
+          "unchanged": 52,
+          "uncertain": 5
+        },
+        "playable": {
+          "improved": 6,
+          "regressed": 12,
+          "unchanged": 51,
+          "uncertain": 0
+        },
+        "playable_within20s": {
+          "improved": 0,
+          "regressed": 0,
+          "unchanged": 69,
+          "uncertain": 0
+        }
+      },
+      "candidate_playable_within20s_of69": 0,
+      "reference_playable_within20s_of69": 0
+    },
+    {
+      "candidate": "e4b-deepseek-bf16-pilot",
+      "reference": "e4b-deepseek-flash-500",
+      "primary_count": 69,
+      "comparisons": {
+        "wish_accuracy": {
+          "improved": 6,
+          "regressed": 5,
+          "unchanged": 51,
+          "uncertain": 7
+        },
+        "playable": {
+          "improved": 6,
+          "regressed": 11,
+          "unchanged": 52,
+          "uncertain": 0
+        },
+        "playable_within20s": {
+          "improved": 0,
+          "regressed": 0,
+          "unchanged": 69,
+          "uncertain": 0
+        }
+      },
+      "candidate_playable_within20s_of69": 0,
+      "reference_playable_within20s_of69": 0
+    },
+    {
+      "candidate": "e4b-deepseek-bf16-pilot",
+      "reference": "deepseek-bf16-pilot",
+      "primary_count": 69,
+      "comparisons": {
+        "wish_accuracy": {
+          "improved": 7,
+          "regressed": 6,
+          "unchanged": 53,
+          "uncertain": 3
+        },
+        "playable": {
+          "improved": 7,
+          "regressed": 12,
+          "unchanged": 50,
+          "uncertain": 0
+        },
+        "playable_within20s": {
+          "improved": 0,
+          "regressed": 53,
+          "unchanged": 16,
+          "uncertain": 0
+        }
+      },
+      "candidate_playable_within20s_of69": 0,
+      "reference_playable_within20s_of69": 53
     }
   ]
 }
